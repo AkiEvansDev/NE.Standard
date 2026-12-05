@@ -15,6 +15,7 @@ import { EventRequestFactory } from "./event-request-factory.ts";
 import { markPending, PendingDelayMilliseconds, PendingEventName } from "./pending-mark.ts";
 import { logDebug, logError } from "../metadata/logger.ts";
 import { CommandExpired } from "../transport/attach-gate.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 
 type PipelineInteractions = {
     hasEvent(eventName: string): boolean;
@@ -202,7 +203,7 @@ export class EventPipeline {
         if (definition !== undefined)
             definition.attach(context);
         else
-            this.root.addEventListener(registered.domEventName, dispatch, { capture: true, ...registered.options });
+            listen(this.root, registered.domEventName, dispatch, { capture: true, ...registered.options });
     }
 
     private async handleDomEventAsync(eventName: string, domEvent: Event): Promise<void> {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using NE.Standard.UI.Abstractions.Identity;
@@ -16,6 +17,11 @@ namespace NE.Standard.UI.Web.Hosting;
 /// </summary>
 internal static class WebInitialChanges
 {
+    private static readonly ConditionalWeakTable<CompiledView, CachedViewBindings> ViewBindingsCache = [];
+    private static readonly ConditionalWeakTable<int[], UIBindingId[]> TypedBindingIdsCache = [];
+
+    private sealed record CachedViewBindings(int[] Ids, UIBindingId[] BindingIds);
+
     /// <summary>
     /// The page's change set; for the runtime the render prepared (<paramref name="pageId"/>), read in one hold with the sequence it
     /// stands at, which the page's first attach presents.
@@ -32,20 +38,33 @@ internal static class WebInitialChanges
         if (pageId is not null)
             return await runtime.BuildRenderSnapshotAsync(pageId, bindingIds, cancellationToken).ConfigureAwait(false);
 
-        ServerChangeSet valueChanges = await runtime.BuildInitialChangeSetAsync(bindingIds, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<ServerCollectionChangeUIUpdate> collectionChanges = await runtime.BuildInitialCollectionChangesAsync(cancellationToken).ConfigureAwait(false);
-
         return new UIRenderSnapshot
         {
-            Changes = collectionChanges.Count == 0 ? valueChanges : new ServerChangeSet { Updates = [.. valueChanges.Updates, .. collectionChanges] }
+            Changes = await runtime.BuildConsistentSnapshotAsync(bindingIds, cancellationToken).ConfigureAwait(false)
         };
     }
 
-    /// <summary>The component property binding ids of <paramref name="view"/>, read straight off its compiled bindings.</summary>
+    /// <summary>The component property binding ids of <paramref name="view"/>, read once per compiled view.</summary>
     public static int[] FromView(CompiledView view)
     {
         ArgumentNullException.ThrowIfNull(view);
 
+        return ViewBindingsCache.GetValue(view, BuildCachedViewBindings).Ids;
+    }
+
+    /// <summary>The init bindings as the runtime takes them, reusing the typed array when handed a cached <c>int[]</c>.</summary>
+    public static UIBindingId[] ToBindingIds(IReadOnlyList<int> initBindingIds)
+    {
+        ArgumentNullException.ThrowIfNull(initBindingIds);
+
+        if (initBindingIds is int[] array)
+            return TypedBindingIdsCache.GetValue(array, BuildBindingIds);
+
+        return BuildBindingIds(initBindingIds);
+    }
+
+    private static CachedViewBindings BuildCachedViewBindings(CompiledView view)
+    {
         List<int> ids = [];
 
         foreach (CompiledUIBinding binding in view.Bindings.All)
@@ -54,13 +73,18 @@ internal static class WebInitialChanges
                 ids.Add(binding.Id.Value);
         }
 
-        return [.. ids];
+        var rawIds = ids.ToArray();
+        UIBindingId[] typedIds = BuildBindingIds(rawIds);
+
+        TypedBindingIdsCache.AddOrUpdate(rawIds, typedIds);
+
+        return new CachedViewBindings(rawIds, typedIds);
     }
 
-    /// <summary>The init bindings as the runtime takes them, from the numbers the render cache keeps.</summary>
-    public static UIBindingId[] ToBindingIds(IReadOnlyList<int> initBindingIds)
+    private static UIBindingId[] BuildBindingIds(IReadOnlyList<int> initBindingIds)
     {
-        ArgumentNullException.ThrowIfNull(initBindingIds);
+        if (initBindingIds.Count == 0)
+            return [];
 
         UIBindingId[] bindingIds = new UIBindingId[initBindingIds.Count];
 

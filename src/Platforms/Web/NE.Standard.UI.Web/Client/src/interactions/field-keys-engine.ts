@@ -9,6 +9,7 @@
 import { CommitInPlaceEventName, ComponentSelector, cssAttributeValue, FormIdAttribute, RunsOnEnterAttribute, SubmitFormIdAttribute, SubmitOnEnterAttribute } from "../addressing/dom-attributes.ts";
 import type { EventRegistration } from "../events/event-descriptor.ts";
 import type { PropertyPatchTarget } from "../state/property-state-store.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isCaretInput } from "./caret-fields.ts";
 import { dropWaiting } from "./debounced-commit-engine.ts";
 import { isCancellingField } from "./field-escape.ts";
@@ -54,7 +55,7 @@ export class FieldKeysEngine {
         this.propertyPatchEngine = options.propertyPatchEngine;
         this.discardDraft = options.discardDraft;
 
-        this.root.addEventListener("focusin", domEvent => {
+        listen(this.root, "focusin", domEvent => {
             if (domEvent.target instanceof HTMLInputElement || domEvent.target instanceof HTMLTextAreaElement) {
                 this.pruneTracked();
                 this.trackedFields.add(domEvent.target);
@@ -68,11 +69,11 @@ export class FieldKeysEngine {
                 }
             }
         });
-        this.root.addEventListener("input", domEvent => {
+        listen(this.root, "input", domEvent => {
             if (domEvent.target !== null)
                 this.edited.add(domEvent.target);
         }, true);
-        this.root.addEventListener("change", domEvent => {
+        listen(this.root, "change", domEvent => {
             this.changes++;
 
             if (domEvent.target instanceof HTMLInputElement || domEvent.target instanceof HTMLTextAreaElement) {
@@ -87,8 +88,8 @@ export class FieldKeysEngine {
                 this.edited.delete(domEvent.target);
             }
         }, true);
-        this.root.addEventListener("keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent));
-        this.root.addEventListener(CommitInPlaceEventName, domEvent => {
+        listen(this.root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent));
+        listen(this.root, CommitInPlaceEventName, domEvent => {
             if (domEvent.target instanceof HTMLInputElement || domEvent.target instanceof HTMLTextAreaElement)
                 this.commitInPlace(domEvent.target);
         });

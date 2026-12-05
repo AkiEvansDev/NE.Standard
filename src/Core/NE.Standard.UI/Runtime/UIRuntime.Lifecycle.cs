@@ -75,6 +75,9 @@ internal sealed partial class UIRuntime
         {
             _ = _stateLock.Release();
         }
+
+        if (HasPendingWork)
+            NotifyPendingWork();
     }
 
     private void EnsureInitialized()

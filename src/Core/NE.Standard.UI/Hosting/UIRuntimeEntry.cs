@@ -11,6 +11,7 @@ internal sealed class UIRuntimeEntry
     private readonly HashSet<string> _connectionIds = [with(StringComparer.Ordinal)];
     private readonly TaskCompletionSource _initialization = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private long _lastSessionActivityPersistTicksUtc;
+    private int _dirtySignaled;
 
     public UIRuntimeEntry(IUIRuntime runtime, UIFlushOptions flush)
     {
@@ -54,6 +55,15 @@ internal sealed class UIRuntimeEntry
     /// Whether a real tab has ever presented this runtime, as opposed to the render that built it.
     /// </summary>
     public bool IsAdopted { get; private set; }
+
+    /// <summary>Gets or sets whether the entry currently stands in <see cref="UIRuntimeStore"/>.</summary>
+    public bool IsRegistered { get; set; }
+
+    public bool TryClaimDirtySignal()
+        => Volatile.Read(ref _dirtySignaled) == 0 && Interlocked.CompareExchange(ref _dirtySignaled, 1, 0) == 0;
+
+    public void ClearDirtySignal()
+        => Volatile.Write(ref _dirtySignaled, 0);
 
     public void MarkAdopted()
         => IsAdopted = true;

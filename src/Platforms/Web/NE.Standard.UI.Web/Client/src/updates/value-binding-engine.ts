@@ -10,6 +10,7 @@ import { focusAsLastInput } from "../interactions/popup-focus.ts";
 import type { MetadataIndex, WebRenderPropertyReferenceMetadata } from "../metadata/metadata-index.ts";
 import { logError, logWarn } from "../metadata/logger.ts";
 import { areValuesEqual } from "../state/value-equality.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { ValueConflict } from "../transport/value-change-dispatcher.ts";
 import type { UnchangedSince, ValueChangeDispatcher } from "../transport/value-change-dispatcher.ts";
 
@@ -89,18 +90,18 @@ export class ValueBindingEngine {
         this.root = options.root ?? document;
 
         for (const eventName of ValueSyncEventNames) {
-            this.root.addEventListener(eventName, domEvent => {
+            listen(this.root, eventName, domEvent => {
                 void this.handleValueEventAsync(domEvent).catch(error => this.fail(error));
             }, true);
         }
 
         // Held from the first keystroke, not the `change` that waits for blur: a push before then must not overwrite the edit.
-        this.root.addEventListener("input", domEvent => this.holdEdited(domEvent), true);
-        this.root.addEventListener(DraftDroppedEventName, domEvent => this.releaseDropped(domEvent));
-        this.root.addEventListener("click", domEvent => this.handleClear(domEvent), true);
+        listen(this.root, "input", domEvent => this.holdEdited(domEvent), true);
+        listen(this.root, DraftDroppedEventName, domEvent => this.releaseDropped(domEvent));
+        listen(this.root, "click", domEvent => this.handleClear(domEvent), true);
 
         // The clear takes no focus on its press: it hides once the field is empty, and a focus on it would fall to the page's body.
-        this.root.addEventListener("mousedown", domEvent => {
+        listen(this.root, "mousedown", domEvent => {
             if (domEvent.target instanceof Element && domEvent.target.closest(`[${ClearAttribute}]`) !== null)
                 domEvent.preventDefault();
         }, true);

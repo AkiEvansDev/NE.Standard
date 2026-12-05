@@ -29,7 +29,7 @@ import {
 import { TypeAhead, typeAheadCharacter } from "./type-ahead.ts";
 import { trackInnerPointer } from "./surface-press-engine.ts";
 import type { EntryValidation, FieldMarkWords, FieldValidation } from "./validation-engine.ts";
-import { registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
+import { listen, registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
 
 // The keys that move an open list's current option.
 const ListKeys = new Set(["ArrowDown", "ArrowUp", "Home", "End", "PageDown", "PageUp"]);
@@ -90,12 +90,12 @@ export class SelectInteractionEngine {
         for (const select of this.root.querySelectorAll<HTMLElement>(SelectHostSelector))
             this.sync(select);
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
-        this.root.addEventListener("keydown", domEvent => this.handleKeydown(domEvent), true);
-        this.root.addEventListener("pointermove", domEvent => this.handlePointerMove(domEvent), true);
-        this.root.addEventListener("input", domEvent => this.handleSearchEdit(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
+        listen(this.root, "pointermove", domEvent => this.handlePointerMove(domEvent as PointerEvent), true);
+        listen(this.root, "input", domEvent => this.handleSearchEdit(domEvent), true);
 
-        this.root.addEventListener("mousedown", domEvent => {
+        listen(this.root, "mousedown", domEvent => {
             if (domEvent.target instanceof Element && (domEvent.target.closest(`[${SelectClearAttribute}], .${MultiSelectChipRemoveClass}`) !== null || isBoxAroundEntry(domEvent.target)))
                 domEvent.preventDefault();
         }, true);
@@ -108,11 +108,11 @@ export class SelectInteractionEngine {
             return trigger === null ? [] : [trigger];
         });
 
-        window.addEventListener("input", domEvent => this.handleEntryEdit(domEvent), true);
-        window.addEventListener("compositionend", domEvent => this.handleEntryEdit(domEvent), true);
-        window.addEventListener("change", domEvent => this.holdEntryDraft(domEvent), true);
-        window.addEventListener("keydown", domEvent => this.handleEntryEscape(domEvent), true);
-        this.root.addEventListener("paste", domEvent => this.handleEntryPaste(domEvent), true);
+        listen(window, "input", domEvent => this.handleEntryEdit(domEvent), true);
+        listen(window, "compositionend", domEvent => this.handleEntryEdit(domEvent), true);
+        listen(window, "change", domEvent => this.holdEntryDraft(domEvent), true);
+        listen(window, "keydown", domEvent => this.handleEntryEscape(domEvent as KeyboardEvent), true);
+        listen(this.root, "paste", domEvent => this.handleEntryPaste(domEvent as ClipboardEvent), true);
     }
 
     private handleSearchEdit(domEvent: Event): void {

@@ -13,6 +13,7 @@ import {
 } from "../addressing/dom-attributes.ts";
 import { setLogicalParent } from "../addressing/dynamic-parameters.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import type { DialogEngine } from "./dialog-engine.ts";
 import { isFocusable, isInert } from "./interactive-state.ts";
 import { buildPageDialog } from "./page-dialog.ts";
@@ -67,7 +68,7 @@ export class FieldExpandEngine {
         this.root = options.root ?? document;
         this.dialogs = options.dialogs;
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent));
+        listen(this.root, "click", domEvent => this.handleClick(domEvent));
     }
 
     private handleClick(domEvent: Event): void {

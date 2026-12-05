@@ -20,6 +20,7 @@ import {
 } from "../addressing/dom-attributes.ts";
 import { observeComponents } from "../interactions/dom-mutations.ts";
 import { observeSize } from "../interactions/element-size.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isInert } from "../interactions/interactive-state.ts";
 import { itemBox, viewportOf } from "../addressing/items-viewport.ts";
 
@@ -97,7 +98,20 @@ export class VisibleKeyEngine {
 
         this.findEach(new Set(Array.from(holders, holder => holder.parentElement).filter(view => view !== null)));
 
-        this.root.addEventListener("scroll", domEvent => this.handleScroll(domEvent), { capture: true, passive: true });
+        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), { capture: true, passive: true });
+    }
+
+    public dispose(): void {
+        for (const watched of this.sized.values())
+            watched.stop();
+
+        this.sized.clear();
+
+        for (const waiting of this.waiting.values())
+            clearTimeout(waiting.timer);
+
+        this.waiting.clear();
+        this.views.clear();
     }
 
     private findEach(views: Iterable<HTMLElement>): void {

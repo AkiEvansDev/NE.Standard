@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
@@ -10,6 +12,7 @@ using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Compiled.Items;
 using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Compiled.Resolution;
+using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Primitives.Binding;
 using NE.Standard.UI.Primitives.Recursive;
 using NE.Standard.UI.Shell.Updates.Server;
@@ -18,6 +21,9 @@ namespace NE.Standard.UI.Runtime;
 
 internal sealed partial class UIRuntime
 {
+    private static readonly ConditionalWeakTable<CompiledView, PrecomputedInitialBindings> InitialBindingsByView = [];
+
+    private sealed record PrecomputedInitialBindings(FrozenDictionary<UIBindingId, int> PathIndexByBinding, RecursivePath[] DistinctPaths);
     public async Task<ServerChangeSet> BuildInitialChangeSetAsync(IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
@@ -101,38 +107,39 @@ internal sealed partial class UIRuntime
     {
         List<PendingUpdate> pendingUpdates = [.. _pendingUpdates];
         var pendingFullResync = _pendingFullResync;
+        var previousSuppress = _suppressDirtySignal;
 
         // Set aside too: the snapshot walks the live change path, which would mark every window whose rules read a snapshot
         // path as stale, and reload it from the start after every render and attach though nothing changed.
         HashSet<UIComponentId>? dirtyItemWindows = _dirtyItemWindows;
         _dirtyItemWindows = null;
+        _suppressDirtySignal = true;
 
         ClearPendingUpdatesNoLock();
 
         try
         {
-            HashSet<RecursivePath> paths = [];
+            PrecomputedInitialBindings precomputed = InitialBindingsByView.GetValue(View, BuildPrecomputedInitialBindings);
+            var pathCount = precomputed.DistinctPaths.Length;
+            Span<bool> seen = pathCount <= 256 ? stackalloc bool[pathCount] : new bool[pathCount];
 
             foreach (UIBindingId bindingId in bindingIds)
             {
                 if (bindingId.IsEmpty)
                     throw new ArgumentException("Binding id must not be empty.", nameof(bindingIds));
 
-                CompiledUIBinding binding = View.Bindings.GetRequired(bindingId);
-
-                if (binding.Mode == UIBindingMode.OneWayToSource)
+                if (!precomputed.PathIndexByBinding.TryGetValue(bindingId, out var pathIndex))
+                {
+                    _ = View.Bindings.GetRequired(bindingId);
                     continue;
+                }
 
-                RecursivePath? sourcePath = TryGetInitialControllerPath(binding);
-
-                if (sourcePath is null)
-                    continue;
-
-                _ = paths.Add(NormalizeInitialPath(sourcePath));
+                if (pathIndex >= 0 && !seen[pathIndex])
+                {
+                    seen[pathIndex] = true;
+                    AppendSetUpdatesNoLock(precomputed.DistinctPaths[pathIndex]);
+                }
             }
-
-            foreach (RecursivePath path in paths)
-                AppendSetUpdatesNoLock(path);
 
             // Only while it holds some: a page starts holding none, and an attach sets it back to none before it applies this.
             if (HoldsUnsavedWork)
@@ -147,7 +154,39 @@ internal sealed partial class UIRuntime
             RestorePendingUpdatesNoLock(pendingUpdates);
             _pendingFullResync = pendingFullResync;
             _dirtyItemWindows = dirtyItemWindows;
+            _suppressDirtySignal = previousSuppress;
         }
+    }
+
+    private static PrecomputedInitialBindings BuildPrecomputedInitialBindings(CompiledView view)
+    {
+        Dictionary<UIBindingId, int> indexByBinding = [with(view.Bindings.All.Count)];
+        Dictionary<RecursivePath, int> indexByPath = [];
+        List<RecursivePath> distinctPaths = [];
+
+        for (var i = 0; i < view.Bindings.All.Count; i++)
+        {
+            CompiledUIBinding binding = view.Bindings.All[i];
+
+            if (binding.Mode == UIBindingMode.OneWayToSource || TryGetInitialControllerPath(view, binding) is not { } sourcePath)
+            {
+                indexByBinding[binding.Id] = -1;
+                continue;
+            }
+
+            RecursivePath normalized = NormalizeInitialPath(sourcePath);
+
+            if (!indexByPath.TryGetValue(normalized, out var pathIndex))
+            {
+                pathIndex = distinctPaths.Count;
+                distinctPaths.Add(normalized);
+                indexByPath.Add(normalized, pathIndex);
+            }
+
+            indexByBinding[binding.Id] = pathIndex;
+        }
+
+        return new PrecomputedInitialBindings(indexByBinding.ToFrozenDictionary(), [.. distinctPaths]);
     }
 
     private List<ServerCollectionChangeUIUpdate> BuildInitialCollectionChangesNoLock()
@@ -293,23 +332,23 @@ internal sealed partial class UIRuntime
             throw new InvalidOperationException($"Path template '{template}' has {template.ParameterCount} parameters, but binding has {CompiledUIBindingParameterResolver.CountSlots(parameters)}.");
     }
 
-    private RecursivePath? TryGetInitialControllerPath(CompiledUIBinding binding)
+    private static RecursivePath? TryGetInitialControllerPath(CompiledView view, CompiledUIBinding binding)
     {
         ArgumentNullException.ThrowIfNull(binding);
 
-        CompiledUIBindingSource source = View.Sources.GetRequired(binding.SourceId);
+        CompiledUIBindingSource source = view.Sources.GetRequired(binding.SourceId);
 
         return source.Kind switch
         {
-            CompiledUIBindingSourceKind.Controller => TryMaterializeInitialControllerPath(binding),
-            CompiledUIBindingSourceKind.ComponentItems => TryGetInitialComponentItemsControllerPath(source),
+            CompiledUIBindingSourceKind.Controller => TryMaterializeInitialControllerPath(view, binding),
+            CompiledUIBindingSourceKind.ComponentItems => TryGetInitialComponentItemsControllerPath(view, source),
             _ => throw new UnreachableException()
         };
     }
 
-    private RecursivePath TryMaterializeInitialControllerPath(CompiledUIBinding binding)
+    private static RecursivePath TryMaterializeInitialControllerPath(CompiledView view, CompiledUIBinding binding)
     {
-        CompiledUIBindingTemplate template = View.Templates.GetRequired(binding.TemplateId);
+        CompiledUIBindingTemplate template = view.Templates.GetRequired(binding.TemplateId);
 
         return MaterializeInitialPathPrefix(template.Parsed, binding.Parameters);
     }
@@ -345,7 +384,7 @@ internal sealed partial class UIRuntime
         return new RecursivePath(segments);
     }
 
-    private RecursivePath? TryGetInitialComponentItemsControllerPath(CompiledUIBindingSource source)
+    private static RecursivePath? TryGetInitialComponentItemsControllerPath(CompiledView view, CompiledUIBindingSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
 
@@ -353,12 +392,12 @@ internal sealed partial class UIRuntime
             throw new InvalidOperationException($"Component items source '{source.Id}' must specify component id.");
 
         // A ComponentItems source has no matching ComponentCollection binding; its bindings are already resolved in the platform's render.
-        if (!View.Bindings.TryGetCollection(source.ComponentId.Value, out CompiledUIBinding? collectionBinding))
+        if (!view.Bindings.TryGetCollection(source.ComponentId.Value, out CompiledUIBinding? collectionBinding))
             return null;
 
         return collectionBinding.Mode == UIBindingMode.OneWayToSource
             ? null
-            : TryGetInitialControllerPath(collectionBinding);
+            : TryGetInitialControllerPath(view, collectionBinding);
     }
 
     private static RecursivePath NormalizeInitialPath(RecursivePath path)

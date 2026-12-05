@@ -6,6 +6,7 @@
 
 // `.ts` on the value imports: `node --test` loads this module as it is.
 import { NavigationProgressClass, ProgressClass, ProgressFillClass, ProgressLinearClass, ProgressTrackClass } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { leaveTarget } from "./leave-guard.ts";
 
 /** How long a load may take unseen. */
@@ -46,17 +47,19 @@ export class NavigationProgress {
         this.givenUpAfter = options.givenUpAfterMilliseconds ?? GivenUpAfterMilliseconds;
 
         // Bubbling, on the window: a press the leave guard or the page took for itself has said so by then, or says so before the bar shows.
-        this.window.addEventListener("click", domEvent => this.handlePress(domEvent));
+        const win = this.window as unknown as { addEventListener(type: string, listener: EventListenerOrEventListenerObject): void; removeEventListener?(type: string, listener: EventListenerOrEventListenerObject): void };
+
+        listen(win, "click", domEvent => this.handlePress(domEvent));
 
         // Back from the browser's page cache: the load it was left for is over.
-        this.window.addEventListener("pageshow", domEvent => {
+        listen(win, "pageshow", domEvent => {
             if ((domEvent as Event & { persisted?: boolean }).persisted === true)
                 this.stop();
         });
 
         // Off before the old page's picture is taken for the fade across (`@view-transition`), which would show it over the new page.
-        this.window.addEventListener("pageswap", () => this.stop());
-        this.window.navigation?.addEventListener("navigateerror", () => this.stop());
+        listen(win, "pageswap", () => this.stop());
+        listen(this.window.navigation, "navigateerror", () => this.stop());
     }
 
     private handlePress(domEvent: Event): void {

@@ -48,6 +48,7 @@ public sealed class RecursiveChange
     }
 
     private static readonly string[] EmptyItemIds = [];
+    private static readonly object[] EmptyItems = [];
 
     private readonly RecursivePath _localPath;
     private readonly PrefixNode? _prefix;
@@ -63,8 +64,8 @@ public sealed class RecursiveChange
     { }
 
     /// <summary>Validates a change a caller described and takes a copy of its item ids, which the caller may go on changing.</summary>
-    private RecursiveChange(RecursiveChangeKind kind, RecursivePath path, int index, int count, int oldIndex, string[] itemIds, string[] oldItemIds, bool trimmed = false)
-        : this(kind, path, null, index, count, oldIndex, Copy(itemIds), Copy(oldItemIds), trimmed)
+    private RecursiveChange(RecursiveChangeKind kind, RecursivePath path, int index, int count, int oldIndex, string[] itemIds, string[] oldItemIds, bool trimmed = false, object[]? items = null)
+        : this(kind, path, null, index, count, oldIndex, Copy(itemIds), Copy(oldItemIds), trimmed, items ?? EmptyItems)
     {
         ArgumentNullException.ThrowIfNull(path);
 
@@ -72,7 +73,7 @@ public sealed class RecursiveChange
     }
 
     /// <summary>Builds a change from parts already validated and owned, as a prepend does: it re-checks and re-copies nothing per hop.</summary>
-    private RecursiveChange(RecursiveChangeKind kind, RecursivePath localPath, PrefixNode? prefix, int index, int count, int oldIndex, string[] itemIds, string[] oldItemIds, bool trimmed)
+    private RecursiveChange(RecursiveChangeKind kind, RecursivePath localPath, PrefixNode? prefix, int index, int count, int oldIndex, string[] itemIds, string[] oldItemIds, bool trimmed, object[] items)
     {
         Kind = kind;
         Trimmed = trimmed;
@@ -86,6 +87,7 @@ public sealed class RecursiveChange
 
         _itemIds = itemIds;
         _oldItemIds = oldItemIds;
+        Items = items;
     }
 
     private static string[] Copy(string[] itemIds)
@@ -226,6 +228,11 @@ public sealed class RecursiveChange
     public bool HasOldItemIds => _oldItemIds.Length > 0;
 
     /// <summary>
+    /// Items captured at the moment the collection mutated, so later removals or shifts in the same flush batch cannot hide or swap them.
+    /// </summary>
+    internal object[] Items { get; }
+
+    /// <summary>
     /// Creates a change reporting that the value at the given path was set.
     /// </summary>
     public static RecursiveChange Set(RecursivePath path)
@@ -236,6 +243,9 @@ public sealed class RecursiveChange
     /// </summary>
     public static RecursiveChange Add(RecursivePath path, int index, int count, string[] itemIds)
         => new(RecursiveChangeKind.Add, path, index, count, oldIndex: -1, itemIds, oldItemIds: EmptyItemIds);
+
+    internal static RecursiveChange AddWithItems(RecursivePath path, int index, int count, string[] itemIds, object[] items)
+        => new(RecursiveChangeKind.Add, path, index, count, oldIndex: -1, itemIds, oldItemIds: EmptyItemIds, items: items);
 
     /// <summary>
     /// Creates a change reporting that items were removed from a collection at the given path.
@@ -255,6 +265,9 @@ public sealed class RecursiveChange
     /// </summary>
     public static RecursiveChange Replace(RecursivePath path, int index, int count, string[] oldItemIds, string[] itemIds)
         => new(RecursiveChangeKind.Replace, path, index, count, oldIndex: index, itemIds, oldItemIds);
+
+    internal static RecursiveChange ReplaceWithItems(RecursivePath path, int index, int count, string[] oldItemIds, string[] itemIds, object[] items)
+        => new(RecursiveChangeKind.Replace, path, index, count, oldIndex: index, itemIds, oldItemIds, items: items);
 
     /// <summary>
     /// Creates a change reporting that an item was moved within a collection at the given path.
@@ -277,14 +290,14 @@ public sealed class RecursiveChange
 
         return prefix.Count == 0
             ? this
-            : new RecursiveChange(Kind, _localPath, new PrefixNode(prefix, _prefix), Index, Count, OldIndex, _itemIds, _oldItemIds, Trimmed);
+            : new RecursiveChange(Kind, _localPath, new PrefixNode(prefix, _prefix), Index, Count, OldIndex, _itemIds, _oldItemIds, Trimmed, Items);
     }
 
     /// <summary>
     /// Returns a change with the specified path segment prepended.
     /// </summary>
     public RecursiveChange Prepend(PathSegment segment)
-        => new(Kind, _localPath, new PrefixNode(segment, _prefix), Index, Count, OldIndex, _itemIds, _oldItemIds, Trimmed);
+        => new(Kind, _localPath, new PrefixNode(segment, _prefix), Index, Count, OldIndex, _itemIds, _oldItemIds, Trimmed, Items);
 
     private RecursivePath MaterializePath()
     {

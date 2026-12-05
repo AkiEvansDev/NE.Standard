@@ -218,7 +218,7 @@ internal sealed class WebSessionAllowance
         }
 
         /// <summary>Hands what this claim holds on to the store that now keeps it, where a claim opened later reads it.</summary>
-        public void Commit()
+        public void Commit(DateTime? retainSinceUtc = null)
         {
             lock (_owner._sync)
             {
@@ -226,8 +226,19 @@ internal sealed class WebSessionAllowance
                 _session.Committed += _own;
                 _owner._totalReserved -= _own;
                 _owner._totalCommitted += _own;
-                _owner._commits.Enqueue((DateTime.UtcNow.Ticks, _own));
-                _owner._commitsBytes += _own;
+
+                if (retainSinceUtc is DateTime sinceUtc)
+                {
+                    while (_owner._commits.TryPeek(out (long AtTicks, long Bytes) oldest) && oldest.AtTicks < sinceUtc.Ticks)
+                    {
+                        _ = _owner._commits.Dequeue();
+                        _owner._commitsBytes -= oldest.Bytes;
+                    }
+
+                    _owner._commits.Enqueue((DateTime.UtcNow.Ticks, _own));
+                    _owner._commitsBytes += _own;
+                }
+
                 _own = 0;
                 _owner._totalReachedReported = false;
             }

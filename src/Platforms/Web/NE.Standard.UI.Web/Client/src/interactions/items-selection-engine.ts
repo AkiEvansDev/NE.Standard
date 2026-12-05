@@ -5,6 +5,7 @@
 import { ItemsHostAttribute, ItemsViewWrapClass, NoRowOpenAttribute, NoRowSelectAttribute, OrientationHorizontalClass, RowFocusAttribute, RowPressEventName, RowsRemoveAttribute, SelectedKeyAttribute, SelectedKeysAttribute, SelectionAttribute, TableClass, TableScrollClass, TabOutAttribute, UnremovableAttribute, UnselectableAttribute, WindowMoreAfterAttribute, WindowMoreBeforeAttribute, WindowPagedAttribute, WindowPendingAttribute, WindowTotalAttribute } from "../addressing/dom-attributes.ts";
 import { readWindowFlag, readWindowNumber, resolveHostMode, windowOffset } from "../addressing/items-host-mode.ts";
 import { readHostScroll, scrollHostTo } from "../addressing/items-viewport.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isFieldKey } from "./caret-fields.ts";
 import { observeComponents, observeMutations } from "./dom-mutations.ts";
 import { isOwnControlOf, ownControlOf, ownPressControlsOf, soleControlOf } from "./own-control.ts";
@@ -72,17 +73,17 @@ export class ItemsSelectionEngine {
 
         this.applyAll(this.root.querySelectorAll<HTMLElement>(RootSelector));
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
-        this.root.addEventListener("change", domEvent => this.handleTableBoxChange(domEvent), true);
-        this.root.addEventListener("dblclick", domEvent => this.handleDoubleClick(domEvent), true);
-        this.root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent), true);
-        this.root.addEventListener("focusin", domEvent => this.handleFocusIn(domEvent));
-        this.root.addEventListener("pointerdown", domEvent => this.handlePointerDown(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "change", domEvent => this.handleTableBoxChange(domEvent), true);
+        listen(this.root, "dblclick", domEvent => this.handleDoubleClick(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);
+        listen(this.root, "focusin", domEvent => this.handleFocusIn(domEvent));
+        listen(this.root, "pointerdown", domEvent => this.handlePointerDown(domEvent), true);
         // A press's focus lands at its mousedown, which a finger's tap raises after its pointerup; a drag or a scroll cancels the pointer,
         // and a finger held for the context menu raises no mouse events at all.
-        this.root.addEventListener("mouseup", () => this.restoreBoxes(), true);
-        this.root.addEventListener("pointercancel", () => this.restoreBoxes(), true);
-        this.root.addEventListener("contextmenu", () => this.restoreBoxes(), true);
+        listen(this.root, "mouseup", () => this.restoreBoxes(), true);
+        listen(this.root, "pointercancel", () => this.restoreBoxes(), true);
+        listen(this.root, "contextmenu", () => this.restoreBoxes(), true);
 
         // Rows put in, taken out or re-rendered: the whole pass, the Tab order's with it.
         observeComponents(this.root, RootSelector, { childList: true }, roots => this.applyAll(roots));

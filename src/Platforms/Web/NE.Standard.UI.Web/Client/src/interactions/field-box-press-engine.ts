@@ -2,6 +2,7 @@
 // focuses the box's text field with the caret at the end, so the box answers as one field wherever it is pressed.
 
 import { EventBoundaryAttribute, FieldClass, InputHeaderClass, InputHeaderRowClass, NumberInputClass, PopupRoleSelector, TemporalInputClass, TextAreaClass, TextInputClass } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isCaretField } from "./caret-fields.ts";
 import { isInert, isReadOnly } from "./interactive-state.ts";
 import { FieldBoxSelector, NativeControlSelector } from "./own-control.ts";
@@ -22,7 +23,7 @@ export class FieldBoxPressEngine {
     public constructor(options: FieldBoxPressEngineOptions = {}) {
         const root = options.root ?? document;
 
-        root.addEventListener("pointerdown", domEvent => this.handlePointerDown(domEvent as PointerEvent));
+        listen(root, "pointerdown", domEvent => this.handlePointerDown(domEvent as PointerEvent));
     }
 
     private handlePointerDown(domEvent: PointerEvent): void {

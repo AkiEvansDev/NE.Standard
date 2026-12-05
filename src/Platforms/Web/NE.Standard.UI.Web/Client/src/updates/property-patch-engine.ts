@@ -185,6 +185,23 @@ export class PropertyPatchEngine {
         };
     }
 
+    /** Records an unconfirmed local edit on a watched source without mutating the confirmed server baseline. */
+    public recordEditedValue(reference: WebRenderPropertyReferenceMetadata, dynamicParameters: readonly unknown[], value: unknown): PropertyValueChange | null {
+        const resolvedAddresses = this.addressResolver.resolveProperties(reference, dynamicParameters);
+
+        if (!this.state.setEdited(reference, dynamicParameters, value))
+            return null;
+
+        return {
+            reference,
+            propertyName: resolvedAddresses[0]?.propertyName ?? this.addressResolver.getPropertyName(reference.propertyId) ?? "",
+            dynamicParameters,
+            value: this.shownValue(reference, value),
+            local: true,
+            components: resolvedAddresses.map(resolved => resolved.component)
+        };
+    }
+
     /**
      * Replays recorded server values onto components just mounted from an inert dialog template, notifying derived UI engines.
      */
@@ -282,9 +299,24 @@ export class PropertyPatchEngine {
             return;
 
         const reference: WebRenderPropertyReferenceMetadata = { componentId: binding.componentId, propertyId: binding.propertyId };
+        const hadEdited = this.state.clearEdited(reference, dynamicParameters);
 
-        if (!this.state.has(reference, dynamicParameters)) {
+        if (!this.state.hasConfirmed(reference, dynamicParameters)) {
             clearElementValue(element);
+
+            if (hadEdited) {
+                const resolvedAddresses = this.addressResolver.resolveProperties(reference, dynamicParameters);
+
+                this.notifyValueChanged({
+                    reference,
+                    propertyName: resolvedAddresses[0]?.propertyName ?? this.addressResolver.getPropertyName(reference.propertyId) ?? "",
+                    dynamicParameters,
+                    value: undefined,
+                    local: false,
+                    components: resolvedAddresses.map(resolved => resolved.component)
+                });
+            }
+
             return;
         }
 
@@ -292,7 +324,7 @@ export class PropertyPatchEngine {
         this.restoring = true;
 
         try {
-            this.applyPropertyValue(reference, dynamicParameters, this.state.get(reference, dynamicParameters), false);
+            this.applyPropertyValue(reference, dynamicParameters, this.state.getConfirmed(reference, dynamicParameters), false);
         }
         finally {
             this.restoring = false;

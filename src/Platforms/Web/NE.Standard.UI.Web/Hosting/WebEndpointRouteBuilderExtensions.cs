@@ -524,6 +524,10 @@ public static partial class WebEndpointRouteBuilderExtensions
 
     private static WebCachedViewRender RenderView(UIViewResolution resolution, IWebViewRenderer renderer)
     {
+        // A page with a controller is rendered again with its session's values, so of its shape it keeps only the init bindings.
+        if (resolution.HasController)
+            return WebCachedViewRender.InitBindingsOnly(WebInitialChanges.FromView(resolution.View));
+
         WebRenderResult render = renderer.Render(resolution);
 
         IReadOnlyList<UIBindingId> bindingIds = render.Metadata.InitBindingIds;
@@ -531,10 +535,6 @@ public static partial class WebEndpointRouteBuilderExtensions
 
         for (var i = 0; i < initBindingIds.Length; i++)
             initBindingIds[i] = bindingIds[i].Value;
-
-        // A page with a controller is rendered again with its session's values, so of its shape it keeps only the init bindings.
-        if (resolution.HasController)
-            return WebCachedViewRender.InitBindingsOnly(initBindingIds);
 
         WebCachedViewRender cached = new()
         {

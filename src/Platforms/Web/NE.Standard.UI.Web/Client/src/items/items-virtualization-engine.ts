@@ -24,7 +24,7 @@ import { writeItemValuePath } from "./items-template-renderer.ts";
 import type { ItemsTemplateRenderer } from "./items-template-renderer.ts";
 import { hostOfScrollTarget, itemBox, readHostScroll, scrollHostTo } from "../addressing/items-viewport.ts";
 import { logWarn } from "../metadata/logger.ts";
-import { registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
+import { listen, registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
 
 // How many rows beyond the visible ones are kept drawn on each side, so a short scroll has nothing to do.
 const Overscan = 6;
@@ -65,8 +65,8 @@ export class ItemsVirtualizationEngine {
         this.options = options;
         this.root = options.root ?? document;
 
-        this.root.addEventListener("scroll", domEvent => this.handleScroll(domEvent), true);
-        this.root.addEventListener("focusout", domEvent => this.handleFocusOut(domEvent), true);
+        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
+        listen(this.root, "focusout", domEvent => this.handleFocusOut(domEvent as FocusEvent), true);
         registerRuntimeCleanup(() => this.dispose());
     }
 

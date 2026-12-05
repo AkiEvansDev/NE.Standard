@@ -14,6 +14,7 @@ import type {
     WebRenderPropertyReferenceMetadata
 } from "../metadata/metadata-index.ts";
 import { logWarn } from "../metadata/logger.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import type { PropertyPatchTarget, PropertyValueChange } from "../state/property-state-store.ts";
 import { areValuesEqual } from "../state/value-equality.ts";
 import { focusedElement, handFocusOnIfHidden } from "./focus-handoff.ts";
@@ -72,11 +73,11 @@ export class InteractionEngine {
         const root = options.root ?? document;
 
         for (const eventName of ValueSyncEventNames)
-            root.addEventListener(eventName, domEvent => this.applyEditedValue(domEvent), true);
+            listen(root, eventName, domEvent => this.applyEditedValue(domEvent), true);
 
         // Only a copy follows the reader mid-move; every other rule waits for the committed value, once per value.
         if (index.hasCopyValues)
-            root.addEventListener("input", domEvent => this.queueMoved(domEvent), true);
+            listen(root, "input", domEvent => this.queueMoved(domEvent), true);
     }
 
     public hasEvent(name: string): boolean {

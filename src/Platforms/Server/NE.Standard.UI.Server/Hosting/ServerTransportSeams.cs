@@ -272,7 +272,7 @@ internal static partial class ServerEndpointCore
             await host.HearBeforeRenderAsync(existing, resolution, cancellationToken).ConfigureAwait(false);
             UIRenderSnapshot existingSnapshot = await WebInitialChanges.BuildAsync(existing, pageId: null, initBindingIds, cancellationToken).ConfigureAwait(false);
 
-            return new ServerPreparedSnapshot(PageId: null, existingSnapshot.Sequence, existingSnapshot.Changes, SignedInKey: null);
+            return new ServerPreparedSnapshot(PageId: null, Sequence: null, existingSnapshot.Changes, SignedInKey: null);
         }
 
         var pageId = Guid.NewGuid().ToString("N");

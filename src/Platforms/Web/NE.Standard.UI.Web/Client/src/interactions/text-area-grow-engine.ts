@@ -6,6 +6,7 @@
 import { TextAreaFieldClass, TextAreaGrowAttribute } from "../addressing/dom-attributes.ts";
 import { componentParts } from "../addressing/dom-registry.ts";
 import type { PropertyPatchTarget } from "../state/property-state-store.ts";
+import { listen, trackObserver } from "../runtime/cleanup-scope.ts";
 import { observeComponents } from "./dom-mutations.ts";
 
 const FieldSelector = `textarea.${TextAreaFieldClass}`;
@@ -30,9 +31,9 @@ export class TextAreaGrowEngine {
 
     public constructor(options: TextAreaGrowEngineOptions = {}) {
         this.root = options.root ?? document;
-        this.observer = typeof ResizeObserver === "function" ? new ResizeObserver(entries => this.handleResize(entries)) : null;
+        this.observer = typeof ResizeObserver === "function" ? trackObserver(new ResizeObserver(entries => this.handleResize(entries))) : null;
 
-        this.root.addEventListener("input", domEvent => {
+        listen(this.root, "input", domEvent => {
             if (domEvent.target instanceof HTMLTextAreaElement && domEvent.target.matches(FieldSelector))
                 this.fit(domEvent.target);
         }, true);

@@ -11,6 +11,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="NE.Standard.UI.Web" />
+    <InternalsVisibleTo Include="NE.Test.Standard.UI.Web" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\..\Contracts\NE.Standard.UI.Primitives\NE.Standard.UI.Primitives.csproj" />
     <ProjectReference Include="..\..\..\Contracts\NE.Standard.UI.Abstractions\NE.Standard.UI.Abstractions.csproj" />
     <ProjectReference Include="..\..\..\Contracts\NE.Standard.UI.Shell\NE.Standard.UI.Shell.csproj" />

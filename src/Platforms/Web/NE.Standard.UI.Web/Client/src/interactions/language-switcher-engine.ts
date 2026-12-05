@@ -9,6 +9,7 @@ import { ClientEffectKinds } from "../metadata/metadata-index.ts";
 import { clientStrings, readWords } from "../rendering/client-strings.ts";
 import type { ClientStringKey } from "../rendering/client-strings.ts";
 import { isPhrase } from "../rendering/words.ts";
+import { listen, registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
 import { isInert } from "./interactive-state.ts";
 import { SwitcherList } from "./switcher-list.ts";
 
@@ -40,12 +41,12 @@ export class LanguageSwitcherEngine {
         this.options = options;
         this.root = options.root ?? document;
 
-        this.root.addEventListener("click", event => this.handleClick(event));
-        this.root.addEventListener("keydown", event => this.list.handleKeyDown(event as KeyboardEvent, (switcher, choices) => this.opensList(switcher, choices)));
-        this.root.addEventListener("pointermove", event => this.list.handlePointerMove(event as PointerEvent));
+        listen(this.root, "click", event => this.handleClick(event));
+        listen(this.root, "keydown", event => this.list.handleKeyDown(event as KeyboardEvent, (switcher, choices) => this.opensList(switcher, choices)));
+        listen(this.root, "pointermove", event => this.list.handlePointerMove(event as PointerEvent));
 
         // A switch from anywhere — this button, another switcher, a command — moves every switcher on the page.
-        clientStrings.onChange(() => this.showLanguage(clientStrings.language));
+        registerRuntimeCleanup(clientStrings.onChange(() => this.showLanguage(clientStrings.language)));
     }
 
     private handleClick(event: Event): void {

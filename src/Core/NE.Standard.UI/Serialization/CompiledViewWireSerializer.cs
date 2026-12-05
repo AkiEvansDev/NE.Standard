@@ -200,7 +200,6 @@ public static class CompiledViewWireSerializer
         options.Converters.Add(new NIntWireJsonConverter());
         options.Converters.Add(new NUIntWireJsonConverter());
         options.Converters.Add(new UIPhraseJsonConverter());
-        options.Converters.Add(new UIPhraseValueJsonConverter());
         options.Converters.Add(new UIMomentJsonConverter());
         options.Converters.Add(new UIFileSizeJsonConverter());
         options.Converters.Add(new UIThemeColorsJsonConverter());
@@ -1841,7 +1840,7 @@ public static class CompiledViewWireSerializer
     private static Type? TryResolveExternalType(string encodedSpec)
     {
         var spec = encodedSpec.Replace('|', ',');
-        var comma = spec.IndexOf(',', StringComparison.Ordinal);
+        var comma = FindTopLevelComma(spec);
         var fullName = (comma >= 0 ? spec[..comma] : spec).Trim();
         var assemblyName = comma >= 0 ? spec[(comma + 1)..].Trim() : null;
 
@@ -1889,6 +1888,31 @@ public static class CompiledViewWireSerializer
         }
 
         return null;
+    }
+
+    private static int FindTopLevelComma(string spec)
+    {
+        var depth = 0;
+
+        for (var i = 0; i < spec.Length; i++)
+        {
+            switch (spec[i])
+            {
+                case '[':
+                    depth++;
+                    break;
+                case ']':
+                    if (depth > 0)
+                        depth--;
+                    break;
+                case ',' when depth == 0:
+                    return i;
+                default:
+                    break;
+            }
+        }
+
+        return -1;
     }
 
     private static CompiledRegion[] ReadRegions(JsonElement element)

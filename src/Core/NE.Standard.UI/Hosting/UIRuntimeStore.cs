@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NE.Standard.UI.Runtime;
@@ -17,6 +16,9 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
     private readonly Dictionary<string, UIRuntimeKey> _instanceKeys = [with(StringComparer.Ordinal)];
     // Each session's keys, kept beside the entries so the cap and every per-session lookup read one session, not the whole store.
     private readonly Dictionary<string, List<UIRuntimeKey>> _sessionKeys = [with(StringComparer.Ordinal)];
+    private readonly HashSet<UIRuntimeEntry> _dirtyEntries = [with(ReferenceEqualityComparer.Instance)];
+    private readonly HashSet<UIRuntimeEntry> _polledEntries = [with(ReferenceEqualityComparer.Instance)];
+    private int _dirtyOrPolledCount;
     // Reused by the flush pass so an empty interval allocates nothing; guarded by its own lock rather than the scheduler's
     // one-at-a-time promise, since a second caller (e.g. a benchmark) could read a list mid-clear.
     private readonly Lock _flushSync = new();
@@ -460,6 +462,15 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
         if (!_entries.Remove(key, out entry))
             return false;
 
+        entry.IsRegistered = false;
+        entry.ClearDirtySignal();
+        _ = _dirtyEntries.Remove(entry);
+        _ = _polledEntries.Remove(entry);
+        UpdateDirtyOrPolledCountNoLock();
+
+        if (entry.Runtime is UIRuntime uiRuntime)
+            uiRuntime.UnbindStoreEntry(entry);
+
         foreach (var instanceId in entry.InstanceIds)
             _ = _instanceKeys.Remove(instanceId);
 
@@ -475,6 +486,7 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
     private void AddEntryNoLock(UIRuntimeKey key, UIRuntimeEntry entry)
     {
         _entries.Add(key, entry);
+        entry.IsRegistered = true;
 
         if (!_sessionKeys.TryGetValue(key.SessionId, out List<UIRuntimeKey>? keys))
         {
@@ -483,7 +495,41 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
         }
 
         keys.Add(key);
+
+        if (entry.Runtime is UIRuntime { UsesPushDirtyTracking: true } uiRuntime)
+        {
+            uiRuntime.BindStoreEntry(this, entry);
+
+            if (entry.Flush.Interval != Timeout.InfiniteTimeSpan && uiRuntime.HasPendingWork && entry.TryClaimDirtySignal())
+                _ = _dirtyEntries.Add(entry);
+        }
+        else if (entry.Flush.Interval != Timeout.InfiniteTimeSpan)
+        {
+            _ = _polledEntries.Add(entry);
+        }
+
+        UpdateDirtyOrPolledCountNoLock();
     }
+
+    public void MarkDirty(UIRuntimeEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        lock (_sync)
+        {
+            if (!entry.IsRegistered || entry.Flush.Interval == Timeout.InfiniteTimeSpan)
+            {
+                entry.ClearDirtySignal();
+                return;
+            }
+
+            _ = _dirtyEntries.Add(entry);
+            UpdateDirtyOrPolledCountNoLock();
+        }
+    }
+
+    private void UpdateDirtyOrPolledCountNoLock()
+        => Volatile.Write(ref _dirtyOrPolledCount, _dirtyEntries.Count + _polledEntries.Count);
 
     public bool Detach(string instanceId, DateTime utcNow, out IUIRuntime? runtime, out int activeInstances)
     {
@@ -567,6 +613,14 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
 
             return true;
         }
+    }
+
+    public bool HoldsEntry(UIRuntimeKey key, string runtimeId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(runtimeId);
+
+        lock (_sync)
+            return _entries.TryGetValue(key, out UIRuntimeEntry? entry) && string.Equals(entry.Id, runtimeId, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -738,6 +792,9 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
     /// </remarks>
     public IUIRuntime[] GetRuntimesReadyToFlush(DateTime utcNow)
     {
+        if (Volatile.Read(ref _dirtyOrPolledCount) == 0)
+            return [];
+
         lock (_flushSync)
             return SelectRuntimesReadyToFlush(utcNow);
     }
@@ -748,13 +805,28 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
         {
             _flushCandidates.Clear();
 
-            foreach (UIRuntimeEntry entry in _entries.Values)
+            foreach (UIRuntimeEntry entry in _dirtyEntries)
             {
-                // One its creating attach has not started yet has nothing to send and refuses a flush; left unmarked, it is
-                // picked up the tick after it starts.
+                // One its creating attach has not started yet has nothing to send and refuses a flush; left in the dirty set,
+                // it is picked up the tick after it starts.
                 if (entry.ShouldFlush(utcNow) && entry.Runtime.IsStarted)
                     _flushCandidates.Add(entry);
             }
+
+            for (var i = 0; i < _flushCandidates.Count; i++)
+            {
+                UIRuntimeEntry candidate = _flushCandidates[i];
+                _ = _dirtyEntries.Remove(candidate);
+                candidate.ClearDirtySignal();
+            }
+
+            foreach (UIRuntimeEntry entry in _polledEntries)
+            {
+                if (entry.ShouldFlush(utcNow) && entry.Runtime.IsStarted)
+                    _flushCandidates.Add(entry);
+            }
+
+            UpdateDirtyOrPolledCountNoLock();
         }
 
         if (_flushCandidates.Count == 0)
@@ -891,10 +963,26 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
     {
         lock (_sync)
         {
-            IUIRuntime[] runtimes = [.. _entries.Values.Select(static entry => entry.Runtime)];
+            IUIRuntime[] runtimes = new IUIRuntime[_entries.Count];
+            var index = 0;
+
+            foreach (UIRuntimeEntry entry in _entries.Values)
+            {
+                entry.IsRegistered = false;
+                entry.ClearDirtySignal();
+
+                if (entry.Runtime is UIRuntime uiRuntime)
+                    uiRuntime.UnbindStoreEntry(entry);
+
+                runtimes[index++] = entry.Runtime;
+            }
+
             _entries.Clear();
             _instanceKeys.Clear();
             _sessionKeys.Clear();
+            _dirtyEntries.Clear();
+            _polledEntries.Clear();
+            Volatile.Write(ref _dirtyOrPolledCount, 0);
 
             return runtimes;
         }

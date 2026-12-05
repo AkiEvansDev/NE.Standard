@@ -1,6 +1,7 @@
 // Switching tabs: a click moves one attribute over strip and pages already in the DOM, and the new key goes back the two-way path.
 
 import { BindSelectedKeyAttribute, TabActionsAttribute, TabCaptionClass, TabCaptionOverflowedClass, TabCaptionSelectedClass, TabKeyAttribute, TabOverflowClass, TabPageAttribute, TabsBandClass, TabsClass, TabsNoOverflowClass, TabsOverflowingClass, TabsSelectedAttribute, TabsStripClass, VisibilityTierAttributes } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isFieldKey } from "./caret-fields.ts";
 import { happenedInside, observeComponents } from "./dom-mutations.ts";
 import { isLaidOut } from "./element-visibility.ts";
@@ -34,8 +35,8 @@ export class TabsEngine {
 
         this.applyAll(this.root.querySelectorAll<HTMLElement>(`.${TabsClass}`));
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
-        this.root.addEventListener("keydown", domEvent => this.handleKeydown(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
 
         // A patch, a caption hidden or shown, or a strip arriving whole with its attribute already written all apply again.
         // What happens inside a page is its own: a table patched there must not force a strip layout on every push.

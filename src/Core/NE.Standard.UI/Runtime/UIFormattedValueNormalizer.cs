@@ -83,6 +83,12 @@ internal static class UIFormattedValueNormalizer
             return true;
         }
 
+        if (double.TryParse(text, Canonical, CultureInfo.InvariantCulture, out var floating) && double.IsFinite(floating))
+        {
+            normalized = floating.ToString("R", CultureInfo.InvariantCulture);
+            return true;
+        }
+
         normalized = null;
         return false;
     }
@@ -174,28 +180,43 @@ internal static class UIFormattedValueNormalizer
     }
 
     private static bool HasDateParts(string format)
-    {
-        if (format.AsSpan().IndexOfAny('\'', '"', '\\') >= 0)
-            return false;
-
-        foreach (UITemporalPatternPiece piece in UITemporalPattern.Walk(format))
-        {
-            if (piece.Token is { } token && token[0] is 'd' or 'M' or 'y')
-                return true;
-        }
-
-        return false;
-    }
+        => HasUnquotedTemporalToken(format, isTime: false);
 
     private static bool HasTimeParts(string format)
-    {
-        if (format.AsSpan().IndexOfAny('\'', '"', '\\') >= 0)
-            return false;
+        => HasUnquotedTemporalToken(format, isTime: true);
 
-        foreach (UITemporalPatternPiece piece in UITemporalPattern.Walk(format))
+    private static bool HasUnquotedTemporalToken(string format, bool isTime)
+    {
+        for (var i = 0; i < format.Length;)
         {
-            if (piece.Token is { } token && token[0] is 'H' or 'h' or 'm' or 's')
-                return true;
+            var current = format[i];
+
+            if (current == '\\')
+            {
+                i += 2;
+                continue;
+            }
+
+            if (current is '\'' or '"')
+            {
+                var relativeClose = format.AsSpan(i + 1).IndexOf(current);
+                if (relativeClose < 0)
+                    return false;
+
+                i += relativeClose + 2;
+                continue;
+            }
+
+            if (UITemporalPattern.Match(format, i) is { } token)
+            {
+                if (isTime ? token[0] is 'H' or 'h' or 'm' or 's' : token[0] is 'd' or 'M' or 'y')
+                    return true;
+
+                i += token.Length;
+                continue;
+            }
+
+            i++;
         }
 
         return false;
@@ -220,6 +241,12 @@ internal static class UIFormattedValueNormalizer
         if (decimal.TryParse(text, NumberStyles.Number, culture, out var number))
         {
             normalized = number.ToString(CultureInfo.InvariantCulture);
+            return true;
+        }
+
+        if (double.TryParse(text, NumberStyles.Float | NumberStyles.AllowThousands, culture, out var floating) && double.IsFinite(floating))
+        {
+            normalized = floating.ToString("R", CultureInfo.InvariantCulture);
             return true;
         }
 

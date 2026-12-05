@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
@@ -21,6 +22,8 @@ public static class UIComparisonEvaluator
 {
     // A pattern arriving from an author is still a pattern that can backtrack for ever.
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(100);
+    private const int MaxCachedRegexes = 128;
+    private static readonly ConcurrentDictionary<string, Regex> RegexCache = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Evaluates <paramref name="left"/> against <paramref name="right"/> under <paramref name="operator"/>.
@@ -99,7 +102,7 @@ public static class UIComparisonEvaluator
                 return 0;
             case bool flag:
                 return flag ? 1 : 0;
-            case Enum or DateTime:
+            case Enum or DateTime or DateTimeOffset or DateOnly or TimeOnly or UIPhrase:
                 return double.NaN;
             default:
                 if (UIScriptNumber.TryRead(value, out var wireNumber))
@@ -152,15 +155,39 @@ public static class UIComparisonEvaluator
 
     private static bool IsRegexMatch(string text, object? right)
     {
+        if (!TryGetRegex(UIScriptText.Of(right), out Regex? regex))
+            return false;
+
         try
         {
-            return Regex.IsMatch(text, UIScriptText.Of(right), RegexOptions.None, RegexTimeout);
+            return regex.IsMatch(text);
         }
-        catch (Exception exception) when (exception is ArgumentException or RegexMatchTimeoutException)
+        catch (RegexMatchTimeoutException)
         {
-            // An unusable pattern matches nothing, which is the client's answer too.
             return false;
         }
+    }
+
+    private static bool TryGetRegex(string pattern, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Regex? regex)
+    {
+        if (RegexCache.TryGetValue(pattern, out regex))
+            return true;
+
+        try
+        {
+            regex = new Regex(pattern, RegexOptions.None, RegexTimeout);
+        }
+        catch (ArgumentException)
+        {
+            regex = null;
+            return false;
+        }
+
+        if (RegexCache.Count >= MaxCachedRegexes)
+            RegexCache.Clear();
+
+        _ = RegexCache.TryAdd(pattern, regex);
+        return true;
     }
 
     /// <summary>Whether every item of a list matches; text is one item, and nothing an empty list, which <c>Required</c> is for.</summary>
@@ -172,16 +199,8 @@ public static class UIComparisonEvaluator
         if (left is string or IReadOnlyDictionary<string, object?> or IDictionary<string, object?> || left is not IEnumerable items)
             return IsRegexMatch(UIScriptText.Of(left), right);
 
-        Regex regex;
-
-        try
-        {
-            regex = new Regex(UIScriptText.Of(right), RegexOptions.None, RegexTimeout);
-        }
-        catch (ArgumentException)
-        {
+        if (!TryGetRegex(UIScriptText.Of(right), out Regex? regex))
             return false;
-        }
 
         var started = Stopwatch.GetTimestamp();
 

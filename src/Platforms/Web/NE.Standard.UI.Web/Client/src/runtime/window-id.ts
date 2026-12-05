@@ -8,7 +8,7 @@
 
 // `.ts` on the value imports: `node --test` loads this module as it is.
 import { logWarn } from "../metadata/logger.ts";
-import { registerRuntimeCleanup } from "./cleanup-scope.ts";
+import { listen, registerRuntimeCleanup } from "./cleanup-scope.ts";
 
 /** Where the id and its claim are kept: the tab's session storage, or none where the browser refuses it. */
 export type WindowIdMemory = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -111,8 +111,10 @@ export function claimWindowId(storageKey: string, host: WindowIdHost): string {
 
     // A reload or a navigation hides the page before the next one reads the claim, and it answers no more; a page kept in the
     // back/forward cache claims again and asks again, since a copy may have been made of its tab while it was hidden.
-    host.lifecycle.addEventListener("pagehide", releaseClaim);
-    host.lifecycle.addEventListener("pageshow", domEvent => {
+    const lifecycle = host.lifecycle as unknown as { addEventListener(type: string, listener: EventListenerOrEventListenerObject): void; removeEventListener?(type: string, listener: EventListenerOrEventListenerObject): void };
+
+    listen(lifecycle, "pagehide", releaseClaim);
+    listen(lifecycle, "pageshow", (domEvent: PageTransitionEvent) => {
         if (!domEvent.persisted)
             return;
 

@@ -626,15 +626,42 @@ public sealed partial class UIClientPage
 
                 break;
             case CollectionUpdateAction.Remove:
-                foreach (ServerCollectionItemChange change in update.Items)
+                var allUnkeyed = update.Items.Length > 1;
+                for (var i = 0; allUnkeyed && i < update.Items.Length; i++)
                 {
-                    var at = rows.IndexOf(change.Key, change.Index);
+                    if (update.Items[i].Key is not null)
+                        allUnkeyed = false;
+                }
 
-                    if (at < 0)
-                        continue;
+                if (allUnkeyed)
+                {
+                    var indices = new int[update.Items.Length];
+                    for (var i = 0; i < update.Items.Length; i++)
+                        indices[i] = update.Items[i].Index ?? -1;
 
-                    DropRowNoLock(update.Component, rows.Items[at].Key);
-                    rows.RemoveAt(at);
+                    Array.Sort(indices);
+                    for (var i = indices.Length - 1; i >= 0; i--)
+                    {
+                        var at = rows.IndexOf(key: null, indices[i]);
+                        if (at < 0 || (i < indices.Length - 1 && indices[i] == indices[i + 1]))
+                            continue;
+
+                        DropRowNoLock(update.Component, rows.Items[at].Key);
+                        rows.RemoveAt(at);
+                    }
+                }
+                else
+                {
+                    foreach (ServerCollectionItemChange change in update.Items)
+                    {
+                        var at = rows.IndexOf(change.Key, change.Index);
+
+                        if (at < 0)
+                            continue;
+
+                        DropRowNoLock(update.Component, rows.Items[at].Key);
+                        rows.RemoveAt(at);
+                    }
                 }
 
                 break;

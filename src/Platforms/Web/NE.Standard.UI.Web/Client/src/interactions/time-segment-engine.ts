@@ -6,6 +6,7 @@ import { componentParts } from "../addressing/dom-registry.ts";
 import { clockHour12, formatTemporal, pad, walkTemporalPattern } from "../rendering/temporal-format.ts";
 import type { TemporalCulturePack } from "../rendering/temporal-format.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import type { PropertyPatchTarget } from "../state/property-state-store.ts";
 import { PickerAttributes, clampToRange, defaultMoment, holdPeriodEnd, isEndPart, orderPeriod, readCulturePack, readFormat, readMode, readStep, readValueOf, stepFor, unitValue, withUnit, writeValueOf } from "./temporal-dom.ts";
 import type { TimeUnit } from "./temporal-dom.ts";
@@ -59,14 +60,14 @@ export class TimeSegmentEngine {
         // Min/Max change nothing drawn, but a patched format changes which segments exist at all.
         observeComponents(this.root, `.${TemporalInputClass}`, { attributeFilter: [...PickerAttributes] }, roots => this.applyAll(roots));
 
-        this.root.addEventListener("change", domEvent => this.handleValueChange(domEvent));
-        this.root.addEventListener("keydown", domEvent => this.handleKeydown(domEvent), true);
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
-        this.root.addEventListener("focusin", domEvent => this.handleFocusIn(domEvent), true);
-        this.root.addEventListener("focusout", domEvent => this.handleFocusOut(domEvent), true);
+        listen(this.root, "change", domEvent => this.handleValueChange(domEvent));
+        listen(this.root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "focusin", domEvent => this.handleFocusIn(domEvent), true);
+        listen(this.root, "focusout", domEvent => this.handleFocusOut(domEvent as FocusEvent), true);
 
         // Before the click below, and only to keep focus where it is — see handleStepperPress.
-        this.root.addEventListener("mousedown", domEvent => this.handleStepperPress(domEvent), true);
+        listen(this.root, "mousedown", domEvent => this.handleStepperPress(domEvent), true);
     }
 
     private applyAll(roots: Iterable<HTMLElement>): void {

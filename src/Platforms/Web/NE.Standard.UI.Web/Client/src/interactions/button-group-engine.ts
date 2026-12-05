@@ -1,6 +1,7 @@
 // A button group's segment: a press or key writes it like a tab strip does, and the arrows walk the strip like a radio group's.
 
 import { BindSelectedKeyAttribute, ButtonClass, ButtonGroupClass, ButtonGroupItemClass, ComponentKeyAttribute, SelectedAttribute, SelectedKeyAttribute } from "../addressing/dom-attributes";
+import { listen } from "../runtime/cleanup-scope";
 import { observeComponents } from "./dom-mutations";
 import { isInert } from "./interactive-state";
 import { isPlainKey } from "./keyboard-shortcut";
@@ -20,8 +21,8 @@ export class ButtonGroupEngine {
 
         this.applyAll(this.root.querySelectorAll<HTMLElement>(`.${ButtonGroupClass}`));
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
-        this.root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);
 
         // A pushed key and a re-rendered segment land as mutations with the same answer.
         observeComponents(this.root, `.${ButtonGroupClass}`, { childList: true, addedOnly: true, attributeFilter: [SelectedKeyAttribute] }, roots => this.applyAll(roots));

@@ -16,6 +16,7 @@ internal sealed partial class UIRuntime
     private readonly Dictionary<UIPropertyAddress, int> _queuedValueIndices = [];
     private readonly Dictionary<(UIComponentAddress Host, string Key), int> _queuedRowReplaces = [];
     private readonly Dictionary<(UIComponentId HostId, string RowKey), List<int>> _rowChildUpdateIndices = [];
+    private readonly Dictionary<UIComponentId, int> _hostUpdateCounts = [];
     private int _pendingUpdateCount;
 
     // Past this many updates queued for one host, and past its rows, a row withdrawn from it sends its list whole instead: four times the
@@ -51,6 +52,7 @@ internal sealed partial class UIRuntime
         {
             WithdrawHostNoLock(update.Component.Id, update.Component.DynamicParameters);
             var resetIndex = QueueUpdateNoLock(update);
+            AdjustHostCountNoLock(update.Component.Id, 1);
             NoteRowScopesNoLock(update.Component, resetIndex);
             return;
         }
@@ -71,11 +73,13 @@ internal sealed partial class UIRuntime
 
             var replaceIndex = QueueUpdateNoLock(update);
             _queuedRowReplaces[row] = replaceIndex;
+            AdjustHostCountNoLock(update.Component.Id, 1);
             NoteRowScopesNoLock(update.Component, replaceIndex);
             return;
         }
 
         var queuedIndex = QueueUpdateNoLock(update);
+        AdjustHostCountNoLock(update.Component.Id, 1);
         NoteRowScopesNoLock(update.Component, queuedIndex);
     }
 
@@ -95,11 +99,55 @@ internal sealed partial class UIRuntime
 
     private void SupersedePendingAtNoLock(int index)
     {
-        if ((uint)index < (uint)_pendingUpdates.Count && _pendingUpdates[index].Update is not null)
+        if ((uint)index < (uint)_pendingUpdates.Count && _pendingUpdates[index].Update is { } superseded)
         {
             _pendingUpdates[index] = default;
             _pendingUpdateCount--;
+            NoteSupersededHostCountsNoLock(superseded);
         }
+    }
+
+    private void NoteSupersededHostCountsNoLock(ServerUIUpdate update)
+    {
+        UIComponentAddress address;
+
+        switch (update)
+        {
+            case ServerCollectionChangeUIUpdate collection:
+                AdjustHostCountNoLock(collection.Component.Id, -1);
+                address = collection.Component;
+                break;
+            case ServerValueUIUpdate value:
+                address = value.Address.Component;
+                break;
+            default:
+                return;
+        }
+
+        var parameters = address.DynamicParameters;
+
+        if (parameters.Length == 0)
+            return;
+
+        IReadOnlyList<UIComponentId> scopes = View.Graph.GetItemScopes(address.Id);
+        var limit = Math.Min(scopes.Count, parameters.Length);
+
+        for (var depth = 0; depth < limit; depth++)
+        {
+            if (parameters[depth] is string && View.Graph.TryGet(scopes[depth], out UIComponentNode? root) && root.ParentId is UIComponentId hostId)
+                AdjustHostCountNoLock(hostId, -1);
+        }
+    }
+
+    private void AdjustHostCountNoLock(UIComponentId hostId, int delta)
+    {
+        _ = _hostUpdateCounts.TryGetValue(hostId, out var current);
+        var next = current + delta;
+
+        if (next <= 0)
+            _ = _hostUpdateCounts.Remove(hostId);
+        else
+            _hostUpdateCounts[hostId] = next;
     }
 
     private void NoteRowScopesNoLock(UIComponentAddress address, int index)
@@ -128,6 +176,7 @@ internal sealed partial class UIRuntime
             }
 
             indices.Add(index);
+            AdjustHostCountNoLock(hostId, 1);
         }
     }
 
@@ -191,6 +240,7 @@ internal sealed partial class UIRuntime
                 if (TryGetSingleReplacedKey(collection, out var key))
                     _queuedRowReplaces[(collection.Component, key)] = index;
 
+                AdjustHostCountNoLock(collection.Component.Id, 1);
                 NoteRowScopesNoLock(collection.Component, index);
             }
         }
@@ -266,40 +316,42 @@ internal sealed partial class UIRuntime
     /// </remarks>
     private bool WithdrawRowsNoLock(UIComponentId hostId, object?[] ownerParameters, IReadOnlyList<string> keys, RecursivePath collectionPath)
     {
-        // A few keys are compared in place; a range's many are looked up.
-        HashSet<string>? lookup = keys.Count > 8 ? new(keys, StringComparer.Ordinal) : null;
-        var held = 0;
+        if (_pendingUpdateCount == 0 || !_hostUpdateCounts.TryGetValue(hostId, out var hostUpdates) || hostUpdates <= 0)
+            return false;
 
-        for (var i = 0; i < _pendingUpdates.Count; i++)
+        var held = hostUpdates > CrowdedHostUpdates
+            ? (ownerParameters.Length == 0 ? hostUpdates : CountHostUpdatesNoLock(hostId, ownerParameters))
+            : hostUpdates;
+
+        UIComponentAddress hostAddress = new(hostId, ownerParameters);
+
+        for (var i = 0; i < keys.Count; i++)
         {
-            if (_pendingUpdates[i].Update is not { } existing)
-                continue;
+            var key = keys[i];
 
-            if (IsHostsUpdate(existing, hostId, ownerParameters, out var rowKey))
-            {
-                held++;
+            WithdrawChildUpdatesOfRowNoLock(hostId, ownerParameters, key);
 
-                // A key carried as anything but text names no row (a forged address), and is no row of these.
-                if (rowKey is string key && (lookup?.Contains(key) ?? Contains(keys, key)))
-                    SupersedePendingAtNoLock(i);
-            }
+            if (_queuedRowReplaces.Remove((hostAddress, key), out var replaceIndex))
+                SupersedePendingAtNoLock(replaceIndex);
         }
 
         return held > CrowdedHostUpdates && held > CountRows(collectionPath);
     }
 
+    private int CountHostUpdatesNoLock(UIComponentId hostId, object?[] ownerParameters)
+    {
+        var held = 0;
+
+        for (var i = 0; i < _pendingUpdates.Count; i++)
+        {
+            if (_pendingUpdates[i].Update is { } existing && IsHostsUpdate(existing, hostId, ownerParameters, out _))
+                held++;
+        }
+
+        return held;
+    }
+
     /// <summary>How many rows the list at <paramref name="collectionPath"/> holds; none where it is no recursive collection.</summary>
     private int CountRows(RecursivePath collectionPath)
         => TryGetControllerValue(collectionPath) is IRecursiveCollection rows ? rows.Count : 0;
-
-    private static bool Contains(IReadOnlyList<string> keys, string key)
-    {
-        for (var i = 0; i < keys.Count; i++)
-        {
-            if (string.Equals(keys[i], key, StringComparison.Ordinal))
-                return true;
-        }
-
-        return false;
-    }
 }

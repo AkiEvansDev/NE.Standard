@@ -26,7 +26,17 @@ export function isSafeLink(value: unknown): boolean {
 
     const colon = url.indexOf(":");
 
-    return colon < 0 || linkSchemes.includes(url.slice(0, colon).toLowerCase());
+    if (colon < 0) {
+        return true;
+    }
+
+    const head = url.slice(0, colon);
+
+    if (head.includes("/") || head.includes("?") || head.includes("#")) {
+        return true;
+    }
+
+    return linkSchemes.includes(head.toLowerCase());
 }
 
 /** The link target as written, or undefined for one that may not be written — which takes the attribute away. */

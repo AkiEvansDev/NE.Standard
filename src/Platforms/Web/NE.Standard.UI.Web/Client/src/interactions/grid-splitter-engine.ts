@@ -7,6 +7,7 @@ import { currentResponsiveTier, onTierChange, resolveTier, responsiveTiers, resp
 import type { ResponsiveTier } from "../rendering/responsive-tier.ts";
 import { fitTierClasses } from "../rendering/tier-class.ts";
 import { OnceWarner } from "../metadata/logger.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { ClientStore } from "../state/client-store.ts";
 import type { ClientBootPatch } from "../state/client-store.ts";
 import { observeComponents } from "./dom-mutations.ts";
@@ -144,8 +145,8 @@ export class GridSplitterEngine {
             cancel: (splitter, context) => this.putBack(splitter, context)
         });
 
-        this.root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent), true);
-        this.root.addEventListener("dblclick", domEvent => this.handleDoubleClick(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);
+        listen(this.root, "dblclick", domEvent => this.handleDoubleClick(domEvent), true);
 
         this.prepareEach(this.root.querySelectorAll<HTMLElement>(`.${GridSplitterClass}`));
 
@@ -157,7 +158,7 @@ export class GridSplitterEngine {
         // Another width may bring another tier's tracks or turn a cross-axis bar: a folded pane is measured again, and given back once
         // its tracks have room; a bound bar is placed on the new tier's tracks at its share.
         onTierChange(() => this.handleTierChange());
-        window.addEventListener("resize", () => this.reportEach());
+        listen(window, "resize", () => this.reportEach());
     }
 
     private prepareEach(splitters: Iterable<HTMLElement>): void {

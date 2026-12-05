@@ -12,6 +12,7 @@
 
 import { ActionClass, ButtonClass, ComponentIdAttribute, ExpanderHeaderClass, KeyValueActionRowClass, LanguageSwitcherChoiceClass, LongPressHoldEndEventName, LongPressHoldEventName, MenuItemClass, NoRowSelectAttribute, PagerSizeChoiceClass, PopupRoleSelector, PressHeldClass, PressingClass, PressPlacedClass, PressWaveClass, PressWaveInkClass, RowClickAttribute, RowEditingAttribute, SelectionAttribute, SelectOptionClass, SplitButtonClass, SplitButtonMainClass, SplitButtonToggleClass, SplitModeAttribute, TabCaptionClass, TabItemCaptionClass, TabItemCloseClass, TabItemRenameClass, TreeRowClass, UnselectableAttribute } from "../addressing/dom-attributes.ts";
 import { motion, prefersReducedMotion } from "../rendering/motion.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isInert, isItemDisabled, isItemRefused } from "./interactive-state.ts";
 import type { LongPressHoldDetail, LongPressHoldEndDetail } from "./long-press.ts";
 import { ownControlOf } from "./own-control.ts";
@@ -60,14 +61,14 @@ export class PressRippleEngine {
         this.clicks = options.clicks ?? (() => false);
         this.waves = options.waves ?? true;
 
-        root.addEventListener("pointerdown", domEvent => this.handlePointerDown(domEvent), true);
-        root.addEventListener("pointerup", domEvent => this.release(domEvent, false), true);
-        root.addEventListener("pointercancel", domEvent => this.release(domEvent, true), true);
+        listen(root, "pointerdown", domEvent => this.handlePointerDown(domEvent), true);
+        listen(root, "pointerup", domEvent => this.release(domEvent, false), true);
+        listen(root, "pointercancel", domEvent => this.release(domEvent, true), true);
         // A press that became a drag is no longer a press, and its wave goes at once rather than fading: the browser draws the dragged
         // row's picture as `dragstart` ends, and a fading wave was drawn into it as a blot behind the row's words.
-        root.addEventListener("dragstart", () => this.finishAll(), true);
-        root.addEventListener(LongPressHoldEventName, domEvent => this.handleHold(domEvent));
-        root.addEventListener(LongPressHoldEndEventName, domEvent => this.handleHoldEnd(domEvent));
+        listen(root, "dragstart", () => this.finishAll(), true);
+        listen(root, LongPressHoldEventName, domEvent => this.handleHold(domEvent));
+        listen(root, LongPressHoldEndEventName, domEvent => this.handleHoldEnd(domEvent));
     }
 
     private handlePointerDown(domEvent: Event): void {

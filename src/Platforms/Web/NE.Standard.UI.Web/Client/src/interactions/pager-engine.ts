@@ -13,6 +13,7 @@ import { currentPage, openPageNumbers, pageCount, pageNumbers, pageOffset, readP
 import { formatNumber, readNumberCulture } from "../rendering/number-format.ts";
 import type { NumberCulturePack } from "../rendering/number-format.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { ClientStore } from "../state/client-store.ts";
 import type { ClientStringKey } from "../rendering/client-strings.ts";
 import { observeComponents } from "./dom-mutations.ts";
@@ -73,11 +74,11 @@ export class PagerEngine {
 
         this.syncAll();
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent));
-        this.root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent));
-        this.root.addEventListener("pointermove", domEvent => this.handlePointerMove(domEvent));
+        listen(this.root, "click", domEvent => this.handleClick(domEvent));
+        listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent));
+        listen(this.root, "pointermove", domEvent => this.handlePointerMove(domEvent as PointerEvent));
         // Capturing, above the root: the row cursor's Page keys listen there, and a paged host's are this engine's while a page lies that way.
-        (options.pageKeys ?? window).addEventListener("keydown", domEvent => this.handlePageKey(domEvent), true);
+        listen(options.pageKeys ?? window, "keydown", domEvent => this.handlePageKey(domEvent as KeyboardEvent), true);
 
         // A host's window moved, its rows came, or a pager came onto the page; the pager's own drawing passes unheard.
         observeComponents(this.root, `${PagerSelector}, [${ItemsHostAttribute}]`, {

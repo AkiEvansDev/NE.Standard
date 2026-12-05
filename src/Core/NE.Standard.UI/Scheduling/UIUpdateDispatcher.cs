@@ -180,10 +180,14 @@ internal sealed partial class UIUpdateDispatcher : IDisposable
                     return true;
 
                 dropped = OverflowNoLock(runtime, queue, refused: null);
+                if (!queue.Draining && queue.Pending.Count == 0)
+                    _ = _queues.Remove(runtime);
             }
             else if (queued.Sets > 0 && IsFullNoLock(queue, queued.BoundBytes))
             {
                 dropped = OverflowNoLock(runtime, queue, queued);
+                if (!queue.Draining && queue.Pending.Count == 0)
+                    _ = _queues.Remove(runtime);
             }
             else
             {
@@ -326,6 +330,8 @@ internal sealed partial class UIUpdateDispatcher : IDisposable
     {
         while (TryTakeNext(runtime, queue, out QueuedChanges? next))
         {
+            var delivered = false;
+
             try
             {
                 // Out of the lock: once taken, nothing joins it any more.
@@ -344,6 +350,8 @@ internal sealed partial class UIUpdateDispatcher : IDisposable
                         .SendAsync(sink, runtime, next.Handle, next.InstanceIds, changes, _sendTimeout, _stoppingToken)
                         .ConfigureAwait(false);
                 }
+
+                delivered = true;
             }
             catch (OperationCanceledException) when (_stopping.IsCancellationRequested)
             {
@@ -376,8 +384,11 @@ internal sealed partial class UIUpdateDispatcher : IDisposable
                     next.Answer!.Fail(exception);
             }
 
-            // Before the next set is taken, so what the answer marks holds for every set behind it.
-            next.Sent();
+            // Before the next set is taken, so what the answer marks holds for every set behind it; a failed send leaves its mark unrun.
+            if (delivered)
+                next.Sent();
+            else
+                next.Release();
         }
     }
 
@@ -590,6 +601,18 @@ internal sealed partial class UIUpdateDispatcher : IDisposable
 
             for (var i = 0; i < _waiters.Count; i++)
                 _waiters[i].Sent();
+        }
+
+        /// <summary>The send failed: lets its answer and waits go without running the answer's mark.</summary>
+        public void Release()
+        {
+            Answer?.Release();
+
+            if (_waiters is null)
+                return;
+
+            for (var i = 0; i < _waiters.Count; i++)
+                _waiters[i].Release();
         }
 
         /// <summary>The set to send: as queued where nothing joined it, else the joined one, built now.</summary>

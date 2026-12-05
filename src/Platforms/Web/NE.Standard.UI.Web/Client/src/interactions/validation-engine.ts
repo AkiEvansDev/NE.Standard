@@ -12,6 +12,7 @@ import { getIdValue, getPropertyKeyName, getValidationTrigger, rowKeysText } fro
 import type { MetadataIndex, ServerValidationUIUpdate, WebRenderPropertyReferenceMetadata, WebRenderValidationMetadata } from "../metadata/metadata-index.ts";
 import { prefersReducedMotion } from "../rendering/motion.ts";
 import { clientStrings, readTextWords } from "../rendering/client-strings.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isPhrase } from "../rendering/words.ts";
 import type { PropertyPatchTarget, PropertyValueChange } from "../state/property-state-store.ts";
 import { observeComponents } from "./dom-mutations.ts";
@@ -114,13 +115,13 @@ export class ValidationEngine implements FieldValidation, EntryValidation, Shown
         this.options.updateProcessor?.addValidationHandler(update => this.applyServerRefusal(update));
 
         // Capture, because focus and blur do not bubble; "input" is listened to only here, since a Change rule evaluates as the user types.
-        this.root.addEventListener("focus", domEvent => this.markTouched(domEvent), true);
-        this.root.addEventListener("blur", domEvent => this.applyBlurTrigger(domEvent), true);
-        this.root.addEventListener("input", domEvent => this.applyInputTrigger(domEvent), true);
+        listen(this.root, "focus", domEvent => this.markTouched(domEvent), true);
+        listen(this.root, "blur", domEvent => this.applyBlurTrigger(domEvent), true);
+        listen(this.root, "input", domEvent => this.applyInputTrigger(domEvent), true);
 
         // Every field's, bound or not; the value engine asks the same before it sends, whichever listener runs first. The Change rules
         // hear it too: a step or a clear gives a value with no "input", and the writer hears no echo of it.
-        this.root.addEventListener("change", domEvent => {
+        listen(this.root, "change", domEvent => {
             if (!(domEvent.target instanceof Element))
                 return;
 

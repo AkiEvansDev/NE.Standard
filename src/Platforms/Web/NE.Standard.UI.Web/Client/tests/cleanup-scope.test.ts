@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CleanupScope, registerRuntimeCleanup, withoutRuntimeCleanup } from "../src/runtime/cleanup-scope.ts";
+import { CleanupScope, listen, registerRuntimeCleanup, trackObserver, withoutRuntimeCleanup } from "../src/runtime/cleanup-scope.ts";
 
 class CustomTarget {
     public readonly listeners = new Map<string, Set<EventListenerOrEventListenerObject>>();
@@ -21,7 +21,7 @@ class CustomTarget {
     }
 }
 
-test("CleanupScope removes captured EventTarget and custom-target listeners, disconnects observers once, and honors withoutRuntimeCleanup", () => {
+test("CleanupScope removes explicit listeners and tracked observers in reverse order without mutating global prototypes", () => {
     const scope = new CleanupScope();
     const eventTarget = new EventTarget();
     const customTarget = new CustomTarget();
@@ -30,7 +30,8 @@ test("CleanupScope removes captured EventTarget and custom-target listeners, dis
     let fired = 0;
     let disconnects = 0;
 
-    const previousMutationObserver = (globalThis as { MutationObserver?: unknown }).MutationObserver;
+    const originalAddEventListener = EventTarget.prototype.addEventListener;
+    const previousMutationObserver = (globalThis as { MutationObserver?: { prototype?: { observe?: unknown } } }).MutationObserver;
 
     class MockMutationObserver {
         public observe(): void {
@@ -42,16 +43,21 @@ test("CleanupScope removes captured EventTarget and custom-target listeners, dis
         }
     }
 
+    const originalObserve = MockMutationObserver.prototype.observe;
     (globalThis as { MutationObserver?: unknown }).MutationObserver = MockMutationObserver;
 
     try {
-        scope.run([customTarget, singletonTarget], () => {
-            eventTarget.addEventListener("ping", () => {
+        scope.run(() => {
+            assert.equal(EventTarget.prototype.addEventListener, originalAddEventListener, "EventTarget.prototype.addEventListener is never monkey-patched");
+            assert.equal(MockMutationObserver.prototype.observe, originalObserve, "MutationObserver.prototype.observe is never monkey-patched");
+
+            listen(eventTarget, "ping", () => {
                 fired++;
             });
-            customTarget.addEventListener("custom", () => undefined);
+            listen(customTarget, "custom", () => undefined);
 
-            const observer = new MockMutationObserver();
+            const observer = trackObserver(new MockMutationObserver());
+            trackObserver(observer);
             observer.observe();
             observer.observe();
 
@@ -59,7 +65,7 @@ test("CleanupScope removes captured EventTarget and custom-target listeners, dis
             registerRuntimeCleanup(() => order.push("explicit-2"));
 
             withoutRuntimeCleanup(() => {
-                singletonTarget.addEventListener("keep", () => undefined);
+                listen(singletonTarget, "keep", () => undefined);
             });
         });
 
@@ -72,9 +78,9 @@ test("CleanupScope removes captured EventTarget and custom-target listeners, dis
 
         eventTarget.dispatchEvent(new Event("ping"));
         assert.equal(fired, 1, "EventTarget listener was removed on dispose");
-        assert.equal(customTarget.listeners.get("custom")?.size, 0, "custom prototype listener was removed on dispose");
+        assert.equal(customTarget.listeners.get("custom")?.size, 0, "custom target listener was removed on dispose");
         assert.equal(singletonTarget.listeners.get("keep")?.size, 1, "withoutRuntimeCleanup listener stays alive");
-        assert.equal(disconnects, 1, "observer watching multiple targets disconnects once");
+        assert.equal(disconnects, 1, "observer registered twice disconnects once");
         assert.deepEqual(order, ["explicit-2", "explicit-1", "observer"], "cleanups run in reverse registration order");
     }
     finally {

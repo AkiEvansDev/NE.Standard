@@ -32,6 +32,8 @@ type UnplacedRow = {
 
 export class PropertyStateStore {
     private readonly values = new Map<string, PropertyStateEntry>();
+    // Unconfirmed local watched-source edits: read by client rules/filters immediately while keeping `values` as the server baseline.
+    private readonly editedValues = new Map<string, unknown>();
     // Rows by host instance, each with the entries written under it, so a row that leaves takes its entries with it.
     private readonly scopes = new Map<string, Map<string, RowState>>();
     // Entries written with no row element, by their keys' path: a leaving row takes them, or a later equal push reads as no change.
@@ -40,11 +42,43 @@ export class PropertyStateStore {
     private readonly unplacedPathByEntry = new Map<string, string>();
 
     public get(reference: WebRenderPropertyReferenceMetadata, dynamicParameters: readonly unknown[] = []): unknown {
-        return this.values.get(this.createKey(reference, dynamicParameters))?.value;
+        const key = this.createKey(reference, dynamicParameters);
+
+        return this.editedValues.has(key) ? this.editedValues.get(key) : this.values.get(key)?.value;
     }
 
     public has(reference: WebRenderPropertyReferenceMetadata, dynamicParameters: readonly unknown[] = []): boolean {
+        const key = this.createKey(reference, dynamicParameters);
+
+        return this.editedValues.has(key) || this.values.has(key);
+    }
+
+    /** Latest server-confirmed value, unaffected by uncommitted local watched-source edits (`DiscardForm`, `unchangedSince`). */
+    public getConfirmed(reference: WebRenderPropertyReferenceMetadata, dynamicParameters: readonly unknown[] = []): unknown {
+        return this.values.get(this.createKey(reference, dynamicParameters))?.value;
+    }
+
+    /** Whether a server-confirmed value is recorded for `reference` and `dynamicParameters`. */
+    public hasConfirmed(reference: WebRenderPropertyReferenceMetadata, dynamicParameters: readonly unknown[] = []): boolean {
         return this.values.has(this.createKey(reference, dynamicParameters));
+    }
+
+    /** Records a local watched-source edit without overwriting the confirmed server baseline; true when the effective value changed. */
+    public setEdited(reference: WebRenderPropertyReferenceMetadata, dynamicParameters: readonly unknown[], value: unknown): boolean {
+        const key = this.createKey(reference, dynamicParameters);
+        const current = this.editedValues.has(key) ? this.editedValues.get(key) : this.values.get(key)?.value;
+        const hasCurrent = this.editedValues.has(key) || this.values.has(key);
+
+        if (hasCurrent && areValuesEqual(current, value))
+            return false;
+
+        this.editedValues.set(key, value);
+        return true;
+    }
+
+    /** Drops any uncommitted local watched-source edit so `get` falls back to the confirmed server value. */
+    public clearEdited(reference: WebRenderPropertyReferenceMetadata, dynamicParameters: readonly unknown[] = []): boolean {
+        return this.editedValues.delete(this.createKey(reference, dynamicParameters));
     }
 
     /**
@@ -53,11 +87,16 @@ export class PropertyStateStore {
      */
     public set(reference: WebRenderPropertyReferenceMetadata, dynamicParameters: readonly unknown[], value: unknown, rows: readonly PropertyStateRow[] | (() => readonly PropertyStateRow[]) = []): boolean {
         const key = this.createKey(reference, dynamicParameters);
+        const hadEdited = this.editedValues.has(key);
+        const editedValue = hadEdited ? this.editedValues.get(key) : undefined;
+        this.editedValues.delete(key);
+
         const previous = this.values.get(key);
-        const unchanged = previous !== undefined && areValuesEqual(previous.value, value);
+        const unchangedConfirmed = previous !== undefined && areValuesEqual(previous.value, value);
+        const effectiveChanged = hadEdited ? !areValuesEqual(editedValue, value) : !unchangedConfirmed;
 
         // The same value again has its rows recorded already, unless it came while its row was not drawn and this one places it.
-        if (unchanged && !this.unplacedPathByEntry.has(key))
+        if (unchangedConfirmed && !effectiveChanged && !this.unplacedPathByEntry.has(key))
             return false;
 
         const standsIn = typeof rows === "function" ? rows() : rows;
@@ -70,12 +109,10 @@ export class PropertyStateStore {
             this.recordUnplaced(key, dynamicParameters);
         }
 
-        if (unchanged)
-            return false;
+        if (!unchangedConfirmed)
+            this.values.set(key, { reference, dynamicParameters, value });
 
-        this.values.set(key, { reference, dynamicParameters, value });
-
-        return true;
+        return effectiveChanged;
     }
 
     /** Every value recorded, with its address: what a language switch writes again from the keys it holds. */
@@ -105,6 +142,7 @@ export class PropertyStateStore {
 
     public clear(): void {
         this.values.clear();
+        this.editedValues.clear();
         this.scopes.clear();
         this.unplaced.clear();
         this.unplacedPathByEntry.clear();
@@ -139,6 +177,7 @@ export class PropertyStateStore {
 
         for (const entry of state.entries) {
             this.values.delete(entry);
+            this.editedValues.delete(entry);
             this.removeUnplaced(entry);
         }
 

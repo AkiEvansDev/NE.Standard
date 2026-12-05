@@ -89,8 +89,14 @@ internal sealed partial class UIFlushTask : RuntimeScheduledTask
     {
         // Selected before the cleanup pass, which runs beside this one, may have stopped and disposed it since. One still
         // flushing from an earlier pass keeps its work pending, so a later pass picks it up once that flush ends.
-        if (runtime.IsStopped || !_inFlight.TryAdd(runtime, 0))
+        if (runtime.IsStopped)
             return;
+
+        if (!_inFlight.TryAdd(runtime, 0))
+        {
+            (runtime as UIRuntime)?.EnsureDirtyScheduled();
+            return;
+        }
 
         // The stop token, not the item's: a flush that outlives its pass goes on once the pass is over.
         Task flush = FlushOneAsync(runtime, counts, stopCancellationToken);
@@ -135,6 +141,7 @@ internal sealed partial class UIFlushTask : RuntimeScheduledTask
         finally
         {
             _ = _inFlight.TryRemove(runtime, out _);
+            (runtime as UIRuntime)?.EnsureDirtyScheduled();
         }
     }
 

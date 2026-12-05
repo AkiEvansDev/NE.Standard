@@ -8,6 +8,7 @@ import {
     SourceLineAttribute
 } from "../addressing/dom-attributes";
 import { viewportOf } from "../addressing/items-viewport";
+import { listen } from "../runtime/cleanup-scope";
 import type { ScrollAnchors } from "./scroll-group-mapping";
 import { lineAtTop, topOfLine } from "./scroll-group-mapping";
 
@@ -30,7 +31,7 @@ export class ScrollGroupEngine {
 
     public constructor(options: ScrollGroupEngineOptions = {}) {
         this.root = options.root ?? document;
-        this.root.addEventListener("scroll", domEvent => this.handleScroll(domEvent), true);
+        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
     }
 
     private handleScroll(domEvent: Event): void {

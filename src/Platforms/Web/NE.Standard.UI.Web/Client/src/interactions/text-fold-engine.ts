@@ -1,6 +1,7 @@
 // Unfolds a `[caption]{text}` run of the inline markup and folds it back; the state is the button's own and nothing remembers it.
 
 import { TextFoldToggleClass } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 
 const ToggleSelector = `button.${TextFoldToggleClass}`;
 
@@ -14,7 +15,7 @@ export class TextFoldEngine {
     public constructor(options: TextFoldEngineOptions = {}) {
         this.root = options.root ?? document;
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
     }
 
     private handleClick(domEvent: Event): void {

@@ -1,6 +1,7 @@
 // `.ts` on the value imports: `node --test` loads this module as it is.
 import { RenameFieldAttribute, RowPressEventName, TextRenamableAttribute, TextTitleClass } from "../addressing/dom-attributes.ts";
 import { normalizeEventName } from "../metadata/metadata-index.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 
 export type EventAttachContext = {
     readonly root: ParentNode;
@@ -39,7 +40,7 @@ export class EventCatalog {
             name,
             domEventName,
             ownTarget: registration.ownTarget === true,
-            attach: registration.attach ?? (context => context.root.addEventListener(domEventName, context.dispatch, { capture: true, ...context.options }))
+            attach: registration.attach ?? (context => listen(context.root, domEventName, context.dispatch, { capture: true, ...context.options }))
         });
     }
 
@@ -58,13 +59,13 @@ export class EventCatalog {
  * and a flyout's: a `toggle` also follows a pushed `Expanded` and an accordion closing a sibling, which the server already knows of.
  */
 function attachFold(context: EventAttachContext, open: boolean): void {
-    context.root.addEventListener("click", markPressedFold);
-    context.root.addEventListener("toggle", domEvent => {
+    listen(context.root, "click", markPressedFold);
+    listen(context.root, "toggle", domEvent => {
         // Judged before the direction: the next toggle spends the mark, so a page hearing one direction keeps no stale one.
         if (domEvent.target instanceof HTMLDetailsElement && isPressedToggle(domEvent, domEvent.target) && domEvent.target.open === open)
             context.dispatch(domEvent);
     }, true);
-    context.root.addEventListener(open ? "expand" : "collapse", context.dispatch, true);
+    listen(context.root, open ? "expand" : "collapse", context.dispatch, true);
 }
 
 // A `<details>` whose summary a person pressed, and the state that press turns it to, until the next `toggle`; a keyboard's Enter
@@ -109,8 +110,8 @@ export function registerBuiltInEvents(catalog: EventCatalog): void {
     catalog.register({
         name: "click",
         attach: context => {
-            context.root.addEventListener("click", context.dispatch, true);
-            context.root.addEventListener(RowPressEventName, context.dispatch, true);
+            listen(context.root, "click", context.dispatch, true);
+            listen(context.root, RowPressEventName, context.dispatch, true);
         }
     });
     catalog.registerNative("change");

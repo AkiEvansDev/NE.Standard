@@ -2,6 +2,7 @@
 // `CommitPauses`, which a search field's own pause (search-input-engine.ts) is one of too, so a leave sees and commits either.
 
 import { InputDebounceAttribute } from "../addressing/dom-attributes.ts";
+import { listen, registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
 
 const Selector = `input[${InputDebounceAttribute}], textarea[${InputDebounceAttribute}]`;
 
@@ -51,9 +52,17 @@ export class CommitPauses {
     private readonly composing = new WeakSet<Element>();
 
     public constructor(root: ParentNode) {
-        root.addEventListener("compositionstart", domEvent => this.mark(domEvent, true), true);
-        root.addEventListener("compositionend", domEvent => this.mark(domEvent, false), true);
+        listen(root, "compositionstart", domEvent => this.mark(domEvent, true), true);
+        listen(root, "compositionend", domEvent => this.mark(domEvent, false), true);
         pauses.add(this);
+        registerRuntimeCleanup(() => {
+            pauses.delete(this);
+
+            for (const held of this.waits.values())
+                window.clearTimeout(held.timer);
+
+            this.waits.clear();
+        });
     }
 
     public get waiting(): boolean {
@@ -121,10 +130,10 @@ export class DebouncedCommitEngine {
         this.root = options.root ?? document;
         this.pauses = new CommitPauses(this.root);
 
-        this.root.addEventListener("input", domEvent => this.handleInput(domEvent), true);
+        listen(this.root, "input", domEvent => this.handleInput(domEvent), true);
         // A composed character arrives whole at its end; the keystrokes that build it are not a value yet.
-        this.root.addEventListener("compositionend", domEvent => this.handleInput(domEvent), true);
-        this.root.addEventListener("change", domEvent => this.handleChange(domEvent), true);
+        listen(this.root, "compositionend", domEvent => this.handleInput(domEvent), true);
+        listen(this.root, "change", domEvent => this.handleChange(domEvent), true);
     }
 
     private handleInput(domEvent: Event): void {

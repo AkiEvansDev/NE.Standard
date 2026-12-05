@@ -163,6 +163,8 @@ public sealed class DesktopShellControl : Border, IDisposable
 
     internal Func<string, string, string?>? SaveFileDialogPrompt { get; set; }
 
+    internal Func<bool>? ConfirmCloseFallbackPrompt { get; set; }
+
     internal Action<Uri>? NotificationNavigationHandler { get; set; }
 
     /// <summary>Gets the backing <see cref="DesktopWebHost"/>.</summary>
@@ -298,17 +300,34 @@ public sealed class DesktopShellControl : Border, IDisposable
         PostBridgeObject(new ConfirmCloseBridgeMessage("confirm-close", requestId));
 
         using CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        Task ackTimeout = Task.Delay(CloseAckTimeout, timeoutCts.Token);
+        Task ackTimeout = Task.Delay(UnsavedWorkTimeout, timeoutCts.Token);
         Task first = await Task.WhenAny(ack.Task, completion.Task, ackTimeout).ConfigureAwait(true);
 
         if (ReferenceEquals(first, ackTimeout))
         {
             _ = Interlocked.CompareExchange(ref _pendingCloseConfirmation, null, current);
-            return !cancellationToken.IsCancellationRequested;
+
+            if (cancellationToken.IsCancellationRequested)
+                return false;
+
+            return ConfirmCloseFallbackPrompt is { } prompt ? prompt() : PromptNativeUnsavedClose();
         }
 
         await timeoutCts.CancelAsync().ConfigureAwait(true);
         return await completion.Task.ConfigureAwait(true);
+    }
+
+    private bool PromptNativeUnsavedClose()
+    {
+        Window? owner = Window.GetWindow(this);
+        var caption = !string.IsNullOrWhiteSpace(DocumentTitle) ? DocumentTitle : owner?.Title ?? "Close window";
+        const string Message = "This page has unsaved changes that have not been saved. Close anyway?";
+
+        MessageBoxResult answer = owner is { IsLoaded: true }
+            ? MessageBox.Show(owner, Message, caption, MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel)
+            : MessageBox.Show(Message, caption, MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
+
+        return answer == MessageBoxResult.OK;
     }
 
     /// <inheritdoc />

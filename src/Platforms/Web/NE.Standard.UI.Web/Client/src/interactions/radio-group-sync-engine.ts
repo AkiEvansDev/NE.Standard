@@ -1,5 +1,6 @@
 // `.ts` on the value imports: `node --test` loads this module as it is.
 import { DisabledClass, LoadingClass, RadioBindValueIdAttribute, RadioGroupClass, RadioGroupInputClass, RadioGroupItemClass, RadioGroupNameAttribute, RadioValueAttribute, ValueBindingAttribute } from "../addressing/dom-attributes.ts";
+import { trackObserver } from "../runtime/cleanup-scope.ts";
 import { isItemDisabled } from "./interactive-state.ts";
 import { ownDescendants } from "./own-descendants.ts";
 import { isPressWaveRecord } from "./press-wave.ts";
@@ -24,12 +25,12 @@ export class RadioGroupSyncEngine {
         // Inside each group alone, an option's Enabled moving (a class): the group re-reads its options. A watch of the whole page
         // would hear every class any element changes.
         this.optionWatch = this.root instanceof Node
-            ? new MutationObserver(mutations => {
+            ? trackObserver(new MutationObserver(mutations => {
                 const groups = new Set(mutations.map(mutation => mutation.target instanceof HTMLElement ? mutation.target.closest<HTMLElement>(`.${RadioGroupClass}`) : null));
 
                 for (const group of groups)
                     this.sync(group);
-            })
+            }))
             : null;
 
         this.claimGroupNames([...this.root.querySelectorAll<HTMLElement>(`.${RadioGroupClass}`)]);
@@ -41,7 +42,7 @@ export class RadioGroupSyncEngine {
             return;
 
         // Hand-rolled rather than observeComponents: an attribute and an added node call for different work, and only the record says which.
-        const observer = new MutationObserver(mutations => {
+        const observer = trackObserver(new MutationObserver(mutations => {
             const added: HTMLElement[] = [];
 
             for (const mutation of mutations) {
@@ -66,7 +67,7 @@ export class RadioGroupSyncEngine {
             // A row the client built carries its radio already (`RadioRowDecorator`); the group gives it its name and binding.
             for (const group of new Set(added.map(node => node.closest<HTMLElement>(`.${RadioGroupClass}`))))
                 this.sync(group);
-        });
+        }));
 
         observer.observe(this.root, { attributes: true, attributeFilter: [RadioValueAttribute], childList: true, subtree: true });
     }

@@ -4,6 +4,7 @@
 
 import { DisabledClass, HrefAttribute, LoadingClass, MenuEntryActingAttribute, ReadOnlyClass } from "../addressing/dom-attributes.ts";
 import { isSafeLink } from "../rendering/url-safety.ts";
+import { listen, trackObserver } from "../runtime/cleanup-scope.ts";
 import { isInert, isReadOnly } from "./interactive-state.ts";
 import { dismissOnRefusedClick } from "./popup-dismissal.ts";
 
@@ -29,22 +30,22 @@ export function startRefusals(root: ParentNode = document): void {
     const target: EventTarget = root === document ? window : root;
 
     for (const type of PressEvents)
-        target.addEventListener(type, refusePress, true);
+        listen(target, type, refusePress, true);
 
-    target.addEventListener("keydown", refuseKey, true);
-    target.addEventListener("change", refuseChange, true);
-    target.addEventListener("pointerdown", refuseDrag, true);
-    target.addEventListener("mousedown", refuseDrag, true);
+    listen(target, "keydown", refuseKey, true);
+    listen(target, "change", refuseChange, true);
+    listen(target, "pointerdown", refuseDrag, true);
+    listen(target, "mousedown", refuseDrag, true);
 
     blockAll(root.querySelectorAll(BlockedSelector));
     syncLinks(root.querySelectorAll(`[${HrefAttribute}]`));
     syncRangeTouches(root.querySelectorAll(RangeSelector));
 
     // The state follows the root's class, a child arriving under a blocked root takes it too, and a link follows its address attribute.
-    new MutationObserver(records => {
+    trackObserver(new MutationObserver(records => {
         for (const record of records)
             applyRecord(record);
-    }).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", HrefAttribute], attributeOldValue: true });
+    })).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", HrefAttribute], attributeOldValue: true });
 }
 
 function applyRecord(record: MutationRecord): void {

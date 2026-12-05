@@ -6,6 +6,7 @@
 // `.ts` on the value imports: `node --test` loads this module as it is.
 import { ActionBarAttribute, ActionBarButtonClass, ActionBarClass, ActionBarOutClass, ComponentKeyAttribute, ComponentSelector, ContextMenuAttribute, ContextMenuOpenClass, EventBoundaryAttribute, InActionBarAttribute, NoRowDragAttribute, PopupRoleSelector, RowBarAttribute, VisibilityTierAttributes } from "../addressing/dom-attributes.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import type { HostIdentity } from "./action-bar.ts";
 import { actionBarEntryOf, barButtons, barGapOf, barPlacement, drawActionBar, findByIdentity, hostsIn, identityOf, isShownEntry, markMoreOpen, moreButtonOf, openMenuFrom, ownMenuHost, readActionBarEntries, rowOfHost, takesFocus } from "./action-bar.ts";
 import { placeAnchoredPopup, releaseAnchoredPopup, repositionAnchoredPopup } from "./anchored-popup.ts";
@@ -83,21 +84,36 @@ export class ActionBarEngine {
         this.root = options.root ?? document;
         this.components = options.dom ?? null;
 
-        this.root.addEventListener("pointerdown", domEvent => this.handlePointerDown(domEvent));
-        this.root.addEventListener("pointerup", domEvent => this.handlePointerUp(domEvent));
-        this.root.addEventListener("pointercancel", () => {
+        listen(this.root, "pointerdown", domEvent => this.handlePointerDown(domEvent));
+        listen(this.root, "pointerup", domEvent => this.handlePointerUp(domEvent));
+        listen(this.root, "pointercancel", () => {
             this.pendingTap = null;
         });
-        this.root.addEventListener("contextmenu", domEvent => this.handleContextMenu(domEvent));
+        listen(this.root, "contextmenu", domEvent => this.handleContextMenu(domEvent));
         // A drag takes the row away under the pointer: its bar goes, rather than being carried into the drag's picture.
-        this.root.addEventListener("dragstart", () => this.choose(null));
-        this.root.addEventListener("focusin", domEvent => this.handleFocusIn(domEvent));
-        this.root.addEventListener("focusout", domEvent => this.handleFocusOut(domEvent));
-        this.root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent));
+        listen(this.root, "dragstart", () => this.choose(null));
+        listen(this.root, "focusin", domEvent => this.handleFocusIn(domEvent));
+        listen(this.root, "focusout", domEvent => this.handleFocusOut(domEvent));
+        listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent));
         // Capture phase: the scroll of any box around a host, which does not bubble.
-        this.root.addEventListener("scroll", () => this.scheduleMarkOut(), { capture: true, passive: true });
+        listen(this.root, "scroll", () => this.scheduleMarkOut(), { capture: true, passive: true });
         // A bar standing in a dialog or a drawer is nearer than they are: they leave it the Escape they would take, theirs the next one.
         registerEscapeLayer(target => this.takesEscape(target, true));
+    }
+
+    public dispose(): void {
+        if (this.markOutFrame !== null) {
+            window.cancelAnimationFrame(this.markOutFrame);
+            this.markOutFrame = null;
+        }
+
+        this.menuHost = null;
+        this.choose(null);
+        this.scopeObserver?.disconnect();
+        this.scopeObserver = null;
+
+        for (const [host, shown] of [...this.shown])
+            this.hide(host, shown);
     }
 
     /**

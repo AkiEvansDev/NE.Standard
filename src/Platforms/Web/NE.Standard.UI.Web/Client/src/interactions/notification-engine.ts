@@ -4,6 +4,7 @@ import { motion, prefersReducedMotion } from "../rendering/motion.ts";
 import { toButtonVariantClass, toColorToken } from "../rendering/web-dom-converters.ts";
 import type { NotificationActionModel } from "../metadata/metadata-index.ts";
 import { isOnScreen } from "../state/client-state.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
 import { logWarn } from "../metadata/logger.ts";
 import { isAuthorText, isPhrase } from "../rendering/words.ts";
@@ -91,7 +92,7 @@ export class NotificationEngine {
         // A native modal `<dialog>` a package opens stands in the top layer over the toasts: they are raised over it as it opens, and
         // back under the page as it closes. Capturing: neither event bubbles.
         for (const type of ["toggle", "close"]) {
-            document.addEventListener(type, domEvent => {
+            listen(document, type, domEvent => {
                 if (domEvent.target instanceof Element && domEvent.target.localName === "dialog")
                     this.raiseHost();
             }, true);
@@ -102,8 +103,8 @@ export class NotificationEngine {
                 liftAboveBottomBar(this.host);
         };
 
-        window.addEventListener("resize", refreshLift);
-        window.visualViewport?.addEventListener("resize", refreshLift);
+        listen(window, "resize", refreshLift);
+        listen(window.visualViewport, "resize", refreshLift);
     }
 
     /** Speaks words to a screen reader and shows nothing (AnnounceEffect), through the hidden live regions beside the host. */

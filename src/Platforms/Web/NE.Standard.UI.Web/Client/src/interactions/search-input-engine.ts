@@ -6,6 +6,7 @@
 import { EmptyPlaceholderAttribute, EmptyTemplateAttribute, GroupHeaderAttribute, ItemsEmptyAttribute, MultiSelectButtonClass, SearchAnsweredAttribute, SearchDebounceAttribute, SearchFieldClass, SearchInputClass, SearchManualAttribute, SearchMinLengthAttribute, SearchWaitingAttribute, SelectClass, SelectListClass, SelectOptionClass } from "../addressing/dom-attributes.ts";
 import type { EventRegistration } from "../events/event-descriptor.ts";
 import { PendingDelayMilliseconds } from "../events/pending-mark.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { CommitPauses } from "./debounced-commit-engine.ts";
 import { isInert, isReadOnly } from "./interactive-state.ts";
 import { isComposing } from "./keyboard-shortcut.ts";
@@ -98,11 +99,11 @@ export class SearchInputEngine {
         this.root = options.root ?? document;
         this.pauses = new CommitPauses(this.root);
 
-        this.root.addEventListener("input", domEvent => this.handleInput(domEvent), true);
+        listen(this.root, "input", domEvent => this.handleInput(domEvent), true);
         // A composed character arrives whole at its end; the keystrokes that build it are not a query yet.
-        this.root.addEventListener("compositionend", domEvent => this.handleInput(domEvent), true);
+        listen(this.root, "compositionend", domEvent => this.handleInput(domEvent), true);
         // After the select engine's, whose Enter chooses the marked option; before FieldKeysEngine's, whose Enter leaves the field.
-        this.root.addEventListener("keydown", domEvent => this.handleEnter(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleEnter(domEvent as KeyboardEvent), true);
     }
 
     private handleInput(domEvent: Event): void {

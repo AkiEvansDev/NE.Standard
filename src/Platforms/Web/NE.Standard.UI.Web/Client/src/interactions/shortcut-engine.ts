@@ -10,6 +10,7 @@ import { CommitInPlaceEventName, ContextMenuAttribute, MenuItemClass, MenuItemSh
 import type { WebUIMetadata } from "../metadata/metadata-index.ts";
 import { escapeInlineMarkup } from "../rendering/inline-markup.ts";
 import { logWarn } from "../metadata/logger.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isShownEntry } from "./action-bar.ts";
 import { isCaretField, isFieldKey } from "./caret-fields.ts";
 import { contextMenuAt, keyboardPlace } from "./context-menu-engine.ts";
@@ -71,7 +72,7 @@ export class ShortcutEngine {
         this.root = options.root ?? document;
         this.options = options;
 
-        this.root.addEventListener("keydown", domEvent => this.handleKeydown(domEvent));
+        listen(this.root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent));
 
         // The page's tooltip engine opens and closes a control's words as any tooltip's; this engine only adds its chord to them.
         registerTooltipWords(ChordTooltipWords);

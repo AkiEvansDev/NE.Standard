@@ -7,11 +7,13 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
+using NE.Standard.UI.Abstractions.Data;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Authoring.Views;
 using NE.Standard.UI.Compiled.Indexes;
 using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Compiled.Views;
+using NE.Standard.UI.Primitives.Interaction;
 using NE.Standard.UI.Primitives.Localization;
 
 namespace NE.Standard.UI.Compilation;
@@ -42,7 +44,7 @@ internal static class UIViewFingerprint
 
         foreach (UIComponentNode node in result.Nodes)
         {
-            Append(text, "n", node.ComponentId.Value, node.TypeKey, node.ParentId?.Value, node.ContextId.Value, node.ContextParameterCount, node.DefinesContextParameter, node.IsContentTree);
+            Append(text, "n", node.ComponentId.Value, node.TypeKey, node.ParentId?.Value, node.ContextId.Value, node.ContextParameterCount, node.DefinesContextParameter, node.IsContentTree, node.HasAuthoredId ? node.AuthoringId : null);
 
             foreach (UIComponentSlot slot in node.Slots)
                 Append(text, "s", slot.Kind, slot.Key, slot.KeyProperty, slot.RootComponentId.Value);
@@ -67,10 +69,13 @@ internal static class UIViewFingerprint
         foreach (CompiledUIBindingTemplate template in result.BindingTemplates)
             Append(text, "bt", template.Id.Value, template.SourceId.Value, template.Template);
 
+        foreach (CompiledUIContext context in result.Contexts)
+            Append(text, "cx", context.Id.Value, context.TemplateId.Value);
+
         foreach (CompiledUIBinding binding in result.Bindings)
         {
             Append(text, "b", binding.Id.Value, binding.Kind, binding.Address.Component.Id.Value, binding.Address.Property.Name, binding.Mode,
-                binding.SourceId.Value, binding.TemplateId.Value, binding.DynamicParameterComponentIds.Length, binding.Optional, binding.IsTranslatable, FormatValue(binding.TargetFallbackValue));
+                binding.SourceId.Value, binding.TemplateId.Value, binding.DynamicParameterComponentIds.Length, binding.Optional, binding.IsTranslatable, binding.TargetValueType?.FullName, FormatValue(binding.TargetFallbackValue));
 
             AppendParameters(text, "bp", binding.Parameters);
         }
@@ -121,7 +126,10 @@ internal static class UIViewFingerprint
         _ = text.Append(tag);
 
         foreach (var part in parts)
-            _ = text.Append('|').Append(Convert.ToString(part, CultureInfo.InvariantCulture));
+        {
+            var rendered = Convert.ToString(part, CultureInfo.InvariantCulture) ?? string.Empty;
+            _ = text.Append('|').Append(rendered.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(rendered);
+        }
 
         _ = text.Append('\n');
     }
@@ -146,6 +154,9 @@ internal static class UIViewFingerprint
                 return phrase.IsText
                     ? $"pt:{phrase.Key.Length.ToString(CultureInfo.InvariantCulture)}:{phrase.Key}"
                     : $"pk:{phrase.Key}:{FormatDictionary(phrase.Arguments)}";
+
+            case UIItemsQueryTerms queryTerms:
+                return FormatQueryTerms(queryTerms);
 
             case IFormattable formattable:
                 return $"f:{value.GetType().Name}:{formattable.ToString(null, CultureInfo.InvariantCulture)}";
@@ -210,5 +221,84 @@ internal static class UIViewFingerprint
         }
 
         return list.Append(']').ToString();
+    }
+
+    private static string FormatQueryTerms(UIItemsQueryTerms terms)
+    {
+        StringBuilder builder = new("qt:{");
+        _ = builder.Append(terms.AllowSearch ? '1' : '0').Append(';');
+        AppendSortedStrings(builder, terms.FilterProperties);
+        _ = builder.Append(';');
+        AppendSortedOperators(builder, terms.Operators);
+        _ = builder.Append(';');
+        AppendSortedStrings(builder, terms.SortProperties);
+
+        if (terms.OperatorsByProperty is { Count: > 0 } byProperty)
+        {
+            _ = builder.Append(';');
+            var keys = new string[byProperty.Count];
+            var index = 0;
+
+            foreach (var key in byProperty.Keys)
+                keys[index++] = key;
+
+            Array.Sort(keys, StringComparer.Ordinal);
+
+            for (var i = 0; i < keys.Length; i++)
+            {
+                if (i > 0)
+                    _ = builder.Append(',');
+
+                var key = keys[i];
+                _ = builder.Append(key.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(key).Append('=');
+                AppendSortedOperators(builder, byProperty[key]);
+            }
+        }
+
+        return builder.Append('}').ToString();
+    }
+
+    private static void AppendSortedStrings(StringBuilder builder, IReadOnlyCollection<string> values)
+    {
+        if (values.Count == 0)
+            return;
+
+        var sorted = new string[values.Count];
+        var index = 0;
+
+        foreach (var value in values)
+            sorted[index++] = value;
+
+        Array.Sort(sorted, StringComparer.Ordinal);
+
+        for (var i = 0; i < sorted.Length; i++)
+        {
+            if (i > 0)
+                _ = builder.Append(',');
+
+            _ = builder.Append(sorted[i].Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(sorted[i]);
+        }
+    }
+
+    private static void AppendSortedOperators(StringBuilder builder, IReadOnlyCollection<UIComparisonOperator> operators)
+    {
+        if (operators.Count == 0)
+            return;
+
+        UIComparisonOperator[] sorted = new UIComparisonOperator[operators.Count];
+        var index = 0;
+
+        foreach (UIComparisonOperator op in operators)
+            sorted[index++] = op;
+
+        Array.Sort(sorted);
+
+        for (var i = 0; i < sorted.Length; i++)
+        {
+            if (i > 0)
+                _ = builder.Append(',');
+
+            _ = builder.Append(((int)sorted[i]).ToString(CultureInfo.InvariantCulture));
+        }
     }
 }

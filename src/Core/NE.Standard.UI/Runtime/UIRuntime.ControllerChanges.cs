@@ -39,21 +39,21 @@ internal sealed partial class UIRuntime
 
             case RecursiveChangeKind.Replace:
                 RemoveReplacedItemPendingUpdatesNoLock(change);
-                AppendCollectionUpdateNoLock(change, CollectionUpdateAction.Replace);
-                AppendInsertedItemCollectionsNoLock(change);
+                if (AppendCollectionUpdateNoLock(change, CollectionUpdateAction.Replace))
+                    AppendInsertedItemCollectionsNoLock(change);
                 break;
 
             case RecursiveChangeKind.Add:
-                AppendCollectionUpdateNoLock(change, CollectionUpdateAction.Insert);
-                AppendInsertedItemCollectionsNoLock(change);
+                if (AppendCollectionUpdateNoLock(change, CollectionUpdateAction.Insert))
+                    AppendInsertedItemCollectionsNoLock(change);
                 break;
 
             case RecursiveChangeKind.Remove:
-                AppendCollectionUpdateNoLock(change, CollectionUpdateAction.Remove);
+                _ = AppendCollectionUpdateNoLock(change, CollectionUpdateAction.Remove);
                 break;
 
             case RecursiveChangeKind.Move:
-                AppendCollectionUpdateNoLock(change, CollectionUpdateAction.Move);
+                _ = AppendCollectionUpdateNoLock(change, CollectionUpdateAction.Move);
                 break;
 
             default:

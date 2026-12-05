@@ -17,6 +17,7 @@ import { isBehindModal } from "./open-dialogs.ts";
 import { syncLiftedPopups } from "./anchored-popup.ts";
 import { hasOpenPopups } from "./popup-dismissal.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { onTierChange } from "../rendering/responsive-tier.ts";
 import { DrawerBreakpointTiers, isBottomBarSide, sideIsDrawer } from "../rendering/side-drawer-width.ts";
 import { ClientStore } from "../state/client-store.ts";
@@ -50,9 +51,9 @@ export class SideDrawerEngine {
     public constructor(options: SideDrawerEngineOptions = {}) {
         this.root = options.root ?? document;
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent));
+        listen(this.root, "click", domEvent => this.handleClick(domEvent));
         // Capturing, ahead of the field keys' leave: a drawer closes on the first Escape, as a dialog does.
-        this.root.addEventListener("keydown", domEvent => this.handleKeydown(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
 
         // Across a breakpoint a side may stand in its column again: a drawer left open would hold the page under its backdrop.
         onTierChange(() => this.refit(), DrawerBreakpointTiers);

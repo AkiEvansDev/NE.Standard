@@ -249,6 +249,19 @@ internal sealed partial class WebUIHub : Hub
             throw new InvalidOperationException($"Web UI connection '{Context.ConnectionId}' is already attached to another page.");
         }
 
+        // Checked before AttachRuntimeAsync builds a replacement: an orphan runtime planted under the tab's key here would block
+        // Rekey(pageId -> windowId) on the reload that follows and discard the newly rendered SSR runtime.
+        if (!request.SwitchRuntime && request.Runtime is not null && view.HasController && !_host.HoldsRuntime(view, request.ClientWindowId, request.Runtime))
+        {
+            Log.RuntimeFresh(_logger, route, request.ClientWindowId);
+
+            return new UIHubAttachResult
+            {
+                InitialChanges = ServerChangeSet.Empty,
+                Fresh = true
+            };
+        }
+
         // The resolved navigation, not the requested one: a controller must see the route it's actually running, redirects included.
         RuntimeResolution runtime = await _host.AttachRuntimeAsync(
             view,
@@ -264,48 +277,56 @@ internal sealed partial class WebUIHub : Hub
             Context.ConnectionAborted
         ).ConfigureAwait(false);
 
-        // Before the snapshot: what the runtime pushes from here on names it, as everything the page's earlier runtimes pushed names them.
-        if (runtime.RuntimeId is not null)
-            _stamps.Remember(runtime.Handle, runtime.RuntimeId);
-
-        // The runtime the page held is gone, and what the page shows — fields it accepted, a dialog, unsaved work — with it: applying
-        // this one's snapshot would leave a mixture, so the page reloads, and nothing is built for it. Not a page going to another
-        // runtime, which takes its whole state anyway — on a connection that dropped meanwhile too, which holds no runtime to leave.
-        if (!request.SwitchRuntime && request.Runtime is not null && runtime.RuntimeId is not null && !string.Equals(request.Runtime, runtime.RuntimeId, StringComparison.Ordinal))
-        {
-            Context.Items[HandleContextItemKey] = runtime.Handle;
-            Log.RuntimeFresh(_logger, route, request.ClientWindowId);
-
-            return new UIHubAttachResult
-            {
-                InitialChanges = ServerChangeSet.Empty,
-                Fresh = true
-            };
-        }
-
-        // Gone after a restart cleared the cache while this page stayed open: rendered again, so its values are re-sent as on a load.
-        IReadOnlyList<int> initBindingIds = _initBindings is null
-            ? WebInitialChanges.FromView(view.View)
-            : await _initBindings.GetInitBindingIdsAsync(view, Context.ConnectionAborted).ConfigureAwait(false);
-
-        // The snapshot also marks this connection's starting point: nothing queued before it is pushed to it, everything after it is.
-        ServerChangeSet initialChanges = runtime.Runtime is null
-            ? ServerChangeSet.Empty
-            : await runtime.Runtime.BuildAttachChangesAsync(Context.ConnectionId, WebInitialChanges.ToBindingIds(initBindingIds), request.Since, Context.ConnectionAborted).ConfigureAwait(false);
-
         if (runtime.Runtime is not null)
             Context.Items[HandleContextItemKey] = runtime.Handle;
 
-        TimeSpan elapsed = Stopwatch.GetElapsedTime(started);
-
-        Log.Attached(_logger, route, request.ClientWindowId, Context.ConnectionId, runtime.Runtime is not null, elapsed.TotalMilliseconds, initialChanges.Updates.Length);
-
-        return new UIHubAttachResult
+        try
         {
-            InitialChanges = _outgoing.StageAttach(initialChanges, runtime.Handle.Session.SessionId, Context.ConnectionId),
-            Runtime = runtime.RuntimeId,
-            RetentionMilliseconds = (long)_application.Persistence.DisconnectedRetention.TotalMilliseconds
-        };
+            // Before the snapshot: what the runtime pushes from here on names it, as everything the page's earlier runtimes pushed names them.
+            if (runtime.RuntimeId is not null)
+                _stamps.Remember(runtime.Handle, runtime.RuntimeId);
+
+            // Evicted in the narrow window since HoldsRuntime: detach this connection so no fresh runtime stays pinned, and ask for reload.
+            if (!request.SwitchRuntime && request.Runtime is not null && runtime.RuntimeId is not null && !string.Equals(request.Runtime, runtime.RuntimeId, StringComparison.Ordinal))
+            {
+                LeaveRuntime();
+                Log.RuntimeFresh(_logger, route, request.ClientWindowId);
+
+                return new UIHubAttachResult
+                {
+                    InitialChanges = ServerChangeSet.Empty,
+                    Fresh = true
+                };
+            }
+
+            // Gone after a restart cleared the cache while this page stayed open: rendered again, so its values are re-sent as on a load.
+            IReadOnlyList<int> initBindingIds = _initBindings is null
+                ? WebInitialChanges.FromView(view.View)
+                : await _initBindings.GetInitBindingIdsAsync(view, Context.ConnectionAborted).ConfigureAwait(false);
+
+            // The snapshot also marks this connection's starting point: nothing queued before it is pushed to it, everything after it is.
+            ServerChangeSet initialChanges = runtime.Runtime is null
+                ? ServerChangeSet.Empty
+                : await runtime.Runtime.BuildAttachChangesAsync(Context.ConnectionId, WebInitialChanges.ToBindingIds(initBindingIds), request.Since, Context.ConnectionAborted).ConfigureAwait(false);
+
+            TimeSpan elapsed = Stopwatch.GetElapsedTime(started);
+
+            Log.Attached(_logger, route, request.ClientWindowId, Context.ConnectionId, runtime.Runtime is not null, elapsed.TotalMilliseconds, initialChanges.Updates.Length);
+
+            return new UIHubAttachResult
+            {
+                InitialChanges = _outgoing.StageAttach(initialChanges, runtime.Handle.Session.SessionId, Context.ConnectionId),
+                Runtime = runtime.RuntimeId,
+                RetentionMilliseconds = (long)_application.Persistence.DisconnectedRetention.TotalMilliseconds
+            };
+        }
+        catch
+        {
+            if (runtime.Runtime is not null)
+                LeaveRuntime();
+
+            throw;
+        }
     }
 
     /// <summary>Whether this connection may attach: one holding no handle may, one holding a handle only to that handle's runtime from its tab.</summary>

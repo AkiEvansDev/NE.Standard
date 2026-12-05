@@ -192,7 +192,11 @@ public sealed class StandardUploadService : IUIUploadService
             await using (file.ConfigureAwait(false))
             {
                 Stream destination = destinationFactory(file.Metadata);
-                await CopyWithProgressAsync(file.Content, destination, file.Metadata.Size, progress: null, cancellationToken).ConfigureAwait(false);
+                await using (destination.ConfigureAwait(false))
+                {
+                    await CopyWithProgressAsync(file.Content, destination, file.Metadata.Size, progress: null, cancellationToken).ConfigureAwait(false);
+                    await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
+                }
             }
 
             return UITransferResult.Ok();

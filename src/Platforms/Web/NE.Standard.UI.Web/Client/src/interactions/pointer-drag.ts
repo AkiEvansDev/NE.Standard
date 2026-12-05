@@ -3,6 +3,7 @@
 // gesture for every handle; what it does with the distance is the engine's.
 
 import { SplittingAttribute } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isInert } from "./interactive-state.ts";
 import { isComposing } from "./keyboard-shortcut.ts";
 
@@ -61,12 +62,12 @@ export class PointerDrag<TContext> {
     public constructor(options: PointerDragOptions<TContext>) {
         this.options = options;
 
-        options.root.addEventListener("pointerdown", domEvent => this.handlePointerDown(domEvent), true);
-        options.root.addEventListener("pointermove", domEvent => this.handlePointerMove(domEvent), true);
-        options.root.addEventListener("pointerup", domEvent => this.handlePointerEnd(domEvent), true);
-        options.root.addEventListener("pointercancel", domEvent => this.handlePointerEnd(domEvent), true);
+        listen(options.root, "pointerdown", domEvent => this.handlePointerDown(domEvent as PointerEvent), true);
+        listen(options.root, "pointermove", domEvent => this.handlePointerMove(domEvent as PointerEvent), true);
+        listen(options.root, "pointerup", domEvent => this.handlePointerEnd(domEvent as PointerEvent), true);
+        listen(options.root, "pointercancel", domEvent => this.handlePointerEnd(domEvent as PointerEvent), true);
         // On the window, first to hear a key: Escape mid-drag cancels the drag rather than closing the popup the handle is in.
-        window.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent), true);
+        listen(window, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);
     }
 
     /** Whether a gesture is in progress — a key on the handle waits for it to end. */

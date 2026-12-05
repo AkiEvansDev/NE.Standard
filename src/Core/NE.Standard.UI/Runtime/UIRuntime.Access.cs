@@ -456,6 +456,9 @@ internal sealed partial class UIRuntime
 
         // Counted once a resync: asked again before it is taken, it is the same one.
         if (Interlocked.Exchange(ref _fullResyncRequested, 1) == 0)
+        {
             _host.Metrics.ResyncRequested();
+            NotifyPendingWork();
+        }
     }
 }

@@ -10,6 +10,7 @@
 
 // `.ts` on the value imports: `node --test` loads this module directly.
 import { OverlayScrollbarBoxClass, OverlayScrollbarClass, OverlayScrollbarShownClass, OverlayScrollbarThumbClass, OverlayScrollbarThumbHeldClass } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { setPressStandIn } from "./popup-dismissal.ts";
 import { isComposing } from "./keyboard-shortcut.ts";
 import { releaseScrollHolds } from "./scroll-anchor-engine.ts";
@@ -106,21 +107,36 @@ export class OverlayScrollbarEngine {
         // Followed live: a tablet docked to a keyboard and a mouse starts to hover, and its bars go over the content with it.
         this.media = window.matchMedia(OverlayQuery);
         this.active = this.media.matches;
-        this.media.addEventListener("change", () => this.follow());
+        listen(this.media, "change", () => this.follow());
 
         if (this.active)
             this.raise();
 
-        doc.addEventListener("pointermove", domEvent => this.handlePointerMove(domEvent), { capture: true, passive: true });
-        doc.documentElement.addEventListener("pointerleave", () => this.leave());
-        doc.addEventListener("scroll", domEvent => this.handleScroll(domEvent), { capture: true, passive: true });
-        doc.addEventListener("wheel", domEvent => this.noteInput(domEvent), { capture: true, passive: true });
-        doc.addEventListener("keydown", domEvent => this.noteInput(domEvent), { capture: true, passive: true });
+        listen(doc, "pointermove", domEvent => this.handlePointerMove(domEvent as PointerEvent), { capture: true, passive: true });
+        listen(doc.documentElement, "pointerleave", () => this.leave());
+        listen(doc, "scroll", domEvent => this.handleScroll(domEvent), { capture: true, passive: true });
+        listen(doc, "wheel", domEvent => this.noteInput(domEvent), { capture: true, passive: true });
+        listen(doc, "keydown", domEvent => this.noteInput(domEvent), { capture: true, passive: true });
         // On the window, first to hear a key, as a handle's drag (pointer-drag.ts): Escape mid-drag puts the scroller back rather than
         // closing the popup it scrolls in. A drag of its own, not that one: the thumb lives on a layer over the page, and a capture
         // taken away with no release ends it.
-        window.addEventListener("keydown", domEvent => this.cancelDrag(domEvent), true);
-        window.addEventListener("resize", () => this.schedule());
+        listen(window, "keydown", domEvent => this.cancelDrag(domEvent as KeyboardEvent), true);
+        listen(window, "resize", () => this.schedule());
+    }
+
+    public dispose(): void {
+        if (this.frame !== 0) {
+            window.cancelAnimationFrame(this.frame);
+            this.frame = 0;
+        }
+
+        window.clearTimeout(this.settle);
+        window.clearTimeout(this.fade);
+        this.drag = null;
+        this.target = null;
+        this.resized.disconnect();
+        this.changed.disconnect();
+        this.layer.remove();
     }
 
     private createBar(doc: Document, axis: Axis): Bar {

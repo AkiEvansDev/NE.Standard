@@ -2,6 +2,7 @@
 // Started before the event pipeline, so a click command from the same press already reads the new state.
 
 import { ButtonClass, DrawerPinAttribute, ValueKindAttribute } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isInert } from "./interactive-state.ts";
 
 /** A toggle button's value kind (`WebValueKinds.Pressed`): its value is `aria-pressed`. */
@@ -16,7 +17,7 @@ export class ToggleButtonEngine {
     public constructor(options: ToggleButtonEngineOptions = {}) {
         const root = options.root ?? document;
 
-        root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
+        listen(root, "click", domEvent => this.handleClick(domEvent), true);
     }
 
     private handleClick(domEvent: Event): void {

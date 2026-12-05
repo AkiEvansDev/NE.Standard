@@ -124,7 +124,10 @@ internal sealed partial class UIRuntime
     {
         var index = _pendingUpdates.Count;
         _pendingUpdates.Add(new PendingUpdate(update, ++_updateSequence));
-        _pendingUpdateCount++;
+
+        if (++_pendingUpdateCount == 1 && !_suppressDirtySignal)
+            NotifyPendingWork();
+
         return index;
     }
 
@@ -162,6 +165,7 @@ internal sealed partial class UIRuntime
         _queuedValueIndices.Clear();
         _queuedRowReplaces.Clear();
         _rowChildUpdateIndices.Clear();
+        _hostUpdateCounts.Clear();
         _pendingFullResync = false;
     }
 

@@ -16,7 +16,7 @@ internal enum RecursiveNullAssignment
 /// A type the recursive-member generator writes into; <paramref name="ConstructorAccessibility"/> is <see langword="null"/> when
 /// the type declares a constructor of its own and none is generated.
 /// </summary>
-internal sealed record RecursiveOwnerModel(GeneratedTypeModel Declaration, string Name, bool IsOrdinaryClass, bool InheritsRecursiveObservable, string? ConstructorAccessibility);
+internal sealed record RecursiveOwnerModel(GeneratedTypeModel Declaration, string Name, bool IsOrdinaryClass, bool InheritsRecursiveObservable, bool HasInternalObservableAccess, string? ConstructorAccessibility);
 
 /// <summary>
 /// One <c>[RecursiveMember]</c> property, with every string the emitter writes and the diagnostics its validation reported.

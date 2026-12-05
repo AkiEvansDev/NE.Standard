@@ -12,6 +12,7 @@ import { logWarn } from "../metadata/logger.ts";
 import type { PropertyPatchTarget } from "../state/property-state-store.ts";
 import type { DialogEngine } from "./dialog-engine.ts";
 import { observeComponents } from "./dom-mutations.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { attachFileDrop, findDropTargetField } from "./file-drop.ts";
 import { createStoredTile, createTile, drawFace, fileNameOf, nameSurface, writeFailure, writeText } from "./file-tile-engine.ts";
 import type { FileFace, ImageTile as Tile } from "./file-tile-engine.ts";
@@ -106,20 +107,20 @@ export class ImageInputEngine {
                 this.clearAll(componentParts(change.components, `.${ImageInputClass}`));
         });
 
-        this.root.addEventListener("click", domEvent => this.handlePickClick(domEvent), true);
-        this.root.addEventListener("click", domEvent => this.handleRemoveClick(domEvent), true);
+        listen(this.root, "click", domEvent => this.handlePickClick(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleRemoveClick(domEvent), true);
         // On the capture: a picture's error does not bubble.
-        this.root.addEventListener("error", domEvent => markFailedPicture(domEvent.target), true);
-        this.root.addEventListener("change", domEvent => void this.handleNativeChangeAsync(domEvent), true);
+        listen(this.root, "error", domEvent => markFailedPicture(domEvent.target), true);
+        listen(this.root, "change", domEvent => void this.handleNativeChangeAsync(domEvent), true);
         // Asked from a control elsewhere, the chooser is refused as the surface's own press is: while read-only, or its picture loads.
-        this.root.addEventListener(OpenPickerEventName, domEvent => answerOpenPicker(domEvent, {
+        listen(this.root, OpenPickerEventName, domEvent => answerOpenPicker(domEvent, {
             rootSelector: `.${ImageInputClass}`,
             nativeSelector: `.${ImageInputNativeClass}`,
             pressed: root => root.querySelector(`.${ImageInputSurfaceClass}`)
         }));
 
         // An editor that closed on a cancel lets the chosen picture go too: the controller's own picture is painted again.
-        this.root.addEventListener(DraftDroppedEventName, domEvent => this.handleDraftDropped(domEvent));
+        listen(this.root, DraftDroppedEventName, domEvent => this.handleDraftDropped(domEvent));
 
         // A drop or a paste is a pick, of one file unless a shelf, on the surface or on the component the input names as its drop
         // target; a loading surface refuses it, or a second file would race the first to the controller.
@@ -644,6 +645,17 @@ export class ImageInputEngine {
 
         if (!keepName)
             writeText(root, "");
+    }
+
+    public dispose(): void {
+        for (const root of [...this.holding]) {
+            this.dropPreview(root);
+
+            for (const tile of [...(this.shelves.get(root) ?? [])])
+                this.dropTile(root, tile);
+        }
+
+        this.holding.clear();
     }
 }
 

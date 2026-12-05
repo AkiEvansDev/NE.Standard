@@ -799,3 +799,60 @@ test("a row the reader is still in takes the edit at once, and the sort moving i
     runTimers();
     assert.deepEqual(page.order(), ["b", "a"]);
 });
+
+test("editing a watched bound field keeps the confirmed server baseline intact for restoreBoundValue and refuses inert/refused edits", () => {
+    const DraftValue: Reference = { componentId: 12, propertyId: "draft.value" };
+    const input = new FakeInput("text");
+    input.setAttribute("data-ui-bind-value", "42");
+    input.setAttribute("data-ui-form", "editor");
+
+    const component = FakeElement.of("", { "data-ui-id": "12" }).append(input);
+    const root = FakeElement.of("", {}).append(component);
+    const bindings = new Map<number, Reference & { readonly mode: string }>([[42, { ...DraftValue, mode: "OnSubmit" }]]);
+    const addressResolver = {
+        resolveProperties: () => [{ component, propertyName: "Value", definition: { operations: [{ name: "Value" }] } }],
+        resolveOperationTargets: () => [input],
+        hasRenderedComponent: () => true,
+        getPropertyName: () => "Value",
+        getBindingById: (id: number) => bindings.get(id),
+        isTranslatable: () => false
+    };
+    const state = new PropertyStateStore();
+    const patches = new PropertyPatchEngine(
+        real(addressResolver),
+        real({ apply: (ctx: { target: FakeInput; value: unknown }) => { ctx.target.value = String(ctx.value ?? ""); } }),
+        real({ converters: { convert: (_: string, value: unknown) => value } }),
+        state
+    );
+    let refused = false;
+    const sources = new ReactiveSourceRegistry(patches, {
+        root: real(root),
+        valueReaders: new ValueReaderRegistry(),
+        refuses: () => refused
+    });
+    const heard: unknown[] = [];
+
+    // Hydrate confirmed server baseline.
+    patches.applyPropertyValue(DraftValue, [], "server-baseline", false);
+    sources.watch(DraftValue, change => heard.push(change.value));
+
+    // User edits watched OnSubmit field: watchers see the draft immediately, confirmed baseline stays "server-baseline".
+    input.value = "local-draft";
+    input.dispatchEvent(new FakeEvent("change"));
+    assert.equal(state.get(DraftValue, []), "local-draft");
+    assert.equal(state.getConfirmed(DraftValue, []), "server-baseline");
+    assert.deepEqual(heard, ["local-draft"]);
+
+    // Refused edit is ignored by ReactiveSourceRegistry.
+    refused = true;
+    input.value = "refused-draft";
+    input.dispatchEvent(new FakeEvent("change"));
+    assert.equal(state.get(DraftValue, []), "local-draft");
+    refused = false;
+
+    // Discarding the form restores "server-baseline" into both DOM and watched state.
+    patches.restoreBoundValue(real(input), []);
+    assert.equal(input.value, "server-baseline");
+    assert.equal(state.get(DraftValue, []), "server-baseline");
+    assert.deepEqual(heard, ["local-draft", "server-baseline"]);
+});

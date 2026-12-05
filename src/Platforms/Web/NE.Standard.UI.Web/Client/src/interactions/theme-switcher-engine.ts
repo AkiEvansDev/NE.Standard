@@ -9,6 +9,7 @@ import type { DomRegistry, EffectRunner } from "../addressing/dom-registry.ts";
 import type { ThemeModeName } from "../metadata/metadata-index.ts";
 import { ClientEffectKinds } from "../metadata/metadata-index.ts";
 import { declaredTheme, markThemeChoice, ThemeFieldPartSelector } from "../rendering/theme-choice.ts";
+import { listen, trackObserver } from "../runtime/cleanup-scope.ts";
 import { observeComponents } from "./dom-mutations.ts";
 import { isInert } from "./interactive-state.ts";
 import { SwitcherList } from "./switcher-list.ts";
@@ -38,13 +39,13 @@ export class ThemeSwitcherEngine {
         this.options = options;
         this.root = options.root ?? document;
 
-        this.root.addEventListener("click", event => this.handleClick(event));
+        listen(this.root, "click", event => this.handleClick(event));
         // Only the field has a list: the button flips.
-        this.root.addEventListener("keydown", event => this.list.handleKeyDown(event as KeyboardEvent, switcher => this.list.isField(switcher)));
-        this.root.addEventListener("pointermove", event => this.list.handlePointerMove(event as PointerEvent));
+        listen(this.root, "keydown", event => this.list.handleKeyDown(event as KeyboardEvent, switcher => this.list.isField(switcher)));
+        listen(this.root, "pointermove", event => this.list.handlePointerMove(event as PointerEvent));
 
         // A switch from anywhere moves every field: the root's theme is the one truth, written by the SetTheme effect alone.
-        new MutationObserver(() => this.showTheme()).observe(document.documentElement, { attributes: true, attributeFilter: [ThemeAttribute] });
+        trackObserver(new MutationObserver(() => this.showTheme())).observe(document.documentElement, { attributes: true, attributeFilter: [ThemeAttribute] });
         // A field drawn after the page loaded — a row of a list, a part patched in — comes with no choice marked: the server writes none.
         observeComponents(this.root, FieldSelector, { childList: true, addedOnly: true }, fields => this.showTheme(fields));
 

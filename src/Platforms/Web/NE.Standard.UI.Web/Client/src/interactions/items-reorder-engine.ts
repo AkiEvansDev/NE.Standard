@@ -18,6 +18,7 @@ import { readWindowNumber, resolveHostMode, windowOffset } from "../addressing/i
 import { getSourceOrder } from "../addressing/items-source-order.ts";
 import type { PendingMove, PendingMoves } from "../state/pending-moves.ts";
 import type { MetadataIndex } from "../metadata/metadata-index.ts";
+import { listen, trackObserver } from "../runtime/cleanup-scope.ts";
 import type { PropertyStateStore } from "../state/property-state-store.ts";
 import { clearDragMarks, leftAltogether, markDragStart } from "./drag-marks.ts";
 import { isInert } from "./interactive-state.ts";
@@ -166,16 +167,16 @@ export class ItemsReorderEngine {
         this.views = new RowsViewCache(this.root, options.services?.keysOf);
 
         // Draggable only under a press: a row that is always draggable takes the text selection from every cell in it.
-        this.root.addEventListener("pointerdown", domEvent => this.handlePointerDown(domEvent), true);
+        listen(this.root, "pointerdown", domEvent => this.handlePointerDown(domEvent), true);
         // A drag the browser starts cancels the pointer too, after `dragstart`: the row it lifted stays lifted for the drag.
-        this.root.addEventListener("pointerup", () => this.release(), true);
-        this.root.addEventListener("pointercancel", () => this.release(), true);
-        this.root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent), true);
-        this.root.addEventListener("dragstart", domEvent => this.handleDragStart(domEvent), true);
-        this.root.addEventListener("dragover", domEvent => this.handleDragOver(domEvent), true);
-        this.root.addEventListener("dragleave", domEvent => this.handleDragLeave(domEvent), true);
-        this.root.addEventListener("drop", domEvent => this.handleDrop(domEvent), true);
-        this.root.addEventListener("dragend", () => this.endDrag(), true);
+        listen(this.root, "pointerup", () => this.release(), true);
+        listen(this.root, "pointercancel", () => this.release(), true);
+        listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);
+        listen(this.root, "dragstart", domEvent => this.handleDragStart(domEvent as DragEvent), true);
+        listen(this.root, "dragover", domEvent => this.handleDragOver(domEvent as DragEvent), true);
+        listen(this.root, "dragleave", domEvent => this.handleDragLeave(domEvent as DragEvent), true);
+        listen(this.root, "drop", domEvent => this.handleDrop(domEvent as DragEvent), true);
+        listen(this.root, "dragend", () => this.endDrag(), true);
     }
 
     /** A press that lifts a row of a host whose rows move, or leave it for another, makes the row's box draggable until the gesture ends. */
@@ -438,13 +439,13 @@ export class RowsViewCache {
 
     // Rows put in or taken out, a filter or a regroup, a spacer resized for rows a virtualized host holds undrawn (an insert above the
     // view moves every row and changes no row); never the drop's own mark, an attribute and a style on a row.
-    private readonly changes = typeof MutationObserver === "function" ? new MutationObserver(records => this.hear(records)) : null;
+    private readonly changes = typeof MutationObserver === "function" ? trackObserver(new MutationObserver(records => this.hear(records))) : null;
 
     public constructor(root: ParentNode, keysOf?: (host: Element) => readonly string[] | null) {
         this.keysOf = keysOf;
 
         // A scroll moves every box read.
-        root.addEventListener("scroll", () => this.drop(), true);
+        listen(root, "scroll", () => this.drop(), true);
     }
 
     /** The host's rows as last read, or as they stand where the host is another or something moved them since. */

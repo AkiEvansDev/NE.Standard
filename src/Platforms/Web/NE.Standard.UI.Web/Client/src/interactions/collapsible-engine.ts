@@ -2,6 +2,7 @@
 // the controller hears of a fold only through the `expand` or `collapse` event it raises on the component.
 
 import { CollapsedAttribute, CollapseToggleAttribute, CollapsibleBarClass, CollapsibleBarContentClass, CollapsibleClass, CollapsibleContentClass, FoldingAttribute, SideBottomClass, SideTopClass } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { observeComponents } from "./dom-mutations.ts";
 import { motion, prefersReducedMotion } from "../rendering/motion.ts";
 import { ClientStore } from "../state/client-store.ts";
@@ -24,7 +25,7 @@ export class CollapsibleEngine {
     public constructor(options: CollapsibleEngineOptions = {}) {
         this.root = options.root ?? document;
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
 
         this.restoreEach(this.root.querySelectorAll<HTMLElement>(`.${CollapsibleClass}`));
 

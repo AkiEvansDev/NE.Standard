@@ -1,3 +1,4 @@
+import { listen } from "../runtime/cleanup-scope.ts";
 import { withParameters } from "./navigation-url.ts";
 
 // Where an entry's number is kept in its history state.
@@ -70,7 +71,7 @@ export class AddressHistory {
         if (readEntry(options.window.history.state) === null)
             options.window.history.replaceState({ [EntryKey]: this.entry }, "");
 
-        options.window.addEventListener("popstate", () => this.onPopState());
+        listen(options.window as unknown as { addEventListener(type: string, listener: EventListenerOrEventListenerObject): void; removeEventListener?(type: string, listener: EventListenerOrEventListenerObject): void }, "popstate", () => this.onPopState());
     }
 
     /** Rewrites the current entry's query from `parameters`. */

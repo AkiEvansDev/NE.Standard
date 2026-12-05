@@ -7,6 +7,7 @@
 // `.ts` on the value imports: `node --test` loads this module as it is.
 import { FallbackSrcAttribute, ImageCircleClass, ImageClass, ImageFailedAttribute, ImagePictureClass } from "../addressing/dom-attributes.ts";
 import { StandInIconSelector, writeIconStandIn, writeStandInGlyph } from "../rendering/icon-stand-in.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { observeComponents } from "./dom-mutations.ts";
 
 const BoxSelector = `.${ImageClass}`;
@@ -29,7 +30,7 @@ export class ImageFallbackEngine {
     public constructor(options: ImageFallbackEngineOptions = {}) {
         this.root = options.root ?? document;
 
-        this.root.addEventListener("error", domEvent => this.handleError(domEvent), true);
+        listen(this.root, "error", domEvent => this.handleError(domEvent), true);
 
         // The page's own pictures failed — or had no source at all — before this listener existed.
         for (const picture of this.root.querySelectorAll<HTMLImageElement>(PictureSelector)) {

@@ -16,6 +16,7 @@ import { componentParts } from "../addressing/dom-registry.ts";
 import type { EventRegistration } from "../events/event-descriptor.ts";
 import { TriggerTokenPad } from "../extensions/value-readers.ts";
 import type { PropertyPatchTarget } from "../state/property-state-store.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { CommitPauses } from "./debounced-commit-engine.ts";
 import { observeComponents } from "./dom-mutations.ts";
 import { observeSize } from "./element-size.ts";
@@ -111,15 +112,15 @@ export class TextTriggerEngine {
         this.pauses = new CommitPauses(this.root);
 
         // Capture phase so Enter, Tab, Escape, ArrowUp/ArrowDown, Backspace and Delete run ahead of FieldKeysEngine.
-        this.root.addEventListener("keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
-        this.root.addEventListener("input", domEvent => this.handleInput(domEvent), true);
-        this.root.addEventListener("compositionend", domEvent => this.handleInput(domEvent), true);
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
-        this.root.addEventListener("keyup", domEvent => this.handleCaretMove(domEvent as KeyboardEvent), true);
-        this.root.addEventListener("pointerdown", domEvent => this.handlePopupPointerDown(domEvent), true);
-        this.root.addEventListener("pointermove", domEvent => this.handlePointerMove(domEvent as PointerEvent), true);
-        this.root.addEventListener("pointerout", domEvent => this.handlePointerOut(domEvent as PointerEvent), true);
-        this.root.addEventListener("scroll", domEvent => this.handleScroll(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
+        listen(this.root, "input", domEvent => this.handleInput(domEvent), true);
+        listen(this.root, "compositionend", domEvent => this.handleInput(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent as MouseEvent), true);
+        listen(this.root, "keyup", domEvent => this.handleCaretMove(domEvent as KeyboardEvent), true);
+        listen(this.root, "pointerdown", domEvent => this.handlePopupPointerDown(domEvent), true);
+        listen(this.root, "pointermove", domEvent => this.handlePointerMove(domEvent as PointerEvent), true);
+        listen(this.root, "pointerout", domEvent => this.handlePointerOut(domEvent as PointerEvent), true);
+        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
 
         observeComponents(this.root, TriggerOwnerSelector, {
             childList: true,

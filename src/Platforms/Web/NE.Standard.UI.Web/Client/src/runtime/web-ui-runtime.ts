@@ -35,7 +35,7 @@ import { holdsMoment, holdsPageWritten } from "../rendering/words";
 import { ClientStateReporter } from "../state/client-state";
 import { PropertyStateStore } from "../state/property-state-store";
 import { pageSessionKey } from "../state/session-key";
-import { attachWithRetryAsync, LeftToReconnect } from "../transport/attach-retry";
+import { AttachCoreOutcome, attachWithRetryAsync, LeftToReconnect, runAttachLoopAsync } from "../transport/attach-retry";
 import { CommandDispatcher } from "../transport/command-dispatcher";
 import { SignalRTransport } from "../transport/signalr-transport";
 import { ValueChangeDispatcher } from "../transport/value-change-dispatcher";
@@ -153,9 +153,10 @@ export class WebUIRuntime {
         this.renderSequence = this.hydration?.sequence ?? null;
         this.pageId = this.hydration?.pageId ?? null;
 
-        const leaveCleanupScope = this.cleanupScope.enter([this.root, window, document, document.documentElement, (window as { navigation?: unknown }).navigation]);
+        const leaveCleanupScope = this.cleanupScope.enter();
 
         try {
+            let validationEngine: ValidationEngine | undefined;
             this.navigationProgress = new NavigationProgress({ window });
             this.windowId = getOrCreateWindowId(options.windowIdStorageKey ?? DefaultWindowIdStorageKey, id => this.reloadAsOwnTab(id));
             this.dom = new DomRegistry(this.root);
@@ -177,7 +178,13 @@ export class WebUIRuntime {
             const operations = this.extensions.operations;
             const propertyState = new PropertyStateStore();
             const propertyPatchEngine = new PropertyPatchEngine(addressResolver, operations, this.extensions, propertyState);
-            this.reactiveSources = new ReactiveSourceRegistry(propertyPatchEngine, { root: this.root, valueReaders: this.extensions.valueReaders, metadata: this.metadata });
+            this.reactiveSources = new ReactiveSourceRegistry(propertyPatchEngine, {
+                root: this.root,
+                valueReaders: this.extensions.valueReaders,
+                readValue: element => this.readPluginValue(element),
+                refuses: element => validationEngine?.refusesBounds(element) === true,
+                metadata: this.metadata
+            });
             this.dialogs = new DialogEngine({
                 root: this.root,
                 dom: this.dom,
@@ -187,7 +194,7 @@ export class WebUIRuntime {
                     // Record authored values of unbound watched sources before mounting lists so filters/sorts apply on first open.
                     this.reactiveSources.recordShownValuesIn(surface);
                     this.updateProcessor.mountDialogSurface(surface);
-                    validationEngine.replayRefusals(surface);
+                    validationEngine?.replayRefusals(surface);
 
                     const restored = valueBinding?.restoreMountedUnsaved(surface) ?? 0;
 
@@ -237,7 +244,7 @@ export class WebUIRuntime {
             clientStrings.setAsker(this.wordsAsker);
 
             const valueChangeDispatcher = new ValueChangeDispatcher(this.transport, { whenCurrent: () => this.current });
-            valueBinding = createValueBindingEngine(this.root, this.metadata, this.dom, valueChangeDispatcher, this.extensions, propertyPatchEngine, propertyState, this.ruleWatcher, this.failures, () => validationEngine);
+            valueBinding = createValueBindingEngine(this.root, this.metadata, this.dom, valueChangeDispatcher, this.extensions, propertyPatchEngine, propertyState, this.ruleWatcher, this.failures, () => validationEngine!);
             let commitGate: CommitGate | null = null;
             const flushPendingValues = (): void => {
                 commitWaiting();
@@ -258,7 +265,7 @@ export class WebUIRuntime {
             this.leaveGuard = new LeaveGuard(createLeaveGuardOptions(this.navigationProgress, this.sessionKey, this.transport, this.effects, this.dom, this.dialogs, valueChangeDispatcher, valueBinding, () => this.windows, () => this.settleValues(), target => this.followInPlace(target)));
             this.updateProcessor.addPageHandler(update => this.leaveGuard.set(update.holdsUnsavedWork === true));
 
-            const validationEngine = new ValidationEngine({
+            const builtValidation = new ValidationEngine({
                 root: this.root,
                 metadata: this.metadata,
                 dom: this.dom,
@@ -268,26 +275,27 @@ export class WebUIRuntime {
                 readValue: element => this.readPluginValue(element),
                 onBoundsSettled: (component, commit, propertyName) => valueBinding?.settleRefusedBounds(component, commit, propertyName)
             });
+            validationEngine = builtValidation;
             this.discardDrafts = () => {
                 for (const element of valueBinding?.releaseAll() ?? [])
                     propertyPatchEngine.restoreBoundValue(element, this.dom.resolveNearestComponent(element, () => true)?.dynamicParameters ?? []);
 
-                validationEngine.discardAll();
+                builtValidation.discardAll();
             };
 
-            registerRuntimeEffects(this.effects, this.transport, propertyPatchEngine, valueBinding, validationEngine, this.sessionKey, this.leaveGuard, (language, href) => this.switchLanguageAsync(language, href));
+            registerRuntimeEffects(this.effects, this.transport, propertyPatchEngine, valueBinding, builtValidation, this.sessionKey, this.leaveGuard, (language, href) => this.switchLanguageAsync(language, href));
 
-            this.engineContext = { root: this.root, dom: this.dom, propertyPatchEngine, effects: this.effects, validation: validationEngine, dialogs: this.dialogs, heldRows: this.virtualization };
+            this.engineContext = { root: this.root, dom: this.dom, propertyPatchEngine, effects: this.effects, validation: builtValidation, dialogs: this.dialogs, heldRows: this.virtualization };
             const coreEngines = startCoreComponentEngines(this.engineContext, this.metadata, propertyState, itemsRenderer, this.virtualization, this.extensions.valueReaders, valueBinding, this.engineDisposers);
             this.numberInputs = coreEngines.numberInputs;
             commitGate = coreEngines.commitGate;
 
-            const { eventPipeline, tables, windows } = createEventPipelineAndWindows(this.root, this.metadata, this.dom, this.dispatcher, interactionEngine, interactionIndex, this.extensions, this.effects, options.events, validationEngine, valueBinding, this.transport, this.failures, this.updateProcessor, this.engineContext, this.rowMenus, this.virtualization, flushPendingValues, this.engineDisposers);
+            const { eventPipeline, tables, windows } = createEventPipelineAndWindows(this.root, this.metadata, this.dom, this.dispatcher, interactionEngine, interactionIndex, this.extensions, this.effects, options.events, builtValidation, valueBinding, this.transport, this.failures, this.updateProcessor, this.engineContext, this.rowMenus, this.virtualization, flushPendingValues, this.engineDisposers);
             this.eventPipeline = eventPipeline;
             this.tables = tables;
             this.windows = windows;
 
-            this.pluginContext = createPluginEngineContext(this.engineContext, this.metadata, propertyPatchEngine, valueBinding, validationEngine, itemsTemplates, itemsRenderer, this.virtualization, this.windows, this.tables, element => this.readPluginValue(element));
+            this.pluginContext = createPluginEngineContext(this.engineContext, this.metadata, propertyPatchEngine, valueBinding, builtValidation, itemsTemplates, itemsRenderer, this.virtualization, this.windows, this.tables, element => this.readPluginValue(element));
 
             wireTransportCallbacks(this.transport, this.sessionKey, this.dispatcher, this.effects, this.dom, this.windows, this.updateProcessor, this.notifications, (changes, before, runtime) => this.applyChanges(changes, before, runtime), runtime => this.holdsRuntime(runtime), () => this.attachAsync(), () => this.awaitSnapshot(), reason => this.loseConnection(reason));
             this.connection = new ConnectionWatch({ root: document.documentElement, connection: { onReconnecting: handler => this.transport.onReconnecting(handler) }, notifications: this.notifications });
@@ -558,7 +566,7 @@ export class WebUIRuntime {
     }
 
     public addEvent<TEvent extends Event = Event>(name: string, registration: Omit<EventRegistration<TEvent>, "name"> = {}): void {
-        this.eventPipeline.addEvent(name, registration, true);
+        this.cleanupScope.run(() => this.eventPipeline.addEvent(name, registration, true));
     }
 
     public addConverter(registration: ValueConverterRegistration): void {
@@ -646,7 +654,7 @@ export class WebUIRuntime {
     }
 
     private startPackageEngine(start: PluginEngine): void {
-        const dispose = startEngine(nameOfPackageEngine(start), start, this.pluginContext);
+        const dispose = this.cleanupScope.run(() => startEngine(nameOfPackageEngine(start), start, this.pluginContext));
 
         if (dispose !== null)
             this.engineDisposers.push(dispose);
@@ -712,22 +720,18 @@ export class WebUIRuntime {
     }
 
     private async attachRepeatedlyAsync(): Promise<void> {
-        for (let run = 1; ; run++) {
-            this.reattachRequested = false;
-
-            if (!await this.attachCoreAsync() || !this.reattachRequested)
-                return;
-
-            if (run >= AttachRunsInARow) {
-                this.loseConnection(new Error("the page fell behind the server on every attach."));
-                return;
-            }
-        }
+        await runAttachLoopAsync(
+            () => this.attachCoreAsync(),
+            () => this.reattachRequested,
+            () => { this.reattachRequested = false; },
+            AttachRunsInARow,
+            () => this.loseConnection(new Error("the page fell behind the server on every attach."))
+        );
     }
 
-    private async attachCoreAsync(): Promise<boolean> {
+    private async attachCoreAsync(): Promise<AttachCoreOutcome> {
         if (this.connectionLost)
-            return false;
+            return "stop";
 
         const search = window.location.search;
         const request = this.createAttachRequest(search);
@@ -740,20 +744,20 @@ export class WebUIRuntime {
 
             if (result === null) {
                 this.loseConnection(new Error("attaching the runtime failed after retrying."));
-                return false;
+                return "stop";
             }
 
             if (result === LeftToReconnect)
-                return false;
+                return "retry";
 
             if (result.reload === true) {
                 this.reloadForView(this.hydration?.view ?? "");
-                return false;
+                return "stop";
             }
 
             if (result.fresh === true) {
                 this.reloadForFreshRuntime(this.hydration?.view ?? "");
-                return false;
+                return "stop";
             }
 
             forgetReload(sessionMemory());
@@ -794,7 +798,7 @@ export class WebUIRuntime {
                 updates: result.initialChanges?.updates?.length ?? 0
             });
 
-            return true;
+            return "attached";
         }
         finally {
             hold.release();

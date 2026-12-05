@@ -4,6 +4,7 @@
 import { ColumnLimitsAttribute, ScrollXAlwaysClass, ScrollXAutoClass, SelectionAttribute, TableCellHiddenAttribute, TableCellLastAttribute, TableClass, TableColumnAttribute, TableDraggingAttribute, TableDropAttribute, TableFixedAttribute, TableHeaderCellClass, TableHeaderCellPinnedClass, TableHiddenAttribute, TableHostClass, TableLastAttribute, TableReorderableClass, TableReorderingAttribute, TableResizerClass, TableScrollbarAttribute, TableScrollClass as ScrollClass, TableScrolledAttribute, TableSelectAllAttribute, writeAttribute } from "../addressing/dom-attributes.ts";
 import { onTierChange } from "../rendering/responsive-tier.ts";
 import { OnceWarner } from "../metadata/logger.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { ClientStore } from "../state/client-store.ts";
 import { observeComponents } from "./dom-mutations.ts";
 import { observeSize } from "./element-size.ts";
@@ -123,9 +124,9 @@ export class TableColumnsEngine {
             cancel: (handle, context) => this.cancelReorder(handle, context)
         });
 
-        this.root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent), true);
-        this.root.addEventListener("dblclick", domEvent => this.handleDoubleClick(domEvent), true);
-        this.root.addEventListener("scroll", domEvent => this.handleScroll(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);
+        listen(this.root, "dblclick", domEvent => this.handleDoubleClick(domEvent), true);
+        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
 
         // The edge overhangs the next caption and is its own caption's child: a package's caption wash stays off under it by this mark.
         trackInnerPointer(this.root, ["hover", "press"], target => {

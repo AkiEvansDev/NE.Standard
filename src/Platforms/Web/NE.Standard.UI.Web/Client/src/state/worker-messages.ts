@@ -1,4 +1,5 @@
 // What the framework's service worker (worker.ts) and a page say to each other about a system notification's click.
+import { listen } from "../runtime/cleanup-scope.ts";
 
 /** The worker asks a page which tab it is; the page answers its window id on the port it was handed. */
 export const WindowQueryMessage = "ne:which-window";
@@ -22,8 +23,8 @@ export type NotificationClickData = NotificationClick & {
 };
 
 /** The page's own side: answers the worker's question and follows a click once its page is in front. */
-export function answerWorker(container: Pick<ServiceWorkerContainer, "addEventListener" | "startMessages">, windowId: string, click: (click: NotificationClick) => void): void {
-    container.addEventListener("message", domEvent => {
+export function answerWorker(container: Pick<ServiceWorkerContainer, "addEventListener" | "startMessages"> & Partial<Pick<ServiceWorkerContainer, "removeEventListener">>, windowId: string, click: (click: NotificationClick) => void): void {
+    listen(container, "message", (domEvent: MessageEvent) => {
         const message = domEvent.data as { readonly kind?: unknown; readonly action?: unknown; readonly bringTo?: unknown } | null;
 
         if (message?.kind === WindowQueryMessage)

@@ -4,6 +4,7 @@
 
 // `.ts` on the value imports: `node --test` loads this module as it is.
 import { KeyboardUpAttribute } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { takesTyping } from "./caret-fields.ts";
 
 /** Shorter than the tallest the window has stood at this width by more than this, the viewport has a keyboard over it. */
@@ -31,10 +32,10 @@ export class ScreenKeyboardEngine {
         if (viewport === null || viewport === undefined)
             return;
 
-        viewport.addEventListener("resize", () => this.update());
-        document.addEventListener("focusin", () => this.update(), true);
+        listen(viewport, "resize", () => this.update());
+        listen(document, "focusin", () => this.update(), true);
         // After the focus has landed: one field to the next is no keyboard going down.
-        document.addEventListener("focusout", () => queueMicrotask(() => this.update()), true);
+        listen(document, "focusout", () => queueMicrotask(() => this.update()), true);
         this.update();
     }
 

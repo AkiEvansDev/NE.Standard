@@ -137,14 +137,36 @@ internal static class RecursiveMemberModelFactory
     {
         var isOrdinaryClass = type.TypeKind == TypeKind.Class && !type.IsRecord;
         var inheritsRecursiveObservable = recursiveObservableType is not null && type.InheritsFrom(recursiveObservableType);
+        var hasInternalObservableAccess = NeedsProtectedInternalOverride(type, recursiveObservableType);
 
         return new RecursiveOwnerModel(
             Declaration: GeneratedTypeModel.From(type, HintSuffix, includeLocation: !isOrdinaryClass || !inheritsRecursiveObservable),
             Name: type.Name,
             IsOrdinaryClass: isOrdinaryClass,
             InheritsRecursiveObservable: inheritsRecursiveObservable,
+            HasInternalObservableAccess: hasInternalObservableAccess,
             ConstructorAccessibility: GetConstructorAccessibility(type)
         );
+    }
+
+    private static bool NeedsProtectedInternalOverride(INamedTypeSymbol type, INamedTypeSymbol? recursiveObservableType)
+    {
+        if (recursiveObservableType is null || !type.InheritsFrom(recursiveObservableType))
+            return false;
+
+        for (INamedTypeSymbol? baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
+        {
+            foreach (ISymbol member in baseType.GetMembers("PropagateNotifier"))
+            {
+                if (member is IMethodSymbol { IsVirtual: true } or IMethodSymbol { IsOverride: true })
+                    return member.DeclaredAccessibility == Accessibility.ProtectedOrInternal && baseType.ContainingAssembly.GivesAccessTo(type.ContainingAssembly);
+            }
+
+            if (SymbolEqualityComparer.Default.Equals(baseType, recursiveObservableType))
+                break;
+        }
+
+        return false;
     }
 
     /// <summary>The accessibility of the initialization constructor to generate, or <see langword="null"/> when the type declares one of its own.</summary>

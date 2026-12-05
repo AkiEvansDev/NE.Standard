@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { attachWithRetryAsync, LeftToReconnect } from "../src/transport/attach-retry.ts";
+import { attachWithRetryAsync, LeftToReconnect, runAttachLoopAsync } from "../src/transport/attach-retry.ts";
+import type { AttachCoreOutcome } from "../src/transport/attach-retry.ts";
 
 const Answer = { attached: true };
 const Delays = [500, 1000, 2000];
@@ -68,4 +69,30 @@ test("an attach failing as the connection drops again is left to the reconnect, 
     assert.equal(outcome, LeftToReconnect);
     assert.equal(dropped.tries, 2);
     assert.deepEqual(dropped.waited, [500]);
+});
+
+test("a reattach requested while an interrupted attach unwinds LeftToReconnect runs immediately instead of deadlocking", async () => {
+    let reattachRequested = false;
+    let fellBehind = 0;
+    const outcomes: AttachCoreOutcome[] = ["retry", "attached"];
+    let calls = 0;
+
+    await runAttachLoopAsync(
+        async () => {
+            const next = outcomes[calls++] ?? "stop";
+
+            // Simulate `onReconnected` setting `reattachRequested = true` before `attachCoreAsync` finishes unwinding `"retry"`.
+            if (next === "retry")
+                reattachRequested = true;
+
+            return next;
+        },
+        () => reattachRequested,
+        () => { reattachRequested = false; },
+        3,
+        () => { fellBehind++; }
+    );
+
+    assert.equal(calls, 2);
+    assert.equal(fellBehind, 0);
 });

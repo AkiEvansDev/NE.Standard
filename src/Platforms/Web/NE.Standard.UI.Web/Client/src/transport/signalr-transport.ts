@@ -196,7 +196,7 @@ export class SignalRTransport {
 
     /** Whether the connection dropped and the reconnect is still trying to bring it back. */
     public get isReconnecting(): boolean {
-        return this.reconnect !== null;
+        return this.reconnect !== null || this.connection.state === HubConnectionState.Reconnecting;
     }
 
     /** Whether a call made now waits for the page to attach again after a drop or a move to another runtime (`AttachGate.reattaching`). */

@@ -53,6 +53,8 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
 
     private UIContext? _context;
     private Action<RecursiveChange>? _changeNotifier;
+    private Action? _pendingWorkNotifier;
+    private int _hasPendingChanges;
 
     /// <inheritdoc />
     public UIContext Context => _context ?? throw new InvalidOperationException("Controller context is not attached.");
@@ -292,14 +294,10 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
     }
 
     /// <inheritdoc />
-    public bool HasPendingChanges
-    {
-        get
-        {
-            lock (_changesLock)
-                return _changes.Count > 0;
-        }
-    }
+    public bool HasPendingChanges => Volatile.Read(ref _hasPendingChanges) != 0;
+
+    internal void SetPendingWorkNotifier(Action? notifier)
+        => Volatile.Write(ref _pendingWorkNotifier, notifier);
 
     /// <inheritdoc />
     public int DrainChanges(ICollection<RecursiveChange> destination)
@@ -315,6 +313,7 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
                 destination.Add(_changes[i]);
 
             _changes.Clear();
+            Volatile.Write(ref _hasPendingChanges, 0);
 
             return count;
         }
@@ -330,7 +329,10 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
             _changeNotifier = notify;
 
             if (notify is not null)
+            {
                 _changes.Clear();
+                Volatile.Write(ref _hasPendingChanges, 0);
+            }
         }
 
         ResetNotifier();
@@ -673,6 +675,7 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
         ArgumentNullException.ThrowIfNull(change);
 
         Action<RecursiveChange>? notifier;
+        var becamePending = false;
 
         lock (_changesLock)
         {
@@ -680,9 +683,18 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
 
             if (notifier is null)
             {
+                becamePending = _changes.Count == 0;
                 _changes.Add(change);
-                return;
+                Volatile.Write(ref _hasPendingChanges, 1);
             }
+        }
+
+        if (notifier is null)
+        {
+            if (becamePending)
+                Volatile.Read(ref _pendingWorkNotifier)?.Invoke();
+
+            return;
         }
 
         try
@@ -695,7 +707,14 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
 
             // Buffered unconditionally: the notifier is still installed after throwing, so skipping the buffer here would drop the change.
             lock (_changesLock)
+            {
+                becamePending = _changes.Count == 0;
                 _changes.Add(change);
+                Volatile.Write(ref _hasPendingChanges, 1);
+            }
+
+            if (becamePending)
+                Volatile.Read(ref _pendingWorkNotifier)?.Invoke();
         }
     }
 
@@ -729,7 +748,10 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
             return;
 
         if (disposing)
+        {
+            Volatile.Write(ref _pendingWorkNotifier, null);
             SetChangeNotifier(null);
+        }
 
         IsDisposed = true;
     }

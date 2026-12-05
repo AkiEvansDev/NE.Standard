@@ -4,7 +4,7 @@
 
 // `node --test` loads this module as it is (the image input's test): `.ts` on the value imports.
 import { ComponentIdAttribute, cssAttributeValue, FileDropOverAttribute, FileDropTargetIdAttribute } from "../addressing/dom-attributes.ts";
-import { registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
+import { listen, registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
 import { markDropBoxed } from "./drag-marks.ts";
 
 type FileDropTarget = {
@@ -52,13 +52,13 @@ export function attachFileDrop(options: FileDropOptions): void {
     refuseStrayFileDrops();
 
     for (const type of ["dragenter", "dragover", "dragleave", "drop"])
-        options.root.addEventListener(type, domEvent => handleDrag(options, state, domEvent), true);
+        listen(options.root, type, domEvent => handleDrag(options, state, domEvent), true);
 
     // The drag ended anywhere — dropped elsewhere, let go outside the window, cancelled.
-    options.root.addEventListener("dragend", () => unmarkAll(state.marked), true);
-    window.addEventListener("blur", () => unmarkAll(state.marked));
+    listen(options.root, "dragend", () => unmarkAll(state.marked), true);
+    listen(window, "blur", () => unmarkAll(state.marked));
 
-    options.root.addEventListener("paste", domEvent => handlePaste(options, domEvent), true);
+    listen(options.root, "paste", domEvent => handlePaste(options, domEvent), true);
 }
 
 function handleDrag(options: FileDropOptions, state: DropState, domEvent: Event): void {
@@ -191,7 +191,7 @@ function refuseStrayFileDrops(): void {
     });
 
     for (const type of ["dragover", "drop"]) {
-        window.addEventListener(type, domEvent => {
+        listen(window, type, domEvent => {
             if (domEvent instanceof DragEvent && !domEvent.defaultPrevented && (domEvent.dataTransfer?.types.includes("Files") ?? false))
                 refuse(domEvent);
         });

@@ -8,6 +8,7 @@ import {
 } from "../addressing/dom-attributes.ts";
 import type { EffectRunner } from "../addressing/dom-registry.ts";
 import type { PropertyPatchEngine, PropertyValueChange } from "../updates/property-patch-engine.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isFieldKey } from "./caret-fields.ts";
 import { isInRenameField, openInlineRename } from "./inline-rename.ts";
 import { isInert, isItemRefused } from "./interactive-state.ts";
@@ -31,9 +32,9 @@ export class TextRenameEngine {
     public constructor(options: TextRenameEngineOptions = {}) {
         this.root = options.root ?? document;
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
-        this.root.addEventListener("dblclick", domEvent => this.handleDoubleClick(domEvent), true);
-        this.root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "dblclick", domEvent => this.handleDoubleClick(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);
 
         options.effects?.registerItemRenamer(TextClass, (text, key) => key.length === 0 && this.startRename(text));
 

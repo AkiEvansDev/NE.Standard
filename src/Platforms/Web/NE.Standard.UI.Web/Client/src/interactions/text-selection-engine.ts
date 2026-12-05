@@ -3,6 +3,7 @@
 // paragraph would otherwise outlive every press on the rows, the gaps and the panels around it. A control keeps it — a menu's Copy, a
 // button acting on what is selected — as does a field, which has a selection of its own; a finger's tap is the browser's own.
 
+import { listen } from "../runtime/cleanup-scope.ts";
 import { NativeControlSelector } from "./own-control.ts";
 
 // What may act on a selection, or holds one of its own: native controls and editable regions, a button-like element, an open menu.
@@ -25,7 +26,7 @@ export class TextSelectionEngine {
         this.selects = options.selects ?? selectsByStyle;
 
         // Capture: a row or a canvas that stops the press for a drag of its own must not keep the highlight standing.
-        root.addEventListener("pointerdown", domEvent => this.handlePointerDown(domEvent as PointerEvent), { capture: true });
+        listen(root, "pointerdown", domEvent => this.handlePointerDown(domEvent as PointerEvent), { capture: true });
     }
 
     private handlePointerDown(domEvent: PointerEvent): void {

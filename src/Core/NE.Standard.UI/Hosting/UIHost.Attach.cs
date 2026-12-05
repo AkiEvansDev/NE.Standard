@@ -591,4 +591,19 @@ internal sealed partial class UIHost
             && resolution.Route.ControllerType is not null
             && CreateRuntimeKey(handle).Equals(CreateRuntimeKey(_application.Persistence, resolution.Route, resolution.Session.SessionId, resolution.Navigation, clientWindowId));
     }
+
+    /// <inheritdoc />
+    public bool HoldsRuntime(UIViewResolution resolution, string clientWindowId, string runtimeId)
+    {
+        ArgumentNullException.ThrowIfNull(resolution);
+        ArgumentException.ThrowIfNullOrWhiteSpace(clientWindowId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(runtimeId);
+
+        if (resolution.Route.ControllerType is null)
+            return false;
+
+        UIRuntimeKey key = CreateRuntimeKey(_application.Persistence, resolution.Route, resolution.Session.SessionId, resolution.Navigation, clientWindowId);
+
+        return RuntimeStore.HoldsEntry(key, runtimeId);
+    }
 }

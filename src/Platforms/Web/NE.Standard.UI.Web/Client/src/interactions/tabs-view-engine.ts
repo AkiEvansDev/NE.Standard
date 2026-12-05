@@ -5,6 +5,7 @@ import type { EffectRunner } from "../addressing/dom-registry.ts";
 import { aheadOfAnswer } from "../events/ahead-of-answer.ts";
 import type { EventRegistration } from "../events/event-descriptor.ts";
 import type { PropertyPatchEngine, PropertyValueChange } from "../updates/property-patch-engine.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isFieldKey } from "./caret-fields.ts";
 import type { ContextMenuOpeningDetail } from "./context-menu-engine.ts";
 import { happenedInside, observeComponents } from "./dom-mutations.ts";
@@ -111,14 +112,14 @@ export class TabsViewEngine {
             return true;
         });
 
-        this.root.addEventListener(ContextMenuOpeningEventName, domEvent => this.prepareMenu(domEvent));
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
-        this.root.addEventListener("dblclick", domEvent => this.handleDoubleClick(domEvent), true);
-        this.root.addEventListener("dragstart", domEvent => this.handleDragStart(domEvent), true);
-        this.root.addEventListener("dragover", domEvent => this.handleDragOver(domEvent), true);
-        this.root.addEventListener("drop", domEvent => this.handleDrop(domEvent), true);
-        this.root.addEventListener("dragend", domEvent => this.handleDragEnd(domEvent), true);
-        this.root.addEventListener("keydown", domEvent => this.handleKeydown(domEvent), true);
+        listen(this.root, ContextMenuOpeningEventName, domEvent => this.prepareMenu(domEvent));
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "dblclick", domEvent => this.handleDoubleClick(domEvent), true);
+        listen(this.root, "dragstart", domEvent => this.handleDragStart(domEvent as DragEvent), true);
+        listen(this.root, "dragover", domEvent => this.handleDragOver(domEvent as DragEvent), true);
+        listen(this.root, "drop", domEvent => this.handleDrop(domEvent as DragEvent), true);
+        listen(this.root, "dragend", domEvent => this.handleDragEnd(domEvent as DragEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
 
         // A pointer on a tab's close is the close's: `:hover` and `:active` hold on the caption around it, which takes neither hover nor pressed
         // wash under it — through a drag of the tab too, whose start cancels the pointer while `:active` holds until the drag ends.

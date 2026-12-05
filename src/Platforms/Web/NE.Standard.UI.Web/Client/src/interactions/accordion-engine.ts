@@ -1,6 +1,7 @@
 // Keeps one section of an accordion open at a time; the sections stay ordinary <details>.
 
 import { AccordionClass, HiddenClass, ItemsHostAttribute, ItemsViewAccordionClass, ItemsViewItemClass } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { observeComponents } from "./dom-mutations.ts";
 
 const AccordionSelector = `.${AccordionClass}, .${ItemsViewAccordionClass}`;
@@ -20,10 +21,10 @@ export class AccordionEngine {
         this.root = options.root ?? document;
 
         // On click rather than on the queued `toggle`, so both transitions start in the same frame.
-        this.root.addEventListener("click", domEvent => this.handleSummaryClick(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleSummaryClick(domEvent), true);
 
         // Still the toggle, for a section opened from anywhere else; capture, because it does not bubble.
-        this.root.addEventListener("toggle", domEvent => this.handleToggle(domEvent), true);
+        listen(this.root, "toggle", domEvent => this.handleToggle(domEvent), true);
 
         this.normalizeAll(this.root.querySelectorAll<HTMLElement>(AccordionSelector));
 

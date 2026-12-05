@@ -2,6 +2,7 @@
 
 import { MenuItemClass, MenuRootClass as ListClass, SplitButtonClass, SplitButtonMainClass, SplitButtonMenuClass, SplitButtonOpenClass, SplitButtonToggleClass, SplitMenuLaterAttribute, SplitModeAttribute, SplitPlacementAttribute } from "../addressing/dom-attributes.ts";
 import { isAnchoredPopupPlacement } from "./anchored-popup.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isPlainKey } from "./keyboard-shortcut.ts";
 import { choosesMenuEntry, menuWalk } from "./menu-group-engine.ts";
 import { OwnedPopups } from "./owned-popup.ts";
@@ -39,11 +40,11 @@ export class SplitButtonEngine {
     public constructor(options: SplitButtonEngineOptions = {}) {
         this.root = options.root ?? document;
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
-        this.root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);
 
         // On the click, not the press: the entry under the pointer has to activate first.
-        document.addEventListener("click", domEvent => this.handleChoice(domEvent), false);
+        listen(document, "click", domEvent => this.handleChoice(domEvent), false);
     }
 
     private handleClick(domEvent: Event): void {

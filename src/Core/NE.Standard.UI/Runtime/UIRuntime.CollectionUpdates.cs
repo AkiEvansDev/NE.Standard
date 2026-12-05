@@ -337,17 +337,24 @@ internal sealed partial class UIRuntime
     }
 
     private void AppendCollectionResetUpdateNoLock(RecursiveChange change)
-        => AppendCollectionUpdateNoLock(change, CollectionUpdateAction.Reset);
+        => _ = AppendCollectionUpdateNoLock(change, CollectionUpdateAction.Reset);
 
-    private void AppendCollectionUpdateNoLock(RecursiveChange change, CollectionUpdateAction action)
+    /// <summary>
+    /// Appends collection updates for every bound host of <paramref name="change"/>; returns false only when the collection has bound
+    /// hosts and every one of them already went whole earlier in this round (along with its rows' nested collections).
+    /// </summary>
+    private bool AppendCollectionUpdateNoLock(RecursiveChange change, CollectionUpdateAction action)
     {
         if (_pendingFullResync)
-            return;
+            return false;
 
         RecursivePath collectionPath = change.Path;
 
         if (!View.Bindings.TryGetControllerCollections(collectionPath, out IReadOnlyList<CompiledUIBinding> collectionBindings, out var materializedParameters))
-            return;
+            return true;
+
+        var addressed = 0;
+        var sentWhole = 0;
 
         for (var i = 0; i < collectionBindings.Count; i++)
         {
@@ -356,18 +363,23 @@ internal sealed partial class UIRuntime
             if (!TryAddressPush(binding, materializedParameters, out var dynamicParameters))
                 continue;
 
+            addressed++;
             ForgetLeavingRowsNoLock(binding.Address.Component.Id, dynamicParameters, change, action);
 
             UIComponentAddress component = new(binding.Address.Component.Id, dynamicParameters);
 
             // Already in the list this host was sent whole this round (a row inserted and then filled): sent again, it would draw twice.
             if (_wholeLists.Count > 0 && _wholeLists.Contains(component))
+            {
+                sentWhole++;
                 continue;
+            }
 
             // A crowded host goes whole instead (WithdrawRowsNoLock), and takes none of this round's later changes again.
             if (action == CollectionUpdateAction.Remove && WithdrawRowsNoLock(binding.Address.Component.Id, dynamicParameters, OldItemKeys(change), collectionPath))
             {
                 AppendWholeCollectionNoLock(binding, collectionPath, dynamicParameters);
+                sentWhole++;
                 continue;
             }
 
@@ -380,6 +392,8 @@ internal sealed partial class UIRuntime
                 Trimmed = action == CollectionUpdateAction.Remove && change.Trimmed
             });
         }
+
+        return addressed == 0 || sentWhole < addressed;
     }
 
     /// <summary>
@@ -465,8 +479,8 @@ internal sealed partial class UIRuntime
 
         ServerCollectionItemChange[] result = new ServerCollectionItemChange[change.Count];
 
-        // Resolved once for the change: every row is then one segment below it, which costs no path per row.
-        RecursiveObservable? collection = action is CollectionUpdateAction.Insert or CollectionUpdateAction.Replace
+        // Resolved once when the change carries no captured items: every row is then one segment below it, which costs no path per row.
+        RecursiveObservable? collection = action is CollectionUpdateAction.Insert or CollectionUpdateAction.Replace && change.Items.Length < result.Length
             ? TryGetControllerValue(collectionPath) as RecursiveObservable
             : null;
 
@@ -476,7 +490,7 @@ internal sealed partial class UIRuntime
             var key = GetItemKey(change, i, old: false);
 
             var item = action is CollectionUpdateAction.Insert or CollectionUpdateAction.Replace
-                ? ResolveChangedItem(collection, collectionPath, key, index)
+                ? ((uint)i < (uint)change.Items.Length ? change.Items[i] : ResolveChangedItem(collection, collectionPath, key, index))
                 : null;
 
             result[i] = action switch

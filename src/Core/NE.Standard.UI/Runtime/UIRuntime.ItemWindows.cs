@@ -464,7 +464,11 @@ internal sealed partial class UIRuntime
                 if (!IsSameOrDescendantPath(path, host.RulePaths[j]))
                     continue;
 
-                _ = (_dirtyItemWindows ??= []).Add(host.ComponentId);
+                HashSet<UIComponentId> dirty = _dirtyItemWindows ??= [];
+
+                if (dirty.Add(host.ComponentId) && dirty.Count == 1 && !_suppressDirtySignal)
+                    NotifyPendingWork();
+
                 break;
             }
         }
@@ -605,7 +609,11 @@ internal sealed partial class UIRuntime
                 // Read on this very flow (the author's read wrote a rule source), it would wait for itself: left for the next drain.
                 if (source.IsReadOnThisFlow)
                 {
-                    _ = (_dirtyItemWindows ??= []).Add(componentId);
+                    HashSet<UIComponentId> dirty = _dirtyItemWindows ??= [];
+
+                    if (dirty.Add(componentId) && dirty.Count == 1 && !_suppressDirtySignal)
+                        NotifyPendingWork();
+
                     continue;
                 }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -24,6 +25,7 @@ using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
+using NE.Standard.UI.Web.Hosting;
 using NE.Standard.UI.Web.Html;
 
 namespace NE.Standard.UI.Web.Rendering;
@@ -59,6 +61,7 @@ internal sealed class WebViewRenderer : IWebViewRenderer
     // In development a page is told what each host's rows carry, so a read of a path the server did not ship warns, and what its view's
     // compile warned of, which its console then says where the author is looking.
     private readonly bool _development;
+    private readonly ConditionalWeakTable<CompiledView, ConcurrentDictionary<string, WebRenderMetadataBaseline>> _metadataBaselines = [];
 
     public WebViewRenderer(IWebRendererRegistry renderers, UIApplication application, IHostEnvironment? environment = null)
     {
@@ -79,16 +82,22 @@ internal sealed class WebViewRenderer : IWebViewRenderer
         resolution.Validate();
 
         HtmlContentBuilder html = new();
-        WebRenderMetadata metadata = new();
+        WebRenderMetadata metadata = values is not null
+            ? new WebRenderMetadata(GetOrBuildMetadataBaseline(resolution))
+            : new WebRenderMetadata();
 
         RenderRegions(resolution, html, metadata, values);
         RenderDialogs(resolution, html, metadata, values);
-        metadata.ComponentTypes = [.. resolution.View.ComponentTypes];
 
-        if (_development)
+        if (!metadata.UsesUnmodifiedBaseline)
         {
-            metadata.DescribeItemPaths(resolution.View.ItemProjections);
-            metadata.CompileWarnings = [.. resolution.View.Warnings.Select(static warning => warning.Message)];
+            metadata.ComponentTypes = [.. resolution.View.ComponentTypes];
+
+            if (_development)
+            {
+                metadata.DescribeItemPaths(resolution.View.ItemProjections);
+                metadata.CompileWarnings = [.. resolution.View.Warnings.Select(static warning => warning.Message)];
+            }
         }
 
         WebRenderResult result = new()
@@ -100,6 +109,32 @@ internal sealed class WebViewRenderer : IWebViewRenderer
         result.Validate();
 
         return result;
+    }
+
+    private WebRenderMetadataBaseline GetOrBuildMetadataBaseline(UIViewResolution resolution)
+    {
+        ConcurrentDictionary<string, WebRenderMetadataBaseline> byLanguage = _metadataBaselines.GetValue(resolution.View, static _ => new ConcurrentDictionary<string, WebRenderMetadataBaseline>(StringComparer.Ordinal));
+
+        if (byLanguage.TryGetValue(resolution.Session.Language, out WebRenderMetadataBaseline? cached))
+            return cached;
+
+        HtmlContentBuilder staticHtml = new();
+        WebRenderMetadata staticMetadata = new();
+
+        RenderRegions(resolution, staticHtml, staticMetadata, values: null);
+        RenderDialogs(resolution, staticHtml, staticMetadata, values: null);
+        staticMetadata.ComponentTypes = [.. resolution.View.ComponentTypes];
+
+        if (_development)
+        {
+            staticMetadata.DescribeItemPaths(resolution.View.ItemProjections);
+            staticMetadata.CompileWarnings = [.. resolution.View.Warnings.Select(static warning => warning.Message)];
+        }
+
+        ReadOnlyMemory<byte> metadataJson = WebShellRenderer.SerializeMetadataToUtf8(staticMetadata);
+        WebRenderMetadataBaseline baseline = staticMetadata.ToBaseline(metadataJson);
+
+        return byLanguage.GetOrAdd(resolution.Session.Language, baseline);
     }
 
     private void RenderRegions(UIViewResolution viewResolution, HtmlContentBuilder html, WebRenderMetadata metadata, IWebRenderValues? values)

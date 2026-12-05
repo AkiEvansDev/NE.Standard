@@ -385,7 +385,7 @@ internal sealed partial class FileSystemWebViewRenderCache : IWebViewRenderCache
             {
                 File.Move(tempPath, path, overwrite: true);
             }
-            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException && File.Exists(path))
             {
                 TryDeleteTempFile(tempPath);
             }

@@ -116,7 +116,7 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
             var itemIds = GetItemIdsNoLock(index, count: 1);
 
             forwarder = GetOrCreateForwarderNoLock(value);
-            change = RecursiveChange.Replace(RecursivePath.Empty, index, count: 1, oldItemIds, itemIds);
+            change = RecursiveChange.ReplaceWithItems(RecursivePath.Empty, index, count: 1, oldItemIds, itemIds, [value]);
         }
 
         oldItem.DetachOwner(this);
@@ -276,7 +276,7 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
             AddIdNoLock(item);
 
             forwarder = GetOrCreateForwarderNoLock(item);
-            change = RecursiveChange.Add(RecursivePath.Empty, at, count: 1, GetItemIdsNoLock(at, count: 1));
+            change = RecursiveChange.AddWithItems(RecursivePath.Empty, at, count: 1, GetItemIdsNoLock(at, count: 1), [item]);
         }
 
         item.AttachOwner(this, this);
@@ -349,13 +349,16 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
             _items.InsertRange(startIndex, buffer);
             ReindexRangeNoLock(startIndex);
 
+            var capturedItems = new object[buffer.Length];
+
             for (var i = 0; i < buffer.Length; i++)
             {
                 AddIdNoLock(buffer[i]);
                 forwarders[i] = GetOrCreateForwarderNoLock(buffer[i]);
+                capturedItems[i] = buffer[i];
             }
 
-            change = RecursiveChange.Add(RecursivePath.Empty, startIndex, buffer.Length, GetItemIdsNoLock(startIndex, buffer.Length));
+            change = RecursiveChange.AddWithItems(RecursivePath.Empty, startIndex, buffer.Length, GetItemIdsNoLock(startIndex, buffer.Length), capturedItems);
         }
 
         // One visited set for the range rather than one per item: a node belongs to a single owner, so no item's subtree reaches another's.

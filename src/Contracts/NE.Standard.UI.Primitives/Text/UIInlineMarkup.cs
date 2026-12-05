@@ -727,7 +727,7 @@ public static class UIInlineMarkup
 
         var colon = url.IndexOf(':', StringComparison.Ordinal);
 
-        if (colon < 0)
+        if (colon < 0 || url.AsSpan(0, colon).IndexOfAny('/', '?', '#') >= 0)
             return true;
 
         var scheme = url[..colon];

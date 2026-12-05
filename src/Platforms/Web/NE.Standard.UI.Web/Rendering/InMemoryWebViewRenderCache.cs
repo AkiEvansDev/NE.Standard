@@ -112,8 +112,13 @@ internal sealed class InMemoryWebViewRenderCache : IWebViewRenderCache
 
         snapshot.Sort(static (left, right) => left.Stamp.CompareTo(right.Stamp));
 
-        for (var i = 0; i < snapshot.Count - 1 && (_renders.Count > targetCount || Interlocked.Read(ref _heldBytes) > targetBytes); i++)
+        for (var i = 0; i < snapshot.Count && (_renders.Count > targetCount || Interlocked.Read(ref _heldBytes) > targetBytes); i++)
+        {
+            if (i == snapshot.Count - 1 && Interlocked.Read(ref _heldBytes) <= _maxHeldBytes)
+                break;
+
             Release(new KeyValuePair<string, HeldRender>(snapshot[i].Key, snapshot[i].Entry));
+        }
     }
 
     internal void HoldRender(string key, WebCachedViewRender render)

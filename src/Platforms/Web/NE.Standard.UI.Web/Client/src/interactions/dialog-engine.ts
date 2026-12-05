@@ -1,6 +1,7 @@
 // `.ts` on the value imports: `node --test` loads this module as it is (the lightbox's test).
 import { ComponentSelector, cssAttributeValue, DialogAttribute, DialogBackdropAttribute, DialogCloseBackdropAttribute, DialogCloseEscapeAttribute, DialogModalAttribute, DialogPlacementAttribute, DialogSurfaceClass, DialogTemplateAttribute, FormIdAttribute } from "../addressing/dom-attributes.ts";
 import { logWarn } from "../metadata/logger.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { syncLiftedPopups } from "./anchored-popup.ts";
 import { isCaretField } from "./caret-fields.ts";
 import { flushRootMutations } from "./dom-mutations.ts";
@@ -39,9 +40,9 @@ export class DialogEngine {
         this.discardForm = options.discardForm ?? null;
         this.onMount = options.onMount ?? null;
 
-        this.root.addEventListener("mousedown", domEvent => keepFocusOffBackdrop(domEvent), true);
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
-        this.root.addEventListener("keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
+        listen(this.root, "mousedown", domEvent => keepFocusOffBackdrop(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
     }
 
     /** The element page-built dialogs (leave, crop, field expand) attach under so `find` reaches them inside scoped roots too. */

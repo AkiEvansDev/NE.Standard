@@ -6,6 +6,7 @@
 
 // `.ts` on the value imports: `node --test` runs this module directly.
 import { CardClass, ComponentIdAttribute, DisabledClass, FileTileClass, ImageClass, InnerPointerAttribute, LoadingClass, SurfaceClass, SurfaceClickableClass, writeAttribute } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { observeComponents } from "./dom-mutations.ts";
 import { isPlainKey, SpaceRelease } from "./keyboard-shortcut.ts";
 import { ControlSelector, isOwnControlOf, soleControlOf } from "./own-control.ts";
@@ -32,8 +33,8 @@ export class SurfacePressEngine {
     public constructor(options: SurfacePressEngineOptions = {}) {
         const root = options.root ?? document;
 
-        root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent));
-        root.addEventListener("keyup", domEvent => this.space.release(domEvent));
+        listen(root, "keydown", domEvent => this.handleKeyDown(domEvent));
+        listen(root, "keyup", domEvent => this.space.release(domEvent as KeyboardEvent));
 
         // `:hover` and `:active` hold on every ancestor; the press stays on what it went down on, wherever the pointer moves after.
         trackInnerPointer(root, ["hover", "press"], target => surfacesAround(target.closest(ControlSelector)));
@@ -175,18 +176,18 @@ export function trackInnerPointer(root: ParentNode, words: readonly InnerPointer
     };
 
     if (words.includes("hover")) {
-        root.addEventListener("pointerover", domEvent => mark("hover", domEvent.target));
-        root.addEventListener("pointerout", domEvent => mark("hover", (domEvent as PointerEvent).relatedTarget));
+        listen(root, "pointerover", domEvent => mark("hover", domEvent.target));
+        listen(root, "pointerout", domEvent => mark("hover", (domEvent as PointerEvent).relatedTarget));
     }
 
     if (words.includes("press")) {
-        root.addEventListener("pointerdown", domEvent => mark("press", (domEvent as PointerEvent).button === 0 ? domEvent.target : null), true);
-        root.addEventListener("pointerup", () => mark("press", null), true);
-        root.addEventListener("dragend", () => mark("press", null), true);
-        root.addEventListener("dragstart", () => {
+        listen(root, "pointerdown", domEvent => mark("press", (domEvent as PointerEvent).button === 0 ? domEvent.target : null), true);
+        listen(root, "pointerup", () => mark("press", null), true);
+        listen(root, "dragend", () => mark("press", null), true);
+        listen(root, "dragstart", () => {
             pressDragged = marked.press.length > 0;
         }, true);
-        root.addEventListener("pointercancel", () => {
+        listen(root, "pointercancel", () => {
             if (!pressDragged)
                 mark("press", null);
         }, true);

@@ -3,6 +3,7 @@ import { CalendarBodyClass, CalendarClass, cssAttributeValue, PlaceholderNamesAt
 import { componentParts } from "../addressing/dom-registry.ts";
 import { formatTemporal, isDigitFormat, temporalPlaceholder } from "../rendering/temporal-format.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
+import { listen, registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
 import type { PropertyPatchTarget } from "../state/property-state-store.ts";
 import { placesAsSheet } from "./anchored-popup.ts";
 import { observeComponents } from "./dom-mutations.ts";
@@ -120,28 +121,28 @@ export class TemporalPickerEngine {
         // drawing its grid wakes this again, and a grid drawn every time would wake itself forever.
         observeComponents(this.root, TemporalRootSelector, { childList: true, addedOnly: true }, pickers => this.arrive(pickers));
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
-        this.root.addEventListener("keydown", domEvent => this.handleKeydown(domEvent), true);
-        this.root.addEventListener("change", domEvent => this.handleFieldChange(domEvent), true);
-        this.root.addEventListener("input", domEvent => this.handleFieldInput(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
+        listen(this.root, "change", domEvent => this.handleFieldChange(domEvent), true);
+        listen(this.root, "input", domEvent => this.handleFieldInput(domEvent), true);
 
         // Which of a period's two fields has the caret says which end the calendar sets next.
-        this.root.addEventListener("focusin", domEvent => this.handleFieldFocus(domEvent), true);
+        listen(this.root, "focusin", domEvent => this.handleFieldFocus(domEvent), true);
 
         // The span a click would make, drawn under the pointer; mouseover reaches the root, mouseleave does not.
-        this.root.addEventListener("mouseover", domEvent => this.handleDayHover(domEvent), true);
-        this.root.addEventListener("mouseout", domEvent => this.handleDayHover(domEvent), true);
+        listen(this.root, "mouseover", domEvent => this.handleDayHover(domEvent), true);
+        listen(this.root, "mouseout", domEvent => this.handleDayHover(domEvent), true);
 
         // Moving, not hovering: a grid a key redrew under a resting pointer raises mouseover only, so the key's day stays.
-        this.root.addEventListener("pointermove", domEvent => this.handlePointerMove(domEvent), true);
+        listen(this.root, "pointermove", domEvent => this.handlePointerMove(domEvent), true);
 
         // A clock column is a dial: what a scroll brings to its middle is chosen. Capture, because scroll does not bubble.
-        this.root.addEventListener("scroll", domEvent => this.handleColumnScroll(domEvent), true);
+        listen(this.root, "scroll", domEvent => this.handleColumnScroll(domEvent), true);
 
         // Capture, because blur does not bubble.
-        this.root.addEventListener("blur", domEvent => this.handleFieldBlur(domEvent), true);
+        listen(this.root, "blur", domEvent => this.handleFieldBlur(domEvent), true);
 
-        clientStrings.onChange(() => this.applyWords());
+        registerRuntimeCleanup(clientStrings.onChange(() => this.applyWords()));
     }
 
     /** Writes the fields of the pickers that arrived, and draws the grid of a calendar in place that has none yet. */

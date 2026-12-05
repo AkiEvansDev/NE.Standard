@@ -33,3 +33,33 @@ export async function attachWithRetryAsync<TAnswer extends object>(attach: () =>
         }
     }
 }
+
+export type AttachCoreOutcome = "attached" | "retry" | "stop";
+
+/**
+ * Runs consecutive attach passes while `takeReattachRequested` reports a concurrent reattach request,
+ * without letting an interrupted `LeftToReconnect` ("retry") swallow a pending reattach or count toward `maxRuns`.
+ */
+export async function runAttachLoopAsync(
+    runOnce: () => Promise<AttachCoreOutcome>,
+    takeReattachRequested: () => boolean,
+    clearReattachRequested: () => void,
+    maxRuns: number,
+    onFellBehind: () => void
+): Promise<void> {
+    let runs = 0;
+
+    for (; ;) {
+        clearReattachRequested();
+
+        const outcome = await runOnce();
+
+        if (outcome === "stop" || !takeReattachRequested())
+            return;
+
+        if (outcome === "attached" && ++runs >= maxRuns) {
+            onFellBehind();
+            return;
+        }
+    }
+}

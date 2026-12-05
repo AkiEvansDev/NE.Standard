@@ -341,8 +341,10 @@ public static class WebShellRenderer
 
         if (!context.MetadataJson.IsEmpty)
             json = new Utf8HtmlContent(context.MetadataJson);
+        else if (context.Metadata is { CachedMetadataJson.IsEmpty: false } cachedMetadata)
+            json = new Utf8HtmlContent(cachedMetadata.CachedMetadataJson);
         else if (context.Metadata is not null)
-            json = new Utf8HtmlContent(SerializeMetadataToUtf8(context.Metadata));
+            json = new MetadataHtmlContent(context.Metadata);
         else
             return;
 
@@ -352,6 +354,82 @@ public static class WebShellRenderer
             _ = script.Attribute(WebAttributes.Metadata);
             _ = script.Content(json);
         });
+    }
+
+    private sealed class MetadataHtmlContent(WebRenderMetadata metadata) : IHtmlContent
+    {
+        public void WriteTo(TextWriter writer)
+        {
+            ArgumentNullException.ThrowIfNull(writer);
+
+            metadata.Validate();
+
+            using PooledByteBufferWriter buffer = new(8192);
+
+            using (Utf8JsonWriter jsonWriter = new(buffer))
+                WriteMetadata(jsonWriter, metadata);
+
+            if (writer is WebPipeTextWriter pipeWriter)
+            {
+                pipeWriter.WriteUtf8(buffer.WrittenSpan);
+                return;
+            }
+
+            new Utf8HtmlContent(buffer.WrittenMemory).WriteTo(writer);
+        }
+    }
+
+    private sealed class PooledByteBufferWriter(int initialCapacity) : IBufferWriter<byte>, IDisposable
+    {
+        private byte[]? _buffer = ArrayPool<byte>.Shared.Rent(initialCapacity);
+        private int _index;
+
+        public ReadOnlySpan<byte> WrittenSpan => _buffer.AsSpan(0, _index);
+
+        public ReadOnlyMemory<byte> WrittenMemory => _buffer.AsMemory(0, _index);
+
+        public void Advance(int count)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
+            _index += count;
+        }
+
+        public Memory<byte> GetMemory(int sizeHint = 0)
+        {
+            EnsureCapacity(sizeHint);
+            return _buffer.AsMemory(_index);
+        }
+
+        public Span<byte> GetSpan(int sizeHint = 0)
+        {
+            EnsureCapacity(sizeHint);
+            return _buffer.AsSpan(_index);
+        }
+
+        private void EnsureCapacity(int sizeHint)
+        {
+            var current = _buffer ?? throw new ObjectDisposedException(nameof(PooledByteBufferWriter));
+            var needed = Math.Max(sizeHint, 256);
+
+            if (current.Length - _index >= needed)
+                return;
+
+            var nextLength = Math.Max(current.Length * 2, _index + needed);
+            var next = ArrayPool<byte>.Shared.Rent(nextLength);
+
+            current.AsSpan(0, _index).CopyTo(next);
+            ArrayPool<byte>.Shared.Return(current);
+            _buffer = next;
+        }
+
+        public void Dispose()
+        {
+            if (_buffer is { } rented)
+            {
+                _buffer = null;
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
     }
 
     private static void RenderStrings(IHtmlElementBuilder body, WebShellContext context)
@@ -414,9 +492,12 @@ public static class WebShellRenderer
     {
         ArgumentNullException.ThrowIfNull(metadata);
 
+        if (!metadata.CachedMetadataJson.IsEmpty)
+            return metadata.CachedMetadataJson.ToArray();
+
         metadata.Validate();
 
-        ArrayBufferWriter<byte> buffer = new(4096);
+        using PooledByteBufferWriter buffer = new(8192);
 
         using (Utf8JsonWriter writer = new(buffer))
             WriteMetadata(writer, metadata);

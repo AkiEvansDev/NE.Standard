@@ -50,6 +50,28 @@ internal sealed partial class UIRuntime
         }
     }
 
+    /// <inheritdoc />
+    public async Task<ServerChangeSet> BuildConsistentSnapshotAsync(IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        EnsureStarted();
+
+        ArgumentNullException.ThrowIfNull(bindingIds);
+
+        await _stateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ServerChangeSet values = BuildInitialChangeSetNoLock(bindingIds);
+            List<ServerCollectionChangeUIUpdate> collections = BuildInitialCollectionChangesNoLock();
+
+            return new ServerChangeSet { Updates = [.. values.Updates, .. collections] };
+        }
+        finally
+        {
+            _ = _stateLock.Release();
+        }
+    }
+
     /// <summary>
     /// What the page this runtime's render was read for is sent at its attach, when it presents that render's sequence: every update
     /// queued past it, drained or still waiting. Null for any other attach, which takes the whole snapshot; asked once either way.

@@ -2,6 +2,7 @@
 import { OrientationVerticalClass, SliderBubbleClass, SliderClass, SliderInputClass, SliderInputEndClass, SliderInputHeldClass, SliderInputHoveredClass, SliderMinDistanceAttribute, SliderRangeClass, SliderThumbAnchorClass, SliderTrackClass, SliderValueClass, SliderValueSizerAttribute } from "../addressing/dom-attributes.ts";
 import { componentParts } from "../addressing/dom-registry.ts";
 import type { PropertyPatchTarget } from "../state/property-state-store.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { placeAnchoredPopup, releaseAnchoredPopup } from "./anchored-popup.ts";
 import { isInert, isReadOnly } from "./interactive-state.ts";
 import { PointerDrag } from "./pointer-drag.ts";
@@ -55,20 +56,20 @@ export class RangeValueEngine {
         this.options = options;
         this.root = options.root ?? document;
 
-        this.root.addEventListener("input", domEvent => this.handleInput(domEvent), true);
+        listen(this.root, "input", domEvent => this.handleInput(domEvent), true);
 
         // The bubble is fixed, so it is placed against the handle whenever either moves and released after.
-        this.root.addEventListener("pointerdown", domEvent => {
+        listen(this.root, "pointerdown", domEvent => {
             this.notePress(domEvent.target);
             this.placeBubble(domEvent.target);
         }, true);
-        this.root.addEventListener("pointercancel", domEvent => this.takeBackPress(domEvent.target), true);
+        listen(this.root, "pointercancel", domEvent => this.takeBackPress(domEvent.target), true);
         // Ahead of the value binding, which listens on the root: the change a taken-back press still raises is no move of the reader's.
-        (this.root === document ? window : this.root).addEventListener("change", domEvent => this.refuseCancelledChange(domEvent), true);
-        this.root.addEventListener("focusin", domEvent => this.placeBubble(domEvent.target), true);
-        this.root.addEventListener("focusout", domEvent => this.releaseBubble(domEvent.target), true);
-        this.root.addEventListener("pointermove", domEvent => this.handleTrackHover(domEvent), true);
-        this.root.addEventListener("pointerout", domEvent => this.handleTrackOut(domEvent), true);
+        listen(this.root === document ? window : this.root, "change", domEvent => this.refuseCancelledChange(domEvent), true);
+        listen(this.root, "focusin", domEvent => this.placeBubble(domEvent.target), true);
+        listen(this.root, "focusout", domEvent => this.releaseBubble(domEvent.target), true);
+        listen(this.root, "pointermove", domEvent => this.handleTrackHover(domEvent as PointerEvent), true);
+        listen(this.root, "pointerout", domEvent => this.handleTrackOut(domEvent as PointerEvent), true);
 
         // Two handles on one track take the pointer through the track: the handle a press lands nearer to is the one it moves, which two
         // native ranges stacked could not tell apart where they meet.

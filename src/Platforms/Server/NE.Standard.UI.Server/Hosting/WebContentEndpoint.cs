@@ -52,6 +52,8 @@ internal static class WebContentEndpoint
         if (content is null)
             return Results.NotFound();
 
+        http.Response.RegisterForDisposeAsync(content);
+
         // Private: the answer depended on who asked, so no shared cache may hand it to the next person.
         http.Response.Headers.CacheControl = content.Immutable ? "private, max-age=31536000, immutable" : "private, no-cache";
 

@@ -10,6 +10,7 @@ import {
 import type { EffectRunner } from "../addressing/dom-registry.ts";
 import type { EventRegistration } from "../events/event-descriptor.ts";
 import { ClientStore } from "../state/client-store.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import type { PropertyPatchEngine, PropertyValueChange } from "../updates/property-patch-engine.ts";
 import { observeComponents } from "./dom-mutations.ts";
 import { clearDragMarks, giveDragPayload, leftAltogether, markDragStart } from "./drag-marks.ts";
@@ -101,7 +102,7 @@ export class TreeEngine {
         this.rules = options.rules;
 
         // The rule watcher's word that a filter's or a sort's source changed: the walk runs again over the same rows.
-        this.root.addEventListener(TreeRulesEventName, domEvent => {
+        listen(this.root, TreeRulesEventName, domEvent => {
             const tree = domEvent.target instanceof Element ? domEvent.target.closest<HTMLElement>(`.${TreeRootClass}`) : null;
 
             if (tree === null)
@@ -112,17 +113,17 @@ export class TreeEngine {
             keepRowCursorShown(tree, this.rowsOf(tree));
         }, true);
 
-        this.root.addEventListener(UnfoldSettledEventName, domEvent => this.handleUnfoldSettled(domEvent), true);
+        listen(this.root, UnfoldSettledEventName, domEvent => this.handleUnfoldSettled(domEvent), true);
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
-        this.root.addEventListener("dblclick", domEvent => this.handleDoubleClick(domEvent), true);
-        this.root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent), true);
-        this.root.addEventListener("focusin", domEvent => this.handleFocusIn(domEvent));
-        this.root.addEventListener("dragstart", domEvent => this.handleDragStart(domEvent), true);
-        this.root.addEventListener("dragover", domEvent => this.handleDragOver(domEvent), true);
-        this.root.addEventListener("dragleave", domEvent => this.handleDragLeave(domEvent), true);
-        this.root.addEventListener("drop", domEvent => this.handleDrop(domEvent), true);
-        this.root.addEventListener("dragend", domEvent => this.handleDragEnd(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "dblclick", domEvent => this.handleDoubleClick(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);
+        listen(this.root, "focusin", domEvent => this.handleFocusIn(domEvent));
+        listen(this.root, "dragstart", domEvent => this.handleDragStart(domEvent as DragEvent), true);
+        listen(this.root, "dragover", domEvent => this.handleDragOver(domEvent as DragEvent), true);
+        listen(this.root, "dragleave", domEvent => this.handleDragLeave(domEvent as DragEvent), true);
+        listen(this.root, "drop", domEvent => this.handleDrop(domEvent as DragEvent), true);
+        listen(this.root, "dragend", domEvent => this.handleDragEnd(domEvent as DragEvent), true);
 
         // A controller may ask for the field F2 opens, from a menu entry of its own.
         options.effects?.registerItemRenamer(TreeRootClass, (tree, key) => {

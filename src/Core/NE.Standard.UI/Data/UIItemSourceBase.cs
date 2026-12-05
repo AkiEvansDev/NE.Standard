@@ -118,6 +118,7 @@ public abstract partial class UIItemSourceBase<TItem> : UIItemSourceBase
     // window, one at a time. Not the command's turn: a scroll would wait out a long command, and a command that loads a window itself
     // would wait for its own turn.
     private readonly Lock _window = new();
+    private long _invalidationEpoch;
 
     /// <summary>Gets the realized window — the items the client currently holds, in the order they are shown.</summary>
     /// <remarks>
@@ -153,13 +154,41 @@ public abstract partial class UIItemSourceBase<TItem> : UIItemSourceBase
 
             MarkReadOnThisFlow();
 
+            long epochBefore;
+            lock (_window)
+                epochBefore = _invalidationEpoch;
+
             UIItemWindow<TItem> window = await GetWindowAsync(request, cancellationToken).ConfigureAwait(false);
 
             ArgumentNullException.ThrowIfNull(window);
             window.Validate(request);
 
+            var retry = false;
             lock (_window)
-                ApplyWindow(request, window);
+            {
+                if (_invalidationEpoch == epochBefore)
+                {
+                    ApplyWindow(request, window);
+                }
+                else if (request.Mode == UIItemWindowMode.Extend)
+                {
+                    return;
+                }
+                else
+                {
+                    retry = true;
+                }
+            }
+
+            if (retry)
+            {
+                window = await GetWindowAsync(request, cancellationToken).ConfigureAwait(false);
+                ArgumentNullException.ThrowIfNull(window);
+                window.Validate(request);
+
+                lock (_window)
+                    ApplyWindow(request, window);
+            }
 
             if (request.Mode != UIItemWindowMode.Extend)
                 ReplacingCount = request.Count;
@@ -353,7 +382,7 @@ public abstract partial class UIItemSourceBase<TItem> : UIItemSourceBase
         => Items.TryGet(key, out TItem? item) ? Items.IndexOf(item) : -1;
 
     /// <summary>
-    /// Adds an item at the end of the window — a message that just arrived, for a viewer already at the end.
+    /// Adds an item at the end of the source — joined to the window when it holds the end (<c>!HasMoreAfter</c>), else counted only.
     /// </summary>
     /// <remarks>An item the window already holds under that key — a read that brought it first — is replaced where it stands.</remarks>
     protected void Append(TItem item)
@@ -365,11 +394,13 @@ public abstract partial class UIItemSourceBase<TItem> : UIItemSourceBase
             if (TryReplace(item))
                 return;
 
-            Items.Add(item);
-            HasMoreAfter = false;
-
             if (TotalCount is int total)
                 TotalCount = total + 1;
+
+            if (HasMoreAfter)
+                return;
+
+            Items.Add(item);
 
             // Trims after growing so a long-lived source never ends up holding everything it ever received.
             TrimWindow(fromTheEnd: false);
@@ -390,8 +421,8 @@ public abstract partial class UIItemSourceBase<TItem> : UIItemSourceBase
     }
 
     /// <summary>
-    /// Adds a new item at the start of the window — one the source just took in where the window starts, the mirror of
-    /// <see cref="Append"/>: the window still starts at the same place, now on the new item, and the source holds one more.
+    /// Adds a new item at the start of the source — joined to the window when it holds the start (<c>!HasMoreBefore</c>), else counted
+    /// with <see cref="UIItemSourceBase.Offset"/> moved on by one.
     /// </summary>
     /// <remarks>An item the window already holds under that key is replaced where it stands.</remarks>
     protected void Prepend(TItem item)
@@ -403,10 +434,18 @@ public abstract partial class UIItemSourceBase<TItem> : UIItemSourceBase
             if (TryReplace(item))
                 return;
 
-            Items.Insert(0, item);
-
             if (TotalCount is int total)
                 TotalCount = total + 1;
+
+            if (HasMoreBefore)
+            {
+                if (Offset is int offset)
+                    Offset = offset + 1;
+
+                return;
+            }
+
+            Items.Insert(0, item);
 
             TrimWindow(fromTheEnd: true);
         }
@@ -586,6 +625,7 @@ public abstract partial class UIItemSourceBase<TItem> : UIItemSourceBase
     {
         lock (_window)
         {
+            _invalidationEpoch++;
             Items.Clear();
 
             Offset = null;

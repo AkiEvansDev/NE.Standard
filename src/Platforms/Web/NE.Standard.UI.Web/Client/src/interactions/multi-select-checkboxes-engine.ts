@@ -11,7 +11,7 @@ import { isChoiceFull, parseChosenKeys, parseMaxChosen, toggleChosenKey } from "
 import { ownDescendants } from "./own-descendants.ts";
 import { isPressWaveRecord } from "./press-wave.ts";
 import { applyRovingTabIndex, resolveRovingTarget } from "./roving-focus.ts";
-import { registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
+import { listen, registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
 
 export type MultiSelectCheckboxesEngineOptions = {
     readonly root?: ParentNode;
@@ -38,10 +38,10 @@ export class MultiSelectCheckboxesEngine {
 
         // On the window, the first node an event's capture passes: a box is a part of the field, and the value's listeners — its
         // binding, its rules, an interaction reading it — must hear the list the value input sends, never one box's own event.
-        window.addEventListener("input", domEvent => this.holdBoxEvent(domEvent), true);
-        window.addEventListener("change", domEvent => this.handleChange(domEvent), true);
-        this.root.addEventListener("keydown", domEvent => this.handleKeydown(domEvent), true);
-        this.root.addEventListener("focusin", domEvent => this.handleFocusIn(domEvent));
+        listen(window, "input", domEvent => this.holdBoxEvent(domEvent), true);
+        listen(window, "change", domEvent => this.handleChange(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
+        listen(this.root, "focusin", domEvent => this.handleFocusIn(domEvent));
 
         // On the page, the value and the cap moving and a group or a row the client built arriving; the value input's list is this
         // engine's own write, answered by nothing.

@@ -3,6 +3,7 @@ import { EventBoundaryAttribute } from "../addressing/dom-attributes.ts";
 import type { ClientEffect } from "../metadata/metadata-index.ts";
 import { isLocalRoute } from "../rendering/url-safety.ts";
 import { logWarn } from "../metadata/logger.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 
 // Keeps the reader from leaving a page whose controller holds unsaved work (`HoldsUnsavedWork`). A leave the page starts itself — a
 // press on one of its links, a NavigateEffect — asks the controller instead (`OnLeaveRequestedAsync`), whose answer runs as the
@@ -70,10 +71,10 @@ export class LeaveGuard {
         this.options = options;
 
         // Bubbling, on the window: a component that took the press for itself has said so by then (`defaultPrevented`).
-        options.window.addEventListener("click", domEvent => this.handlePress(domEvent));
+        listen(options.window as unknown as { addEventListener(type: string, listener: EventListenerOrEventListenerObject): void; removeEventListener?(type: string, listener: EventListenerOrEventListenerObject): void }, "click", domEvent => this.handlePress(domEvent));
 
         // Back from the browser's page cache: the page is the reader's again, and so is the question.
-        options.window.addEventListener("pageshow", domEvent => {
+        listen(options.window as unknown as { addEventListener(type: string, listener: EventListenerOrEventListenerObject): void; removeEventListener?(type: string, listener: EventListenerOrEventListenerObject): void }, "pageshow", domEvent => {
             if ((domEvent as Event & { persisted?: boolean }).persisted === true)
                 this.rearm();
         });

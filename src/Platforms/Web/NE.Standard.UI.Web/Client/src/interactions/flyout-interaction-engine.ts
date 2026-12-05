@@ -2,6 +2,7 @@
 import { ensureElementId, FlyoutAnchorClass, FlyoutClass, FlyoutContentClass, FlyoutContentIdPrefix, FlyoutNoBackdropCloseAttribute, FlyoutNoEscapeCloseAttribute, FlyoutOpenClass } from "../addressing/dom-attributes.ts";
 import type { AnchoredPopupPlacement } from "./anchored-popup.ts";
 import { isAnchoredPopupPlacement } from "./anchored-popup.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { observeComponents } from "./dom-mutations.ts";
 import { addedAmong, isInSight, observeLine, SightAttributes } from "./element-visibility.ts";
 import { isInert } from "./interactive-state.ts";
@@ -57,7 +58,13 @@ export class FlyoutInteractionEngine {
                 this.place(flyout);
         });
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
+    }
+
+    public dispose(): void {
+        this.sightWatch?.disconnect();
+        this.sightWatch = null;
+        this.waiting.clear();
     }
 
     /**

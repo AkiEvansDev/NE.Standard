@@ -7,6 +7,7 @@
 import { BoxedEditorAttribute, FormIdAttribute, InputFilledClass, InputGhostClass, InputOutlineClass, InputUnderlineClass, KeyValueActionActionClass, KeyValueActionClass, KeyValueActionEditableClass, KeyValueActionEditActionClass, KeyValueActionRowClass, KeyValueActionValueClass, KeyValueActionValueInputClass, PopupRoleSelector, RowEditingAttribute, SubmitFormIdAttribute, TextTitleClass, ValueBindingAttribute } from "../addressing/dom-attributes.ts";
 import type { DomRegistry } from "../addressing/dom-registry.ts";
 import type { PropertyPatchTarget } from "../state/property-state-store.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { isCaretField, isCaretInput } from "./caret-fields.ts";
 import { observeComponents } from "./dom-mutations.ts";
 import { dispatchDraftDropped } from "./draft-events.ts";
@@ -49,10 +50,10 @@ export class KeyValueActionEngine {
         // a page that loads with rows open takes no focus for them, or the last one would pull the focus and the view down to itself.
         this.handleRows(this.root.querySelectorAll<HTMLElement>(`.${KeyValueActionRowClass}`), false);
         observeComponents(this.root, `.${KeyValueActionRowClass}`, { childList: true, addedOnly: true, attributeFilter: [RowEditingAttribute] }, rows => this.handleRows(rows, true));
-        this.root.addEventListener("keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
 
         // Cancel takes no focus on its press: the field keeps it, so no leave commits the draft the press is letting go of.
-        this.root.addEventListener("mousedown", domEvent => {
+        listen(this.root, "mousedown", domEvent => {
             if (domEvent.target instanceof Element && isCancel(domEvent.target))
                 domEvent.preventDefault();
         }, true);
@@ -60,7 +61,7 @@ export class KeyValueActionEngine {
         // On the page's window, capturing, as the commit gate listens: ahead of every engine that would send the value.
         const changes: EventTarget = this.root === document ? window : this.root;
 
-        changes.addEventListener("change", domEvent => holdClosedRowChange(domEvent), true);
+        listen(changes, "change", domEvent => holdClosedRowChange(domEvent), true);
     }
 
     private handleRows(rows: Iterable<HTMLElement>, focus: boolean): void {

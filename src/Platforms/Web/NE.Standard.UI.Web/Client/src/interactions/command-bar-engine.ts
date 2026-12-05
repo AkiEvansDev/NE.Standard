@@ -5,6 +5,7 @@
 // keeping the keys it takes itself.
 
 import { CommandBarClass, CommandBarHostClass, CommandBarItemClass, CommandBarOverflowClass, CommandBarOverflowedClass, CommandBarOverflowingClass, ComponentSelector, GroupHeaderAttribute, HiddenClass, OrientationVerticalClass, TabOutAttribute, TextTitleClass } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { setAnchorStandIn } from "./anchored-popup.ts";
 import { isFieldKey } from "./caret-fields.ts";
 import { observeComponents } from "./dom-mutations.ts";
@@ -46,10 +47,10 @@ export class CommandBarEngine {
 
         this.applyAll(this.root.querySelectorAll<HTMLElement>(`.${CommandBarClass}`));
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
         // Bubbling: a menu button's or a select's own Down, and a field's caret keys, are theirs first.
-        this.root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent));
-        this.root.addEventListener("focusin", domEvent => this.handleFocusIn(domEvent));
+        listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent));
+        listen(this.root, "focusin", domEvent => this.handleFocusIn(domEvent));
 
         // Commands arriving, leaving or regrouped. A label or a Visibility changing moves a command's own width, which the fitter
         // watches; the fit's own classes are not watched here, or every fit would ask for the next.

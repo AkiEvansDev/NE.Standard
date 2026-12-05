@@ -5,6 +5,7 @@ import {
 } from "../addressing/dom-attributes.ts";
 import { findOwningComponentId, readComponentId } from "../addressing/dom-registry.ts";
 import { observeComponents } from "../interactions/dom-mutations.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { collectDynamicParameters, readParameterCount } from "../addressing/dynamic-parameters.ts";
 import { getIdValue, getPropertyKeyName, getUpdateKind } from "../metadata/metadata-index.ts";
 import type { MetadataIndex, ServerChangeSet, ServerUIUpdate, ServerValidationUIUpdate, ServerValueUIUpdate, WebRenderPropertyReferenceMetadata } from "../metadata/metadata-index.ts";
@@ -71,10 +72,10 @@ export class ItemsRuleWatcher {
         }
 
         // A strip being reordered by hand is not re-sorted under the pointer: its host waits for the drag to land.
-        options.root.addEventListener("dragstart", domEvent => this.handleDragStart(domEvent), true);
-        options.root.addEventListener("dragend", () => this.land(), true);
+        listen(options.root, "dragstart", domEvent => this.handleDragStart(domEvent), true);
+        listen(options.root, "dragend", () => this.land(), true);
         // A host a row held while the reader was in it comes in step once the reader leaves the row.
-        options.root.addEventListener("focusout", () => this.handleFocusOut(), true);
+        listen(options.root, "focusout", () => this.handleFocusOut(), true);
 
         // The viewer's query attribute, found by value kind: an emptied query takes the attribute off, and must still be seen.
         observeComponents(options.root, `[${ValueKindAttribute}="${ItemsQueryValueKind}"]`, { attributeFilter: [ItemsQueryAttribute] }, elements => {

@@ -7,6 +7,7 @@ import { componentParts } from "../addressing/dom-registry.ts";
 import { readNumberCulture } from "../rendering/number-format.ts";
 import type { NumberCulturePack } from "../rendering/number-format.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import type { Phrase } from "../rendering/words.ts";
 import type { PropertyPatchTarget } from "../state/property-state-store.ts";
 import { observeComponents } from "./dom-mutations.ts";
@@ -38,17 +39,17 @@ export class NumberInputEngine {
         this.options = options;
         this.root = options.root ?? document;
 
-        this.root.addEventListener("input", domEvent => this.handleInput(domEvent), true);
+        listen(this.root, "input", domEvent => this.handleInput(domEvent), true);
         // On the window when rooted at the document, ahead of CommitGate's focusin capture so edit text is shown before it snapshots.
-        (this.root === document ? window : this.root).addEventListener("focusin", domEvent => this.handleFocus(domEvent), true);
-        this.root.addEventListener("focus", domEvent => this.handleFocus(domEvent), true);
-        this.root.addEventListener("blur", domEvent => this.handleBlur(domEvent), true);
-        this.root.addEventListener("click", domEvent => this.handleStepClick(domEvent), true);
-        this.root.addEventListener("keydown", domEvent => this.handleStepKey(domEvent as KeyboardEvent), true);
+        listen(this.root === document ? window : this.root, "focusin", domEvent => this.handleFocus(domEvent), true);
+        listen(this.root, "focus", domEvent => this.handleFocus(domEvent), true);
+        listen(this.root, "blur", domEvent => this.handleBlur(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleStepClick(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleStepKey(domEvent as KeyboardEvent), true);
 
         // On the window, ahead of the value binding's document listener: the text is invariant when read, the edit text back after.
-        window.addEventListener("change", domEvent => this.handleChangeCapture(domEvent), true);
-        window.addEventListener("change", domEvent => this.handleChangeDone(domEvent));
+        listen(window, "change", domEvent => this.handleChangeCapture(domEvent), true);
+        listen(window, "change", domEvent => this.handleChangeDone(domEvent));
 
         // Formatting runs at attach and after every server-pushed value, not only on blur.
         this.showAtRest(this.root.querySelectorAll<HTMLInputElement>(`.${NumberInputFieldClass}`));

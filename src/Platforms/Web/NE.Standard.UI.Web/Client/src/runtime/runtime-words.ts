@@ -401,7 +401,7 @@ export function createValueBindingEngine(
                 ruleWatcher.awaitAnswer(change);
         },
         refuses: element => getValidation().refusesBounds(element),
-        readRecorded: (reference, dynamicParameters) => propertyState.has(reference, dynamicParameters) ? propertyState.get(reference, dynamicParameters) : undefined,
+        readRecorded: (reference, dynamicParameters) => propertyState.hasConfirmed(reference, dynamicParameters) ? propertyState.getConfirmed(reference, dynamicParameters) : undefined,
         markConflict: (component, conflicting) => getValidation().markConflict(component, conflicting),
         failed: error => failures.say(error)
     });

@@ -2,6 +2,7 @@
 // them; one that leaves nothing says so, as a select's does. Emptied, or the menu folded, the menu is as it was.
 
 import { CollapsedAttribute, CollapsibleBarClass, ComponentKeyAttribute, MenuGroupAttribute, MenuHostClass, MenuItemKindAttribute, MenuItemWrapperClass, MenuOpenAttribute, MenuRailClass, MenuRootClass, MenuRootClass as RootClass, MenuRowEntrySelector, MenuSearchAttribute, MenuSearchingAttribute, MenuSelectAttribute, MenuSubmenuClass, MenuUnmatchedAttribute } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { observeComponents } from "./dom-mutations.ts";
 import { isRovingCandidate } from "./roving-focus.ts";
 import { toggleNoMatchPlaceholder } from "./search-input-engine.ts";
@@ -32,9 +33,9 @@ export class MenuSearchEngine {
         const root = options.root ?? document;
 
         // The field's clear button says so with a change rather than an input.
-        root.addEventListener("input", domEvent => this.handle(domEvent), true);
-        root.addEventListener("change", domEvent => this.handle(domEvent), true);
-        root.addEventListener("keydown", domEvent => this.handleKeydown(domEvent));
+        listen(root, "input", domEvent => this.handle(domEvent), true);
+        listen(root, "change", domEvent => this.handle(domEvent), true);
+        listen(root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent));
 
         // Rows the server adds or refills mid-search arrive unmarked, and a fold or a rail (its class) hides the field that says what is filtered.
         observeComponents(root, SearchableSelector, { childList: true, addedOnly: true, characterData: true, attributeFilter: [CollapsedAttribute, "class"] }, menus => this.reconcile(menus));

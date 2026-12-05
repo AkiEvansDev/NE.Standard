@@ -77,7 +77,10 @@ internal sealed partial class UIRuntime : IUIRuntime, IUIRuntimeConnectionUpdate
 
     private bool _disposed;
     private bool _pendingFullResync;
+    private bool _suppressDirtySignal;
     private int _fullResyncRequested;
+    private UIRuntimeStore? _store;
+    private UIRuntimeEntry? _storeEntry;
     // Every hold on the runtime in one count, so the last one out disposes it: a command's, posted work's or an accepted run's as 1,
     // a job's as JobHold, so one read also tells whether a command holds it (CommandHolds), which a job alone does not.
     private long _commandsInFlight;
@@ -117,6 +120,38 @@ internal sealed partial class UIRuntime : IUIRuntime, IUIRuntimeConnectionUpdate
         _host = host;
         _dispatcher = host.Dispatcher;
         _commandRelease = new CommandRelease(this);
+
+        if (controller is UIControllerBase controllerBase)
+            controllerBase.SetPendingWorkNotifier(NotifyPendingWork);
+    }
+
+    internal bool UsesPushDirtyTracking => Controller is UIControllerBase;
+
+    internal void BindStoreEntry(UIRuntimeStore store, UIRuntimeEntry entry)
+    {
+        Volatile.Write(ref _store, store);
+        Volatile.Write(ref _storeEntry, entry);
+    }
+
+    internal void UnbindStoreEntry(UIRuntimeEntry entry)
+    {
+        if (ReferenceEquals(Volatile.Read(ref _storeEntry), entry))
+        {
+            Volatile.Write(ref _storeEntry, null);
+            Volatile.Write(ref _store, null);
+        }
+    }
+
+    internal void NotifyPendingWork()
+    {
+        if (Volatile.Read(ref _storeEntry) is { } entry && Volatile.Read(ref _store) is { } store && entry.TryClaimDirtySignal())
+            store.MarkDirty(entry);
+    }
+
+    internal void EnsureDirtyScheduled()
+    {
+        if (!IsStopped && HasPendingWork)
+            NotifyPendingWork();
     }
 
     /// <summary>Hands this runtime the service scope its controller was built from, to dispose once the controller is.</summary>

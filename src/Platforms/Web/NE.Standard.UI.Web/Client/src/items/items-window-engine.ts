@@ -10,6 +10,7 @@ import type { ItemAnchorName, WebUIItemWindowRequest } from "../metadata/metadat
 import { isEndAnchored } from "../interactions/scroll-anchor-engine.ts";
 import { keepHeldRow } from "../addressing/item-reveal.ts";
 import { logWarn } from "../metadata/logger.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { BottomSpacer, PendingSpacer, TopSpacer, addMeasured, ensureSpacer, seatSpacers } from "./items-spacers.ts";
 import type { RunningMean } from "./items-spacers.ts";
 import { hostOfScrollTarget, itemBox, readHostScroll, scrollHostTo, viewportOf } from "../addressing/items-viewport.ts";
@@ -88,7 +89,7 @@ export class ItemsWindowEngine {
         this.options = options;
         this.root = options.root ?? document;
 
-        this.root.addEventListener("scroll", domEvent => this.handleScroll(domEvent), true);
+        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
     }
 
     /** Fills every host that has no window yet; the first attach shows the window the server already read, a re-attach only realigns. */

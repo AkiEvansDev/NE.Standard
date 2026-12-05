@@ -3,6 +3,7 @@ import { HostModeAttribute, ScrollAnchorAttribute, VisibilityTierAttributes, Win
 import { observeComponents } from "./dom-mutations.ts";
 import { letGoOfRowsUnder } from "../addressing/item-reveal.ts";
 import { readWindowFlag } from "../addressing/items-host-mode.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 
 const EndAnchor = "End";
 const EndAnchoredSelector = `[${ScrollAnchorAttribute}="${EndAnchor}"]`;
@@ -59,10 +60,10 @@ export class ScrollAnchorEngine {
     public constructor(options: ScrollAnchorEngineOptions = {}) {
         this.root = options.root ?? document;
 
-        this.root.addEventListener("scroll", domEvent => this.handleScroll(domEvent), true);
+        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
 
         for (const type of ReaderScrollEvents)
-            this.root.addEventListener(type, domEvent => letGo(domEvent), { capture: true, passive: true });
+            listen(this.root, type, domEvent => letGo(domEvent), { capture: true, passive: true });
 
         // Visibility watched too: revealing a component inside an anchored pane is content arriving, and it touches no node or character.
         observeComponents(

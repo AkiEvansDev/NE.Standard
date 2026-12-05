@@ -8,7 +8,7 @@ import { addedAmong, isClippedOut, isInSight, isLaidOut, observeLine, SightAttri
 import { escapeIsClaimed } from "./field-escape.ts";
 import { LongPress } from "./long-press.ts";
 import { onTierChange } from "../rendering/responsive-tier.ts";
-import { registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
+import { listen, registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
 
 // The library's own tooltip, in place of the browser's `title`: one floating element shared by the whole page.
 // A control speaking through a mark inside it (a validation dot, `data-ui-tooltip-mark`) shows the mark's tooltip, drawn against the mark.
@@ -83,24 +83,28 @@ export function startTooltips(root: ParentNode = document): void {
     registerRuntimeCleanup(() => {
         started = false;
         dismiss();
+        orphanWatch?.disconnect();
+        orphanWatch = null;
+        tooltip?.remove();
+        tooltip = null;
     });
 
     const host = root instanceof Document ? root : document;
 
     // Capture, because a control may stop the event on its own bubble path; over/out rather than enter/leave, which do not bubble.
-    host.addEventListener("pointerover", onPointerOver, true);
-    host.addEventListener("pointerout", onPointerOut, true);
-    host.addEventListener("focusin", onFocusIn, true);
-    host.addEventListener("focusout", onFocusOut, true);
-    host.addEventListener("scroll", onScroll, true);
-    host.addEventListener("pointerdown", onPointerDown, true);
-    host.addEventListener("click", onClick, true);
+    listen(host, "pointerover", onPointerOver, true);
+    listen(host, "pointerout", onPointerOut, true);
+    listen(host, "focusin", onFocusIn, true);
+    listen(host, "focusout", onFocusOut, true);
+    listen(host, "scroll", onScroll, true);
+    listen(host, "pointerdown", onPointerDown, true);
+    listen(host, "click", onClick, true);
     // The context menu's long press, answered with the words: its release presses nothing, caught on the window ahead of every
     // engine's click on the document.
     new LongPress({ root: host, first: window, holds: holdsWords, answer: showHeld });
     // On the window, ahead of every closer on the document: a tooltip on screen is the innermost thing Escape can take away.
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("blur", dismiss);
+    listen(window, "keydown", onKeyDown, true);
+    listen(window, "blur", dismiss);
     // A tier's Visibility hides a control with no change in the tree.
     onTierChange(dropOrphan);
 }

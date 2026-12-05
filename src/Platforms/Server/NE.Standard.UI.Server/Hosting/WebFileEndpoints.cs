@@ -77,7 +77,7 @@ internal static partial class WebFileEndpoints
         WebSessionAllowance allowance = services.GetRequiredService<WebSessionAllowance>();
         ILoggerFactory? loggerFactory = services.GetService<ILoggerFactory>();
         using WebSessionAllowance.Claim claim = allowance.Open(sessionId, limits.MaxUploadBytesPerSession, limits.MaxUploadBytesTotal ?? 0);
-        await HoldStoredBytesAsync(allowance, claim, store, limits, sessionId, cancellationToken).ConfigureAwait(false);
+        var tracksTotalInStore = await HoldStoredBytesAsync(allowance, claim, store, limits, sessionId, cancellationToken).ConfigureAwait(false);
 
         var selectionId = Guid.NewGuid().ToString("N");
         var totalBytes = 0L;
@@ -110,7 +110,7 @@ internal static partial class WebFileEndpoints
                 totalBytes += uploaded.Size;
             }
 
-            claim.Commit();
+            claim.Commit(tracksTotalInStore ? null : DateTime.UtcNow - limits.UploadRetention - limits.CleanupInterval);
             committed = true;
         }
         finally
@@ -123,13 +123,14 @@ internal static partial class WebFileEndpoints
         return new LocalUploadOutcome(Handled: true, SelectionId: selectionId);
     }
 
-    private static async Task HoldStoredBytesAsync(WebSessionAllowance allowance, WebSessionAllowance.Claim claim, IUIFileStore store, UIFileOptions limits, string sessionId, CancellationToken cancellationToken)
+    private static async Task<bool> HoldStoredBytesAsync(WebSessionAllowance allowance, WebSessionAllowance.Claim claim, IUIFileStore store, UIFileOptions limits, string sessionId, CancellationToken cancellationToken)
     {
         var sessionBytes = await store.GetUploadedBytesAsync(sessionId, cancellationToken).ConfigureAwait(false);
-        var totalBytes = await store.GetTotalUploadedBytesAsync(cancellationToken).ConfigureAwait(false)
-            ?? allowance.CommittedSince(DateTime.UtcNow - limits.UploadRetention - limits.CleanupInterval);
+        var reportedTotalBytes = await store.GetTotalUploadedBytesAsync(cancellationToken).ConfigureAwait(false);
+        var totalBytes = reportedTotalBytes ?? allowance.CommittedSince(DateTime.UtcNow - limits.UploadRetention - limits.CleanupInterval);
 
         claim.HoldElsewhere(sessionBytes, totalBytes);
+        return reportedTotalBytes is not null;
     }
 
     private static bool TryProbeLocalFile(string? path, out string fullPath, out long length)
@@ -195,7 +196,7 @@ internal static partial class WebFileEndpoints
         // Bytes count as they arrive, against what the session holds and what its other uploads are still sending, so parallel
         // requests share the allowance rather than each reading it whole; and against what every session holds and sends.
         using WebSessionAllowance.Claim claim = uploads.Open(sessionId, limits.MaxUploadBytesPerSession, limits.MaxUploadBytesTotal ?? 0);
-        await HoldStoredBytesAsync(uploads, claim, store, limits, sessionId, cancellationToken).ConfigureAwait(false);
+        var tracksTotalInStore = await HoldStoredBytesAsync(uploads, claim, store, limits, sessionId, cancellationToken).ConfigureAwait(false);
 
         var remaining = claim.Remaining;
 
@@ -266,7 +267,7 @@ internal static partial class WebFileEndpoints
             // Handed on once the whole selection is kept, not per file: a selection refused part-way takes its files back out of
             // the store, and bytes committed for them would count against the process-wide limit for the whole retention. Until
             // then a claim opened beside this one counts a stored file twice, which only holds it back.
-            claim.Commit();
+            claim.Commit(tracksTotalInStore ? null : DateTime.UtcNow - limits.UploadRetention - limits.CleanupInterval);
             answered = true;
 
             long bytes = 0;

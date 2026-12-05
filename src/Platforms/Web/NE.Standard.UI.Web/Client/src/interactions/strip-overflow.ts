@@ -3,6 +3,7 @@
 // row, whose trailing commands go and are the ones listed.
 
 import { ComponentKeyAttribute, DisabledClass, SmallGhostButtonClasses, TabOverflowEntryClass, TabOverflowEntryCurrentClass, TabOverflowMenuClass, TabOverflowMenuOpenClass } from "../addressing/dom-attributes.ts";
+import { registerRuntimeCleanup, trackObserver } from "../runtime/cleanup-scope.ts";
 import { carryPopupGround } from "./anchored-popup.ts";
 import { isInert } from "./interactive-state.ts";
 import { OwnedPopups } from "./owned-popup.ts";
@@ -104,6 +105,9 @@ export class StripFitter {
     public constructor(options: StripFitterOptions) {
         this.options = options;
         this.list = new StripOverflowMenu(options.pick);
+        trackObserver(this.resizes);
+        trackObserver(this.switches);
+        registerRuntimeCleanup(() => this.list.dispose());
     }
 
     /** Hides the captions past the strip's room and shows the "…" control when any is hidden; a wrapping strip hides none. */
@@ -319,6 +323,11 @@ class StripOverflowMenu {
 
     public close(): void {
         this.list.close();
+    }
+
+    public dispose(): void {
+        this.list.close();
+        this.menu.remove();
     }
 
     private handleClick(domEvent: Event): void {

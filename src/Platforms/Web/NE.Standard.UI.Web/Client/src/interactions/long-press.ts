@@ -9,6 +9,7 @@
 
 // `.ts` on the value import: `node --test` loads this module as it is.
 import { ContextMenuAttribute, LongPressHoldEndEventName, LongPressHoldEventName, SplittingAttribute } from "../addressing/dom-attributes.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 
 const LongPressDelay = 500;
 // A tap and a scroll's start are over before it: only a finger meaning to hold is shown its hold.
@@ -51,7 +52,7 @@ type Press = {
 export type LongPressOptions = {
     readonly root: ParentNode;
     /** Where the click a long press's release may still raise is caught first, ahead of every engine listening on the root. */
-    readonly first?: Pick<EventTarget, "addEventListener">;
+    readonly first?: Pick<EventTarget, "addEventListener"> & Partial<Pick<EventTarget, "removeEventListener">>;
     /** Whether a finger held there asks for anything at all: nothing is timed elsewhere. */
     readonly holds: (target: Element) => boolean;
     /**
@@ -94,16 +95,16 @@ export class LongPress {
         this.shows = options.shows;
 
         // Capturing, and registered before the context menu engine's own listener, so a spent `contextmenu` never reaches it.
-        options.root.addEventListener("pointerdown", domEvent => this.handleDown(domEvent), true);
-        options.root.addEventListener("pointermove", domEvent => this.handleMove(domEvent), true);
-        options.root.addEventListener("pointerup", () => this.cancel(), true);
-        options.root.addEventListener("pointercancel", () => this.cancel(), true);
-        options.root.addEventListener("contextmenu", domEvent => this.handleContextMenu(domEvent), true);
-        options.root.addEventListener("dragstart", domEvent => this.handleDragStart(domEvent), true);
-        options.root.addEventListener("dragover", domEvent => this.handleDragOver(domEvent), true);
-        options.root.addEventListener("dragend", () => this.endDrag(), true);
-        options.root.addEventListener("drop", () => this.endDrag(), true);
-        (options.first ?? options.root).addEventListener("click", domEvent => this.handleClick(domEvent), true);
+        listen(options.root, "pointerdown", domEvent => this.handleDown(domEvent), true);
+        listen(options.root, "pointermove", domEvent => this.handleMove(domEvent), true);
+        listen(options.root, "pointerup", () => this.cancel(), true);
+        listen(options.root, "pointercancel", () => this.cancel(), true);
+        listen(options.root, "contextmenu", domEvent => this.handleContextMenu(domEvent), true);
+        listen(options.root, "dragstart", domEvent => this.handleDragStart(domEvent), true);
+        listen(options.root, "dragover", domEvent => this.handleDragOver(domEvent), true);
+        listen(options.root, "dragend", () => this.endDrag(), true);
+        listen(options.root, "drop", () => this.endDrag(), true);
+        listen(options.first ?? options.root, "click", domEvent => this.handleClick(domEvent), true);
     }
 
     private handleDown(domEvent: Event): void {

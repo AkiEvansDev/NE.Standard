@@ -11,6 +11,7 @@ import { observeMutations } from "./dom-mutations.ts";
 import { registerTooltipWords } from "./tooltip-engine.ts";
 import { typeAheadCharacter } from "./type-ahead.ts";
 import { escapeInlineMarkup } from "../rendering/inline-markup.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { ButtonContentClass, CollapsedAttribute, CollapsibleBarClass, MenuGroupEntrySelector, MenuHostClass, MenuItemClass as ItemClass, MenuItemSelectedClass as SelectedModifier, MenuItemWrapperClass, MenuOpenAttribute, MenuRailClass, MenuRootClass, MenuRootClass as RootClass, MenuSearchAttribute, MenuSubmenuClass, MenuUnmatchedAttribute, OrientationHorizontalClass, TextBodyClass, TextHeaderClass, TextTitleClass, TooltipAttribute } from "../addressing/dom-attributes.ts";
 
 // A rail's own entries (UIMenuDisplay.Rail), whose one-line label may be cut; a collapsed menu's, whose title is hidden; the title.
@@ -40,10 +41,10 @@ export class MenuEngine {
         this.root = options.root ?? document;
 
         // The arrows are taken first, before the page's shortcuts, which wait for the bubble.
-        this.root.addEventListener("keydown", domEvent => this.handleEntryKeydown(domEvent), true);
-        this.root.addEventListener("keyup", domEvent => this.space.release(domEvent, isRovingCandidate), true);
-        this.root.addEventListener("focusin", domEvent => this.handleFocusIn(domEvent));
-        this.root.addEventListener("pointermove", domEvent => this.handlePointerMove(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleEntryKeydown(domEvent as KeyboardEvent), true);
+        listen(this.root, "keyup", domEvent => this.space.release(domEvent as KeyboardEvent, isRovingCandidate), true);
+        listen(this.root, "focusin", domEvent => this.handleFocusIn(domEvent));
+        listen(this.root, "pointermove", domEvent => this.handlePointerMove(domEvent as PointerEvent), true);
 
         // The page's tooltip engine opens and closes an entry's hidden or cut title as any tooltip; this engine only says what it is.
         registerTooltipWords(EntryTitleWords);

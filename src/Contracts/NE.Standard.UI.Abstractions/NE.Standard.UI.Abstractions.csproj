@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="NE.Standard.UI" />
     <InternalsVisibleTo Include="NE.Standard.UI.Client" />
   </ItemGroup>
 

@@ -5,6 +5,7 @@
 import { FileDraggingAttribute, FileInputClass, FileInputFieldClass, FileInputNativeClass, FileInputRowClass, FileInputSelectionClass, FilePickAttribute as PickAttribute, OpenPickerEventName } from "../addressing/dom-attributes.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
 import { logWarn } from "../metadata/logger.ts";
+import { listen, registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
 import { attachFileDrop, findDropTargetField } from "./file-drop.ts";
 import { isInert, isReadOnly } from "./interactive-state.ts";
 import { publishSelection, takeWithinSizeLimit, uploadFilesAsync } from "./file-upload.ts";
@@ -36,18 +37,18 @@ export class FileInputEngine {
         this.validation = options.validation;
         this.uploads = options.uploads ?? uploadsInFlight;
 
-        clientStrings.onChange(() => this.rewriteShownWords());
+        registerRuntimeCleanup(clientStrings.onChange(() => this.rewriteShownWords()));
 
-        this.root.addEventListener("click", domEvent => this.handlePickClick(domEvent), true);
+        listen(this.root, "click", domEvent => this.handlePickClick(domEvent), true);
         // Asked from a control elsewhere, the chooser is refused as the row's own press is.
-        this.root.addEventListener(OpenPickerEventName, domEvent => answerOpenPicker(domEvent, {
+        listen(this.root, OpenPickerEventName, domEvent => answerOpenPicker(domEvent, {
             rootSelector: `.${FileInputClass}`,
             nativeSelector: `.${FileInputNativeClass}`,
             pressed: root => root
         }));
 
         // Capture: the hidden native input's "change" is not the bound value; the selection id is.
-        this.root.addEventListener("change", domEvent => void this.handleSelectionAsync(domEvent), true);
+        listen(this.root, "change", domEvent => void this.handleSelectionAsync(domEvent), true);
 
         // A drop or a paste on the row, or on the drop target, is a pick, by the native input's `accept` and `multiple`; a read-only or
         // disabled field refuses it in place.

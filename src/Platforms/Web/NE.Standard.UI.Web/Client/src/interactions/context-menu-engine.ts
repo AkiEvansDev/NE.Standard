@@ -23,6 +23,7 @@ import { rowBox, SelectionRowSelector } from "./row-selection.ts";
 import type { ComponentIndex } from "./popup-focus.ts";
 import { finishTransitions } from "../rendering/motion.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 
 const MenuAttribute = ContextMenuAttribute;
 
@@ -99,10 +100,10 @@ export class ContextMenuEngine {
             shows: heldPart
         });
 
-        this.root.addEventListener("contextmenu", domEvent => this.handleContextMenu(domEvent), true);
+        listen(this.root, "contextmenu", domEvent => this.handleContextMenu(domEvent), true);
 
         // A click inside closes on the click, not the press, or the entry it landed on never activates.
-        this.root.addEventListener("click", domEvent => this.handleInside(domEvent), false);
+        listen(this.root, "click", domEvent => this.handleInside(domEvent), false);
     }
 
     private get openMenu(): HTMLElement | null {

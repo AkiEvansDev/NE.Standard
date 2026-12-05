@@ -99,6 +99,17 @@ public interface IUIRuntime : IUIRuntimeAccess, IAsyncDisposable, IDisposable
     }
 
     /// <summary>
+    /// Builds a consistent snapshot of the given bindings' values and every bound collection in one hold without arming a render page.
+    /// </summary>
+    async Task<ServerChangeSet> BuildConsistentSnapshotAsync(IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default)
+    {
+        ServerChangeSet values = await BuildInitialChangeSetAsync(bindingIds, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<ServerCollectionChangeUIUpdate> collections = await BuildInitialCollectionChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return new ServerChangeSet { Updates = [.. values.Updates, .. collections] };
+    }
+
+    /// <summary>
     /// A change set as one attached client instance receives it: without what its attach snapshot already holds, without the values
     /// it wrote itself, and empty while it has no snapshot.
     /// </summary>

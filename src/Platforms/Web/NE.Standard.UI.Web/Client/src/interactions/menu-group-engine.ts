@@ -13,6 +13,7 @@ import { DrawerBreakpointTiers, sideIsDrawer } from "../rendering/side-drawer-wi
 import { ClientStore } from "../state/client-store.ts";
 import { markMenuCurrent } from "../rendering/menu-current.ts";
 import { markMenuIcons } from "../rendering/menu-icons.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 
 const GroupAttribute = MenuGroupAttribute;
 const OpenAttribute = MenuOpenAttribute;
@@ -78,8 +79,8 @@ export class MenuGroupEngine {
     public constructor(options: MenuGroupEngineOptions = {}) {
         this.root = options.root ?? document;
 
-        this.root.addEventListener("click", domEvent => this.handleClick(domEvent), true);
-        this.root.addEventListener("pointerover", domEvent => this.handlePointerOver(domEvent), true);
+        listen(this.root, "click", domEvent => this.handleClick(domEvent), true);
+        listen(this.root, "pointerover", domEvent => this.handlePointerOver(domEvent), true);
 
         const menus = this.root.querySelectorAll<HTMLElement>(`.${RootClass}`);
 

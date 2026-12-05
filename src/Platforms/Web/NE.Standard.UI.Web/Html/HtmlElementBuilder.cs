@@ -1,5 +1,6 @@
 using System;
 using System.Buffers;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
@@ -9,9 +10,8 @@ namespace NE.Standard.UI.Web.Html;
 
 internal sealed class HtmlElementBuilder : HtmlChildrenBuilder, IHtmlElementBuilder, IHtmlContent
 {
-    private static readonly HashSet<string> VoidElements =
-    [
-        with(StringComparer.OrdinalIgnoreCase),
+    private static readonly FrozenSet<string> VoidElements = new[]
+    {
         "area",
         "base",
         "br",
@@ -25,7 +25,7 @@ internal sealed class HtmlElementBuilder : HtmlChildrenBuilder, IHtmlElementBuil
         "source",
         "track",
         "wbr"
-    ];
+    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     // What a style may hold only inside a quoted string: outside one each ends the declaration, opens a block or starts an escape,
     // and a raw control character ends the string itself. `*` for a comment's start, `/*`: it would hide what follows, the next

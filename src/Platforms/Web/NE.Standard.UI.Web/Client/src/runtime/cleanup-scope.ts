@@ -1,9 +1,9 @@
-// Captures event listeners and DOM observers attached synchronously while a runtime constructs its built-in engines,
-// plus explicit disposers registered by shared helpers, so `WebUIRuntime.dispose()` tears them down in reverse order.
+// Explicit runtime lifecycle scope for event listeners, DOM observers, and teardown callbacks,
+// so `WebUIRuntime.dispose()` tears them down in reverse registration order without mutating global prototypes.
 
-type AnyTarget = {
-    addEventListener?: (type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => void;
-    removeEventListener?: (type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions) => void;
+export type CleanupEventTarget = {
+    addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+    removeEventListener?(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
 };
 
 let activeScope: CleanupScope | null = null;
@@ -15,7 +15,7 @@ function swapActiveScope(next: CleanupScope | null): CleanupScope | null {
     return previous;
 }
 
-/** Registers a teardown callback with the currently constructing runtime's `CleanupScope`, if one is active. */
+/** Registers a teardown callback with the currently active `CleanupScope`, if any. */
 export function registerRuntimeCleanup(dispose: () => void): void {
     activeScope?.add(dispose);
 }
@@ -32,6 +32,41 @@ export function withoutRuntimeCleanup<T>(action: () => T): T {
     }
 }
 
+/** Attaches a DOM/event listener and registers its removal with the active `CleanupScope`, returning an explicit remover. */
+export function listen<TEvent = Event>(
+    target: CleanupEventTarget | null | undefined,
+    type: string,
+    listener: ((event: TEvent) => void) | EventListenerObject,
+    options?: boolean | AddEventListenerOptions
+): () => void {
+    if (target === null || target === undefined || typeof target.addEventListener !== "function")
+        return () => undefined;
+
+    const raw = listener as EventListenerOrEventListenerObject;
+
+    target.addEventListener(type, raw, options);
+
+    let removed = false;
+    const stop = (): void => {
+        if (removed)
+            return;
+
+        removed = true;
+        target.removeEventListener?.(type, raw, options);
+    };
+
+    activeScope?.add(stop);
+    return stop;
+}
+
+/** Registers an observer (`MutationObserver` / `ResizeObserver`) once with the active `CleanupScope` so `dispose()` disconnects it. */
+export function trackObserver<TObserver extends { disconnect(): void } | null | undefined>(observer: TObserver): TObserver {
+    if (observer !== null && observer !== undefined && activeScope !== null)
+        activeScope.observe(observer);
+
+    return observer;
+}
+
 export class CleanupScope {
     private readonly cleanups: (() => void)[] = [];
     private readonly observed = new WeakSet<object>();
@@ -40,30 +75,29 @@ export class CleanupScope {
         this.cleanups.push(dispose);
     }
 
-    public enter(extraTargets: readonly unknown[]): () => void {
-        const previous = swapActiveScope(this);
-        const restores: (() => void)[] = [];
-        let left = false;
+    public observe(observer: { disconnect(): void }): void {
+        if (this.observed.has(observer))
+            return;
 
-        this.patchEventTargets(extraTargets, restores);
-        this.patchObserver((globalThis as { MutationObserver?: { prototype?: { observe?: (...args: unknown[]) => unknown; disconnect?: () => void } } }).MutationObserver, restores);
-        this.patchObserver((globalThis as { ResizeObserver?: { prototype?: { observe?: (...args: unknown[]) => unknown; disconnect?: () => void } } }).ResizeObserver, restores);
+        this.observed.add(observer);
+        this.cleanups.push(() => observer.disconnect());
+    }
+
+    public enter(): () => void {
+        const previous = swapActiveScope(this);
+        let left = false;
 
         return () => {
             if (left)
                 return;
 
             left = true;
-
-            for (const restore of restores.reverse())
-                restore();
-
             swapActiveScope(previous);
         };
     }
 
-    public run<T>(extraTargets: readonly unknown[], action: () => T): T {
-        const leave = this.enter(extraTargets);
+    public run<T>(action: () => T): T {
+        const leave = this.enter();
 
         try {
             return action();
@@ -83,88 +117,4 @@ export class CleanupScope {
             }
         }
     }
-
-    private patchEventTargets(extraTargets: readonly unknown[], restores: (() => void)[]): void {
-        const prototypes = new Set<AnyTarget>();
-        const globalEventTarget = (globalThis as { EventTarget?: { prototype?: AnyTarget } }).EventTarget?.prototype;
-
-        if (globalEventTarget !== undefined && typeof globalEventTarget.addEventListener === "function")
-            prototypes.add(globalEventTarget);
-
-        for (const candidate of extraTargets) {
-            if (typeof candidate !== "object" || candidate === null)
-                continue;
-
-            const target = candidate as AnyTarget;
-
-            if (typeof target.addEventListener !== "function")
-                continue;
-
-            if (globalEventTarget !== undefined && Object.prototype.isPrototypeOf.call(globalEventTarget, target))
-                continue;
-
-            const owner = findAddEventListenerHolder(target);
-
-            if (owner !== null)
-                prototypes.add(owner);
-        }
-
-        for (const holder of prototypes)
-            patchEventTargetHolder(holder, restores);
-    }
-
-    private patchObserver(ctor: { prototype?: { observe?: (...args: unknown[]) => unknown; disconnect?: () => void } } | undefined, restores: (() => void)[]): void {
-        const prototype = ctor?.prototype;
-        const originalObserve = prototype?.observe;
-
-        if (prototype === undefined || typeof originalObserve !== "function")
-            return;
-
-        prototype.observe = function (this: { disconnect?: () => void }, ...args: unknown[]): unknown {
-            if (activeScope !== null && !activeScope.observed.has(this) && typeof this.disconnect === "function") {
-                activeScope.observed.add(this);
-                activeScope.add(() => this.disconnect?.());
-            }
-
-            return originalObserve.apply(this, args);
-        };
-
-        restores.push(() => {
-            prototype.observe = originalObserve;
-        });
-    }
-}
-
-function patchEventTargetHolder(holder: AnyTarget, restores: (() => void)[]): void {
-    const originalAdd = holder.addEventListener;
-    const hasOwn = Object.hasOwn(holder, "addEventListener");
-
-    if (typeof originalAdd !== "function")
-        return;
-
-    holder.addEventListener = function (this: AnyTarget, type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void {
-        originalAdd.call(this, type, listener, options);
-
-        if (activeScope !== null && listener !== null && typeof this.removeEventListener === "function") {
-            const remove = this.removeEventListener;
-
-            activeScope.add(() => remove.call(this, type, listener, options));
-        }
-    };
-
-    restores.push(() => {
-        if (hasOwn)
-            holder.addEventListener = originalAdd;
-        else
-            delete holder.addEventListener;
-    });
-}
-
-function findAddEventListenerHolder(target: AnyTarget): AnyTarget | null {
-    for (let current: object | null = target; current !== null; current = Reflect.getPrototypeOf(current)) {
-        if (Object.hasOwn(current, "addEventListener"))
-            return current;
-    }
-
-    return target;
 }

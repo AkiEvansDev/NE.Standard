@@ -9,7 +9,7 @@ internal static class HintNameBuilder
 {
     /// <summary>
     /// A hint name from the type's fully qualified metadata name, so two types that share a name or a file name never collide:
-    /// namespace segments joined by <c>.</c>, a containing type by <c>+</c>, and the arity after <c>_</c>.
+    /// namespace segments joined by <c>.</c>, a containing type by <c>+</c>, and the arity after <c>`</c>.
     /// </summary>
     public static string Build(INamedTypeSymbol type, string suffix)
     {
@@ -35,6 +35,6 @@ internal static class HintNameBuilder
 
         return type.TypeParameters.Length == 0
             ? builder
-            : builder.Append('_').Append(type.TypeParameters.Length.ToString(CultureInfo.InvariantCulture));
+            : builder.Append('`').Append(type.TypeParameters.Length.ToString(CultureInfo.InvariantCulture));
     }
 }

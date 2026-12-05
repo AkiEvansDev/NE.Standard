@@ -10,6 +10,7 @@ import { ComponentKeyAttribute, cssAttributeValue, DragKindAttribute, ItemDropOv
 import { aheadOfAnswer } from "../events/ahead-of-answer.ts";
 import type { EventRegistration } from "../events/event-descriptor.ts";
 import { resolveHostMode, windowOffset } from "../addressing/items-host-mode.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import type { PendingTransfer, PendingTransfers } from "../state/pending-transfers.ts";
 import { leftAltogether, markDropBoxed } from "./drag-marks.ts";
 import { isInert } from "./interactive-state.ts";
@@ -124,12 +125,12 @@ export class ItemDragEngine {
         this.options = options;
         this.views = new RowsViewCache(this.root, options.keysOf);
 
-        this.root.addEventListener("dragover", domEvent => this.handleDragOver(domEvent), true);
-        this.root.addEventListener("dragleave", domEvent => this.handleDragLeave(domEvent), true);
-        this.root.addEventListener("drop", domEvent => this.handleDrop(domEvent), true);
-        this.root.addEventListener("dragend", () => this.endDrag(), true);
+        listen(this.root, "dragover", domEvent => this.handleDragOver(domEvent), true);
+        listen(this.root, "dragleave", domEvent => this.handleDragLeave(domEvent), true);
+        listen(this.root, "drop", domEvent => this.handleDrop(domEvent), true);
+        listen(this.root, "dragend", () => this.endDrag(), true);
         // Bubbling, after the page's chords: a view's own Ctrl+C or Ctrl+V takes the key first and these leave it.
-        this.root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent));
+        listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent));
     }
 
     /** Over a component taking the kind in the air: the drop is taken and where it lands marked. */

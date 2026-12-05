@@ -5,6 +5,7 @@
 
 import { BindLayoutAttribute, OwnsKeysAttribute, PaneContainerClass, PaneContainerGripClass, PaneContainerPaneClass, PaneLayoutAttribute, PaneLiftedAttribute, PaneMovingAttribute, PaneNearAttribute, PaneRaisedAttribute, PaneTargetAttribute, TextTypeDisplayClass, TextTypeSubtitleClass, TextTypeTitleClass } from "../addressing/dom-attributes.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
+import { listen } from "../runtime/cleanup-scope.ts";
 import { ClientStore } from "../state/client-store.ts";
 import { observeComponents } from "./dom-mutations.ts";
 import { isPlainKey } from "./keyboard-shortcut.ts";
@@ -70,15 +71,15 @@ export class PaneContainerEngine {
             takenBack: (_grip, lift) => this.putBack(lift)
         });
 
-        this.root.addEventListener("keydown", domEvent => this.handleKeyDown(domEvent), true);
-        this.root.addEventListener("focusout", domEvent => this.handleFocusOut(domEvent), true);
+        listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);
+        listen(this.root, "focusout", domEvent => this.handleFocusOut(domEvent as FocusEvent), true);
         // The pane's title may have changed since the grip was named: it is named again as the keyboard reaches it.
-        this.root.addEventListener("focusin", domEvent => this.handleFocusIn(domEvent), true);
-        this.root.addEventListener("pointermove", domEvent => this.handlePointerMove(domEvent), { passive: true });
-        this.root.addEventListener("pointerout", domEvent => this.handlePointerOut(domEvent), { passive: true });
-        this.root.addEventListener("pointerover", () => this.forgetNearTop(), { passive: true });
-        this.root.addEventListener("scroll", () => this.handleScroll(), { capture: true, passive: true });
-        window.addEventListener("resize", () => this.forgetNearTop());
+        listen(this.root, "focusin", domEvent => this.handleFocusIn(domEvent), true);
+        listen(this.root, "pointermove", domEvent => this.handlePointerMove(domEvent as PointerEvent), { passive: true });
+        listen(this.root, "pointerout", domEvent => this.handlePointerOut(domEvent as PointerEvent), { passive: true });
+        listen(this.root, "pointerover", () => this.forgetNearTop(), { passive: true });
+        listen(this.root, "scroll", () => this.handleScroll(), { capture: true, passive: true });
+        listen(window, "resize", () => this.forgetNearTop());
 
         this.arrangeEach(this.root.querySelectorAll<HTMLElement>(`.${PaneContainerClass}`), false);
 
