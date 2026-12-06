@@ -19,8 +19,9 @@ WebStartupBuilder.Configure<DemoAppWebStartup, DemoAppStartup>(builder.Services)
 
 WebApplication app = builder.Build();
 
-// UseRouting() by hand, after the static files: the framework's catch-all route matches every path, so routing
-// added at the front of the pipeline would keep any file from being served.
+// Compression ahead of static files so wwwroot assets are compressed too; UseRouting() after them so the framework's
+// catch-all route does not shadow static files.
+app.UseStandardUIResponseCompression();
 app.UseStaticFiles();
 app.UseRouting();
 

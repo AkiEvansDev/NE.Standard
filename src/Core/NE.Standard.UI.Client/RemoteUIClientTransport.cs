@@ -259,7 +259,7 @@ public sealed class RemoteUIClientTransport : IUIClientTransport
 
         return configured
             .WithStatefulReconnect()
-            .WithAutomaticReconnect()
+            .WithAutomaticReconnect(RetentionRetryPolicy.Instance)
             .AddJsonProtocol(protocol =>
             {
                 UIWireJson.Apply(protocol.PayloadSerializerOptions);
@@ -270,6 +270,28 @@ public sealed class RemoteUIClientTransport : IUIClientTransport
                 protocol.PayloadSerializerOptions.Converters.Add(new ObjectToInferredTypesConverter());
             })
             .Build();
+    }
+
+    private sealed class RetentionRetryPolicy : IRetryPolicy
+    {
+        public static RetentionRetryPolicy Instance { get; } = new();
+
+        private static readonly TimeSpan RetentionWindow = TimeSpan.FromMinutes(10);
+        private static readonly TimeSpan MaxDelay = TimeSpan.FromSeconds(30);
+
+        public TimeSpan? NextRetryDelay(RetryContext retryContext)
+        {
+            if (retryContext.ElapsedTime >= RetentionWindow)
+                return null;
+
+            if (retryContext.PreviousRetryCount == 0)
+                return TimeSpan.Zero;
+
+            var seconds = Math.Min(MaxDelay.TotalSeconds, Math.Pow(2, Math.Min(retryContext.PreviousRetryCount - 1, 5)));
+            TimeSpan remaining = RetentionWindow - retryContext.ElapsedTime;
+
+            return TimeSpan.FromSeconds(seconds) <= remaining ? TimeSpan.FromSeconds(seconds) : remaining;
+        }
     }
 
     internal void BindPage(UIClientPage page)

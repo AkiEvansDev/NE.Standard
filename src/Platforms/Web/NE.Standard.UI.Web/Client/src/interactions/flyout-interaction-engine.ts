@@ -1,5 +1,5 @@
 // `node --test` loads this module as it is: `.ts` on the value imports, `import type` on the rest.
-import { ensureElementId, FlyoutAnchorClass, FlyoutClass, FlyoutContentClass, FlyoutContentIdPrefix, FlyoutNoBackdropCloseAttribute, FlyoutNoEscapeCloseAttribute, FlyoutOpenClass } from "../addressing/dom-attributes.ts";
+import { ensureElementId, FlyoutAnchorClass, FlyoutClass, FlyoutContentClass, FlyoutContentIdPrefix, FlyoutNoBackdropCloseAttribute, FlyoutNoEscapeCloseAttribute, FlyoutOpenClass, FlyoutSheetAttribute } from "../addressing/dom-attributes.ts";
 import type { AnchoredPopupPlacement } from "./anchored-popup.ts";
 import { isAnchoredPopupPlacement } from "./anchored-popup.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
@@ -42,6 +42,7 @@ export class FlyoutInteractionEngine {
         },
         single: false,
         closesWhenReadOnly: false,
+        sheetOnPhone: ({ owner }) => owner.hasAttribute(FlyoutSheetAttribute),
         canDismiss: ({ owner }, reason) => !owner.hasAttribute(reason === "escape" ? FlyoutNoEscapeCloseAttribute : FlyoutNoBackdropCloseAttribute)
     });
 

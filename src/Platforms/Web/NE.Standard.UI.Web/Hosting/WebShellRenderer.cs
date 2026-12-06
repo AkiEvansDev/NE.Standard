@@ -7,7 +7,6 @@ using System.Text;
 using System.Text.Json;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Navigation;
-using NE.Standard.UI.Abstractions.Styling.Theme;
 using NE.Standard.UI.Primitives.Binding;
 using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Primitives.Styling;
@@ -93,8 +92,9 @@ public static class WebShellRenderer
         {
             _ = meta.Attribute("name", "viewport");
             // Cover: without it env(safe-area-inset-*) is zero, and the shell's parts at the window's edges cannot keep clear of a
-            // phone's system bars.
-            _ = meta.Attribute("content", "width=device-width, initial-scale=1, viewport-fit=cover");
+            // phone's system bars. `interactive-widget=resizes-content`: an Android on-screen keyboard shrinks 100dvh and fixed
+            // overlays with the visible area rather than sliding over dialogs, sheets and bottom composers.
+            _ = meta.Attribute("content", "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content");
         });
 
         // The tab's name and the history entry's: without one a browser shows the address.
@@ -130,7 +130,7 @@ public static class WebShellRenderer
         // mode: a preload without it is not the request the `@font-face` makes, and the face would download twice.
         foreach (WebAssetDescriptor asset in EnumerateAssets(context, UIWebAssetKind.Font))
         {
-            if (!IsDrawnWith(asset, context.Theme))
+            if (!IsDrawnWith(asset, context))
                 continue;
 
             _ = head.Element("link", link =>
@@ -206,9 +206,18 @@ public static class WebShellRenderer
     }
 
     // Geist is only the default theme's face: a theme naming another never draws with it, and a preload would fetch it for nothing.
-    private static bool IsDrawnWith(WebAssetDescriptor font, UITheme theme)
-        => !string.Equals(font.Key, StandardWebAssetDescriptors.Font.Key, StringComparison.Ordinal)
-        || NamesFamily(theme.Typography.FontFamily, "Geist");
+    // An icon pack's font carrying a PreloadMarker is preloaded only when the rendered page draws one of its classes or the glyph map
+    // redirects a framework glyph onto its @font-face family; @font-face stays in its stylesheet for any icon pushed later.
+    private static bool IsDrawnWith(WebAssetDescriptor font, WebShellContext context)
+    {
+        if (string.Equals(font.Key, StandardWebAssetDescriptors.Font.Key, StringComparison.Ordinal))
+            return NamesFamily(context.Theme.Typography.FontFamily, "Geist");
+
+        if (string.IsNullOrEmpty(font.PreloadMarker))
+            return true;
+
+        return ContentDrawsMarker(context.Content, font.PreloadMarker) || GlyphMapDrawsFont(context.Assets, font);
+    }
 
     // An entry of the family list, not a substring: "Geist Mono" is another face. A theme's family holds no quotes to strip.
     private static bool NamesFamily(string families, string family)
@@ -216,6 +225,32 @@ public static class WebShellRenderer
         foreach (var entry in families.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
             if (string.Equals(entry, family, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool ContentDrawsMarker(IHtmlContent? content, string marker)
+        => content switch
+        {
+            Utf8HtmlContent utf8 => utf8.ContainsAscii(marker),
+            HtmlElementBuilder element => element.ContainsMarkupOrClass(marker),
+            HtmlChildrenBuilder fragment => fragment.ChildrenContainMarkupOrClass(marker),
+            RawHtmlContent raw => raw.ContainsRaw(marker),
+            _ => false
+        };
+
+    private static bool GlyphMapDrawsFont(IReadOnlyList<WebAssetDescriptor> assets, WebAssetDescriptor font)
+    {
+        var fontFamily = Path.GetFileNameWithoutExtension(font.Key);
+        if (string.IsNullOrEmpty(fontFamily))
+            return false;
+
+        for (var i = 0; i < assets.Count; i++)
+        {
+            WebAssetDescriptor asset = assets[i];
+            if (asset.Kind == UIWebAssetKind.Css && string.Equals(asset.Key, WebGlyphMap.AssetKey, StringComparison.Ordinal) && asset.Content?.Contains(fontFamily, StringComparison.Ordinal) == true)
                 return true;
         }
 

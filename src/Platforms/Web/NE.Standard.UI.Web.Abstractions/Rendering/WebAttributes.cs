@@ -236,6 +236,9 @@ public static class WebAttributes
 
     public const string FlyoutNoEscapeClose = "data-ui-flyout-no-escape-close";
 
+    /// <summary>On a flyout's root: below the small breakpoint, the panel opens from the bottom as a modal sheet.</summary>
+    public const string FlyoutSheet = "data-ui-flyout-sheet";
+
     /// <summary>
     /// On a focusable layer that takes the keyboard back from a field in it as Enter or Escape leaves the field (a canvas, a panel
     /// over it), as a dialog's surface and a flyout's panel do.

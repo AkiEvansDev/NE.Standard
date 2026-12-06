@@ -58,6 +58,14 @@ internal sealed partial class UIHost
 
         if (resolution.Route.ControllerType is null)
         {
+            if (!IsRendersOwn(handle.Instance))
+            {
+                UIRuntimeKey staticKey = CreateRuntimeKey(_application.Persistence, resolution.Route, resolution.Session.SessionId, resolution.Navigation, handle.Instance.WindowId);
+
+                await DropLeftPageRuntimesAsync(staticKey).ConfigureAwait(false);
+                EndLeftPageStays(staticKey, handle.Instance.WindowId);
+            }
+
             RuntimeResolution staticResolution = new()
             {
                 ViewResolution = resolution,

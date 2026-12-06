@@ -13,7 +13,7 @@ import { logWarn } from "../metadata/logger.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
 import { BottomSpacer, PendingSpacer, TopSpacer, addMeasured, ensureSpacer, seatSpacers } from "./items-spacers.ts";
 import type { RunningMean } from "./items-spacers.ts";
-import { hostOfScrollTarget, itemBox, readHostScroll, scrollHostTo, viewportOf } from "../addressing/items-viewport.ts";
+import { hostsOfScrollTarget, itemBox, readHostScroll, resolveScroller, scrollHostTo, viewportTop } from "../addressing/items-viewport.ts";
 import { stampRowIndices } from "./table-row-indices.ts";
 
 const DefaultWindowSize = 50;
@@ -90,6 +90,9 @@ export class ItemsWindowEngine {
         this.root = options.root ?? document;
 
         listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
+
+        if (typeof window !== "undefined")
+            listen(window, "resize", () => this.handleWindowResize());
     }
 
     /** Fills every host that has no window yet; the first attach shows the window the server already read, a re-attach only realigns. */
@@ -306,9 +309,19 @@ export class ItemsWindowEngine {
     }
 
     private handleScroll(domEvent: Event): void {
-        const host = hostOfScrollTarget(domEvent.target);
+        for (const host of hostsOfScrollTarget(domEvent.target, this.held))
+            this.scheduleRequest(host);
+    }
 
-        if (host === null || resolveHostMode(host) !== "windowed")
+    private handleWindowResize(): void {
+        for (const host of this.held) {
+            if (host.isConnected && resolveScroller(host) === "window")
+                this.scheduleRequest(host);
+        }
+    }
+
+    private scheduleRequest(host: Element): void {
+        if (resolveHostMode(host) !== "windowed")
             return;
 
         // A paged window is asked for by a pager, never by the scroll.
@@ -741,9 +754,7 @@ function shownRow(host: Element, items: readonly Element[]): ShownRow | null {
 
 /** The viewport's top edge on the screen, inside its border: where a row at the host's scroll stands. */
 function viewportEdge(host: Element): number {
-    const viewport = viewportOf(host);
-
-    return viewport.getBoundingClientRect().top + viewport.clientTop;
+    return viewportTop(host);
 }
 
 function itemElements(host: Element): Element[] {

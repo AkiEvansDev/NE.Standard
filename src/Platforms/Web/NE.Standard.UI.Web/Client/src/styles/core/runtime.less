@@ -17,7 +17,7 @@
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-columns: auto minmax(0, 1fr) auto;
     width: 100%;
-    min-height: 100vh;
+    min-height: 100dvh;
     min-width: 0;
     // A phone on its side runs the page under its camera's cut-out (viewport-fit=cover): the page keeps clear of it, its ground running under.
     padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
@@ -25,12 +25,10 @@
     color: var(--ui-color-on-background);
     z-index: 1;
 }
-// The page is the viewport: the header and the sides stand, and each scrolling band scrolls by itself. The dynamic height, since
-// on a phone 100vh reaches behind the browser's own toolbar, and the footer or a bottom bar would stand under it.
+// The page is the viewport: the header and the sides stand, and each scrolling band scrolls by itself. The dynamic height (`100dvh`),
+// since on a phone `100vh` reaches behind the browser's own toolbar, and the footer or a bottom bar would stand under it.
 [data-ui-root][data-ui-scroll-content] {
     height: 100dvh;
-    // The root's 100vh minimum would outweigh the height while the toolbar shows: the page would outgrow the window by it, and a
-    // swipe past a region's end would scroll the document, sliding the header up under the toolbar and leaving it there.
     min-height: 0;
     overflow: hidden;
 }
@@ -84,6 +82,7 @@
     position: sticky;
     top: 0;
     z-index: @ui-z-band;
+    padding-top: env(safe-area-inset-top, 0px);
     .ui-root-ground();
 }
 

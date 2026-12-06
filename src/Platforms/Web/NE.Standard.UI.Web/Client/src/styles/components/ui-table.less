@@ -256,6 +256,16 @@
     .ui-drag-bar-line(vertical; transparent);
 }
 
+@media @{ui-coarse-pointer} {
+    .ui-table__resizer::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        inset-inline: -0.5rem;
+    }
+}
+
 // The host is the third row of the box's grid, under a package's band and the header, and the element that scrolls: a subgrid on
 // the columns, its own rows underneath.
 .ui-table__host {
@@ -391,7 +401,7 @@
     }
 
     // A start grip beside a pinned first column stands on the same ground (below), so it draws the same line.
-    .ui-table__row > .ui-table__cell--pinned,
+    .ui-table:not([data-ui-table-unpinned]) .ui-table__row > .ui-table__cell--pinned,
     @{ui-table-gripped-start}.ui-table--pinned:not(.ui-table--no-separators) > .ui-table__scroll > [data-ui-items-host] > .ui-table__row:not(:last-child) > .ui-row__grip {
         box-shadow: inset 0 -1px 0 var(--ui-color-border);
     }
@@ -415,10 +425,26 @@
         transition: box-shadow @ui-motion-fast @ui-motion-ease;
     }
 
-    .ui-table[data-ui-table-scrolled] > .ui-table__scroll > * > :is(.ui-table__cell--pinned-edge, .ui-table__header-cell--pinned-edge)::after,
-    .ui-table[data-ui-table-scrolled] > .ui-table__scroll > [data-ui-items-host] > .ui-table__row > .ui-table__cell--pinned-edge::after {
+    .ui-table[data-ui-table-scrolled]:not([data-ui-table-unpinned]) > .ui-table__scroll > * > :is(.ui-table__cell--pinned-edge, .ui-table__header-cell--pinned-edge)::after,
+    .ui-table[data-ui-table-scrolled]:not([data-ui-table-unpinned]) > .ui-table__scroll > [data-ui-items-host] > .ui-table__row > .ui-table__cell--pinned-edge::after {
         box-shadow: 2px 0 6px @ui-table-edge-shadow;
     }
+
+// On a narrow viewport where the pinned columns exceed 56 % of the scroll box, sticky pinning steps aside so data columns can scroll.
+.ui-table[data-ui-table-unpinned] {
+    .ui-table__cell--pinned,
+    .ui-table__header-cell--pinned {
+        position: relative;
+        left: auto !important;
+        z-index: auto;
+        background: none;
+    }
+
+    .ui-table__cell--pinned-edge::after,
+    .ui-table__header-cell--pinned-edge::after {
+        display: none;
+    }
+}
 
 // Once per column index (up to 64): the root's per-index state (hidden, the viewer's order) reaches a cell only through its index.
 // A table's own cells are children of the box's children (header, band, totals) or of its rows.

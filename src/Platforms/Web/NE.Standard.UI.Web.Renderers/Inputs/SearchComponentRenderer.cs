@@ -56,7 +56,7 @@ public sealed class SearchComponentRenderer : ItemsCollectionRendererBase
 
         SelectComponentRenderer.RenderTrigger(context, root, items, currentValue, freeText);
         SelectComponentRenderer.RenderValueInput(context, root, valueKind, currentValue, valueBinding);
-        SelectComponentRenderer.RenderPopup(context, root, items, isBound, head: popup => RenderSearchField(context, popup));
+        SelectComponentRenderer.RenderPopup(context, root, items, isBound, head: popup => RenderSearchField(context, popup, freeText));
 
         RenderValidationMessage(context, root);
     }
@@ -65,7 +65,7 @@ public sealed class SearchComponentRenderer : ItemsCollectionRendererBase
     /// The field the term is typed into, a glyph before it, at the top of the open list: a field's box under a head wearing its
     /// appearance, as a field's root does, so the stylesheet draws it as every field.
     /// </summary>
-    private static void RenderSearchField(WebRenderContext context, IHtmlElementBuilder popup)
+    private static void RenderSearchField(WebRenderContext context, IHtmlElementBuilder popup, bool freeText)
     {
         _ = popup.Element("div", head =>
         {
@@ -84,16 +84,19 @@ public sealed class SearchComponentRenderer : ItemsCollectionRendererBase
                 // An icon rather than a mark the stylesheet draws: an application's glyph map (MapUIGlyph) reaches it, as it reaches a search field's.
                 IconValueRenderer.RenderIcon(field, UIGlyphs.Search, $"ui-search__glyph {WebClassNames.IconSize(UISize.Small)}");
 
-                _ = field.Element("input", input => RenderSearchInput(context, input));
+                _ = field.Element("input", input => RenderSearchInput(context, input, freeText));
             });
         });
     }
 
-    private static void RenderSearchInput(WebRenderContext context, IHtmlElementBuilder input)
+    private static void RenderSearchInput(WebRenderContext context, IHtmlElementBuilder input, bool freeText)
     {
         _ = input.Class(WebClassNames.SearchInput);
         _ = input.Class(WebClassNames.Field);
         _ = input.Attribute("type", "search");
+        _ = input.Attribute("enterkeyhint", freeText ? "done" : "search");
+        _ = input.Attribute("autocapitalize", "off");
+        _ = input.Attribute("spellcheck", "false");
         NativeInputRendererBase.RenderFieldName(context, input, "search");
         NativeInputRendererBase.RenderFormId(context, input);
         _ = input.Attribute("autocomplete", "off");

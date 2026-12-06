@@ -147,6 +147,22 @@ internal static partial class ServerEndpointCore
         RequireAuthorization(hub, options);
     }
 
+    private const string ResponseCompressionInstalledKey = "NE.Standard.UI.ResponseCompressionInstalled";
+
+    public static void UseResponseCompression(IApplicationBuilder application)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+
+        if (!application.ApplicationServices.GetRequiredService<IOptions<WebResponseCompressionOptions>>().Value.Enabled)
+            return;
+
+        if (application.Properties.ContainsKey(ResponseCompressionInstalledKey))
+            return;
+
+        application.Properties[ResponseCompressionInstalledKey] = true;
+        _ = application.UseResponseCompression();
+    }
+
     private static void UseResponseCompression(IEndpointRouteBuilder endpoints)
     {
         if (!endpoints.ServiceProvider.GetRequiredService<IOptions<WebResponseCompressionOptions>>().Value.Enabled)
@@ -154,7 +170,7 @@ internal static partial class ServerEndpointCore
 
         if (endpoints is IApplicationBuilder application)
         {
-            _ = application.UseResponseCompression();
+            UseResponseCompression(application);
             return;
         }
 

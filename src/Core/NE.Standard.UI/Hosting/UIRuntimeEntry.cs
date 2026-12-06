@@ -59,11 +59,12 @@ internal sealed class UIRuntimeEntry
     /// <summary>Gets or sets whether the entry currently stands in <see cref="UIRuntimeStore"/>.</summary>
     public bool IsRegistered { get; set; }
 
+    // Full fences on both sides so clearing the signal and reading HasPendingWork cannot pass a write's pending mark and claim.
     public bool TryClaimDirtySignal()
-        => Volatile.Read(ref _dirtySignaled) == 0 && Interlocked.CompareExchange(ref _dirtySignaled, 1, 0) == 0;
+        => Interlocked.CompareExchange(ref _dirtySignaled, 1, 0) == 0;
 
     public void ClearDirtySignal()
-        => Volatile.Write(ref _dirtySignaled, 0);
+        => _ = Interlocked.Exchange(ref _dirtySignaled, 0);
 
     public void MarkAdopted()
         => IsAdopted = true;

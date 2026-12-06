@@ -96,7 +96,7 @@ test("every hover look is drawn only where the pointer can hover", () => {
 });
 
 // What a hover brings up that a finger needs, its tap's hover the only way there: a node's handle a link is pulled from.
-const fingerReveals = [".ui-graph:not(.ui-graph--connecting) .ui-graph__node:hover > .ui-graph__handle"];
+const fingerReveals: readonly string[] = [];
 
 test("every add-on's hover look is drawn only where the pointer can hover too", async () => {
     for (const entry of addOnEntries) {

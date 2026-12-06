@@ -1,6 +1,7 @@
 using System;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Web.Abstractions.Html;
+using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
 
 namespace NE.Standard.UI.Web.Renderers.Foundation;
@@ -16,6 +17,10 @@ public static class FlyoutRenderer
 
     /// <summary>Draws a closed flyout under <paramref name="parent"/>: an anchor and a content panel, each filled by the caller.</summary>
     public static void RenderFlyout(IHtmlElementBuilder parent, UIPopupPlacement placement, Action<IHtmlElementBuilder> renderAnchor, Action<IHtmlElementBuilder> renderContent)
+        => RenderFlyout(parent, placement, sheetOnPhone: false, renderAnchor, renderContent);
+
+    /// <summary>Draws a closed flyout under <paramref name="parent"/>, optionally presenting its panel as a bottom sheet on phones.</summary>
+    public static void RenderFlyout(IHtmlElementBuilder parent, UIPopupPlacement placement, bool sheetOnPhone, Action<IHtmlElementBuilder> renderAnchor, Action<IHtmlElementBuilder> renderContent)
     {
         ArgumentNullException.ThrowIfNull(parent);
         ArgumentNullException.ThrowIfNull(renderAnchor);
@@ -24,6 +29,9 @@ public static class FlyoutRenderer
         _ = parent.Element("div", flyout =>
         {
             _ = flyout.Class($"{ClassName} {WebClassNames.FlyoutPlacement(placement)}");
+
+            if (sheetOnPhone)
+                _ = flyout.Attribute(WebAttributes.FlyoutSheet);
 
             RenderAnchor(flyout, renderAnchor);
             RenderContent(flyout, renderContent);

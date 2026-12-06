@@ -93,6 +93,32 @@ export function giveDragPicture(domEvent: DragEvent, dataTransfer: DataTransfer,
     }, 0);
 }
 
+/** Shows the dragged element's frozen copy in the top layer for a pointer/touch drag, returning callbacks to move and remove it. */
+export function showPointerDragPicture(element: HTMLElement, clientX: number, clientY: number): { move(x: number, y: number): void; finish(): void } | null {
+    if (typeof element.showPopover !== "function")
+        return null;
+
+    finishShown?.();
+
+    const bounds = element.getBoundingClientRect();
+    const offsetX = clientX - bounds.left;
+    const offsetY = clientY - bounds.top;
+    const picture = mountPicture(element, bounds.left, bounds.top, bounds.width, bounds.height, false);
+    const finish = (): void => {
+        picture.remove();
+
+        if (finishShown === finish)
+            finishShown = null;
+    };
+
+    finishShown = finish;
+
+    return {
+        move: (x, y) => place(picture, x - offsetX, y - offsetY),
+        finish
+    };
+}
+
 function blankPixel(): HTMLImageElement | null {
     if (blank === null && typeof Image === "function") {
         blank = new Image(1, 1);
@@ -107,34 +133,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 function show(element: HTMLElement, source: HTMLElement, left: number, top: number, width: number, height: number, compact: boolean, offsetX: number, offsetY: number): void {
-    const picture = document.createElement("div");
-    const copy = source.cloneNode(true) as HTMLElement;
-    const rules: string[] = [];
-
-    picture.className = DragPictureClass;
-    picture.setAttribute("popover", "manual");
-    picture.setAttribute("aria-hidden", "true");
-    picture.inert = true;
-    picture.style.width = `${width}px`;
-    picture.style.height = `${height}px`;
-
-    if (compact)
-        picture.style.padding = `${CompactPadY}px ${CompactPadX}px`;
-
-    freeze(source, copy, rules);
-
-    // In the frame rather than where the element stood among its siblings, and at full strength: it is what is carried.
-    for (const [name, value] of [["position", "relative"], ["inset", "auto"], ["margin", "0"], ["transform", "none"], ["translate", "none"], ["opacity", "1"]])
-        copy.style.setProperty(name, value);
-
-    if (rules.length > 0) {
-        const sheet = document.createElement("style");
-
-        sheet.textContent = rules.join("\n");
-        picture.append(sheet);
-    }
-
-    picture.append(copy);
+    const picture = mountPicture(source, left, top, width, height, compact);
 
     const follow = (domEvent: DragEvent): void => place(picture, domEvent.clientX - offsetX, domEvent.clientY - offsetY);
     // Out of the window the pointer is the operating system's: the picture waits off sight until it comes back.
@@ -166,10 +165,42 @@ function show(element: HTMLElement, source: HTMLElement, left: number, top: numb
     document.addEventListener("dragend", finish, true);
     element.addEventListener("dragend", finish);
     finishShown = finish;
+}
 
+function mountPicture(source: HTMLElement, left: number, top: number, width: number, height: number, compact: boolean): HTMLElement {
+    const picture = document.createElement("div");
+    const copy = source.cloneNode(true) as HTMLElement;
+    const rules: string[] = [];
+
+    picture.className = DragPictureClass;
+    picture.setAttribute("popover", "manual");
+    picture.setAttribute("aria-hidden", "true");
+    picture.inert = true;
+    picture.style.width = `${width}px`;
+    picture.style.height = `${height}px`;
+
+    if (compact)
+        picture.style.padding = `${CompactPadY}px ${CompactPadX}px`;
+
+    freeze(source, copy, rules);
+
+    // In the frame rather than where the element stood among its siblings, and at full strength: it is what is carried.
+    for (const [name, value] of [["position", "relative"], ["inset", "auto"], ["margin", "0"], ["transform", "none"], ["translate", "none"], ["opacity", "1"]])
+        copy.style.setProperty(name, value);
+
+    if (rules.length > 0) {
+        const sheet = document.createElement("style");
+
+        sheet.textContent = rules.join("\n");
+        picture.append(sheet);
+    }
+
+    picture.append(copy);
     place(picture, left, top);
     document.body.append(picture);
     picture.showPopover();
+
+    return picture;
 }
 
 function place(picture: HTMLElement, left: number, top: number): void {
@@ -183,7 +214,7 @@ function place(picture: HTMLElement, left: number, top: number): void {
 function freeze(source: Element, copy: Element, rules: string[]): void {
     const target = (copy as Partial<ElementCSSInlineStyle>).style;
 
-    if (target !== undefined) {
+    if (target !== undefined && typeof getComputedStyle === "function") {
         copyStyle(getComputedStyle(source), (name, value) => target.setProperty(name, value));
         unSubgrid(source, target, "columns");
         unSubgrid(source, target, "rows");
@@ -194,7 +225,8 @@ function freeze(source: Element, copy: Element, rules: string[]): void {
             copy.removeAttribute(name);
     }
 
-    freezePseudos(source, copy, rules);
+    if (typeof getComputedStyle === "function")
+        freezePseudos(source, copy, rules);
 
     if (source instanceof HTMLInputElement && copy instanceof HTMLInputElement) {
         copy.value = source.value;
@@ -288,7 +320,9 @@ function freezePseudos(source: Element, copy: Element, rules: string[]): void {
 
 /** Each property the style computes, its custom properties left out: their values are already folded into the ones they set. */
 function copyStyle(style: CSSStyleDeclaration, write: (name: string, value: string) => void): void {
-    for (let index = 0; index < style.length; index++) {
+    const length = typeof style.length === "number" ? style.length : 0;
+
+    for (let index = 0; index < length; index++) {
         const name = style[index];
 
         if (!name.startsWith("--"))

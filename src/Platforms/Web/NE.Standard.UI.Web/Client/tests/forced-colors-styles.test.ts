@@ -70,7 +70,7 @@ test("the toasts' host undoes the browser's popover box before it stands in its 
 
     assert.match(host, /inset: auto;\s*margin: 0;\s*border: 0;\s*background: none;\s*color: inherit;\s*overflow: visible;[\s\S]*right: /);
     assert.match(host, /padding: 1rem;/);
-    assert.match(bodiesOf(css, '[data-ui-notifications="top"] .ui-notification-host'), /top: 0;\s*bottom: auto;/);
+    assert.match(bodiesOf(css, '[data-ui-notifications="top"] .ui-notification-host'), /top: env\(safe-area-inset-top, 0px\);\s*bottom: auto;/);
 });
 
 test("in forced colours, the keyboard's toggle row is framed, its input being hidden with its ring", () => {

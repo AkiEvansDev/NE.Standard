@@ -38,7 +38,10 @@ export type NEStandardUIGlobalApi = {
     setLogLevel(level: LogLevel): void;
     getLogLevel(): LogLevel;
     __pending?: PendingRegistration[];
+    __registered?: PendingRegistration[];
 };
+
+const appliedRuntimes = new WeakSet<WebUIRuntime>();
 
 declare global {
     // oxlint-disable-next-line typescript/consistent-type-definitions -- only an interface merges into lib.dom's Window
@@ -73,21 +76,24 @@ export function unexposeGlobalApi(runtime: WebUIRuntime, key = "__neStandardUIRu
 function ensureGlobalApi(): NEStandardUIGlobalApi {
     const existing = window.NEStandardUI ?? {};
     const pending = existing.__pending ?? [];
+    const registered = existing.__registered ?? [];
 
-    // Applied on the runtime where there is one, else held until `exposeGlobalApi` hands it over.
+    // Kept for every runtime mounted in this tab (soft navigation mounts a fresh runtime per route) and applied at once where one exists.
     const register = (apply: (runtime: WebUIRuntime) => void, engine = false): void => {
+        const entry: PendingRegistration = { apply, engine };
         const runtime = window.NEStandardUI?.runtime;
 
+        registered.push(entry);
+
         if (runtime !== undefined)
-            apply(runtime);
-        else
-            pending.push({ apply, engine });
+            applyRegistration(entry, runtime);
     };
 
     const api: NEStandardUIGlobalApi = {
         ...existing,
         contractVersion: PluginContractVersion,
         __pending: pending,
+        __registered: registered,
         registerEvent<TEvent extends Event = Event>(name: string, registration: WebUIPluginEventRegistration<TEvent> = {}): void {
             register(runtime => runtime.addEvent(name, registration));
         },
@@ -129,17 +135,27 @@ function ensureGlobalApi(): NEStandardUIGlobalApi {
 }
 
 function applyPendingRegistrations(runtime: WebUIRuntime, api: NEStandardUIGlobalApi): void {
+    const registered = api.__registered ?? [];
     const pending = api.__pending ?? [];
 
-    api.__pending = [];
+    if (pending.length > 0) {
+        api.__pending = [];
+        registered.push(...pending);
+        api.__registered = registered;
+    }
 
-    for (const registration of pending) {
+    if (appliedRuntimes.has(runtime))
+        return;
+
+    appliedRuntimes.add(runtime);
+
+    for (const registration of registered) {
         if (!registration.engine)
             applyRegistration(registration, runtime);
     }
 
     // Last, after the words: an engine may write them as it starts.
-    for (const registration of pending) {
+    for (const registration of registered) {
         if (registration.engine)
             applyRegistration(registration, runtime);
     }

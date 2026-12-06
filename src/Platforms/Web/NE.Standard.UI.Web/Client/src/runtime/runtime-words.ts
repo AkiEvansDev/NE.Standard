@@ -140,22 +140,25 @@ export function buildAttachRequest(
     pageId: string | null,
     renderSequence: number | null,
     hydration: WebHydrationPayload | null,
-    clientState: ClientStateReporter
+    clientState: ClientStateReporter,
+    crossRouteSwitch = false
 ): WebUIAttachRequest {
     const standIn = readStandInNavigation();
-    const switchRuntime = standIn === null && heldRuntime !== null && differsInIdentity(search, runtimeSearch, hydration?.identity ?? []);
+    const sameRouteSwitch = standIn === null && heldRuntime !== null && differsInIdentity(search, runtimeSearch, hydration?.identity ?? []);
+    const switchRuntime = crossRouteSwitch || sameRouteSwitch;
 
     return {
         clientWindowId: windowId,
         route: standIn?.route ?? window.location.pathname,
-        pageId: switchRuntime ? null : pageId,
+        pageId: sameRouteSwitch && !crossRouteSwitch ? null : pageId,
         view: hydration?.view ?? null,
         since: renderSequence,
         runtime: heldRuntime,
         parameters: standIn !== null ? standIn.parameters : readQueryParameters(search),
         timeZone: readTimeZone(),
         clientState: clientState.forAttach(),
-        switchRuntime
+        switchRuntime,
+        ...(crossRouteSwitch ? { crossRoute: true } : {})
     };
 }
 

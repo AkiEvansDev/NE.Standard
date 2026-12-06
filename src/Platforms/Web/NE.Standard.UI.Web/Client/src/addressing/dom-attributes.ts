@@ -450,6 +450,7 @@ export const TableRowClass = "ui-table__row";
 export const TableScrollClass = "ui-table__scroll";
 export const TableHeaderClass = "ui-table__header";
 export const TableResizerClass = "ui-table__resizer";
+export const TablePinnedClass = "ui-table--pinned";
 /** A tree's root and its row, and a row its rules leave out. */
 export const TreeRootClass = "ui-tree";
 export const TreeRowClass = "ui-tree__row";
@@ -467,8 +468,12 @@ export const TableDraggingAttribute = "data-ui-table-dragging";
 export const TableDropAttribute = "data-ui-table-drop";
 /** Client-only: on a table's root while it is scrolled sideways, so the last pinned column draws the shadow of what is under it. */
 export const TableScrolledAttribute = "data-ui-table-scrolled";
+/** Client-only: on a table's root while its pinned columns exceed the narrow viewport cap, releasing sticky pinning so data columns scroll. */
+export const TableUnpinnedAttribute = "data-ui-table-unpinned";
 /** Client-only: on a table's root while its rows' host scrolls vertically, so the header and the host keep the same gutter at the end. */
 export const TableScrollbarAttribute = "data-ui-table-scrollbar";
+/** On a flyout's root: below the small breakpoint, the panel opens from the bottom as a modal sheet (`WebAttributes.FlyoutSheet`). */
+export const FlyoutSheetAttribute = "data-ui-flyout-sheet";
 /** On an items host whose rows are chosen by something of its own — a grid's checkboxes: a click on a row chooses nothing. */
 export const NoRowSelectAttribute = "data-ui-no-row-select";
 /** On a tree node's root: the key of the node above it, that it has children, that it starts unfolded, the title a rename wrote. */

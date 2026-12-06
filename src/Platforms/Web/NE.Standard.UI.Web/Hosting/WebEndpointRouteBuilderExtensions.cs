@@ -56,6 +56,15 @@ public static partial class WebEndpointRouteBuilderExtensions
     /// <summary>The address of the hub the client connects to.</summary>
     internal const string HubPath = ServerEndpointCore.HubPath;
 
+    /// <summary>Sent by the client's cross-route soft navigation fetch so <c>Sec-Fetch-Dest: empty</c> is accepted as a document render.</summary>
+    internal const string SoftNavigationHeader = "X-NE-Navigation";
+
+    /// <summary>Sent beside <see cref="SoftNavigationHeader"/> so multi-tab <c>PerWindow</c> renders find the tab's own runtime directly.</summary>
+    internal const string ClientWindowHeader = "X-NE-Window";
+
+    /// <summary>Returned when a soft-navigation render issued or rotated the session cookie, telling the client to do a full load instead.</summary>
+    internal const string SessionIssuedHeader = "X-NE-Session-Issued";
+
     // Renders of a cache key under way, so the requests that miss one key together render it once and write its files once.
     private static readonly ConcurrentDictionary<(IWebViewRenderCache Cache, string Key), Task<WebCachedViewRender>> RendersInFlight = [];
 
@@ -195,9 +204,14 @@ public static partial class WebEndpointRouteBuilderExtensions
 
         ServerEndpointCore.AppendSessionCookie(http, application.Sessions, sessionCookie, resolution);
 
+        var softNavigation = IsSoftNavigationRequest(http);
+
+        if (softNavigation && resolution.IssuedSecret is not null)
+            http.Response.Headers[SessionIssuedHeader] = "1";
+
         try
         {
-            return await RenderPageAsync(resolution, route, application, host, assets, renderer, renderCache, packageStrings, metrics, logger, http, cancellationToken).ConfigureAwait(false);
+            return await RenderPageAsync(resolution, route, application, host, assets, renderer, renderCache, packageStrings, metrics, logger, http, softNavigation, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -218,11 +232,14 @@ public static partial class WebEndpointRouteBuilderExtensions
             if (errorResolution is null)
                 throw;
 
-            return await RenderPageAsync(errorResolution, route, application, host, assets, renderer, renderCache, packageStrings, metrics, logger, http, cancellationToken).ConfigureAwait(false);
+            if (softNavigation && errorResolution.IssuedSecret is not null)
+                http.Response.Headers[SessionIssuedHeader] = "1";
+
+            return await RenderPageAsync(errorResolution, route, application, host, assets, renderer, renderCache, packageStrings, metrics, logger, http, softNavigation, cancellationToken).ConfigureAwait(false);
         }
     }
 
-    private static async Task<IResult> RenderPageAsync(UIViewResolution resolution, string requestedRoute, UIApplication application, IUIHost host, IWebAssetRegistry assets, IWebViewRenderer renderer, IWebViewRenderCache renderCache, IEnumerable<IUIStringsSource> packageStrings, WebUIMetrics metrics, ILogger logger, HttpContext http, CancellationToken cancellationToken)
+    private static async Task<IResult> RenderPageAsync(UIViewResolution resolution, string requestedRoute, UIApplication application, IUIHost host, IWebAssetRegistry assets, IWebViewRenderer renderer, IWebViewRenderCache renderCache, IEnumerable<IUIStringsSource> packageStrings, WebUIMetrics metrics, ILogger logger, HttpContext http, bool softNavigation, CancellationToken cancellationToken)
     {
         var started = Stopwatch.GetTimestamp();
 
@@ -230,14 +247,20 @@ public static partial class WebEndpointRouteBuilderExtensions
 
         var shaped = Stopwatch.GetTimestamp();
 
+        var clientWindowId = softNavigation ? http.Request.Headers[ClientWindowHeader].ToString() : null;
         WebPageWords words = WebPageWords.For(application, resolution, packageStrings);
         WebHydration hydration = await WebHydration
-            .PrepareAsync(host, resolution, shape, words, cancellationToken)
+            .PrepareAsync(host, resolution, shape, words, cancellationToken, string.IsNullOrWhiteSpace(clientWindowId) ? null : clientWindowId)
             .ConfigureAwait(false);
 
         // The controller signed in as the render built its runtime: this response hands out the new key, in place of the one it carried.
         if (hydration.SignedInKey is { } signedInKey)
+        {
             http.RequestServices.GetRequiredService<WebSessionCookie>().Write(http, application.Sessions, signedInKey.Value);
+
+            if (softNavigation)
+                http.Response.Headers[SessionIssuedHeader] = "1";
+        }
 
         var hydrated = Stopwatch.GetTimestamp();
 
@@ -425,6 +448,9 @@ public static partial class WebEndpointRouteBuilderExtensions
         if (destination.Length == 0 || destination.Equals("document", StringComparison.OrdinalIgnoreCase))
             return true;
 
+        if (destination.Equals("empty", StringComparison.OrdinalIgnoreCase))
+            return IsSoftNavigationRequest(http);
+
         if (!destination.Equals("iframe", StringComparison.OrdinalIgnoreCase) && !destination.Equals("frame", StringComparison.OrdinalIgnoreCase))
             return false;
 
@@ -433,6 +459,10 @@ public static partial class WebEndpointRouteBuilderExtensions
         // Restricted to the page's own origin, a frame another site asks for would show nothing, its hooks run all the same.
         return !options.RestrictFraming || options.FrameAncestors is not null || !WebRequestGuards.IsCrossSiteRequest(http);
     }
+
+    private static bool IsSoftNavigationRequest(HttpContext http)
+        => string.Equals(http.Request.Headers[SoftNavigationHeader].ToString(), "1", StringComparison.Ordinal)
+            && !WebRequestGuards.IsCrossSiteRequest(http);
 
     private static Dictionary<string, object?>? CreateParameters(IQueryCollection query)
     {

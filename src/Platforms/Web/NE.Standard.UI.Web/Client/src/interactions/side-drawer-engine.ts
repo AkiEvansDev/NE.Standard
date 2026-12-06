@@ -8,14 +8,17 @@
 // from the extra-large breakpoint up, kept in the browser under the first authored id in the side and written on the root as the parser
 // reaches that id (boot.ts): before the content after it paints, a right side's not before the content ahead of it.
 
-import { BottomBarAttribute, CollapsedAttribute, CollapseToggleAttribute, CollapsibleBarClass, CollapsibleClass, ComponentNameAttribute, ComponentSelector, cssAttributeValue, DrawerBackdropAttribute, DrawerModelessAttribute, DrawerOpenAttribute, DrawerPinAttribute, DrawerSwitchAttribute, DrawerSwitchRowAttribute, DrawerToggleAttribute, FocusHolderAttribute, MenuItemClass, MenuPopupSelector, pinnedAttribute, RegionAttribute, RootAttribute, SideLeftClass, SideRightClass, ValueKindAttribute } from "../addressing/dom-attributes.ts";
+import { BottomBarAttribute, CollapsedAttribute, CollapseToggleAttribute, CollapsibleBarClass, CollapsibleClass, ComponentNameAttribute, ComponentSelector, cssAttributeValue, DrawerBackdropAttribute, DrawerModelessAttribute, DrawerOpenAttribute, DrawerPinAttribute, DrawerSwitchAttribute, DrawerSwitchRowAttribute, DrawerToggleAttribute, FocusHolderAttribute, MenuItemClass, MenuPopupSelector, pinnedAttribute, RegionAttribute, RootAttribute, SideLeftClass, SideRightClass, SliderClass, SplittingAttribute, ValueKindAttribute } from "../addressing/dom-attributes.ts";
 import { isInSight } from "./element-visibility.ts";
 import { escapeIsClaimed } from "./field-escape.ts";
 import { isComposing } from "./keyboard-shortcut.ts";
 import { choosesMenuEntry } from "./menu-group-engine.ts";
 import { isBehindModal } from "./open-dialogs.ts";
 import { syncLiftedPopups } from "./anchored-popup.ts";
+import { BackRankDrawer, pushBackLayer } from "./back-watcher.ts";
 import { hasOpenPopups } from "./popup-dismissal.ts";
+import { swipeCloses } from "./sheet-swipe.ts";
+import { followSwipe } from "./swipe-follow.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
 import { onTierChange } from "../rendering/responsive-tier.ts";
@@ -42,6 +45,7 @@ export class SideDrawerEngine {
 
     // The button that opened each shell's drawer, which the keyboard goes back to: a side may have more than one.
     private readonly openers = new WeakMap<HTMLElement, HTMLElement>();
+    private readonly gestures = new WeakMap<HTMLElement, () => void>();
 
     // The name each open drawer's own switch had before it was called what it does there, given back as the drawer is put away.
     private readonly switchNames = new Map<HTMLElement, string | null>();
@@ -213,6 +217,7 @@ export class SideDrawerEngine {
         this.openers.set(shell, opener);
         this.markToggles(shell);
         this.hold(drawer, side, modal);
+        this.armDrawerGestures(shell, drawer, side);
         syncLiftedPopups();
 
         if (fold !== null && isInSight(fold))
@@ -383,7 +388,45 @@ export class SideDrawerEngine {
 
         this.release(drawer);
         this.renameSwitch(drawer);
+        this.gestures.get(shell)?.();
+        this.gestures.delete(shell);
         syncLiftedPopups();
+    }
+
+    private armDrawerGestures(shell: HTMLElement, drawer: HTMLElement, side: string): void {
+        this.gestures.get(shell)?.();
+
+        const direction: 1 | -1 = side === RightSide ? 1 : -1;
+        const detachBack = pushBackLayer(BackRankDrawer, () => this.close(shell), {
+            element: drawer,
+            canAct: () => !isBehindModal(drawer)
+        });
+        const detachSwipe = followSwipe(drawer, {
+            axis: "x",
+            oneWay: true,
+            direction,
+            holdsTouch: true,
+            begins: domEvent => domEvent.pointerType === "touch" && !keepsHorizontalTouch(domEvent.target, drawer, direction),
+            start: domEvent => {
+                drawer.style.setProperty("transition", "none");
+                captureDrawer(drawer, domEvent.pointerId);
+            },
+            follow: offset => drawer.style.setProperty("transform", `translateX(${offset}px)`),
+            end: (offset, speed, letGo) => {
+                drawer.style.removeProperty("transition");
+                drawer.style.removeProperty("transform");
+
+                if (letGo && swipeCloses(Math.abs(offset), Math.max(1, drawer.getBoundingClientRect().width), speed))
+                    this.close(shell);
+            }
+        });
+
+        this.gestures.set(shell, () => {
+            detachSwipe();
+            detachBack();
+            drawer.style.removeProperty("transition");
+            drawer.style.removeProperty("transform");
+        });
     }
 
     /** The button the drawer opened from, or failing that the side's first one in sight: not one a collapsed header holds. */
@@ -546,4 +589,34 @@ function markPins(shell: Element): void {
 
 function drawerOf(shell: HTMLElement, side: string): HTMLElement | null {
     return shell.querySelector<HTMLElement>(`:scope > [${RegionAttribute}="${cssAttributeValue(side)}"]`);
+}
+
+function keepsHorizontalTouch(target: EventTarget | null, drawer: HTMLElement, direction: 1 | -1): boolean {
+    if (!(target instanceof Element))
+        return false;
+
+    if (target.closest(`input[type='range'], .${SliderClass}, [${SplittingAttribute}]`) !== null)
+        return true;
+
+    for (let current: Element | null = target; current !== null && current !== drawer; current = current.parentElement) {
+        if (current.scrollWidth <= current.clientWidth + 1)
+            continue;
+
+        if (direction < 0 && current.scrollLeft > 0)
+            return true;
+
+        if (direction > 0 && current.scrollLeft + current.clientWidth < current.scrollWidth - 1)
+            return true;
+    }
+
+    return false;
+}
+
+function captureDrawer(drawer: HTMLElement, pointerId: number): void {
+    try {
+        drawer.setPointerCapture(pointerId);
+    }
+    catch {
+        // Released already: the drag settles from the moves that still reach the drawer.
+    }
 }

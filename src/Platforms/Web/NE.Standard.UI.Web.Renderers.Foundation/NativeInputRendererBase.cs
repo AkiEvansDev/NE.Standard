@@ -126,13 +126,16 @@ public static class NativeInputRendererBase
     /// Marks a text field whose Enter runs a command or an interaction (<c>OnEnter</c>): the field keys engine commits the value and
     /// raises <c>enter</c> where the field stands, rather than leaving it or breaking the line.
     /// </summary>
-    public static void RenderRunsOnEnter(WebRenderContext context, IHtmlElementBuilder input)
+    public static bool RenderRunsOnEnter(WebRenderContext context, IHtmlElementBuilder input)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(input);
 
-        if (HandlesEvent(context, EventNames.Enter))
-            _ = input.Attribute(WebAttributes.RunsOnEnter);
+        if (!HandlesEvent(context, EventNames.Enter))
+            return false;
+
+        _ = input.Attribute(WebAttributes.RunsOnEnter);
+        return true;
     }
 
     /// <summary>Whether the view runs a command or an interaction on the component's <paramref name="eventName"/>.</summary>

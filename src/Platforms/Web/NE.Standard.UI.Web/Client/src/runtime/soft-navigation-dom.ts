@@ -1,0 +1,398 @@
+// `.ts` on value imports: `node --test` loads this module directly.
+import {
+    ComponentNameAttribute, ConnectionAttribute, FormsHolderAttribute, HydrationAttribute,
+    KeyboardUpAttribute, MetadataAttribute, NotificationHostClass, PageTemporalAttribute, RegionAttribute, RootAttribute,
+    StringsAttribute, ThemeColorsAttribute, ThemeStylesheetAttribute, writeAttribute
+} from "../addressing/dom-attributes.ts";
+import { logWarn } from "../metadata/logger.ts";
+import { isLocalRoute } from "../rendering/url-safety.ts";
+
+export const SoftNavigationHeader = "X-NE-Navigation";
+export const ClientWindowHeader = "X-NE-Window";
+export const SessionIssuedHeader = "X-NE-Session-Issued";
+
+const StylesheetLoadTimeoutMilliseconds = 3000;
+const NotificationWidthPrefix = ":root{--ui-notification-width:";
+const KeptHtmlAttributes = new Set([ConnectionAttribute, KeyboardUpAttribute]);
+const SideRegions: readonly string[] = ["left-side", "right-side"];
+
+export type SavedScrollPosition = {
+    readonly top: number;
+    readonly left: number;
+};
+
+/** Resolves `url` when it names another application route on this origin; null when it stays on this route or leaves the app. */
+export function isSoftNavigableUrl(url: string, currentLocation: Pick<Location, "href" | "origin" | "pathname">): URL | null {
+    const target = tryParseUrl(url, currentLocation.href);
+
+    if (target === null || target.origin !== currentLocation.origin || target.pathname === currentLocation.pathname)
+        return null;
+
+    if (target.pathname === "/_ne" || target.pathname.startsWith("/_ne/"))
+        return null;
+
+    return isLocalRoute(`${target.pathname}${target.search}${target.hash}`) ? target : null;
+}
+
+/** Records scroll offsets of named elements and scrollers inside `left-side` and `right-side` before swapping routes. */
+export function captureSideScroll(root: ParentNode): ReadonlyMap<string, SavedScrollPosition> {
+    const saved = new Map<string, SavedScrollPosition>();
+
+    for (const sideName of SideRegions) {
+        const region = root.querySelector<HTMLElement>(`[${RegionAttribute}="${sideName}"]`);
+
+        if (region === null)
+            continue;
+
+        for (const named of region.querySelectorAll<HTMLElement>(`[${ComponentNameAttribute}]`)) {
+            const name = named.getAttribute(ComponentNameAttribute);
+
+            if (name === null || name.length === 0)
+                continue;
+
+            if (named.scrollTop > 0 || named.scrollLeft > 0)
+                saved.set(`name:${name}`, { top: named.scrollTop, left: named.scrollLeft });
+
+            const descendants = named.querySelectorAll<HTMLElement>("*");
+            let index = 0;
+
+            for (const element of descendants) {
+                if (element.scrollHeight > element.clientHeight || element.scrollWidth > element.clientWidth) {
+                    if (element.scrollTop > 0 || element.scrollLeft > 0)
+                        saved.set(`within:${name}:${index}`, { top: element.scrollTop, left: element.scrollLeft });
+
+                    index++;
+                }
+            }
+        }
+    }
+
+    return saved;
+}
+
+/** Restores side-region scroll offsets captured by `captureSideScroll` onto matching `[data-ui-name]` hosts in `root`. */
+export function restoreSideScroll(root: ParentNode, saved: ReadonlyMap<string, SavedScrollPosition>): void {
+    if (saved.size === 0)
+        return;
+
+    for (const sideName of SideRegions) {
+        const region = root.querySelector<HTMLElement>(`[${RegionAttribute}="${sideName}"]`);
+
+        if (region === null)
+            continue;
+
+        for (const named of region.querySelectorAll<HTMLElement>(`[${ComponentNameAttribute}]`)) {
+            const name = named.getAttribute(ComponentNameAttribute);
+
+            if (name === null || name.length === 0)
+                continue;
+
+            const direct = saved.get(`name:${name}`);
+
+            if (direct !== undefined) {
+                named.scrollTop = direct.top;
+                named.scrollLeft = direct.left;
+            }
+
+            const descendants = named.querySelectorAll<HTMLElement>("*");
+            let index = 0;
+
+            for (const element of descendants) {
+                if (element.scrollHeight > element.clientHeight || element.scrollWidth > element.clientWidth) {
+                    const nested = saved.get(`within:${name}:${index}`);
+
+                    if (nested !== undefined) {
+                        element.scrollTop = nested.top;
+                        element.scrollLeft = nested.left;
+                    }
+
+                    index++;
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Verifies core bundle versions match, loads any add-on stylesheets and module scripts required by `nextDoc` before paint,
+ * and updates title, icon, theme, notification width, font preloads, and temporal JSON in `currentDoc.head`.
+ */
+export async function syncDocumentHeadAsync(
+    currentDoc: Document,
+    nextDoc: Document,
+    loadedModules: Set<string>,
+    importModule: (href: string) => Promise<unknown>
+): Promise<boolean> {
+    const origin = currentDoc.location.origin;
+    const existingVersions = collectAssetVersions(currentDoc, origin);
+
+    for (const element of nextDoc.querySelectorAll<HTMLElement>("link[rel='stylesheet'][href], script[type='module'][src]")) {
+        if (element.hasAttribute(ThemeStylesheetAttribute))
+            continue;
+
+        const raw = element.getAttribute("href") ?? element.getAttribute("src") ?? "";
+        const resolved = tryParseUrl(raw, origin);
+
+        if (resolved === null)
+            continue;
+
+        const existingSearch = existingVersions.get(resolved.pathname);
+
+        if (existingSearch !== undefined && existingSearch !== resolved.search)
+            return false;
+    }
+
+    const pendingSheets: Promise<void>[] = [];
+
+    for (const nextSheet of nextDoc.head.querySelectorAll<HTMLLinkElement>("link[rel='stylesheet'][href]")) {
+        if (nextSheet.hasAttribute(ThemeStylesheetAttribute))
+            continue;
+
+        const href = nextSheet.getAttribute("href") ?? "";
+        const resolved = tryParseUrl(href, origin);
+
+        if (resolved === null || existingVersions.has(resolved.pathname))
+            continue;
+
+        existingVersions.set(resolved.pathname, resolved.search);
+        pendingSheets.push(loadStylesheetAsync(currentDoc, href));
+    }
+
+    for (const nextModule of nextDoc.querySelectorAll<HTMLScriptElement>("script[type='module'][src]")) {
+        const src = nextModule.getAttribute("src") ?? "";
+        const resolved = tryParseUrl(src, origin);
+
+        if (resolved === null || existingVersions.has(resolved.pathname) || loadedModules.has(resolved.href))
+            continue;
+
+        try {
+            await importModule(resolved.href);
+            loadedModules.add(resolved.href);
+        }
+        catch (error) {
+            logWarn("loading an add-on module during soft navigation failed; falling back to a full page load.", error);
+            return false;
+        }
+    }
+
+    if (pendingSheets.length > 0)
+        await Promise.all(pendingSheets);
+
+    syncPreloadFonts(currentDoc, nextDoc, origin);
+    currentDoc.title = nextDoc.title;
+    syncIconLink(currentDoc.head, nextDoc.head);
+    syncThemeStylesheet(currentDoc.head, nextDoc.head);
+    syncOptionalElement(currentDoc.head, nextDoc.head, `style[${ThemeColorsAttribute}]`);
+    syncNotificationWidthStyle(currentDoc.head, nextDoc.head);
+    syncOptionalElement(currentDoc.head, nextDoc.head, `script[${PageTemporalAttribute}]`);
+
+    return true;
+}
+
+/** Replaces the shell root, hidden form owners, metadata, strings, and hydration JSON in `currentDoc.body` from `nextDoc`. */
+export function swapDocumentBody(currentDoc: Document, nextDoc: Document): boolean {
+    const currentRoot = currentDoc.querySelector(`form[${RootAttribute}]`);
+    const nextRoot = nextDoc.querySelector(`form[${RootAttribute}]`);
+
+    if (currentRoot === null || nextRoot === null)
+        return false;
+
+    syncHtmlAttributes(currentDoc.documentElement, nextDoc.documentElement);
+
+    const toastHost = currentDoc.querySelector(`.${NotificationHostClass}`);
+
+    if (toastHost !== null) {
+        while (toastHost.firstElementChild !== null)
+            toastHost.firstElementChild.remove();
+    }
+
+    replaceElement(currentRoot, currentDoc.importNode(nextRoot, true));
+
+    syncBodySlot(currentDoc, nextDoc, `[${FormsHolderAttribute}]`);
+    syncBodySlot(currentDoc, nextDoc, `script[${MetadataAttribute}]`);
+    syncBodySlot(currentDoc, nextDoc, `script[${StringsAttribute}]`);
+    syncBodySlot(currentDoc, nextDoc, `script[${HydrationAttribute}]`);
+
+    return true;
+}
+
+export function collectInitialModules(doc: Document): Set<string> {
+    const modules = new Set<string>();
+    const origin = doc.location.origin;
+
+    for (const script of doc.querySelectorAll<HTMLScriptElement>("script[type='module'][src]")) {
+        const resolved = tryParseUrl(script.getAttribute("src") ?? "", origin);
+
+        if (resolved !== null)
+            modules.add(resolved.href);
+    }
+
+    return modules;
+}
+
+export function tryParseUrl(url: string, base: string): URL | null {
+    try {
+        return new URL(url, base);
+    }
+    catch {
+        return null;
+    }
+}
+
+function collectAssetVersions(doc: Document, origin: string): Map<string, string> {
+    const versions = new Map<string, string>();
+
+    for (const element of doc.querySelectorAll<HTMLElement>("link[rel='stylesheet'][href], script[type='module'][src]")) {
+        if (element.hasAttribute(ThemeStylesheetAttribute))
+            continue;
+
+        const raw = element.getAttribute("href") ?? element.getAttribute("src") ?? "";
+        const resolved = tryParseUrl(raw, origin);
+
+        if (resolved !== null)
+            versions.set(resolved.pathname, resolved.search);
+    }
+
+    return versions;
+}
+
+function loadStylesheetAsync(doc: Document, href: string): Promise<void> {
+    return new Promise(resolve => {
+        const link = doc.createElement("link");
+        let settled = false;
+        const finish = (): void => {
+            if (settled)
+                return;
+
+            settled = true;
+            window.clearTimeout(timer);
+            resolve();
+        };
+        const timer = window.setTimeout(finish, StylesheetLoadTimeoutMilliseconds);
+
+        link.rel = "stylesheet";
+        link.href = href;
+        link.addEventListener("load", finish, { once: true });
+        link.addEventListener("error", finish, { once: true });
+        doc.head.append(link);
+    });
+}
+
+function syncPreloadFonts(currentDoc: Document, nextDoc: Document, origin: string): void {
+    const existing = new Set<string>();
+
+    for (const link of currentDoc.head.querySelectorAll<HTMLLinkElement>("link[rel='preload'][as='font'][href]")) {
+        const resolved = tryParseUrl(link.getAttribute("href") ?? "", origin);
+
+        if (resolved !== null)
+            existing.add(resolved.pathname);
+    }
+
+    for (const nextLink of nextDoc.head.querySelectorAll<HTMLLinkElement>("link[rel='preload'][as='font'][href]")) {
+        const resolved = tryParseUrl(nextLink.getAttribute("href") ?? "", origin);
+
+        if (resolved === null || existing.has(resolved.pathname))
+            continue;
+
+        existing.add(resolved.pathname);
+        currentDoc.head.append(currentDoc.importNode(nextLink, true));
+    }
+}
+
+function syncIconLink(currentHead: HTMLHeadElement, nextHead: HTMLHeadElement): void {
+    const nextIcon = nextHead.querySelector<HTMLLinkElement>("link[rel='icon']");
+
+    if (nextIcon === null)
+        return;
+
+    const currentIcon = currentHead.querySelector<HTMLLinkElement>("link[rel='icon']");
+
+    if (currentIcon === null) {
+        currentHead.append(currentHead.ownerDocument.importNode(nextIcon, true));
+        return;
+    }
+
+    writeAttribute(currentIcon, "href", nextIcon.getAttribute("href"));
+    writeAttribute(currentIcon, "type", nextIcon.getAttribute("type"));
+}
+
+function syncThemeStylesheet(currentHead: HTMLHeadElement, nextHead: HTMLHeadElement): void {
+    const nextTheme = nextHead.querySelector<HTMLLinkElement>(`link[${ThemeStylesheetAttribute}]`);
+    const currentTheme = currentHead.querySelector<HTMLLinkElement>(`link[${ThemeStylesheetAttribute}]`);
+
+    if (nextTheme !== null && currentTheme !== null)
+        writeAttribute(currentTheme, "href", nextTheme.getAttribute("href"));
+}
+
+function syncOptionalElement(currentHead: HTMLHeadElement, nextHead: HTMLHeadElement, selector: string): void {
+    const current = currentHead.querySelector(selector);
+    const next = nextHead.querySelector(selector);
+
+    if (next === null) {
+        current?.remove();
+        return;
+    }
+
+    if (current === null) {
+        currentHead.append(currentHead.ownerDocument.importNode(next, true));
+        return;
+    }
+
+    if (current.textContent !== next.textContent)
+        current.textContent = next.textContent;
+}
+
+function syncNotificationWidthStyle(currentHead: HTMLHeadElement, nextHead: HTMLHeadElement): void {
+    const findWidthStyle = (head: HTMLHeadElement): HTMLStyleElement | null => {
+        for (const style of head.querySelectorAll("style")) {
+            if ((style.textContent ?? "").startsWith(NotificationWidthPrefix))
+                return style;
+        }
+
+        return null;
+    };
+
+    const current = findWidthStyle(currentHead);
+    const next = findWidthStyle(nextHead);
+
+    if (next !== null && current !== null && current.textContent !== next.textContent)
+        current.textContent = next.textContent;
+}
+
+function syncHtmlAttributes(currentHtml: HTMLElement, nextHtml: HTMLElement): void {
+    for (const name of currentHtml.getAttributeNames()) {
+        if (!KeptHtmlAttributes.has(name) && !nextHtml.hasAttribute(name))
+            currentHtml.removeAttribute(name);
+    }
+
+    for (const name of nextHtml.getAttributeNames()) {
+        if (!KeptHtmlAttributes.has(name))
+            writeAttribute(currentHtml, name, nextHtml.getAttribute(name));
+    }
+}
+
+function syncBodySlot(currentDoc: Document, nextDoc: Document, selector: string): void {
+    const current = currentDoc.body.querySelector(selector);
+    const next = nextDoc.body.querySelector(selector);
+
+    if (next === null) {
+        current?.remove();
+        return;
+    }
+
+    const imported = currentDoc.importNode(next, true);
+
+    if (current !== null)
+        replaceElement(current, imported);
+    else
+        currentDoc.body.append(imported);
+}
+
+function replaceElement(current: Element, replacement: Node): void {
+    const parent = current.parentElement;
+
+    if (parent !== null)
+        parent.insertBefore(replacement, current);
+
+    current.remove();
+}

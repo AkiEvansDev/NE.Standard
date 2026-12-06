@@ -410,6 +410,46 @@ test("a list standing above its field keeps the height it opened at, so narrowin
     close(at);
 });
 
+test("a search popup held above its field lowers minHeight when the keyboard shrinks the room above, and restores it when room returns", async () => {
+    const { repositionAll } = await import("../src/interactions/anchored-popup.ts");
+    const viewport = window as unknown as { innerWidth: number; innerHeight: number };
+    const at = scene();
+    const popup = at.list.parentElement as FakeElement;
+
+    try {
+        viewport.innerWidth = 390;
+        viewport.innerHeight = 420;
+        at.trigger.rect = { left: 20, top: 340, width: 350, height: 40 };
+        popup.rect = { left: 0, top: 0, width: 350, height: 260 };
+        press(at);
+
+        assert.equal(popup.getAttribute("data-ui-placement")?.startsWith("top"), true);
+        assert.equal(popup.style.minHeight, "260px");
+
+        // Soft keyboard shrinks the visible height so no side fits 260 px (140 px above, 40 px below, 20 px at either side).
+        at.trigger.rect = { left: 20, top: 140, width: 350, height: 40 };
+        viewport.innerHeight = 220;
+        repositionAll(null);
+
+        assert.equal(popup.style["max-height"], "132px");
+        assert.equal(popup.style.minHeight, "132px");
+
+        // Keyboard closes: the original 260 px floor comes back.
+        at.trigger.rect = { left: 20, top: 340, width: 350, height: 40 };
+        viewport.innerHeight = 844;
+        repositionAll(null);
+
+        assert.equal(popup.style["max-height"], undefined);
+        assert.equal(popup.style.minHeight, "260px");
+        close(at);
+        assert.equal(popup.style.minHeight ?? "", "");
+    }
+    finally {
+        viewport.innerWidth = 1280;
+        viewport.innerHeight = 900;
+    }
+});
+
 test("a search's listbox under its field is called what its trigger's caption says, not the popup around it nor the trigger's placeholder", () => {
     const at = scene();
 

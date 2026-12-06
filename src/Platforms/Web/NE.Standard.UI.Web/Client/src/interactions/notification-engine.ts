@@ -15,6 +15,8 @@ import { bottomBarTop } from "./anchored-popup.ts";
 import { isComposing } from "./keyboard-shortcut.ts";
 import { findNativeModalDialog } from "./open-dialogs.ts";
 import { registerEscapeLayer } from "./popup-dismissal.ts";
+import { swipeCloses } from "./sheet-swipe.ts";
+import { followSwipe } from "./swipe-follow.ts";
 import { liveFocusReturn, restoreFocusTo } from "./popup-focus.ts";
 import type { ComponentIndex } from "./popup-focus.ts";
 
@@ -175,6 +177,8 @@ export class NotificationEngine {
                 domEvent.preventDefault();
                 this.dismiss(element);
             });
+
+            this.armToastSwipe(element);
         }
 
         element.addEventListener("focusin", domEvent => {
@@ -261,6 +265,47 @@ export class NotificationEngine {
         }
 
         window.setTimeout(() => collapse(element), motion.fast);
+    }
+
+    private armToastSwipe(element: HTMLElement): void {
+        followSwipe(element, {
+            axis: "x",
+            holdsTouch: true,
+            begins: domEvent => domEvent.pointerType === "touch" && !element.classList.contains(NotificationLeavingClass),
+            start: domEvent => {
+                element.style.setProperty("animation", "none");
+                element.style.setProperty("transition", "none");
+
+                try {
+                    element.setPointerCapture(domEvent.pointerId);
+                }
+                catch {
+                    // Synthetic or already-released pointer.
+                }
+            },
+            follow: offset => {
+                const width = Math.max(1, element.getBoundingClientRect().width);
+
+                element.style.setProperty("transform", `translateX(${offset}px)`);
+                element.style.setProperty("opacity", String(Math.max(0.2, 1 - Math.abs(offset) / width)));
+            },
+            end: (offset, speed, letGo) => {
+                const width = Math.max(1, element.getBoundingClientRect().width);
+                const sign = offset >= 0 ? 1 : -1;
+
+                if (letGo && swipeCloses(Math.abs(offset), width, speed * sign)) {
+                    element.style.setProperty("transition", `transform ${motion.fast}ms ${motion.exit}, opacity ${motion.fast}ms ${motion.exit}`);
+                    element.style.setProperty("transform", `translateX(${sign * width}px)`);
+                    element.style.setProperty("opacity", "0");
+                    this.dismiss(element);
+                    return;
+                }
+
+                element.style.setProperty("transition", `transform ${motion.fast}ms ${motion.enter}, opacity ${motion.fast}ms ${motion.enter}`);
+                element.style.removeProperty("transform");
+                element.style.removeProperty("opacity");
+            }
+        });
     }
 
     /** Gives the keyboard back as a toast holding it goes — to where it came from, else the next toast — never to the body. */

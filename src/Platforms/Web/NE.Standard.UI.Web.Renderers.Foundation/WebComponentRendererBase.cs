@@ -120,7 +120,7 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
     public static WebDomOperation TooltipOperation { get; } = WebDomOperation.Attribute(WebAttributes.Tooltip, converter: WebDomConverters.NonBlankText);
 
     private static readonly WebDomOperation[] TooltipOperations = [TooltipOperation];
-    private static readonly WebDomOperation[] TooltipPlacementOperations = [WebDomOperation.Attribute(WebAttributes.TooltipPlacement, converter: WebDomConverters.PopupPlacementAttribute)];
+    private static readonly WebDomOperation[] TooltipPlacementOperations = [WebDomOperation.Attribute(WebAttributes.TooltipPlacement, converter: WebDomConverters.TooltipPlacementAttribute)];
     private static readonly WebDomOperation[] DataOperations = [WebDomOperation.Data()];
     private static readonly WebDomOperation[] LinkAddressOperations = [WebDomOperation.Attribute(WebAttributes.Href, converter: WebDomConverters.SafeUrl)];
     private static readonly WebDomOperation[] AccessibleNameOperations = [WebDomOperation.Attribute("aria-label", converter: WebDomConverters.NonBlankText)];
@@ -676,10 +676,10 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
                 _ = element.Attribute(WebAttributes.Tooltip, value);
         }, operations);
 
-        // Written even for the default, so a bound and an unbound tooltip carry the same attribute.
+        // Omitted at the default (Top), which tooltip-engine.ts falls back to when the attribute is absent.
         _ = RenderProperty<UIPopupPlacement?>(context, target, placementProperty, static (element, value) =>
         {
-            if (value is UIPopupPlacement placement)
+            if (value is UIPopupPlacement placement && placement != UIPopupPlacement.Top)
                 _ = element.Attribute(WebAttributes.TooltipPlacement, WebClassNames.PopupPlacement(placement));
         }, TooltipPlacementOperations);
     }

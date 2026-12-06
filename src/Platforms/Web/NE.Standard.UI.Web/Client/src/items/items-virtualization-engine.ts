@@ -22,7 +22,7 @@ import { stampRowIndices } from "./table-row-indices.ts";
 import type { ItemsTemplateRegistry } from "./items-template-registry.ts";
 import { writeItemValuePath } from "./items-template-renderer.ts";
 import type { ItemsTemplateRenderer } from "./items-template-renderer.ts";
-import { hostOfScrollTarget, itemBox, readHostScroll, scrollHostTo } from "../addressing/items-viewport.ts";
+import { hostsOfScrollTarget, itemBox, readHostScroll, resolveScroller, scrollHostTo } from "../addressing/items-viewport.ts";
 import { logWarn } from "../metadata/logger.ts";
 import { listen, registerRuntimeCleanup } from "../runtime/cleanup-scope.ts";
 
@@ -67,6 +67,10 @@ export class ItemsVirtualizationEngine {
 
         listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
         listen(this.root, "focusout", domEvent => this.handleFocusOut(domEvent as FocusEvent), true);
+
+        if (typeof window !== "undefined")
+            listen(window, "resize", () => this.handleWindowResize());
+
         registerRuntimeCleanup(() => this.dispose());
     }
 
@@ -614,10 +618,17 @@ export class ItemsVirtualizationEngine {
     // ---- the document
 
     private handleScroll(domEvent: Event): void {
-        const host = hostOfScrollTarget(domEvent.target);
+        for (const host of hostsOfScrollTarget(domEvent.target, this.held)) {
+            if (resolveHostMode(host) === "virtualized")
+                this.relayout(host);
+        }
+    }
 
-        if (host !== null && resolveHostMode(host) === "virtualized")
-            this.relayout(host);
+    private handleWindowResize(): void {
+        for (const host of this.held) {
+            if (host.isConnected && resolveHostMode(host) === "virtualized" && resolveScroller(host) === "window")
+                this.relayout(host);
+        }
     }
 
     /**

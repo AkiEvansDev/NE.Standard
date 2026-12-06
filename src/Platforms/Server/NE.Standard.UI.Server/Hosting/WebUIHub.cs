@@ -92,6 +92,7 @@ internal sealed partial class WebUIHub : Hub
     }
 
     private const string HandleContextItemKey = "NE.Standard.UI.Web.Handle";
+    private const string SessionIdContextItemKey = "NE.Standard.UI.Web.SessionId";
 
     // Shared: an answer that carries nothing but the reload.
     private static readonly UIHubAttachResult ReloadResult = new()
@@ -216,6 +217,8 @@ internal sealed partial class WebUIHub : Hub
         if (view is null)
             return ReloadResult;
 
+        Context.Items[SessionIdContextItemKey] = view.Session.SessionId;
+
         // A page of another compile — the code changed under it — holds ids that address nothing here: reloaded, not fed updates.
         if (request.View is not null && !string.Equals(request.View, view.View.Fingerprint, StringComparison.Ordinal))
         {
@@ -224,11 +227,15 @@ internal sealed partial class WebUIHub : Hub
             return ReloadResult;
         }
 
-        // A page going to another runtime of its route leaves the one it holds, as a closing connection does; an address that
-        // resolved to another route — a redirect, a refusal — is loaded instead. Naming the runtime it holds, it attaches again.
+        // A page going to another runtime leaves the one it holds, as a closing connection does: within one route on an identity change,
+        // or across routes once the page has fetched the new route's markup. An address that resolved to another route since is loaded.
         if (request.SwitchRuntime && TryGetHandle(out UIHandle? held) && !_host.NamesRuntimeOf(held, view, request.ClientWindowId))
         {
-            if (!IsRouteOf(held, view, request.ClientWindowId))
+            var maySwitch = request.CrossRoute
+                ? MaySwitchRoute(held, view, route, request.ClientWindowId)
+                : IsRouteOf(held, view, request.ClientWindowId);
+
+            if (!maySwitch)
             {
                 Log.SwitchRefused(_logger, Context.ConnectionId, route);
 
@@ -339,12 +346,20 @@ internal sealed partial class WebUIHub : Hub
             && view.Route.ControllerType is not null
             && string.Equals(UIRoutePath.Normalize(held.Instance.Navigation.Route), UIRoutePath.Normalize(view.Navigation.Route), StringComparison.Ordinal);
 
+    /// <summary>Whether a cross-route soft navigation from the held tab resolved to the route its fetched markup already shows.</summary>
+    private static bool MaySwitchRoute(UIHandle held, UIViewResolution view, string requestedRoute, string clientWindowId)
+        => string.Equals(held.Instance.WindowId, clientWindowId, StringComparison.Ordinal)
+            && string.Equals(UIRoutePath.Normalize(view.Navigation.Route), requestedRoute, StringComparison.Ordinal);
+
     /// <summary>
     /// Lets go of the runtime this connection holds as its closing does — its staged values, its handle — the connection staying open
     /// for the next. The background commands the page raised there end once it attaches to the other runtime (the host's page stays).
     /// </summary>
     private void LeaveRuntime()
     {
+        if (TryGetHandle(out UIHandle? current))
+            Context.Items[SessionIdContextItemKey] = current.Session.SessionId;
+
         _ = ReleaseRuntime();
         _ = Context.Items.Remove(HandleContextItemKey);
     }
@@ -384,7 +399,7 @@ internal sealed partial class WebUIHub : Hub
 
         return new UserSessionInitData
         {
-            SessionId = TryGetHandle(out UIHandle? held) ? held.Session.SessionId : ReadSessionId(http),
+            SessionId = ResolveConnectionSessionId(http),
             ConnectionId = Context.ConnectionId,
             ClientWindowId = clientWindowId,
             Credential = Context.User?.Identity?.IsAuthenticated == true ? Context.User.Identity.Name : null,
@@ -394,6 +409,14 @@ internal sealed partial class WebUIHub : Hub
             TimeZone = timeZone
         };
     }
+
+    /// <summary>The live session id held on this connection, remembered across controller-less routes, or read from the request cookie.</summary>
+    private string? ResolveConnectionSessionId(HttpContext? http)
+        => TryGetHandle(out UIHandle? held)
+            ? held.Session.SessionId
+            : Context.Items.TryGetValue(SessionIdContextItemKey, out var stored) && stored is string sessionId
+                ? sessionId
+                : ReadSessionId(http);
 
     /// <summary>The session the page's cookie names, or none where the connection has no request or the request no cookie.</summary>
     private string? ReadSessionId(HttpContext? http)
@@ -463,7 +486,7 @@ internal sealed partial class WebUIHub : Hub
     /// <remarks>The handle's first: a sign-in moved it to an id the cookie this connection started with does not name.</remarks>
     private async ValueTask<string?> ReadLiveSessionIdAsync()
     {
-        var sessionId = TryGetHandle(out UIHandle? handle) ? handle.Session.SessionId : ReadSessionId(Context.GetHttpContext());
+        var sessionId = ResolveConnectionSessionId(Context.GetHttpContext());
 
         if (string.IsNullOrWhiteSpace(sessionId))
             return null;

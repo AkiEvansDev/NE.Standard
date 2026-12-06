@@ -66,4 +66,28 @@ public abstract class HtmlChildrenBuilder : IHtmlBuilder
         for (var i = 0; i < children.Count; i++)
             children[i].WriteTo(writer);
     }
+
+    internal bool ChildrenContainMarkupOrClass(string token)
+    {
+        if (_children is not { Count: > 0 } children)
+            return false;
+
+        for (var i = 0; i < children.Count; i++)
+        {
+            IHtmlContent child = children[i];
+            var found = child switch
+            {
+                HtmlElementBuilder element => element.ContainsMarkupOrClass(token),
+                HtmlChildrenBuilder fragment => fragment.ChildrenContainMarkupOrClass(token),
+                RawHtmlContent raw => raw.ContainsRaw(token),
+                Utf8HtmlContent utf8 => utf8.ContainsAscii(token),
+                _ => false
+            };
+
+            if (found)
+                return true;
+        }
+
+        return false;
+    }
 }

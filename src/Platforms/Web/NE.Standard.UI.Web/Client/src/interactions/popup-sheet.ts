@@ -7,6 +7,7 @@
 // `node --test` loads this module as it is: `.ts` on the value imports.
 import { PopupLiftedAttribute, SheetAttribute, SheetBackClass, SheetBackMarkClass, SheetCoveredAttribute, SheetScrimClass, SheetScrimLeavingAttribute } from "../addressing/dom-attributes.ts";
 import { isSheet, liftIntoTopLayer, lowerIntoPlace } from "./anchored-popup.ts";
+import { BackRankSheet, pushBackLayer } from "./back-watcher.ts";
 import { focusAsLastInput, trapTab } from "./popup-focus.ts";
 import { entryWords } from "./search-terms.ts";
 import { followSwipeDown } from "./sheet-swipe.ts";
@@ -38,6 +39,7 @@ type OpenSheet = {
     readonly parent: OpenSheet | null;
     readonly opening: SheetOpening;
     readonly detachSwipe: () => void;
+    readonly detachBack: () => void;
     /** What this sheet hid from a screen reader, to give back as it closes. */
     hidden: HTMLElement[];
 };
@@ -94,7 +96,8 @@ export function presentSheet(popup: HTMLElement, opening: SheetOpening): void {
         parent,
         opening,
         hidden: [],
-        detachSwipe: followSwipeDown(popup, popup, () => closeOutward(popup), opening.handleSwipeOnly === true)
+        detachSwipe: followSwipeDown(popup, popup, () => closeOutward(popup), opening.handleSwipeOnly === true),
+        detachBack: pushBackLayer(BackRankSheet, () => opening.close(), { element: popup })
     };
 
     sheets.push(sheet);
@@ -295,6 +298,7 @@ export function releaseSheet(popup: HTMLElement): void {
     revealAround(popup);
     sheets.splice(sheets.indexOf(sheet), 1);
     sheet.detachSwipe();
+    sheet.detachBack();
     sheet.parent?.popup.removeAttribute(SheetCoveredAttribute);
 
     if (sheets.length === 0)

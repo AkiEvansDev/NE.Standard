@@ -55,7 +55,7 @@ public class TableComponentRenderer : ItemsCollectionRendererBase
     protected const string SelectCellClassName = "ui-table__cell--select";
     protected const string PinnedModifier = "--pinned";
     protected const string PinnedEdgeModifier = "--pinned-edge";
-    private const string PinnedClassName = "ui-table--pinned";
+    private const string PinnedClassName = WebClassNames.TablePinned;
 
     // The host's horizontal mode lands on the root as well, whose box is the scroller, and names the host's viewport.
     private static readonly WebDomOperation[] RootScrollXOperations =

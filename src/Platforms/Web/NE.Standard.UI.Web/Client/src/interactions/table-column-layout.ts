@@ -3,7 +3,7 @@
 // and said to a screen reader on the cells, whose tree follows the markup rather than the stylesheet's order.
 
 // `.ts` on the value import: `node --test` loads this module as it is.
-import { DragHandleStartClass, RowsDraggableAttribute, RowsDragHandleAttribute, TableClass, TableColumnAttribute, TableColumnKeyAttribute, TableDropAttribute, TableFixedAttribute, TableHeaderCellClass, TableHeaderCellPinnedClass, TableHeaderClass, TableHiddenAttribute, TableHideBelowAttribute, TableHostClass, TableResizerClass, TableRowClass, TableScrollClass as ScrollClass, TableStartsHiddenAttribute, writeAttribute } from "../addressing/dom-attributes.ts";
+import { DragHandleStartClass, RowsDraggableAttribute, RowsDragHandleAttribute, TableClass, TableColumnAttribute, TableColumnKeyAttribute, TableDropAttribute, TableFixedAttribute, TableHeaderCellClass, TableHeaderCellPinnedClass, TableHeaderClass, TableHiddenAttribute, TableHideBelowAttribute, TableHostClass, TablePinnedClass, TableResizerClass, TableRowClass, TableScrollClass as ScrollClass, TableStartsHiddenAttribute, TableUnpinnedAttribute, writeAttribute } from "../addressing/dom-attributes.ts";
 import { currentResponsiveTier, responsiveTiers } from "../rendering/responsive-tier.ts";
 import type { ResponsiveTier } from "../rendering/responsive-tier.ts";
 import { pinOffsets } from "./grid-tracks.ts";
@@ -20,6 +20,8 @@ const TablePartSelector = `.${TableClass}, .${TableRowClass}, [${TableColumnAttr
 const StickyTopVariable = "--ui-table-sticky-top";
 const StickyBottomVariable = "--ui-table-sticky-bottom";
 const PinVariablePrefix = "--ui-table-pin-";
+// Past 56 % of the scroll box, sticky columns crowd out the scrolling data columns on narrow viewports.
+const MaxPinnedViewportShare = 0.56;
 
 /** Where the columns stand, which are hidden and which ends the row, as the last layout left them. */
 export type ColumnState = {
@@ -143,14 +145,38 @@ export function placesOf(columns: readonly Column[], order: readonly string[] | 
     return places;
 }
 
-/** Writes where each pinned column after the first sticks: the laid-out widths before it, read after every change to them. */
+/** Writes where each pinned column after the first sticks, and unpins sticky columns when they exceed the narrow viewport share. */
 export function pinTableColumns(table: HTMLElement): void {
     const pinned = table.querySelectorAll(PinnedHeaderSelector).length;
+
+    if (pinned === 0) {
+        table.removeAttribute(TableUnpinnedAttribute);
+        return;
+    }
+
+    const scroll = table.querySelector<HTMLElement>(ScrollSelector);
+    const sizes = trackSizes(table);
+    const available = scroll?.clientWidth ?? 0;
+    let pinnedWidth = 0;
+
+    for (let i = 0; i < pinned; i++) {
+        const width = sizes[i];
+
+        if (Number.isFinite(width))
+            pinnedWidth += width;
+    }
+
+    const unpinned = available > 0 && pinnedWidth > available * MaxPinnedViewportShare;
+
+    if (table.hasAttribute(TableUnpinnedAttribute) !== unpinned)
+        table.toggleAttribute(TableUnpinnedAttribute, unpinned);
+
+    if (table.classList.contains(TablePinnedClass) !== !unpinned)
+        table.classList.toggle(TablePinnedClass, !unpinned);
 
     if (pinned < 2)
         return;
 
-    const sizes = trackSizes(table);
     const offsets = pinOffsets(sizes, pinned);
 
     for (let i = 1; i < offsets.length; i++)

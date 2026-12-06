@@ -8,7 +8,7 @@
 // A host offering its rows as a kind (`DragKind`) lifts them too, sorted or not, for another host to take (item-drag-engine.ts).
 
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
-import { ComponentIdAttribute, DragKindAttribute, GroupAttribute, GroupHeaderAttribute, ItemsHostAttribute, ItemsViewItemClass, ItemsViewWrapClass, NoRowDragAttribute, OrientationHorizontalClass, RowDraggingClass, RowDropAttribute, RowGripClass, RowsDraggableAttribute, RowsDragHandleAttribute, TableRowClass, WindowSpacerAttribute, WindowTotalAttribute } from "../addressing/dom-attributes.ts";
+import { ComponentIdAttribute, ContextMenuAttribute, ContextMenuLaterAttribute, ContextMenuUseAttribute, DragKindAttribute, GroupAttribute, GroupHeaderAttribute, ItemsHostAttribute, ItemsViewItemClass, ItemsViewWrapClass, NoContextMenuAttribute, NoRowDragAttribute, OrientationHorizontalClass, RowDraggingClass, RowDropAttribute, RowGripClass, RowsDraggableAttribute, RowsDragHandleAttribute, TableRowClass, WindowSpacerAttribute, WindowTotalAttribute } from "../addressing/dom-attributes.ts";
 import { findOwningComponentId } from "../addressing/dom-registry.ts";
 import { aheadOfAnswer } from "../events/ahead-of-answer.ts";
 import type { EventRegistration } from "../events/event-descriptor.ts";
@@ -21,14 +21,18 @@ import type { MetadataIndex } from "../metadata/metadata-index.ts";
 import { listen, trackObserver } from "../runtime/cleanup-scope.ts";
 import type { PropertyStateStore } from "../state/property-state-store.ts";
 import { clearDragMarks, leftAltogether, markDragStart } from "./drag-marks.ts";
+import { showPointerDragPicture } from "./drag-picture.ts";
 import { isInert } from "./interactive-state.ts";
 import { allowedEffect, beginItemsDrag, carriedRows, isLiftable, offeredItems } from "./item-drags.ts";
 import { isPlainKey } from "./keyboard-shortcut.ts";
 import { announceMoved } from "./live-announcer.ts";
 import { ownControlOf } from "./own-control.ts";
+import { swallowReleaseClick } from "./pointer-drag.ts";
 import { dispatchRowEvent, focusedRow, hostKeyTarget, lineNeighbour, setRowFocus } from "./row-cursor.ts";
 import { hostOf, KeyboardRowsRootSelector, rowBox, rowKey, SelectionRootSelector, SelectionRowSelector } from "./row-selection.ts";
+import { SwipeSlop } from "./swipe-follow.ts";
 import { stripHostOf } from "./tab-rows.ts";
+import { readHostScroll, scrollHostTo, viewportTop } from "../addressing/items-viewport.ts";
 
 const RowSelector = `.${ItemsViewItemClass}, .${TableRowClass}`;
 // Written on the marked row's box: how far out from its edge the drop line's middle stands (ui-items-view.less).
@@ -38,6 +42,9 @@ const WrapRootSelector = `.${ItemsViewWrapClass}`;
 
 // The arrows Alt moves a row by.
 const KeyMoves = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+const TouchHoldMs = 260;
+const AutoScrollBand = 40;
+const AutoScrollStep = 12;
 
 /** Where a row lands beside another: before it or after it, along the way the rows run. */
 export type DropSide = "before" | "after";
@@ -148,6 +155,21 @@ type Drag = Lift & {
     readonly host: HTMLElement;
 };
 
+type TouchReorder = Drag & {
+    readonly box: HTMLElement;
+    readonly captureTarget: HTMLElement;
+    readonly pointerId: number;
+    readonly startX: number;
+    readonly startY: number;
+    readonly immediate: boolean;
+    lastX: number;
+    lastY: number;
+    lastTarget: Element;
+    active: boolean;
+    holdTimer: number;
+    picture: { move(x: number, y: number): void; finish(): void } | null;
+};
+
 export class ItemsReorderEngine {
     private readonly root: ParentNode;
     private readonly services: ItemsReorderServices | undefined;
@@ -160,6 +182,7 @@ export class ItemsReorderEngine {
 
     // The box a press made draggable, given back its own state once the gesture is over.
     private lifted: HTMLElement | null = null;
+    private touchDrag: TouchReorder | null = null;
 
     public constructor(options: ItemsReorderEngineOptions = {}) {
         this.root = options.root ?? document;
@@ -168,9 +191,11 @@ export class ItemsReorderEngine {
 
         // Draggable only under a press: a row that is always draggable takes the text selection from every cell in it.
         listen(this.root, "pointerdown", domEvent => this.handlePointerDown(domEvent), true);
+        listen(this.root, "pointermove", domEvent => this.handlePointerMove(domEvent), true);
         // A drag the browser starts cancels the pointer too, after `dragstart`: the row it lifted stays lifted for the drag.
-        listen(this.root, "pointerup", () => this.release(), true);
-        listen(this.root, "pointercancel", () => this.release(), true);
+        listen(this.root, "pointerup", domEvent => this.handlePointerEnd(domEvent, true), true);
+        listen(this.root, "pointercancel", domEvent => this.handlePointerEnd(domEvent, false), true);
+        listen(this.root, "touchmove", domEvent => this.handleTouchMove(domEvent as TouchEvent), { capture: true, passive: false });
         listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);
         listen(this.root, "dragstart", domEvent => this.handleDragStart(domEvent as DragEvent), true);
         listen(this.root, "dragover", domEvent => this.handleDragOver(domEvent as DragEvent), true);
@@ -182,6 +207,7 @@ export class ItemsReorderEngine {
     /** A press that lifts a row of a host whose rows move, or leave it for another, makes the row's box draggable until the gesture ends. */
     private handlePointerDown(domEvent: Event): void {
         this.release();
+        this.cancelTouchDrag();
 
         if (!(domEvent instanceof PointerEvent) || domEvent.button !== 0 || !(domEvent.target instanceof Element))
             return;
@@ -209,9 +235,190 @@ export class ItemsReorderEngine {
         if (selection !== null && !selection.isCollapsed)
             selection.removeAllRanges();
 
+        if (domEvent.pointerType === "touch" && found.moves && found.row.parentElement instanceof HTMLElement) {
+            this.beginTouchCandidate(domEvent, found, found.row.parentElement, box, grip);
+            return;
+        }
+
         if (!box.draggable) {
             box.draggable = true;
             this.lifted = box;
+        }
+    }
+
+    private beginTouchCandidate(domEvent: PointerEvent, found: Lift, host: HTMLElement, box: HTMLElement, grip: HTMLElement | null): void {
+        // Without a grip, a row carrying a context menu keeps long-press for its menu; otherwise holding still claims reorder.
+        if (grip === null && hasContextMenu(found.row, found.root))
+            return;
+
+        const immediate = grip !== null;
+        const candidate: TouchReorder = {
+            ...found,
+            host,
+            box,
+            captureTarget: grip ?? box,
+            pointerId: domEvent.pointerId,
+            startX: domEvent.clientX,
+            startY: domEvent.clientY,
+            lastX: domEvent.clientX,
+            lastY: domEvent.clientY,
+            lastTarget: domEvent.target instanceof Element ? domEvent.target : box,
+            immediate,
+            active: false,
+            holdTimer: 0,
+            picture: null
+        };
+
+        if (immediate) {
+            domEvent.preventDefault();
+        }
+        else {
+            candidate.holdTimer = window.setTimeout(() => {
+                if (this.touchDrag === candidate && !candidate.active)
+                    this.activateTouchDrag(candidate);
+            }, TouchHoldMs);
+        }
+
+        this.touchDrag = candidate;
+    }
+
+    private activateTouchDrag(state: TouchReorder): void {
+        if (state.active || !state.row.isConnected)
+            return;
+
+        if (state.holdTimer !== 0) {
+            window.clearTimeout(state.holdTimer);
+            state.holdTimer = 0;
+        }
+
+        state.active = true;
+        clearDragMarks(state.root, RowDraggingClass);
+        state.picture = showPointerDragPicture(state.box, state.lastX, state.lastY);
+        state.box.classList.add(RowDraggingClass);
+        this.dropView();
+
+        try {
+            state.captureTarget.setPointerCapture(state.pointerId);
+        }
+        catch {
+            // Synthetic or released pointer.
+        }
+    }
+
+    private handlePointerMove(domEvent: Event): void {
+        const state = this.touchDrag;
+
+        if (state === null || !(domEvent instanceof PointerEvent) || domEvent.pointerId !== state.pointerId)
+            return;
+
+        state.lastX = domEvent.clientX;
+        state.lastY = domEvent.clientY;
+
+        if (domEvent.target instanceof Element)
+            state.lastTarget = domEvent.target;
+
+        if (!state.active) {
+            const moved = Math.hypot(domEvent.clientX - state.startX, domEvent.clientY - state.startY);
+
+            if (moved <= SwipeSlop)
+                return;
+
+            if (!state.immediate) {
+                this.cancelTouchDrag();
+                return;
+            }
+
+            this.activateTouchDrag(state);
+        }
+
+        domEvent.preventDefault();
+        state.picture?.move(domEvent.clientX, domEvent.clientY);
+        this.autoScrollTouch(state.host, domEvent.clientY);
+
+        const target = hitElementAt(domEvent.clientX, domEvent.clientY, state.lastTarget);
+        const view = this.views.read(state.root, state.host);
+        const found = target !== null && state.host.contains(target)
+            ? placeAmong(state.host, target, domEvent, view.flow, view.rows, view.boxes)
+            : null;
+        const place = found === null || this.indexOf(state, found.anchor, found.side, view.order) === null ? null : found;
+        const offset = place === null ? 0 : lineOffset(view.rows, place, view.flow);
+
+        if (this.marked !== null && this.marked.view === view && samePlace(this.marked.place, place) && this.marked.offset === offset)
+            return;
+
+        markRowDrop(state.root, place, offset);
+        this.marked = { view, place, offset };
+    }
+
+    private handleTouchMove(domEvent: TouchEvent): void {
+        if (this.touchDrag !== null && (this.touchDrag.active || this.touchDrag.immediate) && domEvent.cancelable)
+            domEvent.preventDefault();
+    }
+
+    private handlePointerEnd(domEvent: Event, commit: boolean): void {
+        this.release();
+
+        const state = this.touchDrag;
+
+        if (state === null || (domEvent instanceof PointerEvent && domEvent.pointerId !== state.pointerId))
+            return;
+
+        if (!state.active) {
+            this.cancelTouchDrag();
+            return;
+        }
+
+        const point = domEvent instanceof PointerEvent ? { clientX: domEvent.clientX, clientY: domEvent.clientY } : { clientX: state.lastX, clientY: state.lastY };
+        const fallback = domEvent instanceof PointerEvent && domEvent.target instanceof Element ? domEvent.target : state.lastTarget;
+        const target = hitElementAt(point.clientX, point.clientY, fallback);
+        const place = commit && target !== null && state.host.contains(target)
+            ? placeAmong(state.host, target, point, flowOf(state.root), shownRows(state.host))
+            : null;
+        const index = place === null ? null : this.indexOf(state, place.anchor, place.side);
+
+        this.cancelTouchDrag();
+        swallowReleaseClick();
+
+        if (commit && index !== null)
+            raiseItemMove(state.row, index);
+    }
+
+    private cancelTouchDrag(): void {
+        const state = this.touchDrag;
+
+        if (state === null)
+            return;
+
+        this.touchDrag = null;
+
+        if (state.holdTimer !== 0)
+            window.clearTimeout(state.holdTimer);
+
+        state.picture?.finish();
+
+        if (state.active) {
+            clearDragMarks(state.root, RowDraggingClass);
+            markRowDrop(state.root, null);
+            this.dropView();
+        }
+    }
+
+    private autoScrollTouch(host: HTMLElement, clientY: number): void {
+        const scroll = readHostScroll(host);
+
+        if (scroll.height <= 0 || scroll.contentHeight <= scroll.height)
+            return;
+
+        const topEdge = viewportTop(host);
+        const bottomEdge = topEdge + scroll.height;
+
+        if (clientY < topEdge + AutoScrollBand && scroll.top > 0) {
+            scrollHostTo(host, Math.max(0, scroll.top - AutoScrollStep));
+            this.dropView();
+        }
+        else if (clientY > bottomEdge - AutoScrollBand && scroll.top + scroll.height < scroll.contentHeight) {
+            scrollHostTo(host, scroll.top + AutoScrollStep);
+            this.dropView();
         }
     }
 
@@ -660,4 +867,26 @@ export function markRowDrop(root: HTMLElement, place: Place | null, offset = 0):
 export function unmarkDraggedRow(row: Element): void {
     row.classList.remove(RowDraggingClass);
     row.querySelector(`:scope > [${ComponentIdAttribute}]`)?.classList.remove(RowDraggingClass);
+}
+
+function hasContextMenu(row: Element, root: Element): boolean {
+    if (row.hasAttribute(NoContextMenuAttribute))
+        return false;
+
+    for (let current: Element | null = row; current !== null; current = current.parentElement) {
+        if (current.hasAttribute(ContextMenuAttribute) || current.hasAttribute(ContextMenuUseAttribute) || current.hasAttribute(ContextMenuLaterAttribute))
+            return true;
+
+        if (current === root)
+            break;
+    }
+
+    return false;
+}
+
+function hitElementAt(clientX: number, clientY: number, fallback: Element): Element | null {
+    if (typeof document !== "undefined" && typeof document.elementFromPoint === "function")
+        return document.elementFromPoint(clientX, clientY) ?? fallback;
+
+    return fallback;
 }

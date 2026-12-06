@@ -667,6 +667,8 @@ export type WebUIAttachRequest = {
     readonly clientState: ClientState;
     /** The page goes to another runtime of its route, the one its address now names, leaving the one it holds. */
     readonly switchRuntime: boolean;
+    /** The page already fetched and swapped another route's markup, and attaches to that route over the open connection. */
+    readonly crossRoute?: boolean;
 };
 
 export type WebUIAttachResult = {

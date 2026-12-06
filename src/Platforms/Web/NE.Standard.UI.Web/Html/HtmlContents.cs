@@ -11,6 +11,9 @@ namespace NE.Standard.UI.Web.Html;
 /// <summary>Markup written as it is: the caller vouches for it.</summary>
 internal sealed class RawHtmlContent(string value) : IHtmlContent
 {
+    public bool ContainsRaw(string token)
+        => value.Contains(token, StringComparison.Ordinal);
+
     public void WriteTo(TextWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -22,6 +25,17 @@ internal sealed class RawHtmlContent(string value) : IHtmlContent
 internal sealed class Utf8HtmlContent(ReadOnlyMemory<byte> utf8) : IHtmlContent
 {
     private const int ChunkChars = 4096;
+
+    public bool ContainsAscii(string asciiToken)
+    {
+        if (string.IsNullOrEmpty(asciiToken))
+            return true;
+
+        Span<byte> needle = asciiToken.Length <= 128 ? stackalloc byte[asciiToken.Length] : new byte[asciiToken.Length];
+        var written = Encoding.UTF8.GetBytes(asciiToken.AsSpan(), needle);
+
+        return utf8.Span.IndexOf(needle[..written]) >= 0;
+    }
 
     public void WriteTo(TextWriter writer)
     {

@@ -206,11 +206,13 @@ export class SignalRTransport {
 
     /** A change set pushed, with the runtime that sent it; none from a host that does not say. */
     public onChanges(handler: (changes: ServerChangeSet, runtime: string | null) => void): void {
+        this.connection.off("ui.changes");
         this.connection.on("ui.changes", this.inbound.pushed((payload: unknown, sender?: unknown) => handler(payload as ServerChangeSet, readRuntime(sender))));
     }
 
     // Effects raised outside a command, and a background command's whole result, by its request id.
     public onCommandResult(handler: (result: UICommandExecutionResult, runtime: string | null) => void): void {
+        this.connection.off("ui.commandResult");
         this.connection.on("ui.commandResult", this.inbound.pushed((payload: unknown, sender?: unknown) => handler(payload as UICommandExecutionResult, readRuntime(sender))));
     }
 
@@ -235,7 +237,7 @@ export class SignalRTransport {
     }
 
     public async startAsync(): Promise<void> {
-        if (this.started || this.connection.state !== HubConnectionState.Disconnected)
+        if (this.started || this.reconnect !== null || this.connection.state !== HubConnectionState.Disconnected)
             return;
 
         try {
@@ -277,6 +279,28 @@ export class SignalRTransport {
     public close(reason: Error): void {
         this.gate.close(reason);
         void this.stopAsync().catch(error => logWarn("stopping the lost connection failed.", error));
+    }
+
+    /** Unhooks the leaving page's runtime from this connection while keeping the underlying socket open for the next route. */
+    public detachRuntime(): void {
+        this.connection.off("ui.changes");
+        this.connection.off("ui.commandResult");
+        this.reconnectingHandlers.length = 0;
+        this.reconnectedHandlers.length = 0;
+        this.closedHandlers.length = 0;
+        this.expiredHandlers.length = 0;
+        this.inbound.rebind(() => undefined);
+
+        if (this.gate.failure === null)
+            this.gate.rearm();
+    }
+
+    /** Binds the next route's change sink onto this open connection and holds calls until its attach answers. */
+    public rebindRuntime(applyChanges: ChangeSink): void {
+        this.inbound.rebind(applyChanges);
+
+        if (this.gate.failure === null)
+            this.gate.rearm();
     }
 
     /** Detaches browser wake listeners and closes the underlying SignalR connection. */

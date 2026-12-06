@@ -1,6 +1,7 @@
 @import "../core/tokens.less";
 @import "../mixins/elevation.less";
 @import "../mixins/focus.less";
+@import "../mixins/interactive.less";
 @import "../mixins/responsive.less";
 
 // Where a pane keeps its size (`AddPane(…, keepsSize: true)`), the tracks stand in the order the panes lay them, per tier
@@ -57,6 +58,7 @@
     touch-action: none;
     transform: translateX(-50%);
     transition: opacity @ui-motion-fast @ui-motion-ease, color @ui-motion-fast @ui-motion-ease;
+    .ui-hit-area(after; end; 28px);
 
     &::before {
         content: "";

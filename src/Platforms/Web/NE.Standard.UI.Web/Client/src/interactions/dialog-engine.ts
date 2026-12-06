@@ -3,6 +3,7 @@ import { ComponentSelector, cssAttributeValue, DialogAttribute, DialogBackdropAt
 import { logWarn } from "../metadata/logger.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
 import { syncLiftedPopups } from "./anchored-popup.ts";
+import { BackRankDialog, pushBackLayer } from "./back-watcher.ts";
 import { isCaretField } from "./caret-fields.ts";
 import { flushRootMutations } from "./dom-mutations.ts";
 import { escapeIsClaimed } from "./field-escape.ts";
@@ -32,6 +33,7 @@ export class DialogEngine {
     private readonly returnFocusByKey = new Map<string, HTMLElement>();
     // The swipe each open bottom sheet follows, detached as it closes.
     private readonly swipes = new Map<string, () => void>();
+    private readonly backs = new Map<string, () => void>();
     private readonly beforeCloseByKey = new Map<string, () => void>();
 
     public constructor(options: DialogEngineOptions = {}) {
@@ -90,6 +92,13 @@ export class DialogEngine {
         if (isSwipedSheet(dialog))
             this.swipes.set(key, followSwipeDown(surface, surface, () => this.dismiss(key)));
 
+        if (dialog.hasAttribute(DialogCloseEscapeAttribute) || dialog.hasAttribute(DialogCloseBackdropAttribute)) {
+            this.backs.set(key, pushBackLayer(BackRankDialog, () => void this.dismiss(key), {
+                element: dialog,
+                canAct: () => !isBehindModal(dialog)
+            }));
+        }
+
         return true;
     }
 
@@ -111,6 +120,8 @@ export class DialogEngine {
         this.returnFocusByKey.delete(key);
         this.swipes.get(key)?.();
         this.swipes.delete(key);
+        this.backs.get(key)?.();
+        this.backs.delete(key);
 
         // Before the dialog hides, while the focus is still inside it; the opener may have been re-rendered away or hidden meanwhile.
         // Only then asked, since finding a live return may make a component's root focusable for it. A list hung at the body's end from

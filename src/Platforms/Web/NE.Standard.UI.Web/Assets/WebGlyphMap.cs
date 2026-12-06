@@ -17,6 +17,8 @@ namespace NE.Standard.UI.Web.Assets;
 /// </summary>
 internal sealed class WebGlyphMap
 {
+    internal const string AssetKey = "ui-glyph-map.css";
+
     // After ui.css (order 0), whose `ne-` rule each rule here restates at the same specificity, and after every package's (100).
     private const int Order = 200;
 
@@ -58,7 +60,7 @@ internal sealed class WebGlyphMap
 
         return new WebAssetDescriptor
         {
-            Key = "ui-glyph-map.css",
+            Key = AssetKey,
             Kind = UIWebAssetKind.Css,
             SourceKind = UIWebAssetSourceKind.Content,
             Source = "ui-glyph-map",

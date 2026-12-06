@@ -18,8 +18,101 @@ export function viewportOf(host: Element): Element {
     return host.hasAttribute(HostViewportAttribute) ? host.parentElement ?? host : host;
 }
 
-/** The host a scroll event is about: the target itself, or the host the target scrolls for. */
-export function hostOfScrollTarget(target: EventTarget | null): Element | null {
+/** The hosts a scroll event moves: the host itself, or any held host scrolled by an ancestor box or the document. */
+export function hostsOfScrollTarget(target: EventTarget | null, candidates: Iterable<Element>): Element[] {
+    const direct = hostOfScrollTarget(target);
+
+    if (direct !== null && resolveScroller(direct) === viewportOf(direct))
+        return [direct];
+
+    const matched: Element[] = [];
+
+    if (isDocumentScrollTarget(target)) {
+        for (const candidate of candidates) {
+            if (candidate.isConnected && resolveScroller(candidate) === "window")
+                matched.push(candidate);
+        }
+
+        return matched;
+    }
+
+    if (!(target instanceof Element))
+        return matched;
+
+    for (const candidate of candidates) {
+        if (candidate.isConnected && target.contains(candidate) && resolveScroller(candidate) === target)
+            matched.push(candidate);
+    }
+
+    return matched;
+}
+
+export function readHostScroll(host: Element): HostScroll {
+    const scroller = resolveScroller(host);
+
+    if (scroller === "window")
+        return { top: -host.getBoundingClientRect().top, height: window.innerHeight, contentHeight: host.scrollHeight };
+
+    if (scroller === host)
+        return { top: host.scrollTop, height: host.clientHeight, contentHeight: host.scrollHeight };
+
+    return { top: scroller.scrollTop - hostOffset(host, scroller), height: scroller.clientHeight, contentHeight: host.scrollHeight };
+}
+
+/** Scrolls the host's active scroller so that `top`, in the host's coordinates, stands at the viewport's top edge. */
+export function scrollHostTo(host: Element, top: number): void {
+    const scroller = resolveScroller(host);
+
+    if (scroller === "window") {
+        scrollWindowTo(Math.max(0, top + host.getBoundingClientRect().top + windowScrollTop()));
+        return;
+    }
+
+    scroller.scrollTop = scroller === host ? top : top + hostOffset(host, scroller);
+}
+
+/** The active scroller's top edge on the screen, inside its border: 0 when the window itself scrolls the host. */
+export function viewportTop(host: Element): number {
+    const scroller = resolveScroller(host);
+
+    return scroller === "window" ? 0 : scroller.getBoundingClientRect().top + scroller.clientTop;
+}
+
+/**
+ * The element or window that actually scrolls `host`: `viewportOf(host)` when bounded and scrolling itself, else a scrolling ancestor
+ * box, else `"window"` when an unbounded host grows with the document (for example below the medium breakpoint, `core/runtime.less`).
+ */
+export function resolveScroller(host: Element): Element | "window" {
+    const own = viewportOf(host);
+
+    if (typeof getComputedStyle !== "function")
+        return own;
+
+    const ownOverflow = getComputedStyle(own)?.overflowY;
+
+    if (typeof ownOverflow !== "string" || ownOverflow.length === 0)
+        return own;
+
+    const ownScrolls = ownOverflow === "auto" || ownOverflow === "scroll";
+
+    if (own.scrollTop > 0 || (ownScrolls && own.scrollHeight > own.clientHeight + 1))
+        return own;
+
+    for (let current = own.parentElement; current !== null && current !== document.body && current !== document.documentElement; current = current.parentElement) {
+        const overflow = getComputedStyle(current)?.overflowY;
+        const scrolls = overflow === "auto" || overflow === "scroll";
+
+        if ((current.scrollTop > 0 || (scrolls && current.scrollHeight > current.clientHeight + 1)) && (!ownScrolls || own.clientHeight > current.clientHeight))
+            return current;
+    }
+
+    if (typeof window !== "undefined" && typeof window.innerHeight === "number" && window.innerHeight > 0 && (!ownScrolls || own.clientHeight > window.innerHeight))
+        return "window";
+
+    return own;
+}
+
+function hostOfScrollTarget(target: EventTarget | null): Element | null {
     if (!(target instanceof Element))
         return null;
 
@@ -29,20 +122,28 @@ export function hostOfScrollTarget(target: EventTarget | null): Element | null {
     return target.querySelector(`:scope > [${ItemsHostAttribute}][${HostViewportAttribute}]`);
 }
 
-export function readHostScroll(host: Element): HostScroll {
-    const viewport = viewportOf(host);
+function isDocumentScrollTarget(target: EventTarget | null): boolean {
+    if (typeof document === "undefined" || target === null)
+        return false;
 
-    if (viewport === host)
-        return { top: host.scrollTop, height: host.clientHeight, contentHeight: host.scrollHeight };
-
-    return { top: viewport.scrollTop - hostOffset(host, viewport), height: viewport.clientHeight, contentHeight: host.scrollHeight };
+    return target === document || target === document.documentElement || target === document.body || (typeof window !== "undefined" && target === window);
 }
 
-/** Scrolls the host's viewport so that `top`, in the host's coordinates, is at the viewport's top edge. */
-export function scrollHostTo(host: Element, top: number): void {
-    const viewport = viewportOf(host);
+function windowScrollTop(): number {
+    if (typeof window !== "undefined" && typeof window.scrollY === "number")
+        return window.scrollY;
 
-    viewport.scrollTop = viewport === host ? top : top + hostOffset(host, viewport);
+    return typeof document !== "undefined" ? document.documentElement?.scrollTop ?? 0 : 0;
+}
+
+function scrollWindowTo(top: number): void {
+    if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+        window.scrollTo(typeof window.scrollX === "number" ? window.scrollX : 0, top);
+        return;
+    }
+
+    if (typeof document !== "undefined" && document.documentElement !== null && document.documentElement !== undefined)
+        document.documentElement.scrollTop = top;
 }
 
 /** Where the host's top stands in the viewport's scroll range. */

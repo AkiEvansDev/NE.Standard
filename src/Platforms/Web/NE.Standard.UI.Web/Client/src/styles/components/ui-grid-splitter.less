@@ -30,6 +30,26 @@
     .ui-drag-bar-line(horizontal; currentColor; @ui-button-live);
 }
 
+@media @{ui-coarse-pointer} {
+    .ui-grid-splitter.ui-orientation--vertical::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        inset-inline: -0.5rem;
+        z-index: 2;
+    }
+
+    .ui-grid-splitter.ui-orientation--horizontal::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        inset-block: -0.5rem;
+        z-index: 2;
+    }
+}
+
 // A bar with nothing left on one side (grid-splitter-engine.ts marks which): its line stands at that edge rather than mid-track, where
 // it met a crossing bar's end four pixels short.
 .ui-grid-splitter[data-ui-split-edge="before"]::before {

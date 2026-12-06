@@ -95,9 +95,10 @@ public sealed class TextInputComponentRenderer : TextContentRendererBase
 
                 NativeInputRendererBase.RenderDebounce(context, input);
 
-                NativeInputRendererBase.RenderRunsOnEnter(context, input);
+                var runsOnEnter = NativeInputRendererBase.RenderRunsOnEnter(context, input);
                 NativeInputRendererBase.RenderRunsOnEscape(context, input, TextInputComponent.CancelOnEscapeProperty);
                 NativeInputRendererBase.RenderFormId(context, input);
+                RenderMobileKeyboardHints(context, input, runsOnEnter);
                 NativeInputRendererBase.RenderFieldName(context, input);
                 RenderFieldLabel(context, input);
 
@@ -119,5 +120,24 @@ public sealed class TextInputComponentRenderer : TextContentRendererBase
         });
 
         RenderValidationMessage(context, root);
+    }
+
+    private static void RenderMobileKeyboardHints(WebRenderContext context, IHtmlElementBuilder input, bool runsOnEnter)
+    {
+        UITextInputType type = ReadRenderValue<UITextInputType?>(context, TextInputComponent.TypeProperty, null) ?? UITextInputType.Text;
+        var autocomplete = ReadRenderValue<string?>(context, TextInputComponent.AutocompleteProperty, null);
+        var formId = ReadRenderValue<string?>(context, IInputComponent.FormIdProperty, null);
+
+        if (type == UITextInputType.Search)
+            _ = input.Attribute("enterkeyhint", "search");
+        else if (runsOnEnter || !string.IsNullOrWhiteSpace(formId))
+            _ = input.Attribute("enterkeyhint", "done");
+
+        if (type is UITextInputType.Email or UITextInputType.Password or UITextInputType.Search or UITextInputType.Url
+            || string.Equals(autocomplete, "username", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(autocomplete, "one-time-code", StringComparison.OrdinalIgnoreCase))
+        {
+            _ = input.Attribute("autocapitalize", "off").Attribute("spellcheck", "false");
+        }
     }
 }

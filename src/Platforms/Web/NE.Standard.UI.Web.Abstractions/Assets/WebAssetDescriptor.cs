@@ -78,6 +78,12 @@ public sealed class WebAssetDescriptor
     /// </summary>
     public IReadOnlyList<string>? RequiredComponentTypes { get; init; }
 
+    /// <summary>
+    /// Optional markup or class token whose presence in the rendered page (or in a stylesheet mapping onto this asset) gates
+    /// <c>&lt;head&gt;</c> font preloading; <see langword="null"/> preloads unconditionally whenever the asset is included.
+    /// </summary>
+    public string? PreloadMarker { get; init; }
+
     public Stream Open()
     {
         Validate();

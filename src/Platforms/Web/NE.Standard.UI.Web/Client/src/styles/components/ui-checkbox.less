@@ -19,6 +19,11 @@
     .ui-toggle-root();
 }
 
+// A bare checkbox (a table's selection cell, an unlabelled trailing box) expands only its invisible touch reach, never its 18 px box.
+.ui-checkbox:not(@{ui-toggle-labelled})@{ui-toggle-live} {
+    .ui-hit-area();
+}
+
     // A hand-drawn checkbox (a package's) is no root and would read its host's height (see ui-button.less); taken back here.
     .ui-checkbox:not([data-ui-id]) {
         .ui-responsive-reset(--ui-width);

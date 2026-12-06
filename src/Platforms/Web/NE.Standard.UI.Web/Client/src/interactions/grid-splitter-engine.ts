@@ -142,7 +142,8 @@ export class GridSplitterEngine {
                 this.reportPosition(splitter);
                 this.writeBack(splitter, context);
             },
-            cancel: (splitter, context) => this.putBack(splitter, context)
+            cancel: (splitter, context) => this.putBack(splitter, context),
+            takenBack: (splitter, context) => this.putBack(splitter, context)
         });
 
         listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);

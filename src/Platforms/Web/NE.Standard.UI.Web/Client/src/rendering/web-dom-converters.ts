@@ -365,6 +365,7 @@ export const webDomConverters = new Map<string, WebDomConverter>([
     ["textAreaResizeCss", value => toToken(value, textAreaResizeTokens)],
     tokenClass("flyoutPlacementClass", "ui-flyout--", popupPlacementTokens),
     ["popupPlacementAttribute", value => toToken(value, popupPlacementTokens)],
+    ["tooltipPlacementAttribute", value => toPopupPlacementWithoutDefault(value, "top")],
     ["selectPlacementAttribute", value => toPopupPlacementWithoutDefault(value, "bottom-start")],
     ["splitPlacementAttribute", value => toPopupPlacementWithoutDefault(value, "bottom-end")],
     ["selectedKeysAttribute", value => toSelectedKeysAttribute(value)],

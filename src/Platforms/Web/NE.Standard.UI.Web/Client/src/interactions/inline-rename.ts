@@ -43,6 +43,9 @@ export function openInlineRename(options: InlineRenameOptions): boolean {
 
     input.type = "text";
     input.name = "rename";
+    input.enterKeyHint = "done";
+    input.autocapitalize = "off";
+    input.spellcheck = false;
     input.className = options.className;
     input.setAttribute(RenameFieldAttribute, "");
     // A press or a key in the field is the field's: never the click of the node, tab or row it covers.

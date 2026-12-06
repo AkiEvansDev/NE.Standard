@@ -1,10 +1,10 @@
 import "./ui.less";
 import { installGlobalApi } from "./runtime/global-api";
 import { logError } from "./metadata/logger";
-import { startWebUIAsync } from "./runtime/web-ui-runtime";
+import { startManagedWebUIAsync } from "./runtime/soft-navigation";
 
 installGlobalApi();
 
-void startWebUIAsync().catch(error => {
+void startManagedWebUIAsync().catch(error => {
     logError("Web client failed to start.", error);
 });

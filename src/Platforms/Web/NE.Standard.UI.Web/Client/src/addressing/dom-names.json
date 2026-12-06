@@ -1097,6 +1097,11 @@
         "clientOnly":  true
     },
     {
+        "constant":  "TableUnpinnedAttribute",
+        "value":  "data-ui-table-unpinned",
+        "clientOnly":  true
+    },
+    {
         "constant":  "TableScrollbarAttribute",
         "value":  "data-ui-table-scrollbar",
         "clientOnly":  true
@@ -1894,6 +1899,10 @@
     {
         "constant":  "FlyoutNoEscapeCloseAttribute",
         "value":  "data-ui-flyout-no-escape-close"
+    },
+    {
+        "constant":  "FlyoutSheetAttribute",
+        "value":  "data-ui-flyout-sheet"
     },
     {
         "constant":  "FlyoutContentIdPrefix",
@@ -3076,6 +3085,10 @@
     {
         "constant":  "TableReorderableClass",
         "value":  "ui-table--reorderable"
+    },
+    {
+        "constant":  "TablePinnedClass",
+        "value":  "ui-table--pinned"
     },
     {
         "constant":  "ScrollXAutoClass",

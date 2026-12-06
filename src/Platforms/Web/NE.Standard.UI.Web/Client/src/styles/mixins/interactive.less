@@ -25,13 +25,14 @@
     cursor: pointer;
 }
 
-// The least a pointer's target measures (WCAG 2.5.8, target size).
+// The least a pointer's target measures (WCAG 2.5.8, target size), and the invisible reach a coarse touch pointer gets.
 @ui-hit-target: 24px;
+@ui-touch-hit-target: 32px;
 
 // A control drawn smaller than a target takes the press over a target's square round its middle, on its `@layer` pseudo-element: it
 // draws nothing and takes no room, so nothing moves. Where a neighbour shares its column it grows one way only, `@block: start` up (an
 // upper stepper) or `end` down, so neither takes the other's press. The host is positioned and leaves `@layer` free.
-.ui-hit-area(@layer: after; @block: both) {
+.ui-hit-area(@layer: after; @block: both; @touch: @ui-touch-hit-target) {
     @pseudo: ~"::@{layer}";
 
     &@{pseudo} {
@@ -47,6 +48,24 @@
         & when (@block = end) {
             top: 0;
             bottom: ~"min(0px, calc(100% - @{ui-hit-target}))";
+        }
+    }
+
+    & when not (@touch = @ui-hit-target) {
+        @media @{ui-coarse-pointer} {
+            &@{pseudo} {
+                inset: ~"min(0px, calc(50% - @{touch} / 2))";
+
+                & when (@block = start) {
+                    top: ~"min(0px, calc(100% - @{touch}))";
+                    bottom: 0;
+                }
+
+                & when (@block = end) {
+                    top: 0;
+                    bottom: ~"min(0px, calc(100% - @{touch}))";
+                }
+            }
         }
     }
 }

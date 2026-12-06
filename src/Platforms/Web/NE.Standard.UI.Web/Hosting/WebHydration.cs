@@ -42,7 +42,7 @@ internal sealed class WebHydration
     /// </summary>
     public UISessionSecret? SignedInKey { get; }
 
-    public static async Task<WebHydration> PrepareAsync(IUIHost host, UIViewResolution resolution, WebCachedViewRender render, WebPageWords words, CancellationToken cancellationToken)
+    public static async Task<WebHydration> PrepareAsync(IUIHost host, UIViewResolution resolution, WebCachedViewRender render, WebPageWords words, CancellationToken cancellationToken, string? clientWindowId = null)
     {
         ArgumentNullException.ThrowIfNull(host);
         ArgumentNullException.ThrowIfNull(resolution);
@@ -53,7 +53,7 @@ internal sealed class WebHydration
             return new WebHydration(JsonSerializer.SerializeToUtf8Bytes(new { words = words.Table, title = words.Title }, WebWireJson.Options), null);
 
         ServerPreparedSnapshot snapshot = await ServerEndpointCore
-            .PrepareSnapshotAsync(host, resolution, render.InitBindingIds ?? [], cancellationToken)
+            .PrepareSnapshotAsync(host, resolution, render.InitBindingIds ?? [], cancellationToken, clientWindowId)
             .ConfigureAwait(false);
         var view = resolution.View.Fingerprint;
 

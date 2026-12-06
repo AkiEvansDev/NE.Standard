@@ -152,27 +152,31 @@
 
 .ui-dialog[data-ui-dialog-placement="left"] > .ui-dialog__surface {
     justify-self: var(--ui-align-h, start);
+    padding: calc(@ui-space-4 + env(safe-area-inset-top, 0px)) @ui-space-4 calc(@ui-space-4 + env(safe-area-inset-bottom, 0px)) calc(@ui-space-4 + env(safe-area-inset-left, 0px));
     border-right: var(--ui-border-width, 1px) solid var(--ui-color-border);
 }
 
 .ui-dialog[data-ui-dialog-placement="right"] > .ui-dialog__surface {
     justify-self: var(--ui-align-h, end);
+    padding: calc(@ui-space-4 + env(safe-area-inset-top, 0px)) calc(@ui-space-4 + env(safe-area-inset-right, 0px)) calc(@ui-space-4 + env(safe-area-inset-bottom, 0px)) @ui-space-4;
     border-left: var(--ui-border-width, 1px) solid var(--ui-color-border);
 }
 
 .ui-dialog:is([data-ui-dialog-placement="top"], [data-ui-dialog-placement="bottom"]) > .ui-dialog__surface {
     .ui-responsive-property(max-width, --ui-max-width, 100%);
-    .ui-responsive-property(max-height, --ui-max-height, min(60vh, calc(100% - (@ui-space-4 * 2))));
+    .ui-responsive-property(max-height, --ui-max-height, min(60dvh, calc(100% - (@ui-space-4 * 2))));
     justify-self: var(--ui-align-h, stretch);
 }
 
 .ui-dialog[data-ui-dialog-placement="top"] > .ui-dialog__surface {
     align-self: var(--ui-align-v, start);
+    padding: calc(@ui-space-4 + env(safe-area-inset-top, 0px)) calc(@ui-space-4 + env(safe-area-inset-right, 0px)) @ui-space-4 calc(@ui-space-4 + env(safe-area-inset-left, 0px));
     border-bottom: var(--ui-border-width, 1px) solid var(--ui-color-border);
 }
 
 .ui-dialog[data-ui-dialog-placement="bottom"] > .ui-dialog__surface {
     align-self: var(--ui-align-v, end);
+    padding: @ui-space-4 calc(@ui-space-4 + env(safe-area-inset-right, 0px)) calc(@ui-space-4 + env(safe-area-inset-bottom, 0px)) calc(@ui-space-4 + env(safe-area-inset-left, 0px));
     border-top: var(--ui-border-width, 1px) solid var(--ui-color-border);
     .ui-sheet-edge();
 }

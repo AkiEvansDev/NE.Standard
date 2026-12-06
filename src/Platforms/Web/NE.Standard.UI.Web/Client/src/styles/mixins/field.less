@@ -90,7 +90,8 @@
     color: var(--ui-text-muted);
     cursor: pointer;
     .ui-interactive-base();
-    .ui-hit-area();
+    // Two adornments inside one field (clear + picker) stand 8 px apart on 14 px boxes, so their 24 px zones already meet at the seam.
+    .ui-hit-area(after; both; @ui-hit-target);
     transition: background-color @ui-motion-fast @ui-motion-ease, color @ui-motion-fast @ui-motion-ease;
 
     @media @{ui-can-hover} {
@@ -309,7 +310,7 @@
     // Each grows only as far as the field's edge, the stepper's step (`@ui-space-1`) out: on a small field a target's square reached
     // 12 px past it, into the caption's line above and the next row below.
     &:first-child {
-        .ui-hit-area(after; start);
+        .ui-hit-area(after; start; @ui-hit-target);
 
         &::after {
             top: ~"clamp(calc(-1 * @{ui-space-1}), calc(100% - @{ui-hit-target}), 0px)";
@@ -317,7 +318,7 @@
     }
 
     &:last-child {
-        .ui-hit-area(after; end);
+        .ui-hit-area(after; end; @ui-hit-target);
 
         &::after {
             bottom: ~"clamp(calc(-1 * @{ui-space-1}), calc(100% - @{ui-hit-target}), 0px)";

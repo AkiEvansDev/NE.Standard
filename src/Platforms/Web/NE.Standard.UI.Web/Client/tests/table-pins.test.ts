@@ -9,6 +9,7 @@ import { FakeElement, installFakeDom, real } from "./fake-dom.ts";
 installFakeDom();
 
 const { leadsWithGrip } = await import("../src/interactions/table-columns-engine.ts");
+const { pinTableColumns } = await import("../src/interactions/table-column-layout.ts");
 
 test("each pinned column starts where the widths before it end", () => {
     assert.deepEqual(pinOffsets([120, 200, 300, 300], 3), [0, 120, 320]);
@@ -41,4 +42,35 @@ test("a start grip's track leads the columns' only while the table's rows drag b
     table.setAttribute("data-ui-rows-drag-handle", "");
     table.className = "ui-table ui-drag-handle--end";
     assert.equal(leadsWithGrip(real(table)), false);
+});
+
+test("pinned columns exceeding 56% of a narrow scroll viewport set data-ui-table-unpinned and clear it once widened", () => {
+    const scroll = FakeElement.of("ui-table__scroll");
+    const header = FakeElement.of("ui-table__header").append(
+        FakeElement.of("ui-table__header-cell ui-table__header-cell--pinned"),
+        FakeElement.of("ui-table__header-cell ui-table__header-cell--pinned"),
+        FakeElement.of("ui-table__header-cell")
+    );
+    const table = FakeElement.of("ui-table ui-table--pinned").append(scroll.append(header));
+    const previousComputedStyle = globalThis.getComputedStyle;
+
+    try {
+        Object.assign(globalThis, {
+            getComputedStyle: () => ({ gridTemplateColumns: "120px 140px 200px" })
+        });
+
+        scroll.rect = { left: 0, top: 0, width: 360, height: 100 };
+        pinTableColumns(real(table));
+        assert.equal(table.hasAttribute("data-ui-table-unpinned"), true);
+        assert.equal(table.classList.contains("ui-table--pinned"), false);
+
+        scroll.rect = { left: 0, top: 0, width: 640, height: 100 };
+        pinTableColumns(real(table));
+        assert.equal(table.hasAttribute("data-ui-table-unpinned"), false);
+        assert.equal(table.classList.contains("ui-table--pinned"), true);
+        assert.equal(table.style["--ui-table-pin-1"], "120px");
+    }
+    finally {
+        Object.assign(globalThis, { getComputedStyle: previousComputedStyle });
+    }
 });

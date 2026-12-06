@@ -8,9 +8,14 @@ export type ChangeSink = (changes: ServerChangeSet | undefined, before?: () => v
 
 /** Hands on what the server sends in the order its messages arrived, both kinds on the first microtask after their frame. */
 export class InboundOrder {
-    private readonly apply: ChangeSink;
+    private apply: ChangeSink;
 
     public constructor(apply: ChangeSink) {
+        this.apply = apply;
+    }
+
+    /** Redirects incoming answers' change sets to the runtime that took over this connection. */
+    public rebind(apply: ChangeSink): void {
         this.apply = apply;
     }
 

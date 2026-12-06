@@ -181,8 +181,8 @@
 
 .ui-lightbox__close {
     position: absolute;
-    top: @ui-space-2;
-    inset-inline-end: @ui-space-2;
+    top: calc(@ui-space-2 + env(safe-area-inset-top, 0px));
+    inset-inline-end: calc(@ui-space-2 + env(safe-area-inset-right, 0px));
     .ui-cross-glyph(@ui-glyph-lg);
 }
 

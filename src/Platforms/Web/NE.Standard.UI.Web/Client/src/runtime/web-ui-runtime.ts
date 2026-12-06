@@ -127,6 +127,7 @@ export class WebUIRuntime {
     private readonly connection: ConnectionWatch;
     private heldRuntime: string | null = null;
     private pageId: string | null;
+    private crossRouteSwitch: boolean;
     private runtimeSearch = window.location.search;
     private inertContent: Element | null = null;
     private endSwitchProgress: (() => void) | null = null;
@@ -152,6 +153,7 @@ export class WebUIRuntime {
         this.hydration = readHydration(this.root);
         this.renderSequence = this.hydration?.sequence ?? null;
         this.pageId = this.hydration?.pageId ?? null;
+        this.crossRouteSwitch = options.crossRouteSwitch === true;
 
         const leaveCleanupScope = this.cleanupScope.enter();
 
@@ -211,7 +213,7 @@ export class WebUIRuntime {
                 window,
                 revisit: parameters => void this.navigateInPlaceAsync(parameters),
                 switchRuntime: (search, previous) => this.revisitRuntime(search, previous),
-                load: () => this.reload()
+                load: () => this.revisitCrossRoute()
             });
             this.effects = createRuntimeEffectRegistry(this.windowId, this.address, this.dialogs, this.notifications, this.failures, this.extensions, () => this.eventPipeline, () => this.transport, () => this.leaveGuard, () => this.clientState);
 
@@ -236,7 +238,15 @@ export class WebUIRuntime {
                 this.culturesLanguage = rewritePageWords(this.root, this.dom, this.metadata, this.hydration, this.culturesLanguage, propertyPatchEngine, itemsRenderer, holdsPageWritten);
             };
 
-            this.transport = new SignalRTransport(this.windowId, (changes, before) => this.applyChanges(changes, before, this.heldRuntime), options.signalR);
+            const changeSink = (changes: ServerChangeSet | undefined, before?: () => void): void | Promise<void> => this.applyChanges(changes, before, this.heldRuntime);
+
+            if (options.sharedTransport === undefined) {
+                this.transport = new SignalRTransport(this.windowId, changeSink, options.signalR);
+            }
+            else {
+                options.sharedTransport.rebindRuntime(changeSink);
+                this.transport = options.sharedTransport;
+            }
             this.clientState = new ClientStateReporter({ report: state => this.transport.reportClientStateAsync(state) });
             this.dispatcher = new CommandDispatcher(this.transport);
 
@@ -350,15 +360,37 @@ export class WebUIRuntime {
         );
     }
 
+    private revisitCrossRoute(): void {
+        if (this.options.softNavigate === undefined || this.connectionLost) {
+            this.reload();
+            return;
+        }
+
+        const target = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+        if (this.leaveGuard.asks) {
+            this.address.stepBack();
+            this.leaveGuard.navigate(target);
+            return;
+        }
+
+        if (!this.options.softNavigate(target, "popstate"))
+            this.reload();
+    }
+
     private followInPlace(url: string): boolean {
-        return followInPlaceUrl(
+        if (followInPlaceUrl(
             url,
             this.hydration?.identity ?? [],
             this.heldRuntime,
             this.connectionLost,
             this.address,
             () => void this.switchRuntimeAsync().catch(error => this.loseConnection(error))
-        );
+        )) {
+            return true;
+        }
+
+        return !this.connectionLost && this.options.softNavigate?.(url, "push") === true;
     }
 
     private async switchRuntimeAsync(): Promise<void> {
@@ -623,7 +655,24 @@ export class WebUIRuntime {
         return true;
     }
 
-    public dispose(): void {
+    public get sharedTransport(): SignalRTransport {
+        return this.transport;
+    }
+
+    public startSoftNavigationProgress(): () => void {
+        return this.navigationProgress.start();
+    }
+
+    public async prepareSoftSwapAsync(): Promise<void> {
+        try {
+            await this.settleValues();
+        }
+        catch (error) {
+            logWarn("the values still on their way did not settle before leaving the route.", error);
+        }
+    }
+
+    public dispose(options?: { readonly keepTransport?: boolean }): void {
         if (this.disposed)
             return;
 
@@ -648,7 +697,12 @@ export class WebUIRuntime {
         this.connection.dispose();
         this.clientState.dispose();
         this.dispatcher.release(new Error("the runtime was disposed."));
-        this.transport.dispose();
+
+        if (options?.keepTransport === true)
+            this.transport.detachRuntime();
+        else
+            this.transport.dispose();
+
         this.markCurrent();
         this.cleanupScope.dispose();
     }
@@ -772,10 +826,13 @@ export class WebUIRuntime {
 
             if (request.switchRuntime) {
                 this.pageId = null;
-                this.discardDrafts();
 
-                if (content !== null)
-                    this.windows.forget(content);
+                if (!request.crossRoute) {
+                    this.discardDrafts();
+
+                    if (content !== null)
+                        this.windows.forget(content);
+                }
             }
 
             this.leaveGuard.set(false);
@@ -784,7 +841,7 @@ export class WebUIRuntime {
 
             this.updateProcessor.initializeItemsHosts();
 
-            if (request.switchRuntime)
+            if (request.switchRuntime && !request.crossRoute)
                 showFromStart(content);
 
             this.releaseInertContent();
@@ -806,7 +863,9 @@ export class WebUIRuntime {
     }
 
     private createAttachRequest(search: string): WebUIAttachRequest {
-        const request = buildAttachRequest(this.windowId, search, this.runtimeSearch, this.heldRuntime, this.pageId, this.renderSequence, this.hydration, this.clientState);
+        const crossRouteSwitch = this.crossRouteSwitch;
+        this.crossRouteSwitch = false;
+        const request = buildAttachRequest(this.windowId, search, this.runtimeSearch, this.heldRuntime, this.pageId, this.renderSequence, this.hydration, this.clientState, crossRouteSwitch);
         this.renderSequence = null;
 
         return request;
@@ -835,15 +894,4 @@ export class WebUIRuntime {
         this.endSwitchProgress?.();
         this.endSwitchProgress = null;
     }
-}
-
-export async function startWebUIAsync(options: WebUIRuntimeOptions = {}): Promise<WebUIRuntime> {
-    const started = performance.now();
-    const runtime = new WebUIRuntime(options);
-
-    logElapsed("runtime built", started);
-
-    await runtime.startAsync();
-
-    return runtime;
 }

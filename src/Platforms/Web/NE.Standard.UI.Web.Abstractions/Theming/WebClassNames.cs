@@ -468,6 +468,8 @@ public static class WebClassNames
 
     public const string TableNoHeader = "ui-table--no-header";
 
+    public const string TablePinned = "ui-table--pinned";
+
     public const string TableReorderable = "ui-table--reorderable";
 
     public const string TableHeaderCell = "ui-table__header-cell";

@@ -115,6 +115,9 @@ public sealed class TextAreaComponentRenderer : TextContentRendererBase
 
             RenderFlagAttribute(context, textarea, TextAreaComponent.SubmitOnEnterProperty, WebAttributes.SubmitOnEnter);
 
+            if (ReadRenderValue<bool?>(context, TextAreaComponent.SubmitOnEnterProperty, null) == true)
+                _ = textarea.Attribute("enterkeyhint", "send");
+
             _ = RenderProperty<UITextAreaResizeMode?>(context, textarea, TextAreaComponent.ResizeProperty, static (target, value) =>
             {
                 if (value is UITextAreaResizeMode resize)
@@ -129,7 +132,7 @@ public sealed class TextAreaComponentRenderer : TextContentRendererBase
             RenderFlagAttribute(context, textarea, TextAreaComponent.TrimInputProperty, WebAttributes.TrimInput);
 
             NativeInputRendererBase.RenderPlaceholder(context, textarea);
-            NativeInputRendererBase.RenderRunsOnEnter(context, textarea);
+            _ = NativeInputRendererBase.RenderRunsOnEnter(context, textarea);
             NativeInputRendererBase.RenderRunsOnEscape(context, textarea, TextAreaComponent.CancelOnEscapeProperty);
             NativeInputRendererBase.RenderFormId(context, textarea);
             NativeInputRendererBase.RenderFieldName(context, textarea);

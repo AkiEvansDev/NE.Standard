@@ -131,6 +131,7 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 WebStartupBuilder.Configure<AppWebStartup, AppStartup>(builder.Services);
 
 WebApplication app = builder.Build();
+app.UseStandardUIResponseCompression();
 app.UseStaticFiles();
 app.UseRouting();
 await app.MapStandardUIWebAsync();

@@ -32,7 +32,7 @@
 
 // Placed off the document element: the host is built at start under <body>, stays as the live region, and belongs to no region.
 [data-ui-notifications="top"] .ui-notification-host {
-    top: 0;
+    top: env(safe-area-inset-top, 0px);
     bottom: auto;
     flex-direction: column-reverse;
 }

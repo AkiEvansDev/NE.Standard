@@ -47,6 +47,20 @@ internal sealed class HtmlElementBuilder : HtmlChildrenBuilder, IHtmlElementBuil
 
     public string Tag { get; }
 
+    internal bool ContainsMarkupOrClass(string token)
+    {
+        if (_classes is { Count: > 0 } classes)
+        {
+            for (var i = 0; i < classes.Count; i++)
+            {
+                if (classes[i].Contains(token, StringComparison.Ordinal))
+                    return true;
+            }
+        }
+
+        return ChildrenContainMarkupOrClass(token);
+    }
+
     /// <summary>
     /// Adds a class, ignoring one the element already carries, since a repeat would print the class twice; an empty one — what a
     /// class switch answers for a value it does not know — adds nothing rather than failing the page.

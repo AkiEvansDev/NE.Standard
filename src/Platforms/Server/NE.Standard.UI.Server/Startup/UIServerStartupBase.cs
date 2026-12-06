@@ -72,7 +72,11 @@ internal static class WebServerRegistration
         _ = services.AddOptions<GzipCompressionProviderOptions>()
             .Configure<IOptions<WebResponseCompressionOptions>>(static (options, ui) => options.Level = ui.Value.Level);
         _ = services.AddOptions<ResponseCompressionOptions>()
-            .Configure<IOptions<WebResponseCompressionOptions>>(static (options, ui) => options.EnableForHttps = ui.Value.EnableForHttps);
+            .Configure<IOptions<WebResponseCompressionOptions>>(static (options, ui) =>
+            {
+                options.EnableForHttps = ui.Value.EnableForHttps;
+                options.MimeTypes = [.. ResponseCompressionDefaults.MimeTypes, "application/manifest+json"];
+            });
 
         _ = services.AddSignalR(static options =>
         {

@@ -72,6 +72,9 @@ const ViewportMargin = 4;
 const ArrowInset = 12;
 
 const tracked = new Map<HTMLElement, TrackedPopup>();
+// A popup standing above its field holds `minHeight` against shrinking as options narrow (`holdHeightAbove`); when the room shrinks (the
+// on-screen keyboard rises), `capTo` lowers `minHeight` to the cap so `min-height` never overrides `max-height`, and `uncap` restores it.
+const heldMinHeights = new WeakMap<HTMLElement, string>();
 let listening = false;
 let resizeObserver: ResizeObserver | null = null;
 let pendingFrame: number | null = null;
@@ -323,6 +326,7 @@ export function releaseAnchoredPopup(popup: HTMLElement | null | undefined): voi
         return;
 
     tracked.delete(popup);
+    heldMinHeights.delete(popup);
     resizeObserver?.unobserve(popup);
 
     if (tracked.size === 0 && pendingFrame !== null && typeof cancelAnimationFrame === "function") {
@@ -517,10 +521,18 @@ function position(placed: Element, popup: HTMLElement, options: AnchoredPopupOpt
 /** Caps a popup's span along a placement's axis to `span` pixels, scrolling inside on that axis. */
 function capTo(popup: HTMLElement, placement: AnchoredPopupPlacement, span: number): void {
     const vertical = isVertical(placement);
+    const capped = Math.max(0, span);
 
     popup.setAttribute(PopupCappedAttribute, "");
-    popup.style.setProperty(vertical ? "max-height" : "max-width", `${Math.max(0, span)}px`);
+    popup.style.setProperty(vertical ? "max-height" : "max-width", `${capped}px`);
     popup.style.setProperty(vertical ? "overflow-y" : "overflow-x", "auto");
+
+    const minHeight = typeof popup.style.minHeight === "string" ? popup.style.minHeight : "";
+
+    if (vertical && minHeight.length > 0 && pixels(minHeight) > capped) {
+        heldMinHeights.set(popup, minHeight);
+        popup.style.minHeight = `${capped}px`;
+    }
 }
 
 function uncap(popup: HTMLElement): void {
@@ -531,6 +543,13 @@ function uncap(popup: HTMLElement): void {
 
     for (const property of ["max-height", "max-width", "overflow-y", "overflow-x"])
         popup.style.removeProperty(property);
+
+    const heldMinHeight = heldMinHeights.get(popup);
+
+    if (heldMinHeight !== undefined) {
+        heldMinHeights.delete(popup);
+        popup.style.minHeight = heldMinHeight;
+    }
 }
 
 /**

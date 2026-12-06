@@ -15,8 +15,11 @@ export type SwipeFollower = {
     /** `y` down the page, `x` across it. */
     readonly axis: "x" | "y";
 
-    /** Only toward the axis's end (a sheet goes down, never up): a press moving the other way is no drag of this kind. */
+    /** Only toward one side of the axis (a sheet goes down, a left drawer goes left): a press moving the other way is no drag of this kind. */
     readonly oneWay?: boolean;
+
+    /** Which sign along `axis` `oneWay` moves toward: `1` (down or right, default) or `-1` (up or left). */
+    readonly direction?: 1 | -1;
 
     /**
      * Not passive: a finger held on the part keeps its moves from the page — no overscroll, no pull to refresh — while it drags, or
@@ -50,12 +53,13 @@ type Drag = {
 
 /** Lets `element` be dragged as `follower` says; answers the detach. */
 export function followSwipe(element: HTMLElement, follower: SwipeFollower): () => void {
+    const sign = follower.direction ?? 1;
     const along = (point: { readonly clientX: number; readonly clientY: number }): number => follower.axis === "y" ? point.clientY : point.clientX;
     const across = (point: { readonly clientX: number; readonly clientY: number }): number => follower.axis === "y" ? point.clientX : point.clientY;
     const offsetOf = (point: { readonly clientX: number; readonly clientY: number }, drag: Drag): number => {
         const offset = along(point) - drag.startAlong;
 
-        return follower.oneWay === true ? Math.max(0, offset) : offset;
+        return follower.oneWay === true ? Math.max(0, offset * sign) * sign : offset;
     };
 
     let drag: Drag | null = null;
@@ -76,7 +80,7 @@ export function followSwipe(element: HTMLElement, follower: SwipeFollower): () =
             return;
 
         if (!drag.moving) {
-            const forward = along(domEvent) - drag.startAlong;
+            const forward = (along(domEvent) - drag.startAlong) * sign;
             const aside = Math.abs(across(domEvent) - drag.startAcross);
 
             // The other way across, or back where only one way drags: a scroll of the page or of a strip in it, not this part's.
@@ -112,7 +116,8 @@ export function followSwipe(element: HTMLElement, follower: SwipeFollower): () =
         swallowReleaseClick();
 
         const elapsed = ended.last.time - ended.previous.time;
-        const speed = elapsed > 0 ? (ended.last.at - ended.previous.at) / elapsed : 0;
+        const rawSpeed = elapsed > 0 ? (ended.last.at - ended.previous.at) / elapsed : 0;
+        const speed = follower.oneWay === true ? rawSpeed * sign : rawSpeed;
 
         follower.end(offsetOf(domEvent, ended), speed, domEvent.type === "pointerup");
     };
@@ -123,7 +128,7 @@ export function followSwipe(element: HTMLElement, follower: SwipeFollower): () =
         if (drag === null || !domEvent.cancelable || touch === undefined)
             return;
 
-        const forward = along(touch) - drag.startAlong;
+        const forward = (along(touch) - drag.startAlong) * sign;
 
         if (drag.moving || (follower.oneWay === true ? forward > 0 : forward !== 0))
             domEvent.preventDefault();

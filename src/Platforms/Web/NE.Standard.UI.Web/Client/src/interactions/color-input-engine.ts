@@ -116,7 +116,8 @@ export class ColorInputEngine {
             move: (context, _, point) => this.applyPoint(context, point),
             // Every position along the way was drawn; the colour the pointer let go on is the one sent, not one round trip per move.
             end: (_, context) => this.send(context.input),
-            cancel: (_, context) => this.restore(context)
+            cancel: (_, context) => this.restore(context),
+            takenBack: (_, context) => this.restore(context)
         });
     }
 

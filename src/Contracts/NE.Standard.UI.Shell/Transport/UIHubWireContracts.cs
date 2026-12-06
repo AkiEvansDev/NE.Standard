@@ -34,6 +34,8 @@ internal sealed class UIHubAttachRequest
     public UIHubClientStateRequest? ClientState { get; init; }
 
     public bool SwitchRuntime { get; init; }
+
+    public bool CrossRoute { get; init; }
 }
 
 internal sealed class UIHubClientStateRequest

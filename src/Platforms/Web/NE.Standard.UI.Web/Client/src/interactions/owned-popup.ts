@@ -14,6 +14,7 @@ import { isSheet, placeAnchoredPopup, placesAsSheet, releaseAnchoredPopup, resol
 import { isClippedOut, isInSight } from "./element-visibility.ts";
 import { isFocusable, isInert, isReadOnly } from "./interactive-state.ts";
 import { isComposing } from "./keyboard-shortcut.ts";
+import { BackRankPopup, pushBackLayer } from "./back-watcher.ts";
 import { isBehindModal } from "./open-dialogs.ts";
 import { orderForEscape, PopupDismissal, unwatchPopupOwners as unwatch, watchPopupOwner as watch } from "./popup-dismissal.ts";
 import { ensureElementId, NamedByOpenerAttribute, PointerFocusAttribute, PopupCaptionAttribute, PopupCaptionIdPrefix, PopupHoverAttribute, PopupOpenerIdPrefix } from "../addressing/dom-attributes.ts";
@@ -83,6 +84,7 @@ type OpenPopup = {
     readonly phone: boolean;
     /** Whether it opened as a sheet: the form it keeps until it closes. */
     readonly sheet: boolean;
+    readonly detachBack: (() => void) | null;
 };
 
 /**
@@ -299,7 +301,16 @@ export class OwnedPopups {
 
         const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         const phone = placesAsSheet();
-        const entry: OpenPopup = { opening, returnFocus: previous, phone, sheet: phone && named(this.options.sheetOnPhone, opening) };
+        const sheet = phone && named(this.options.sheetOnPhone, opening);
+        const detachBack = sheet ? null : pushBackLayer(
+            BackRankPopup,
+            () => this.close(opening.owner, "escape"),
+            {
+                element: opening.popup,
+                canAct: () => !isBehindModal(opening.owner) && (this.options.canDismiss === undefined || this.options.canDismiss(opening, "escape"))
+            }
+        );
+        const entry: OpenPopup = { opening, returnFocus: previous, phone, sheet, detachBack };
 
         this.entries.set(opening.owner, entry);
         this.options.show(opening);
@@ -366,6 +377,7 @@ export class OwnedPopups {
         const { opening } = entry;
 
         this.entries.delete(owner);
+        entry.detachBack?.();
         untrackPointerIn(opening.popup);
 
         // A sheet gives the page back to a screen reader first, so the focus does not land in what it hid.

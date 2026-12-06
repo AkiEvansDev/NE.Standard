@@ -2,7 +2,7 @@ import { listen } from "../runtime/cleanup-scope.ts";
 import { withParameters } from "./navigation-url.ts";
 
 // Where an entry's number is kept in its history state.
-const EntryKey = "neEntry";
+export const EntryKey = "neEntry";
 
 /** The parts of a window the page's address is kept through. */
 export type AddressWindow = {
@@ -172,6 +172,7 @@ export class AddressHistory {
         }
 
         if (location.pathname !== this.route) {
+            this.lastStep = { step, previous: this.search };
             this.load();
             return;
         }
@@ -190,7 +191,7 @@ export class AddressHistory {
 }
 
 /** The number an entry's history state carries, or none for an entry this page did not write. */
-function readEntry(state: unknown): number | null {
+export function readEntry(state: unknown): number | null {
     if (typeof state !== "object" || state === null)
         return null;
 

@@ -68,9 +68,10 @@
     transform: translateX(-100%);
 }
 
-// The grab handle, in the band a press drags from.
+// The grab handle, in the band a press drags from; spans all 24 tracks when the sheet is a placement host (a flyout's panel).
 [data-ui-sheet][popover]::before {
     .ui-sheet-handle();
+    grid-column: 1 / -1;
 }
 
 // Every entry a finger's height: a menu's — a link entry too, which carries no role —, a select's option, a choice's; not the icons
@@ -104,6 +105,7 @@
     .ui-bare-button();
     display: flex;
     flex: none;
+    grid-column: 1 / -1;
     align-items: center;
     gap: @ui-space-3;
     width: 100%;

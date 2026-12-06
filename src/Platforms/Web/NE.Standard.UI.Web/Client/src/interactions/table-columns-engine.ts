@@ -111,7 +111,8 @@ export class TableColumnsEngine {
             coordinate: () => "clientX",
             move: (context, delta) => this.apply(context, delta),
             end: (_, context) => this.remember(context.table),
-            cancel: (_, context) => this.putBack(context)
+            cancel: (_, context) => this.putBack(context),
+            takenBack: (_, context) => this.putBack(context)
         });
 
         this.reorder = new PointerDrag<ReorderContext>({
@@ -121,7 +122,8 @@ export class TableColumnsEngine {
             coordinate: () => "clientX",
             move: (context, delta) => this.aimDrop(context, delta),
             end: (handle, context) => this.endReorder(handle, context),
-            cancel: (handle, context) => this.cancelReorder(handle, context)
+            cancel: (handle, context) => this.cancelReorder(handle, context),
+            takenBack: (handle, context) => this.cancelReorder(handle, context)
         });
 
         listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);

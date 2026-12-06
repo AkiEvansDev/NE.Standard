@@ -7,6 +7,7 @@
 @ui-row-grip-size: 1.25rem;
 
 .ui-row-grip() {
+    position: relative;
     .ui-glyph-host();
     width: @ui-row-grip-size;
     height: @ui-row-grip-size;
@@ -14,7 +15,9 @@
     corner-shape: @ui-corner-shape;
     color: @ui-text-muted;
     cursor: grab;
+    touch-action: none;
     .ui-user-select(none);
+    .ui-hit-area();
 
     &::before {
         .ui-glyph(@ui-glyph-drag-indicator; @ui-glyph-md);
