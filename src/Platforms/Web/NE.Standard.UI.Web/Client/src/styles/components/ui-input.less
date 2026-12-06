@@ -398,8 +398,8 @@
         background: var(--ui-wash-hover);
     }
 
-    :where(.ui-input--ghost@{ui-field-live}@{ui-field-edged}) > :is(@{ui-input-field})@{ui-field-focus}:hover :is(.ui-field, .ui-select__trigger-content),
-    :where(.ui-input--ghost@{ui-field-live}):is(@{ui-input-open}) > :is(@{ui-input-field}):hover :is(.ui-field, .ui-select__trigger-content),
+    :where(.ui-input--ghost@{ui-field-live}@{ui-field-edged}) > :is(@{ui-input-field})@{ui-field-focus}:hover :is(.ui-field, .ui-select__trigger-content, .ui-language-switcher__label, .ui-theme-switcher__label),
+    :where(.ui-input--ghost@{ui-field-live}):is(@{ui-input-open}) > :is(@{ui-input-field}):hover :is(.ui-field, .ui-select__trigger-content, .ui-language-switcher__label, .ui-theme-switcher__label),
     :where(.ui-text-area.ui-input--ghost@{ui-field-live}@{ui-field-edged}) > .ui-field-box@{ui-field-focus}:hover,
     :where(.ui-text-area.ui-input--ghost@{ui-field-live}@{ui-field-edged}) > .ui-field-box@{ui-field-focus}:hover .ui-field {
         color: var(--ui-text-selected);

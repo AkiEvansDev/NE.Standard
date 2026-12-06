@@ -59,7 +59,7 @@ test("a Ghost field shows its focus's wash under the pointer and no edge, steps 
     assert.match(hover, wash);
     assert.doesNotMatch(hover, /border-color/);
     assert.ok(!css.includes(":where(.ui-input--ghost:not(.ui-disabled):not(.ui-readonly)) > .ui-field-box:hover"), "every ghost box answers the pointer");
-    assert.match(css, /:where\(\.ui-input--ghost[^{]*:hover :is\(\.ui-field, \.ui-select__trigger-content\)[^{]*\{\s*color: var\(--ui-text-selected\);/);
+    assert.match(css, /:where\(\.ui-input--ghost[^{]*:hover :is\(\.ui-field, \.ui-select__trigger-content, \.ui-language-switcher__label, \.ui-theme-switcher__label\)[^{]*\{\s*color: var\(--ui-text-selected\);/);
 
     const pictureRow = /\.ui-input--ghost\.ui-image-input:not\(\.ui-image-input--multiple\)[^{]*:hover \{([^}]*)\}/.exec(css)?.[1] ?? "";
 

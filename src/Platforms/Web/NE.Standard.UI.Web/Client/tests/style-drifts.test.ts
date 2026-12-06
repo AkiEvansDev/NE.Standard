@@ -166,4 +166,10 @@ test("every toggle group, scrolling host and stacked switcher label shares its m
         assert.match(bodiesOf(label), /display: inline-grid;/, label);
         assert.match(bodiesOf(`${label} > ${text}:not(${current})`), /visibility: hidden;/, label);
     }
+
+    // A page switcher's field shape shares the select's chevron hover/open ink and rotation and Ghost's focused/open hover ink.
+    assert.match(bodiesOf(":is(.ui-select, .ui-switcher-field):not(.ui-disabled):not(.ui-readonly):not([data-ui-select-locked]) > .ui-select__trigger:not([data-ui-inner-pointer~=\"hover\"]):hover .ui-select__chevron"), /color: var\(--ui-color-on-surface\);/);
+    assert.match(bodiesOf(":is(.ui-select--open, .ui-language-switcher--open, .ui-theme-switcher--open) .ui-select__chevron"), /color: var\(--ui-color-on-surface\);/);
+    assert.match(bodiesOf(":is(.ui-select--open, .ui-language-switcher--open, .ui-theme-switcher--open) .ui-select__chevron::before"), /transform: rotate\(180deg\);/);
+    assert.match(bodiesOf(":is(.ui-field, .ui-select__trigger-content, .ui-language-switcher__label, .ui-theme-switcher__label)"), /color: var\(--ui-text-selected\);/);
 });

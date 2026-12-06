@@ -100,12 +100,12 @@
 }
 
     @media @{ui-can-hover} {
-        .ui-select:not(.ui-disabled):not(.ui-readonly):not([data-ui-select-locked]) > .ui-select__trigger:not([data-ui-inner-pointer~="hover"]):hover .ui-select__chevron {
+        :is(.ui-select, .ui-switcher-field):not(.ui-disabled):not(.ui-readonly):not([data-ui-select-locked]) > .ui-select__trigger:not([data-ui-inner-pointer~="hover"]):hover .ui-select__chevron {
             color: var(--ui-color-on-surface);
         }
     }
 
-    .ui-select--open .ui-select__chevron {
+    :is(.ui-select--open, .ui-language-switcher--open, .ui-theme-switcher--open) .ui-select__chevron {
         color: var(--ui-color-on-surface);
     }
 
@@ -120,7 +120,7 @@
         translate: 0 1px;
     }
 
-    .ui-select--open .ui-select__chevron::before {
+    :is(.ui-select--open, .ui-language-switcher--open, .ui-theme-switcher--open) .ui-select__chevron::before {
         .ui-chevron-up();
     }
 

@@ -7,18 +7,13 @@
 @import "../mixins/text.less";
 
 // A page switcher drawn as a settings form's field (`UISwitcherVariant.Field`): the input family's caption, a select's box
-// (`.ui-select__trigger`, which ui-input.less draws in the field's appearance and states) and the switcher's own list. The root is
-// shaped as a select's and is no `.ui-select`, whose engine would take it: the switcher's own engine drives it.
+// (`.ui-select__trigger`, which ui-input.less and ui-select.less draw in the field's appearance, chevron and states) and the switcher's own list.
+// The root is shaped as a select's and is no `.ui-select`, whose engine would take it: the switcher's own engine drives it.
 .ui-switcher-field {
     position: relative;
     .ui-input-root(inline-flex);
     .ui-responsive-floor(min-width, --ui-min-width, ~"min(12rem, 100%)", --ui-width);
 }
-
-    // The open list's box reads as active (ui-input.less), its chevron turned up as a select's.
-    :is(.ui-language-switcher--open, .ui-theme-switcher--open) > .ui-select__trigger .ui-select__chevron::before {
-        .ui-chevron-up();
-    }
 
     // The current choice's words, every choice's stacked in one cell so the box keeps one width; from its start, as a select's value.
     .ui-theme-switcher__label {
