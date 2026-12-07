@@ -60,6 +60,8 @@ internal sealed class WebRenderValues : IWebRenderValues
         return items;
     }
 
+    internal IEnumerable<KeyValuePair<UIPropertyAddress, object?>> Entries => _values;
+
     public bool TryGetValue(UIPropertyAddress address, out object? value)
         => _values.TryGetValue(address, out value);
 

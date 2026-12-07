@@ -123,6 +123,21 @@ public static class NativeInputRendererBase
     }
 
     /// <summary>
+    /// Joins a composed control's companion <c>input</c> (a temporal field's typed text, a tag entry, a colour picker's hex and channel
+    /// inputs) to the same hidden browser <c>form</c> as its value input, without duplicating <c>data-ui-form-id</c>.
+    /// </summary>
+    public static void RenderCompanionFormOwner(WebRenderContext context, IHtmlElementBuilder input)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(input);
+
+        _ = WebComponentRendererBase.ResolveRenderValue(context, IInputComponent.FormIdProperty, out string? formId, out _);
+
+        if (!string.IsNullOrWhiteSpace(formId))
+            _ = input.Attribute("form", WebForms.ElementId(formId));
+    }
+
+    /// <summary>
     /// Marks a text field whose Enter runs a command or an interaction (<c>OnEnter</c>): the field keys engine commits the value and
     /// raises <c>enter</c> where the field stands, rather than leaving it or breaking the line.
     /// </summary>

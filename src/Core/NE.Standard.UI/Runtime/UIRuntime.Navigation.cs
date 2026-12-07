@@ -42,12 +42,15 @@ internal sealed partial class UIRuntime
     /// <summary>The controller's navigation hook; one that fails is reported as a failed command is.</summary>
     private async Task<UICommandResult> RunNavigatedAsync(UINavigationRequest navigation, CancellationToken cancellationToken)
     {
-        if (Controller is not IUIControllerLifecycle lifecycle)
+        if (Controller is not IUIControllerLifecycle && _queryParameters.Length == 0)
             return UICommandResult.Ok();
 
         try
         {
-            await lifecycle.NavigatedAsync(navigation, cancellationToken).ConfigureAwait(false);
+            await ApplyNavigationQueryParametersAsync(navigation, cancellationToken).ConfigureAwait(false);
+
+            if (Controller is IUIControllerLifecycle lifecycle)
+                await lifecycle.NavigatedAsync(navigation, cancellationToken).ConfigureAwait(false);
 
             return UICommandResult.Ok();
         }

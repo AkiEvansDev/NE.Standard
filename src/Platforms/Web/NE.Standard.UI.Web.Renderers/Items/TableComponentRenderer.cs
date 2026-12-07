@@ -296,11 +296,12 @@ public class TableComponentRenderer : ItemsCollectionRendererBase
         if (columns[index].Pinned && index > 0)
             attributes["style"] = $"left:{PinOffset(index)}";
 
-        // The checkbox answers the click itself: neither the row's open nor anything else fires under it.
+        // The checkbox answers the click itself: neither the row's open nor a whole-row drag starts under it.
         if (columns[index].Key == TableComponent.SelectionColumnKey)
         {
             attributes[WebAttributes.TableSelect] = string.Empty;
             attributes[WebAttributes.NoRowOpen] = string.Empty;
+            attributes[WebAttributes.NoRowDrag] = string.Empty;
         }
 
         return attributes;

@@ -470,7 +470,7 @@ body {
 // A row dragged by itself (Draggable with no grip) never selects either: selectable words in a draggable box take the press for a
 // selection, in place of the drag. A row that may not move keeps the place's rule, as does a part a press never drags it by (a grid's
 // open detail); a host dragged by grips leaves its rows to the place, but for a wrapped tile, which draws no grip and drags whole.
-@ui-dragged-rows: ~".ui-items-view[data-ui-rows-draggable]:is(:not([data-ui-rows-drag-handle]), .ui-items-view--wrap) > [data-ui-items-host] > .ui-items-view__item:not([data-ui-undraggable]), .ui-table[data-ui-rows-draggable]:not([data-ui-rows-drag-handle]) > .ui-table__scroll > [data-ui-items-host] > .ui-table__row:not([data-ui-undraggable])";
+@ui-dragged-rows: ~".ui-items-view:is([data-ui-rows-draggable], [data-ui-drag-kind]):is(:not([data-ui-rows-drag-handle]), .ui-items-view--wrap) > [data-ui-items-host] > .ui-items-view__item:not([data-ui-undraggable]), .ui-table:is([data-ui-rows-draggable], [data-ui-drag-kind]):not([data-ui-rows-drag-handle]) > .ui-table__scroll > [data-ui-items-host] > .ui-table__row:not([data-ui-undraggable])";
 
 :is(@{ui-dragged-rows}),
 :is(@{ui-dragged-rows}) :is(.ui-content-text, [data-ui-text-select]):not([data-ui-no-row-drag] *) {

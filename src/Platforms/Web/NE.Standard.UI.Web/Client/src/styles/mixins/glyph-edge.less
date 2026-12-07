@@ -5,6 +5,13 @@
 // glyph or its compact code, which a glyph edge (StackPanel.GlyphEdge) stands on the content's edge (ui-button.less).
 @ui-glyph-hung: ~":is(.ui-button[data-ui-text-icon]:not([data-ui-text-title]), .ui-theme-switcher, .ui-language-switcher):is(.ui-button--ghost, .ui-button--link)";
 
+// A direct child in a glyph-edge row carrying a quiet glyph inset — either the button/switcher itself or a flyout anchored by one.
+@ui-glyph-quiet: ~":is(.ui-button[data-ui-text-icon]:not([data-ui-text-title]):is(.ui-button--ghost, .ui-button--link), .ui-theme-switcher:is(.ui-button--ghost, .ui-button--link), .ui-language-switcher:is(.ui-button--ghost, .ui-button--link), .ui-flyout[data-ui-glyph-hung])";
+@ui-glyph-non-quiet: ~":not(@{ui-glyph-quiet})";
+@ui-glyph-framed: ~":not(@{ui-glyph-quiet}, .ui-button--ghost, .ui-button--link, .ui-select--quiet, .ui-input--ghost)";
+@ui-glyph-seam-panel: ~".ui-stack-panel.ui-orientation--horizontal[style*='--ui-stack-panel-spacing: 4px']:is(.ui-stack-panel--glyph-start, .ui-stack-panel--glyph-end)";
+@ui-card-glyph-seam-panel: ~".ui-card__header--content > .ui-card__header-action > .ui-stack-panel.ui-orientation--horizontal[style*='--ui-stack-panel-spacing: 4px']";
+
 // The edges a band names: a panel's own (GlyphEdge), which a preset sets on the panels it builds since only it knows the panel is a
 // band's end; and the core's own bands, which take it by default where they end in a quiet control: a card header's far end, whose
 // action stands where its words' row ends — a header that is only a control is no band, its control's padding the inset —, a tab

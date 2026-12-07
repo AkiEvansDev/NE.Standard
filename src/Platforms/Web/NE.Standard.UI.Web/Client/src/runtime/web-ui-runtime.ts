@@ -1,6 +1,6 @@
 import { AddressResolver } from "../addressing/address-resolver";
 import { DomRegistry, resolveWritableBinding } from "../addressing/dom-registry";
-import { AddressHistory } from "../effects/address-history";
+import { AddressHistory, readQueryParameters } from "../effects/address-history";
 import { EffectRegistration, EffectRegistry } from "../effects/effect-registry";
 import { EventRegistration } from "../events/event-descriptor";
 import { EventPipeline } from "../events/event-pipeline";
@@ -18,6 +18,8 @@ import { NumberInputEngine } from "../interactions/number-input-engine";
 import { clearPopupComponents, setPopupComponents } from "../interactions/owned-popup";
 import { registerChoosableKeysReader } from "../interactions/row-selection";
 import { TableColumnsEngine } from "../interactions/table-columns-engine";
+import type { TabsEngine } from "../interactions/tabs-engine";
+import type { TabsViewEngine } from "../interactions/tabs-view-engine";
 import { ValidationEngine } from "../interactions/validation-engine";
 import { CheckboxRowDecorator } from "../items/checkbox-row-decorator";
 import { ItemsRuleWatcher } from "../items/items-rule-watcher";
@@ -145,6 +147,8 @@ export class WebUIRuntime {
     private readonly engineDisposers: (() => void)[] = [];
     private languageSwitches = 0;
     private readonly numberInputs: NumberInputEngine | null = null;
+    private readonly tabs: TabsEngine | null = null;
+    private readonly tabsViews: TabsViewEngine | null = null;
 
     public constructor(options: WebUIRuntimeOptions = {}) {
         this.options = options;
@@ -187,31 +191,37 @@ export class WebUIRuntime {
                 refuses: element => validationEngine?.refusesBounds(element) === true,
                 metadata: this.metadata
             });
+            const mountSurface = (surface: Element): void => {
+                ensureFormOwners(surface);
+                // Record authored values of unbound watched sources before mounting lists so filters/sorts apply on first open.
+                this.reactiveSources.recordShownValuesIn(surface);
+                this.updateProcessor.mountDialogSurface(surface);
+                validationEngine?.replayRefusals(surface);
+
+                const restored = valueBinding?.restoreMountedUnsaved(surface) ?? 0;
+
+                if (restored > 0)
+                    logDebug(`${restored} unsaved value(s) carried over the reload were put back on lazy surface mount.`);
+
+                this.windows.reconsider();
+            };
+
             this.dialogs = new DialogEngine({
                 root: this.root,
                 dom: this.dom,
                 discardForm: formId => this.effects.apply({ effect: { kind: ClientEffectKinds.DiscardForm, formId }, dom: this.dom }),
-                onMount: surface => {
-                    ensureFormOwners(surface);
-                    // Record authored values of unbound watched sources before mounting lists so filters/sorts apply on first open.
-                    this.reactiveSources.recordShownValuesIn(surface);
-                    this.updateProcessor.mountDialogSurface(surface);
-                    validationEngine?.replayRefusals(surface);
-
-                    const restored = valueBinding?.restoreMountedUnsaved(surface) ?? 0;
-
-                    if (restored > 0)
-                        logDebug(`${restored} unsaved value(s) carried over the reload were put back on dialog mount.`);
-
-                    this.windows.reconsider();
-                }
+                onMount: mountSurface
             });
             setPopupComponents(this.dom);
             this.notifications = new NotificationEngine({ root: this.root, dom: this.dom });
             this.failures = createFailureNotice(this.notifications, () => this.connectionLost || this.transport.isReconnecting || this.transport.isReattaching);
             this.address = new AddressHistory({
                 window,
-                revisit: parameters => void this.navigateInPlaceAsync(parameters),
+                revisit: parameters => {
+                    this.tabs?.revisitAddress(parameters);
+                    this.tabsViews?.revisitAddress(parameters);
+                    void this.navigateInPlaceAsync(parameters);
+                },
                 switchRuntime: (search, previous) => this.revisitRuntime(search, previous),
                 load: () => this.revisitCrossRoute()
             });
@@ -273,7 +283,12 @@ export class WebUIRuntime {
             this.restoreUnsaved = unsaved => valueBinding?.restoreUnsaved(unsaved, (element, bindingId, value) => propertyPatchEngine.writeBoundValue(element, value, bindingId)) ?? 0;
 
             this.leaveGuard = new LeaveGuard(createLeaveGuardOptions(this.navigationProgress, this.sessionKey, this.transport, this.effects, this.dom, this.dialogs, valueChangeDispatcher, valueBinding, () => this.windows, () => this.settleValues(), target => this.followInPlace(target)));
-            this.updateProcessor.addPageHandler(update => this.leaveGuard.set(update.holdsUnsavedWork === true));
+            this.updateProcessor.addPageHandler(update => {
+                this.leaveGuard.set(update.holdsUnsavedWork === true);
+
+                if (update.queryParameters !== undefined)
+                    this.address.mergeQuery(update.queryParameters);
+            });
 
             const builtValidation = new ValidationEngine({
                 root: this.root,
@@ -295,9 +310,24 @@ export class WebUIRuntime {
 
             registerRuntimeEffects(this.effects, this.transport, propertyPatchEngine, valueBinding, builtValidation, this.sessionKey, this.leaveGuard, (language, href) => this.switchLanguageAsync(language, href));
 
-            this.engineContext = { root: this.root, dom: this.dom, propertyPatchEngine, effects: this.effects, validation: builtValidation, dialogs: this.dialogs, heldRows: this.virtualization };
+            this.engineContext = {
+                root: this.root,
+                dom: this.dom,
+                propertyPatchEngine,
+                effects: this.effects,
+                validation: builtValidation,
+                dialogs: this.dialogs,
+                mountSurface,
+                address: {
+                    search: () => window.location.search,
+                    mergeQuery: patch => this.address.mergeQuery(patch)
+                },
+                heldRows: this.virtualization
+            };
             const coreEngines = startCoreComponentEngines(this.engineContext, this.metadata, propertyState, itemsRenderer, this.virtualization, this.extensions.valueReaders, valueBinding, this.engineDisposers);
             this.numberInputs = coreEngines.numberInputs;
+            this.tabs = coreEngines.tabs;
+            this.tabsViews = coreEngines.tabsViews;
             commitGate = coreEngines.commitGate;
 
             const { eventPipeline, tables, windows } = createEventPipelineAndWindows(this.root, this.metadata, this.dom, this.dispatcher, interactionEngine, interactionIndex, this.extensions, this.effects, options.events, builtValidation, valueBinding, this.transport, this.failures, this.updateProcessor, this.engineContext, this.rowMenus, this.virtualization, flushPendingValues, this.engineDisposers);
@@ -418,6 +448,9 @@ export class WebUIRuntime {
     }
 
     private async navigateInPlaceAsync(parameters: Record<string, unknown> | null): Promise<void> {
+        if (this.heldRuntime === null)
+            return;
+
         try {
             const result = await this.transport.navigateInPlaceAsync(parameters);
 
@@ -510,15 +543,31 @@ export class WebUIRuntime {
         if (document.readyState === "loading")
             await documentParsedAsync();
 
+        const initialSearch = window.location.search;
         const connected = this.connectAsync();
 
         this.hydrate();
         this.startEnginesAwaitingHydration();
 
-        if (this.inbound === null)
+        const syncInitialTabs = (): void => {
+            if (initialSearch.length <= 1)
+                return;
+
+            const initialParameters = readQueryParameters(initialSearch);
+            this.tabs?.syncInitialAddress(initialParameters);
+            this.tabsViews?.syncInitialAddress(initialParameters);
+        };
+
+        if (this.inbound === null) {
+            syncInitialTabs();
             releaseRegions(this.root);
-        else
-            void this.inbound.finally(() => releaseRegions(this.root));
+        }
+        else {
+            void this.inbound.finally(() => {
+                syncInitialTabs();
+                releaseRegions(this.root);
+            });
+        }
         this.clientState.start();
 
         if (!await connected)
@@ -840,6 +889,12 @@ export class WebUIRuntime {
             this.markCurrent();
 
             this.updateProcessor.initializeItemsHosts();
+
+            if (request.switchRuntime) {
+                const switchedParameters = readQueryParameters(search);
+                this.tabs?.revisitAddress(switchedParameters);
+                this.tabsViews?.revisitAddress(switchedParameters);
+            }
 
             if (request.switchRuntime && !request.crossRoute)
                 showFromStart(content);

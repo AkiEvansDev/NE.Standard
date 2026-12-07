@@ -1,5 +1,5 @@
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
-import { ClearAttribute, ClearTargetAttribute, ComponentSelector, cssAttributeValue, DialogTemplateAttribute, DraftDroppedEventName, FormIdAttribute, SecretFieldAttribute, TemporalEndAttribute, ValueBindingAttribute, ValueKindAttribute } from "../addressing/dom-attributes.ts";
+import { ClearAttribute, ClearTargetAttribute, ComponentSelector, cssAttributeValue, DialogTemplateAttribute, DraftDroppedEventName, FlyoutTemplateAttribute, FormIdAttribute, SecretFieldAttribute, TemporalEndAttribute, ValueBindingAttribute, ValueKindAttribute } from "../addressing/dom-attributes.ts";
 import { isBufferedMode, isWritableMode, resolveWritableBinding, ValueSyncEventNames } from "../addressing/dom-registry.ts";
 import type { ComponentResolveResult, DomRegistry, FormValues, PressedForm } from "../addressing/dom-registry.ts";
 import { clearElementValue } from "../extensions/value-readers.ts";
@@ -861,8 +861,16 @@ export class ValueBindingEngine {
         return restored;
     }
 
-    private hasUnmountedDialogs(): boolean {
-        return this.root.querySelector(`template[${DialogTemplateAttribute}]`) !== null;
+    private hasUnmountedDialogs(scope: ParentNode = this.root): boolean {
+        for (const template of scope.querySelectorAll("template")) {
+            if (template.hasAttribute(DialogTemplateAttribute) || template.hasAttribute(FlyoutTemplateAttribute))
+                return true;
+
+            if (template.content !== undefined && "querySelectorAll" in template.content && this.hasUnmountedDialogs(template.content))
+                return true;
+        }
+
+        return false;
     }
 
     /** The field whose writable value goes through the binding, in the row the keys name; a control or a `data-ui-bind-value` element. */

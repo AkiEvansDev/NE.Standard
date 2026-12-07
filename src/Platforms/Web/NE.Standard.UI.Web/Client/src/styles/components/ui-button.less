@@ -186,7 +186,56 @@
             flex-shrink: 0;
             .ui-responsive-property(max-width, --ui-max-width, calc(100% + var(--ui-glyph-inset)));
         }
+
+        @ui-seam-shown: ~":not(.ui-hidden, [hidden], [@{name}='collapsed'], .ui-language-switcher--single, [style*='--ui-margin'])";
+        .ui-glyph-seam-row(@ui-glyph-seam-panel; @ui-seam-shown);
+        .ui-glyph-seam-row(@ui-card-glyph-seam-panel; @ui-seam-shown);
     });
+
+    // Inside a 4 px glyph-edge row, two non-quiet controls step up to an 8 px pair gap, and a framed control meeting a quiet icon button
+    // or switcher adds the quiet control's inset so border-to-glyph separation matches glyph-to-glyph rhythm.
+    .ui-glyph-seam-row(@row; @shown) {
+        @{row} > @{ui-glyph-non-quiet}@{shown} + @{ui-glyph-non-quiet}@{shown} {
+            margin-inline-start: @ui-space-1;
+        }
+
+        @{row} > @{ui-glyph-framed}@{shown} + @{ui-glyph-hung}@{shown},
+        @{row} > @{ui-glyph-framed}@{shown} + .ui-flyout[data-ui-glyph-hung]@{shown} > .ui-flyout__anchor > @{ui-glyph-hung} {
+            margin-inline-start: var(--ui-glyph-inset);
+        }
+
+        @{row} > @{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+            margin-inline-start: calc((@ui-control-height - @ui-glyph-md-lg) / 2);
+        }
+
+        @{row} > :is(.ui-button--small:not(.ui-theme-switcher), .ui-flyout[data-ui-glyph-hung="small"])@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+            margin-inline-start: calc((@ui-button-height-sm - @ui-glyph-md) / 2);
+        }
+
+        @{row} > .ui-theme-switcher.ui-button--small@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+            margin-inline-start: calc((@ui-button-height-sm - @ui-glyph-md-lg) / 2);
+        }
+
+        @{row} > :is(.ui-button--large:not(.ui-theme-switcher), .ui-flyout[data-ui-glyph-hung="large"])@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+            margin-inline-start: calc((@ui-button-height-lg - @ui-glyph-xl) / 2);
+        }
+
+        @{row} > .ui-theme-switcher.ui-button--large@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+            margin-inline-start: calc((@ui-button-height-lg - @ui-glyph-md-lg) / 2);
+        }
+
+        @{row} > .ui-language-switcher@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+            margin-inline-start: @ui-space-3;
+        }
+
+        @{row} > .ui-language-switcher.ui-button--small@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+            margin-inline-start: @ui-space-2;
+        }
+
+        @{row} > .ui-language-switcher.ui-button--large@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+            margin-inline-start: @ui-space-5;
+        }
+    }
 
     // A panel with GlyphEdge, a horizontal row on its edge (glyph-edge.less), or an unframed layout panel holding one (`LayoutClipReachRenderer`), lets the hung box and its frame out.
     [data-ui-id][data-ui-clip-reach="glyph"]:not([style*="--ui-border-thickness"], [style*="--ui-surface-color"], [style*="--ui-bg-image"]),

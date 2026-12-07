@@ -17,6 +17,7 @@ internal sealed partial class UIRuntime
     private readonly Dictionary<(UIComponentAddress Host, string Key), int> _queuedRowReplaces = [];
     private readonly Dictionary<(UIComponentId HostId, string RowKey), List<int>> _rowChildUpdateIndices = [];
     private readonly Dictionary<UIComponentId, int> _hostUpdateCounts = [];
+    private int _queuedPageUpdateIndex = -1;
     private int _pendingUpdateCount;
 
     // Past this many updates queued for one host, and past its rows, a row withdrawn from it sends its list whole instead: four times the
@@ -81,6 +82,25 @@ internal sealed partial class UIRuntime
         var queuedIndex = QueueUpdateNoLock(update);
         AdjustHostCountNoLock(update.Component.Id, 1);
         NoteRowScopesNoLock(update.Component, queuedIndex);
+    }
+
+    private void AddPendingPageUpdateNoLock(ServerPageUIUpdate update)
+    {
+        IReadOnlyDictionary<string, object?>? previousQuery = null;
+
+        if (_queuedPageUpdateIndex >= 0
+            && (uint)_queuedPageUpdateIndex < (uint)_pendingUpdates.Count
+            && _pendingUpdates[_queuedPageUpdateIndex].Update is ServerPageUIUpdate existing)
+        {
+            previousQuery = existing.QueryParameters;
+            SupersedePendingAtNoLock(_queuedPageUpdateIndex);
+        }
+
+        ServerPageUIUpdate merged = update.QueryParameters is not null || previousQuery is null
+            ? update
+            : new ServerPageUIUpdate { HoldsUnsavedWork = update.HoldsUnsavedWork, QueryParameters = previousQuery };
+
+        _queuedPageUpdateIndex = QueueUpdateNoLock(merged);
     }
 
     private static bool TryGetSingleReplacedKey(ServerCollectionChangeUIUpdate update, [NotNullWhen(true)] out string? key)
@@ -242,6 +262,10 @@ internal sealed partial class UIRuntime
 
                 AdjustHostCountNoLock(collection.Component.Id, 1);
                 NoteRowScopesNoLock(collection.Component, index);
+            }
+            else if (update is ServerPageUIUpdate)
+            {
+                _queuedPageUpdateIndex = index;
             }
         }
     }

@@ -79,6 +79,28 @@ export class AddressHistory {
         this.write(withParameters(this.route, parameters), false);
     }
 
+    /** Merges `patch` into the current entry's query (`null` or `undefined` removes a key), replacing only when the address changed. */
+    public mergeQuery(patch: Readonly<Record<string, unknown>>): void {
+        const current = readQueryParameters(this.window.location.search) ?? {};
+        const next: Record<string, unknown> = {};
+
+        for (const [key, value] of Object.entries(current))
+            Object.defineProperty(next, key, { value, writable: true, enumerable: true, configurable: true });
+
+        for (const [key, value] of Object.entries(patch)) {
+            if (value === null || value === undefined)
+                delete next[key];
+            else
+                Object.defineProperty(next, key, { value, writable: true, enumerable: true, configurable: true });
+        }
+
+        const url = withParameters(this.route, Object.keys(next).length === 0 ? null : next);
+        const location = this.window.location;
+
+        if (url !== `${location.pathname}${location.search}`)
+            this.write(url, false);
+    }
+
     /** Adds an entry whose query is `parameters`; the address the page already shows adds none, so Back never lands where it stands. */
     public push(parameters: Record<string, unknown> | null): void {
         const url = withParameters(this.route, parameters);

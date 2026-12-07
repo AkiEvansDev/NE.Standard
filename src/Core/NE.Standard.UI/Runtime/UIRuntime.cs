@@ -116,6 +116,7 @@ internal sealed partial class UIRuntime : IUIRuntime, IUIRuntimeConnectionUpdate
         AttachInstance(handle);
         View = view;
         Controller = controller;
+        _queryParameters = UIQueryParameterDescriptor.ForController(controller.GetType());
         _application = application;
         _host = host;
         _dispatcher = host.Dispatcher;
@@ -276,6 +277,12 @@ internal sealed partial class UIRuntime : IUIRuntime, IUIRuntimeConnectionUpdate
         connection.Handle.Instance.Validate();
 
         Connection = connection;
+    }
+
+    void IUISessionChangeListener.ReleaseUnsavedWork()
+    {
+        if (Controller is UIControllerBase controller)
+            controller.ReleaseUnsavedWork();
     }
 
     private void ThrowIfDisposed()

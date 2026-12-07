@@ -133,7 +133,7 @@ test("a control's words never select, nor reading words or a TextSelectable insi
 });
 
 test("a row dragged by itself never selects, but for a part a press never drags it by, which the place and the switch decide", () => {
-    const dragged = rules.filter(rule => rule.selector.startsWith(":is(.ui-items-view[data-ui-rows-draggable]") && rule.body.includes("user-select"));
+    const dragged = rules.filter(rule => rule.selector.startsWith(":is(.ui-items-view:is([data-ui-rows-draggable], [data-ui-drag-kind])") && rule.body.includes("user-select"));
 
     assert.equal(dragged.length, 3);
     selects(dragged.find(rule => rule.selector.endsWith(".ui-table__row:not([data-ui-undraggable]))"))!, "none");
@@ -177,7 +177,7 @@ test("outside the one rule set only a drag's own surface refuses selection: a gl
     ]);
 
     for (const selector of owners) {
-        if (selector.startsWith(":is(.ui-items-view[data-ui-rows-draggable]") || selector.endsWith("> .ui-row__grip") || expected.has(selector))
+        if (selector.startsWith(":is(.ui-items-view:is([data-ui-rows-draggable], [data-ui-drag-kind])") || selector.endsWith("> .ui-row__grip") || expected.has(selector))
             continue;
 
         // A glyph drawn by `.ui-glyph()` on a pseudo-element, or a control the pointer works through `.ui-interactive-base()`.

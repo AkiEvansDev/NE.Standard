@@ -18,6 +18,7 @@ public sealed partial class OrdersController : UIControllerBase
 ```
 
 - `[RecursiveMember]` on a `partial` property generates change notifications and path segments.
+- **`[UIQueryParameter]` / `[UIQueryParameter("q")]`**: attach to a `[RecursiveMember] public partial` property (`string`, `string[]`, `IReadOnlyList<string>`, `bool`, numbers, enums, `Guid`, `TimeSpan`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, or `Nullable<T>`) to bind it two-way to a non-`Identity` URL query parameter. Hydrates before `OnNavigatedAsync` (on open and same-route Back/Forward) and merges writes into the URL while omitting the post-`OnInitializeAsync` default value.
 - Nested `RecursiveObservable` properties form dotted paths (`Filter.Status`).
 - **Collections**: always `RecursiveCollection<T>` with `[RecursiveMember(false)]` and `{ get; } = []`. Never replace the collection instance; mutate in place (`Add`, `Remove(key)`, `Move(key, index)`, `TryGet(key, out item)`, `Clear`).
 - **Collection items**: inherit `RecursiveObservable, IBindableItem`. `Id` must be `[RecursiveMember(false)]` and init-only (`public string Id { get; init; }`). Never change an item's `Id`.

@@ -166,6 +166,7 @@ internal sealed partial class UIRuntime
         _queuedRowReplaces.Clear();
         _rowChildUpdateIndices.Clear();
         _hostUpdateCounts.Clear();
+        _queuedPageUpdateIndex = -1;
         _pendingFullResync = false;
     }
 
@@ -202,6 +203,10 @@ internal sealed partial class UIRuntime
 
             case ServerCollectionChangeUIUpdate collectionUpdate:
                 AddPendingCollectionUpdateNoLock(collectionUpdate);
+                break;
+
+            case ServerPageUIUpdate pageUpdate:
+                AddPendingPageUpdateNoLock(pageUpdate);
                 break;
 
             default:

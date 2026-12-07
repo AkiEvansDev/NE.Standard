@@ -511,11 +511,16 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
     }
 
     /// <summary>
-    /// Whether an <see cref="IDraggableRowsComponent"/>'s rows carry the grip they are dragged by (<see cref="RenderRowGrip"/>): a drag
-    /// and a handle each on or bound. The stylesheet shows it only while both say so, so a bound one flips it with no row drawn again.
+    /// Whether an <see cref="IDraggableRowsComponent"/>'s rows carry the grip they are dragged by (<see cref="RenderRowGrip"/>): a row
+    /// drag or cross-host drag source together with a handle. The stylesheet shows it only while both say so.
     /// </summary>
     protected static bool DrawsRowGrip(WebRenderContext context)
-        => MayBeTrue(context, IDraggableItemsComponent.DraggableProperty) && MayBeTrue(context, IDraggableRowsComponent.DragHandleProperty);
+        => (MayBeTrue(context, IDraggableItemsComponent.DraggableProperty) || HasDragSource(context))
+            && MayBeTrue(context, IDraggableRowsComponent.DragHandleProperty);
+
+    private static bool HasDragSource(WebRenderContext context)
+        => !string.IsNullOrEmpty(ReadRenderValue<string?>(context, IDragSourceComponent.DragKindProperty, null))
+            && (ReadRenderValue<UIDragEffects?>(context, IDragSourceComponent.DragEffectsProperty, null) ?? UIDragEffects.All) != UIDragEffects.None;
 
     private static bool MayBeTrue(WebRenderContext context, UIProperty property)
         => ResolveRenderValue(context, property, out bool? value, out _) == WebRenderValueKind.Binding || value == true;

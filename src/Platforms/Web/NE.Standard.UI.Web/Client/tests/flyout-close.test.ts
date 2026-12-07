@@ -144,3 +144,143 @@ test("a flyout the person dismisses with its anchor raises its close", () => {
     assert.equal(flyout.classes.has("ui-flyout--open"), false);
     assert.deepEqual(heard, ["toggle", "close"]);
 });
+
+test("a closed flyout holding an inert template mounts its content on first open and invokes onMount once", () => {
+    const box = new FakeElement();
+    const anchorButton = new FakeElement("button");
+    const panelButton = new FakeElement("button");
+    const content = FakeElement.of("ui-flyout__content");
+    const template = FakeElement.of("", { "data-ui-flyout-template": "" }, "template") as FakeElement & { content: FakeElement; replaceWith(node: FakeElement): void };
+    const mounted: HTMLElement[] = [];
+
+    template.content = panelButton;
+    template.replaceWith = (node: FakeElement): void => {
+        const index = content.children.indexOf(template);
+
+        if (index >= 0) {
+            content.children.splice(index, 1);
+            content.append(node);
+        }
+    };
+    content.append(template);
+
+    const flyout = FakeElement.of("ui-flyout", { "data-ui-id": "12" }).append(FakeElement.of("ui-flyout__anchor").append(anchorButton), content);
+
+    box.append(flyout);
+    fakeDocument.body.children.length = 0;
+    fakeDocument.body.append(box);
+    new FlyoutInteractionEngine({ root: real<ParentNode>(box), onMount: surface => mounted.push(surface) });
+
+    assert.deepEqual(content.children, [template]);
+    assert.deepEqual(mounted, []);
+
+    anchorButton.dispatchEvent(new FakeEvent("click"));
+
+    assert.equal(flyout.classes.has("ui-flyout--open"), true);
+    assert.deepEqual(content.children, [panelButton]);
+    assert.equal(mounted.length, 1);
+    assert.equal(fakeDocument.activeElement, panelButton);
+
+    anchorButton.dispatchEvent(new FakeEvent("click"));
+    anchorButton.dispatchEvent(new FakeEvent("click"));
+
+    assert.equal(mounted.length, 1);
+});
+
+test("mounting one row's lazy flyout replays its buffered sink updates and populates row bindings while sibling rows stay held", async () => {
+    const { DomRegistry } = await import("../src/addressing/dom-registry.ts");
+    const { ItemsTemplateRegistry } = await import("../src/items/items-template-registry.ts");
+    const { CollectionSinkRegistry } = await import("../src/updates/collection-sinks.ts");
+    const { UpdateProcessor } = await import("../src/updates/update-processor.ts");
+
+    const buildLazyRow = (key: string): { row: FakeElement; content: FakeElement; sink: FakeElement; mount: () => void } => {
+        const sink = FakeElement.of("ui-chart", { "data-ui-id": "44", "data-ui-pc": "1", "data-ui-collection-sink": "chart" });
+        const fragment = new FakeElement("fragment").append(sink);
+        const content = FakeElement.of("ui-flyout__content");
+        const template = FakeElement.of("", { "data-ui-flyout-template": "" }, "template") as FakeElement & { content: FakeElement; replaceWith(...nodes: FakeElement[]): void };
+
+        template.content = fragment;
+        template.replaceWith = (...nodes: FakeElement[]): void => {
+            const index = content.children.indexOf(template);
+
+            if (index >= 0) {
+                content.children.splice(index, 1);
+                content.append(...nodes);
+            }
+        };
+        content.append(template);
+
+        const flyout = FakeElement.of("ui-flyout", { "data-ui-id": "42", "data-ui-pc": "1" }).append(FakeElement.of("ui-flyout__anchor"), content);
+        const row = FakeElement.of("ui-items-view__item", { "data-ui-key": key, "data-ui-pc": "1" }).append(flyout);
+
+        return { row, content, sink, mount: () => template.replaceWith(...fragment.children) };
+    };
+
+    const itemTemplateSink = FakeElement.of("ui-chart", { "data-ui-id": "44", "data-ui-pc": "1", "data-ui-collection-sink": "chart" });
+    const itemFlyoutFragment = new FakeElement("fragment").append(itemTemplateSink);
+    const itemFlyoutTemplate = Object.assign(FakeElement.of("", { "data-ui-flyout-template": "" }, "template"), { content: itemFlyoutFragment });
+    const itemTemplateRoot = FakeElement.of("ui-items-view__item", { "data-ui-pc": "1" }).append(
+        FakeElement.of("ui-flyout", { "data-ui-id": "42", "data-ui-pc": "1" }).append(FakeElement.of("ui-flyout__content").append(itemFlyoutTemplate))
+    );
+    const itemTemplate = Object.assign(FakeElement.of("", { "data-ui-template": "default" }, "template"), { content: new FakeElement("fragment").append(itemTemplateRoot) });
+
+    const rowA = buildLazyRow("a");
+    const rowB = buildLazyRow("b");
+    const host = FakeElement.of("ui-items-view__host", { "data-ui-items-host": "" }).append(rowA.row, rowB.row);
+    const view = FakeElement.of("ui-items-view", { "data-ui-id": "40" }).append(itemTemplate, host);
+    const root = FakeElement.of("page").append(view);
+
+    fakeDocument.body.replaceChildren(root);
+
+    const dom = new DomRegistry(real<ParentNode>(root));
+    const templates = new ItemsTemplateRegistry(dom);
+    const sinks = new CollectionSinkRegistry();
+    const populated: Element[] = [];
+    const delivered: { readonly target: Element; readonly keys: readonly unknown[]; readonly items: readonly unknown[] }[] = [];
+
+    sinks.register({
+        kind: "chart",
+        handler: change => {
+            delivered.push({ target: change.component, keys: change.dynamicParameters, items: change.items.map(entry => entry.item) });
+        }
+    });
+
+    const processor = new UpdateProcessor(
+        real({ metadata: { items: [] }, getItemValues: () => [], getItemsTemplateMetadata: () => undefined, getItemsFilterSortMetadata: () => undefined }),
+        real({ addValueChangeHandler: () => undefined, replayComponents: () => undefined }),
+        real({ forgetRows: () => undefined, forgetHost: () => undefined }),
+        real({
+            setRowFiller: () => undefined,
+            populateMountedSurface: (surface: Element) => populated.push(surface)
+        }),
+        templates,
+        dom,
+        real({ sync: () => undefined, remove: () => undefined }),
+        sinks,
+        real({ holds: () => false, standsInRowsOf: () => false, heldChanged: () => undefined })
+    );
+
+    processor.applyChangeSet({
+        updates: [
+            { kind: "CollectionChange", action: "Reset", component: { id: 44, dynamicParameters: ["a"] }, items: [{ key: "0", index: 0, item: { y: 2 } }] },
+            { kind: "CollectionChange", action: "Reset", component: { id: 44, dynamicParameters: ["b"] }, items: [{ key: "0", index: 0, item: { y: 8 } }] }
+        ]
+    });
+
+    assert.equal(delivered.length, 0);
+
+    rowA.mount();
+    processor.mountDialogSurface(real(rowA.content));
+
+    assert.deepEqual(populated, [rowA.content]);
+    assert.deepEqual(delivered, [{ target: rowA.sink, keys: ["a"], items: [{ y: 2 }] }]);
+
+    rowB.mount();
+    processor.mountDialogSurface(real(rowB.content));
+
+    assert.deepEqual(populated, [rowA.content, rowB.content]);
+    assert.deepEqual(delivered, [
+        { target: rowA.sink, keys: ["a"], items: [{ y: 2 }] },
+        { target: rowB.sink, keys: ["b"], items: [{ y: 8 }] }
+    ]);
+});

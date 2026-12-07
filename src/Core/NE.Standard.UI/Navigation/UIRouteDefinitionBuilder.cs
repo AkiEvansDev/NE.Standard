@@ -6,7 +6,9 @@ using System.Reflection;
 using System.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using NE.Standard.UI.Application;
+using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Controllers;
 using NE.Standard.UI.Primitives.Annotations;
@@ -175,10 +177,13 @@ public sealed class UIRouteDefinitionBuilder
 
         UIViewCompilationMode defaultCompilationMode = services.GetService<UIPlatformDefaults>()?.DefaultViewCompilationMode ?? UIViewCompilationMode.Startup;
         RouteAttributeDefaults defaults = ReadAttributeDefaults(_viewType, _controllerType, security, defaultCompilationMode);
+        var identityParameters = _identityParameters ?? [];
+
+        ValidateControllerQueryParameters(_route, _controllerType, identityParameters);
 
         UIViewCompilationMode viewMode = _viewCompilationMode ?? defaults.ViewCompilationMode;
 
-        UIViewFactory viewFactory = new(services, _viewType, _factory, _controllerType, compiled);
+        UIViewFactory viewFactory = new(services, _viewType, _factory, _controllerType, InspectRouteView(_route, identityParameters, compiled));
 
         Func<CompiledView> getView = CreateViewGetter(viewMode, viewFactory);
 
@@ -188,7 +193,7 @@ public sealed class UIRouteDefinitionBuilder
             ViewKey = _viewKey,
             ControllerType = _controllerType,
 
-            IdentityParameters = _identityParameters ?? [],
+            IdentityParameters = identityParameters,
 
             // A rule the route requires closes it, whatever the attributes or the default policy say: an open route never reads its rules.
             AllowAnonymous = _allowAnonymous ?? (_accessRules is null && defaults.AllowAnonymous),
@@ -336,6 +341,48 @@ public sealed class UIRouteDefinitionBuilder
                 filters.Add(new UIViewFilterFactoryAdapter(factory));
         }
     }
+
+    private static void ValidateControllerQueryParameters(string route, Type? controllerType, string[] identityParameters)
+    {
+        UIQueryParameterDescriptor[] queryParameters = UIQueryParameterDescriptor.ForController(controllerType);
+
+        if (queryParameters.Length == 0 || identityParameters.Length == 0)
+            return;
+
+        for (var i = 0; i < queryParameters.Length; i++)
+        {
+            var key = queryParameters[i].Key;
+
+            for (var j = 0; j < identityParameters.Length; j++)
+            {
+                if (string.Equals(identityParameters[j], key, StringComparison.Ordinal))
+                    throw new InvalidOperationException($"Route '{route}' keys its runtimes by '{key}', so '{controllerType!.Name}.{queryParameters[i].PropertyName}' cannot also bind '{key}' with [UIQueryParameter].");
+            }
+        }
+    }
+
+    private static Action<CompiledView, Type> InspectRouteView(string route, string[] identityParameters, Action<CompiledView, Type>? compiled)
+        => (view, viewType) =>
+        {
+            if (identityParameters.Length > 0)
+            {
+                foreach (UIComponentNode node in view.Graph.All)
+                {
+                    if (!view.State.TryGetValue(node.ComponentId, IAddressKeyComponent.AddressKeyProperty, out CompiledUIPropertyValue? value) || value.Value is not string rawKey)
+                        continue;
+
+                    var key = rawKey.Trim();
+
+                    for (var i = 0; i < identityParameters.Length; i++)
+                    {
+                        if (string.Equals(identityParameters[i], key, StringComparison.Ordinal))
+                            throw new InvalidOperationException($"Route '{route}' keys its runtimes by '{key}', so component '{node.AuthoringId}' in '{viewType.Name}' cannot also claim '{key}' with '{nameof(IAddressKeyComponent.AddressKey)}'.");
+                    }
+                }
+            }
+
+            compiled?.Invoke(view, viewType);
+        };
 
     private static Func<CompiledView> CreateViewGetter(UIViewCompilationMode mode, UIViewFactory factory)
     {

@@ -434,3 +434,79 @@ test("rows cut from a list the page has since redrawn away still paste by their 
     target.root.dispatchEvent(gone);
     assert.equal(gone.defaultPrevented, false);
 });
+
+test("data grids lift rows across grids from closed cells or grips while refusing checkbox, detail chevron and open editor cells", () => {
+    function grid(id: string, keys: readonly string[], withGrip: boolean): { readonly root: FakeElement; readonly host: FakeElement; readonly rows: FakeElement[] } {
+        const host = FakeElement.of("ui-table__host", { "data-ui-items-host": "" });
+        const scroll = FakeElement.of("ui-table__scroll").append(host);
+        const attributes: Record<string, string> = { "data-ui-id": id, "data-ui-drag-source": `grid-${id}`, ...Cards };
+
+        if (withGrip)
+            attributes["data-ui-rows-drag-handle"] = "";
+
+        const root = FakeElement.of("ui-table ui-data-grid", attributes).append(scroll);
+        const rows = keys.map((key, index) => {
+            const detailCell = FakeElement.of("ui-table__cell ui-data-grid__cell--detail", { "data-ui-no-row-open": "", "data-ui-no-row-drag": "" });
+            const selectCell = FakeElement.of("ui-table__cell ui-table__cell--select", { "data-ui-table-select": "", "data-ui-no-row-open": "", "data-ui-no-row-drag": "" });
+            const dataCell = FakeElement.of("ui-table__cell ui-data-grid__cell--editable", { "data-ui-no-row-open": "" }).append(FakeElement.of("ui-data-grid-cell", {}, "span"));
+            const openEditor = FakeElement.of("ui-table__cell ui-data-grid__editor", { "data-ui-owns-keys": "", "data-ui-no-row-drag": "" });
+            const row = FakeElement.of("ui-table__row", { "data-ui-key": key }).append(detailCell, selectCell, dataCell, openEditor);
+
+            if (withGrip) {
+                const grip = FakeElement.of("ui-row__grip", {}, "span");
+
+                grip.rect = { left: 0, top: index * 32, width: 20, height: 32 };
+                row.append(grip);
+            }
+
+            row.rect = { left: 0, top: index * 32, width: 320, height: 32 };
+
+            return row;
+        });
+
+        host.append(...rows);
+
+        return { root, host, rows };
+    }
+
+    const source = grid("10", ["o-1", "o-2"], false);
+    const gripped = grid("11", ["g-1"], true);
+    const target = grid("12", ["t-1"], false);
+    const { drops } = page(source.root, gripped.root, target.root);
+
+    const [detailCell, selectCell, dataCell, openEditor] = source.rows[0].children;
+    const realRow = real(source.rows[0]);
+
+    detailCell.dispatchEvent(new FakePointerEvent("pointerdown"));
+    assert.equal(Boolean(realRow.draggable), false);
+
+    selectCell.dispatchEvent(new FakePointerEvent("pointerdown"));
+    assert.equal(Boolean(realRow.draggable), false);
+
+    openEditor.dispatchEvent(new FakePointerEvent("pointerdown"));
+    assert.equal(Boolean(realRow.draggable), false);
+
+    dataCell.dispatchEvent(new FakePointerEvent("pointerdown"));
+    assert.equal(realRow.draggable, true);
+
+    const transfer = new FakeDataTransfer();
+
+    drag("dragstart", source.rows[0], transfer);
+    drag("dragover", target.rows[0], transfer, 28);
+    assert.equal(target.rows[0].getAttribute("data-ui-row-drop"), "after");
+
+    drag("drop", target.rows[0], transfer, 28);
+    assert.deepEqual(drops[0].detail.drop, { kind: "card", source: "grid-10", keys: ["o-1"], index: 1, folder: null, effect: "move" });
+    assert.deepEqual(drops[0].detail.transfer, { source: real(source.host), target: real(target.host), keys: ["o-1"], index: 1 });
+
+    // On a gripped drag-source grid without Draggable, only the grip lifts the row.
+    const grippedRow = gripped.rows[0];
+    const grippedDataCell = grippedRow.children[2];
+    const grip = grippedRow.children[4];
+
+    grippedDataCell.dispatchEvent(new FakePointerEvent("pointerdown"));
+    assert.equal(Boolean(real(grippedRow).draggable), false);
+
+    grip.dispatchEvent(new FakePointerEvent("pointerdown"));
+    assert.equal(real(grippedRow).draggable, true);
+});

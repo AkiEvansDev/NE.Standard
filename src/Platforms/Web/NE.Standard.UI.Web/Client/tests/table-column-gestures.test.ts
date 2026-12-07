@@ -26,8 +26,19 @@ mock.timers.enable({ apis: ["setTimeout"] });
 
 installFakeDom({
     window: {
-        addEventListener: (type: string, listener: (domEvent: FakeEvent) => void) => void (type === "keydown" && windowKeys.push(listener)),
-        localStorage: { getItem: () => null, setItem: (key: string) => void kept.push(key), removeItem: (key: string) => void kept.push(key) }
+        addEventListener: (type: string, listener: (domEvent: FakeEvent) => void) => {
+            if (type === "keydown")
+                windowKeys.push(listener);
+        },
+        localStorage: {
+            getItem: () => null,
+            setItem: (key: string) => {
+                kept.push(key);
+            },
+            removeItem: (key: string) => {
+                kept.push(key);
+            }
+        }
     },
     PointerEvent: FakePointerEvent,
     MutationObserver: class {

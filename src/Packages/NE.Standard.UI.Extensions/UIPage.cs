@@ -6,6 +6,7 @@ using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Indicators;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
+using NE.Standard.UI.Components.BuiltIns.Navigation;
 using NE.Standard.UI.Components.BuiltIns.Regions;
 using NE.Standard.UI.Components.BuiltIns.Templates;
 using NE.Standard.UI.Components.Foundation;
@@ -53,9 +54,9 @@ public static class UIPage
         var first = leading is null ? 1 : 2;
         var span = (trailing.Length == 0 ? 25 : 24) - first;
 
-        // Buttons with words take a phone's row from the name — two left "Servers" a few letters a line — so there they stand on a
-        // row of their own under the line; icons (a switcher, a person) stay on the name's row.
-        var actionsUnder = Array.Exists(trailing, static item => item is IButtonComponent button && ShowsWords(button));
+        // Buttons with words and field-shaped controls take a phone's row from the name — two left "Servers" a few letters a line — so
+        // there they stand on a row of their own under the line; quiet icons, switchers and compact toggles stay on the name's row.
+        var actionsUnder = Array.Exists(trailing, WrapsBelowOnPhone);
 
         // The name and the line twice, one of each pair shown on either side of the medium breakpoint: a text's role and a
         // paragraph's cap on its lines do not change with the width.
@@ -122,6 +123,7 @@ public static class UIPage
         // The last column as wide as what stands in it, so the name keeps the rest — a third of the band given to one switch
         // left the name a few letters and an ellipsis. Icons stay on the name's row on a phone as well: folded under the line they
         // took a third of a phone's height.
+        var hasQuietGlyph = Array.Exists(trailing, IsQuietGlyph);
         UIGridPlacement end = UIGridPlacement.At(24, 1, 1, 1);
         UIThickness beside = UIThickness.All(12, 0, 0, 0);
 
@@ -130,7 +132,7 @@ public static class UIPage
             .AddChild(new StackPanelComponent()
                 .SetOrientation(UIOrientation.Horizontal)
                 .SetGlyphEdge(UIAlignment.End)
-                .SetSpacing(actionsUnder ? UIResponsive<double>.Create(8, md: 12) : UIResponsive<double>.FromValue(4))
+                .SetSpacing(hasQuietGlyph ? UIResponsive<double>.FromValue(4) : UIResponsive<double>.Create(8, md: 12))
                 .SetWrap(actionsUnder)
                 .SetMargin(UIResponsive<UIThickness>.Create(actionsUnder ? UIThickness.All(0, 12, 0, 0) : UIThickness.All(8, 0, 0, 0), md: beside))
                 .SetHorizontalAlignment(UIAlignment.End)
@@ -139,6 +141,18 @@ public static class UIPage
                 .SetPlacement(actionsUnder ? UIResponsive<UIGridPlacement>.Create(UIGridPlacement.At(first, 3, 25 - first, 1), md: end) : UIResponsive<UIGridPlacement>.Create(end))
             );
     }
+
+    /// <summary>Whether a trailing item drops onto a row of its own below <see cref="UIResponsiveTier.Md"/> rather than sharing the title's row.</summary>
+    internal static bool WrapsBelowOnPhone(IVisualComponent component)
+        => component switch
+        {
+            IButtonComponent button => ShowsWords(button),
+            IFieldInputComponent => true,
+            ISwitcherComponent switcher => switcher.Variant == UISwitcherVariant.Field,
+            ButtonGroupComponent => true,
+            FlyoutComponent { Anchor: { } anchor } => WrapsBelowOnPhone(anchor),
+            _ => false
+        };
 
     /// <summary>Whether a button shows words — a title written or bound — rather than only an icon.</summary>
     internal static bool ShowsWords(IButtonComponent button)
@@ -168,6 +182,19 @@ public static class UIPage
         // A bound line is the thing's own too (a note's status), as its name is: data, drawn as written rather than read as markup.
         return words.DescriptionPath is null ? description.SetDescription(words.Description) : description.BindDescription(words.DescriptionPath, words.Scope).SetDescriptionPlain(true).AsContent(ITextComponent.DescriptionProperty);
     }
+
+    /// <summary>Whether <paramref name="component"/> is a borderless icon button, page switcher or flyout whose box carries a transparent glyph inset.</summary>
+    internal static bool IsQuietGlyph(IVisualComponent component)
+        => component switch
+        {
+            IButtonComponent button => (button.Variant ?? UIButtonVariant.Primary) is UIButtonVariant.Ghost or UIButtonVariant.Link
+                && !ShowsWords(button)
+                && (button.Icon is not null || PresetBindings.Binds(button, ITextBaseComponent.IconProperty)),
+            ISwitcherComponent switcher => switcher.Variant != UISwitcherVariant.Field
+                && (switcher.ButtonVariant ?? UIButtonVariant.Ghost) is UIButtonVariant.Ghost or UIButtonVariant.Link,
+            FlyoutComponent { Anchor: { } anchor } => IsQuietGlyph(anchor),
+            _ => false
+        };
 
     /// <summary>
     /// The band with a name and a line the controller holds — a note's name, its status — bound at <paramref name="titlePath"/> and
@@ -237,7 +264,7 @@ public static class UIPage
         return header.AddChild(new StackPanelComponent()
             .SetOrientation(UIOrientation.Horizontal)
             .SetGlyphEdge(UIAlignment.End)
-            .SetSpacing(4)
+            .SetSpacing(Array.Exists(trailing, IsQuietGlyph) ? 4 : 8)
             .SetMargin(UIThickness.All(12, 0, 0, 0))
             .SetVerticalAlignment(UIAlignment.Center)
             .AddChildren(trailing)

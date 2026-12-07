@@ -23,15 +23,30 @@ internal sealed partial class UIRuntime
     /// <summary>Whether the page holds work its reader has not saved, as its controller says; a controller of another kind never does.</summary>
     private bool HoldsUnsavedWork => Controller is UIControllerBase { HoldsUnsavedWork: true };
 
-    /// <summary>Queues the page's state where the change is the controller's flag: a page-level update, since no component owns it.</summary>
+    /// <summary>Queues the page's state where the change is the controller's unsaved-work flag or a <c>[UIQueryParameter]</c> property.</summary>
     private void AppendPageStateNoLock(RecursivePath path)
     {
-        if (path.Count == 1 && Controller is UIControllerBase && path.Equals(UnsavedWorkPath))
-            AddPendingUpdateNoLock(PageState());
+        if (path.Count != 1)
+            return;
+
+        var unsavedChanged = Controller is UIControllerBase && path.Equals(UnsavedWorkPath);
+        var queryChanged = MatchesQueryParameterProperty(path);
+
+        if (!unsavedChanged && !queryChanged)
+            return;
+
+        if (queryChanged)
+            _queryParametersDirty = true;
+
+        AddPendingUpdateNoLock(PageState(_queryParametersDirty));
     }
 
-    private ServerPageUIUpdate PageState()
-        => new() { HoldsUnsavedWork = HoldsUnsavedWork };
+    private ServerPageUIUpdate PageState(bool includeQueryParameters = false)
+        => new()
+        {
+            HoldsUnsavedWork = HoldsUnsavedWork,
+            QueryParameters = includeQueryParameters ? BuildQueryParameterPatchNoLock() : null
+        };
 
     /// <summary>
     /// A command's changes with the page's state last, where its effects navigate: the page decides that navigation by the state the

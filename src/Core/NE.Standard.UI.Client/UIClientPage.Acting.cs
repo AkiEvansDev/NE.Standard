@@ -794,6 +794,20 @@ public sealed partial class UIClientPage
                 followUp = (componentId, rowKeys, collapseEvent);
         }
 
+        else if (View.Graph.GetRequired(componentId) is UIComponentNode captionNode
+            && captionNode.TypeKey == TabCaptionComponent.ComponentTypeKey
+            && captionNode.ParentId is UIComponentId tabsParentId
+            && View.Graph.GetRequired(tabsParentId).TypeKey == TabsComponent.ComponentTypeKey
+            && ReadNoLock(componentId, rowKeys, TabCaptionComponent.TabKeyProperty) is string { Length: > 0 } clickedTabKey)
+        {
+            var tabsKeys = rowKeys[..Math.Min(rowKeys.Length, View.Graph.GetItemScopes(tabsParentId).Count)];
+            UIPropertyAddress selectedAddress = new(new UIComponentAddress(tabsParentId, tabsKeys), ISelectedKeyComponent.SelectedKeyProperty);
+
+            WriteValueNoLock(selectedAddress, clickedTabKey, local: true, depth: 0, writes);
+            if (BindingOf(tabsParentId, ISelectedKeyComponent.SelectedKeyProperty) is { Mode: UIBindingMode.TwoWay or UIBindingMode.OneWayToSource })
+                writes.Add(new UIClientWrite(selectedAddress, clickedTabKey));
+        }
+
         if (_openDrawer is UISide activeDrawer && ShouldCloseOpenDrawerAfterClickNoLock(componentId, activeDrawer))
             closeDrawerAfter = true;
     }
@@ -1405,6 +1419,7 @@ public sealed partial class UIClientPage
     {
         SetValueEntryNoLock(address, value);
         _ = _changedProperties.Add(address);
+        SyncTabAddressKeyOnWriteNoLock(address, value);
 
         if (address.Property == IInputComponent.ValidationProperty)
         {

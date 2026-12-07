@@ -444,12 +444,14 @@
     display: none;
 }
 
-.ui-items-view:not(.ui-items-view--wrap)[data-ui-rows-draggable][data-ui-rows-drag-handle] > [data-ui-items-host] > .ui-items-view__item {
+@ui-items-view-gripped: ~".ui-items-view:not(.ui-items-view--wrap)[data-ui-rows-drag-handle]:is([data-ui-rows-draggable], [data-ui-drag-kind])";
+
+@{ui-items-view-gripped} > [data-ui-items-host] > .ui-items-view__item {
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: @ui-space-1;
 }
 
-    .ui-items-view:not(.ui-items-view--wrap)[data-ui-rows-draggable][data-ui-rows-drag-handle] > [data-ui-items-host] > .ui-items-view__item > .ui-row__grip {
+    @{ui-items-view-gripped} > [data-ui-items-host] > .ui-items-view__item > .ui-row__grip {
         .ui-row-grip();
         grid-row: 1;
         grid-column: 2;
@@ -457,11 +459,11 @@
     }
 
     // At the start the grip takes the first track and the content, placed by the grid, the one after it.
-    .ui-items-view:not(.ui-items-view--wrap)[data-ui-rows-draggable][data-ui-rows-drag-handle].ui-drag-handle--start > [data-ui-items-host] > .ui-items-view__item {
+    @{ui-items-view-gripped}.ui-drag-handle--start > [data-ui-items-host] > .ui-items-view__item {
         grid-template-columns: auto minmax(0, 1fr);
     }
 
-    .ui-items-view:not(.ui-items-view--wrap)[data-ui-rows-draggable][data-ui-rows-drag-handle].ui-drag-handle--start > [data-ui-items-host] > .ui-items-view__item > .ui-row__grip {
+    @{ui-items-view-gripped}.ui-drag-handle--start > [data-ui-items-host] > .ui-items-view__item > .ui-row__grip {
         grid-column: 1;
     }
 

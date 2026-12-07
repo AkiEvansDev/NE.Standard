@@ -550,3 +550,40 @@ test("a value carried over a reload for a field inside an unmounted dialog templ
     assert.equal(dialogField.value, "dialog draft");
     assert.deepEqual(page.hub.sent, ["dialog draft"]);
 });
+
+test("a value carried over a reload for a field inside an unmounted flyout template waits until that flyout mounts", async () => {
+    const page = createPage();
+    const surface = FakeElement.of("ui-flyout__content", { role: "dialog", tabindex: "-1" });
+    const flyoutComponent = FakeElement.of("ui-text-input", { "data-ui-id": "1" });
+    const flyoutField = new FakeInput("text");
+    const template = FakeElement.of("", { "data-ui-flyout-template": "" }, "template") as FakeElement & { content: FakeElement };
+    const written: unknown[] = [];
+
+    flyoutField.setAttribute("data-ui-bind-text", "13");
+    flyoutField.value = "server";
+    flyoutComponent.append(flyoutField);
+    template.content = flyoutComponent;
+    surface.append(template);
+    fakeDocument.body.append(surface);
+
+    const write = (element: Element, bindingId: number, value: unknown): boolean => {
+        written.push([bindingId, value]);
+        (element as unknown as FakeInput).value = String(value);
+        return true;
+    };
+
+    assert.equal(page.engine.restoreUnsaved([{ bindingId: "13", dynamicParameters: [], value: "flyout draft" }], write), 0);
+    assert.deepEqual(written, []);
+    assert.deepEqual(page.engine.unsavedValues(), [{ bindingId: "13", dynamicParameters: [], value: "flyout draft" }]);
+
+    const index = surface.children.indexOf(template);
+    surface.children.splice(index, 1);
+    surface.append(flyoutComponent);
+
+    assert.equal(page.engine.restoreMountedUnsaved(real<ParentNode>(surface)), 1);
+    await settle();
+
+    assert.deepEqual(written, [[13, "flyout draft"]]);
+    assert.equal(flyoutField.value, "flyout draft");
+    assert.deepEqual(page.hub.sent, ["flyout draft"]);
+});

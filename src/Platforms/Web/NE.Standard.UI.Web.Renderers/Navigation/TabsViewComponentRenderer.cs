@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NE.Standard.UI.Abstractions.Binding;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Authoring.BuiltIns.Models;
 using NE.Standard.UI.Authoring.Components;
@@ -36,7 +37,9 @@ public sealed class TabsViewComponentRenderer : ItemsCollectionRendererBase
 
         SelectionStyleRenderer.RenderSelectionStyle(context, root);
 
-        TabsSelectionRenderer.RenderSelectedKey(context, root);
+        (IReadOnlyList<object?> items, var isBound) = ResolveItems(context);
+
+        TabsSelectionRenderer.RenderSelectedKey(context, root, isBound ? null : CollectItemKeys(items));
 
         // The switches: the engine reads the attributes, the stylesheet the class. Removable refused for the whole strip means no
         // caption shows a close, with no room reserved.
@@ -51,7 +54,7 @@ public sealed class TabsViewComponentRenderer : ItemsCollectionRendererBase
         RegisterItemsFilterSortMetadata(context);
 
         RenderTablist(context, root);
-        RenderItems(context, root);
+        RenderItems(context, root, items, isBound);
 
         // Outside the items host, whose children are the items alone; the stylesheet stands it at the strip's end.
         RenderTabOverflowButton(context, root);
@@ -87,6 +90,19 @@ public sealed class TabsViewComponentRenderer : ItemsCollectionRendererBase
         RenderContextMenuRegion(context, root, UITabMenu.Name, RegionNames.TabMenu);
     }
 
+    private static List<string> CollectItemKeys(IReadOnlyList<object?> items)
+    {
+        List<string> keys = [with(items.Count)];
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i] is IBindableItem { Id.Length: > 0 } bindable)
+                keys.Add(bindable.Id);
+        }
+
+        return keys;
+    }
+
     /// <summary>
     /// The strip's tablist: a tab's caption and its page are one template's, side by side in the items host, so the tablist cannot
     /// wrap the captions alone; it owns their tabs instead (<c>aria-owns</c>, tabs-view-engine.ts), and no page or close is in it.
@@ -103,9 +119,8 @@ public sealed class TabsViewComponentRenderer : ItemsCollectionRendererBase
     /// Tabs live in an inner host: the client resolves one with a <c>querySelector</c> over descendants only. A strip none of whose tabs
     /// can be closed is marked, so it keeps no room for a close; tabs-view-engine.ts keeps the mark.
     /// </summary>
-    private static void RenderItems(WebRenderContext context, IHtmlElementBuilder root)
+    private static void RenderItems(WebRenderContext context, IHtmlElementBuilder root, IReadOnlyList<object?> items, bool isBound)
     {
-        (IReadOnlyList<object?> items, var isBound) = ResolveItems(context);
         var removable = false;
 
         RenderItemsHost(context, root, "ui-tabs-view__host", items, isBound, ItemClassName, appendItem: (row, item, _) => removable |= !RefusesRemoval(context, row, item));

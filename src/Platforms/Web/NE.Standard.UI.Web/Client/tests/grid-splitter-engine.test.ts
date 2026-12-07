@@ -83,7 +83,10 @@ function setViewportWidth(width: number): void {
 
 installFakeDom({
     window: {
-        addEventListener: (type: string, listener: (domEvent: FakeEvent) => void) => void (type === "keydown" && windowKeys.push(listener)),
+        addEventListener: (type: string, listener: (domEvent: FakeEvent) => void) => {
+            if (type === "keydown")
+                windowKeys.push(listener);
+        },
         localStorage: {
             getItem: (key: string) => storedValues.get(key) ?? null,
             setItem: (key: string, value: string) => {

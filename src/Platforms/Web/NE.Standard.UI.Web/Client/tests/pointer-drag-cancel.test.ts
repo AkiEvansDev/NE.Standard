@@ -22,7 +22,12 @@ class FakePointerEvent extends FakeEvent {
 const windowKeys: ((domEvent: FakeEvent) => void)[] = [];
 
 installFakeDom({
-    window: { addEventListener: (type: string, listener: (domEvent: FakeEvent) => void) => void (type === "keydown" && windowKeys.push(listener)) },
+    window: {
+        addEventListener: (type: string, listener: (domEvent: FakeEvent) => void) => {
+            if (type === "keydown")
+                windowKeys.push(listener);
+        }
+    },
     PointerEvent: FakePointerEvent
 });
 

@@ -298,7 +298,7 @@ public static partial class WebEndpointRouteBuilderExtensions
             ServiceWorker = endpointOptions.ServiceWorker,
             HasManifest = endpointOptions.Manifest is not null,
             Content = content,
-            FormIds = WebPageForms.Of(resolution.View),
+            FormIds = WebPageForms.Of(resolution.View, hydration.Values),
             NotificationPlacement = resolution.View.Options.NotificationPlacement,
             NotificationWidth = resolution.View.Options.NotificationWidth,
             ScrollContentOnly = resolution.View.Options.ScrollContentOnly,
@@ -558,7 +558,19 @@ public static partial class WebEndpointRouteBuilderExtensions
         if (resolution.HasController)
             return WebCachedViewRender.InitBindingsOnly(WebInitialChanges.FromView(resolution.View));
 
-        WebRenderResult render = renderer.Render(resolution);
+        UIViewResolution cacheResolution = resolution.Navigation.Parameters is null
+            ? resolution
+            : new UIViewResolution
+            {
+                Route = resolution.Route,
+                Navigation = new UINavigationRequest { Route = resolution.Navigation.Route },
+                View = resolution.View,
+                Session = resolution.Session,
+                Connection = resolution.Connection,
+                IssuedSecret = resolution.IssuedSecret
+            };
+
+        WebRenderResult render = renderer.Render(cacheResolution);
 
         IReadOnlyList<UIBindingId> bindingIds = render.Metadata.InitBindingIds;
         var initBindingIds = new int[bindingIds.Count];

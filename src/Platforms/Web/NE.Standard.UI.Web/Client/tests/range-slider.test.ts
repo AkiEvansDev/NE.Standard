@@ -26,7 +26,12 @@ const windowKeys: ((domEvent: FakeEvent) => void)[] = [];
 const frames: (() => void)[] = [];
 
 installFakeDom({
-    window: { addEventListener: (type: string, listener: (domEvent: FakeEvent) => void) => void (type === "keydown" && windowKeys.push(listener)) },
+    window: {
+        addEventListener: (type: string, listener: (domEvent: FakeEvent) => void) => {
+            if (type === "keydown")
+                windowKeys.push(listener);
+        }
+    },
     PointerEvent: FakePointerEvent,
     // The engine's own `input` and `change` are raised as the stand-in's, so a listener can tell which handle raised them.
     Event: FakeEvent,

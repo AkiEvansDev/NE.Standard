@@ -1,5 +1,5 @@
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
-import { CollectionSinkAttribute, ComponentKeyAttribute, ComponentSelector, DialogTemplateAttribute, ItemsEmptyAttribute, ItemsHostAttribute } from "../addressing/dom-attributes.ts";
+import { CollectionSinkAttribute, ComponentKeyAttribute, ComponentSelector, DialogTemplateAttribute, FlyoutTemplateAttribute, ItemsEmptyAttribute, ItemsHostAttribute } from "../addressing/dom-attributes.ts";
 import { findOwningComponentAddress, findOwningComponentId, readComponentId } from "../addressing/dom-registry.ts";
 import type { DomRegistry } from "../addressing/dom-registry.ts";
 import { onNotCarried, readItemValuePath } from "../items/binding-template-evaluator.ts";
@@ -22,6 +22,7 @@ import { PendingMoves } from "../state/pending-moves.ts";
 import type { RowMenus } from "../items/row-menus.ts";
 import type { TakenRow } from "../state/pending-transfers.ts";
 import { PendingTransfers } from "../state/pending-transfers.ts";
+import { areValuesEqual } from "../state/value-equality.ts";
 import { getCollectionUpdateAction, getPropertyKeyName, getIdValue, getUpdateKind } from "../metadata/metadata-index.ts";
 import type {
     MetadataIndex,
@@ -39,6 +40,7 @@ import type { CollectionRefill } from "./collection-refill.ts";
 import { toCollectionChange } from "./collection-sinks.ts";
 import type { CollectionSinkRegistry } from "./collection-sinks.ts";
 import { applyCollectionInsert, applyCollectionMove, applyCollectionRemove, applyCollectionReplace, applyVirtualizedCollectionChange, changesListOf, findItemElement, findItemsHosts, movedKeysOf, nextHost, placeSourceRow, readItemScope, reconcileHostRows, registerRenderedRows, registerServerRenderedItems, renderItemElement } from "./collection-updates.ts";
+import { pruneUnusedFormOwners } from "./form-owner.ts";
 import type { PropertyPatchEngine, PropertyValueChange } from "./property-patch-engine.ts";
 
 /** What a change that moves no row confirms of the rows moved ahead: nothing. */
@@ -119,26 +121,30 @@ export class UpdateProcessor {
         if (!this.projections.isEmpty)
             onNotCarried((record, propertyName) => this.projections.check(record, propertyName));
 
-        this.scanWaitingDialogs();
+        this.scanWaitingSurfaces(this.dom.root);
     }
 
-    /** Records components and collection sinks inside closed dialog templates so updates arriving before first open are held. */
-    private scanWaitingDialogs(): void {
-        for (const template of this.dom.root.querySelectorAll<HTMLTemplateElement>(`template[${DialogTemplateAttribute}]`)) {
-            if (template.content === undefined)
+    /** Records components and collection sinks inside closed dialog and flyout templates (including nested ones) so updates arriving before first open are held. */
+    private scanWaitingSurfaces(subtree: ParentNode): void {
+        for (const template of subtree.querySelectorAll<HTMLTemplateElement>("template")) {
+            if (template.content === undefined || !("querySelectorAll" in template.content))
                 continue;
 
-            for (const element of template.content.querySelectorAll(ComponentSelector)) {
-                const componentId = readComponentId(element);
+            if (template.hasAttribute(DialogTemplateAttribute) || template.hasAttribute(FlyoutTemplateAttribute)) {
+                for (const element of template.content.querySelectorAll(ComponentSelector)) {
+                    const componentId = readComponentId(element);
 
-                if (componentId <= 0)
-                    continue;
+                    if (componentId <= 0)
+                        continue;
 
-                this.waitingDialogComponents.add(componentId);
+                    this.waitingDialogComponents.add(componentId);
 
-                if (element.hasAttribute(CollectionSinkAttribute))
-                    this.waitingDialogSinks.add(componentId);
+                    if (element.hasAttribute(CollectionSinkAttribute))
+                        this.waitingDialogSinks.add(componentId);
+                }
             }
+
+            this.scanWaitingSurfaces(template.content);
         }
     }
 
@@ -250,11 +256,15 @@ export class UpdateProcessor {
                 continue;
 
             mountedIds.add(componentId);
-            this.waitingDialogComponents.delete(componentId);
-            this.waitingDialogSinks.delete(componentId);
+
+            if (!this.itemsTemplates.isTemplateComponent(componentId)) {
+                this.waitingDialogComponents.delete(componentId);
+                this.waitingDialogSinks.delete(componentId);
+            }
         }
 
         this.dom.invalidate(surface);
+        this.itemsRenderer.populateMountedSurface?.(surface);
         registerRenderedRows(surface, this.metadata, this.itemsRenderer, this.projections);
 
         const done = new Set<Element>();
@@ -309,16 +319,30 @@ export class UpdateProcessor {
             if (buffered === undefined)
                 continue;
 
-            this.heldSinkUpdates.delete(componentId);
+            const sharedInRows = this.itemsTemplates.isTemplateComponent(componentId);
+            const remaining: ServerCollectionChangeUIUpdate[] = [];
 
             for (const update of buffered) {
                 const dynamicParameters = update.component?.dynamicParameters ?? [];
-                const component = this.dom.findComponent(componentId, dynamicParameters);
-                const sinkKind = component?.getAttribute(CollectionSinkAttribute) ?? null;
+                const single = this.dom.findComponent(componentId, dynamicParameters);
+                const candidates = this.dom.findAllComponents?.(componentId, dynamicParameters) ?? (single !== null ? [single] : []);
+                const targets = candidates.filter(candidate => surface.contains(candidate));
 
-                if (component !== null && sinkKind !== null)
-                    this.sinks.dispatch(sinkKind, toCollectionChange(update, component, componentId, dynamicParameters));
+                for (const component of targets) {
+                    const sinkKind = component.getAttribute(CollectionSinkAttribute);
+
+                    if (sinkKind !== null)
+                        this.sinks.dispatch(sinkKind, toCollectionChange(update, component, componentId, dynamicParameters));
+                }
+
+                if ((sharedInRows && dynamicParameters.length === 0) || candidates.length === 0)
+                    remaining.push(update);
             }
+
+            if (remaining.length > 0)
+                this.heldSinkUpdates.set(componentId, remaining);
+            else
+                this.heldSinkUpdates.delete(componentId);
         }
     }
 
@@ -678,25 +702,35 @@ export class UpdateProcessor {
         }
 
         const dynamicParameters = update.component?.dynamicParameters ?? [];
-        const component = this.dom.findComponent(componentId, dynamicParameters);
-        const sinkKind = component?.getAttribute(CollectionSinkAttribute) ?? null;
+        const single = this.dom.findComponent(componentId, dynamicParameters);
+        const sinkCandidates = this.dom.findAllComponents?.(componentId, dynamicParameters) ?? (single !== null ? [single] : []);
+        const sinkTargets = sinkCandidates.filter(candidate => candidate.hasAttribute(CollectionSinkAttribute));
 
         if (!this.projections.isEmpty)
             this.projections.mark(componentId, update.items ?? []);
 
         // A component that names a sink takes its collection as values, not rows: the sink draws what it likes from them.
-        if (component !== null && sinkKind !== null) {
-            if (!this.sinks.dispatch(sinkKind, toCollectionChange(update, component, componentId, dynamicParameters)))
-                logWarn("no collection sink is registered for the kind the component names.", { kind: sinkKind, update });
+        if (sinkTargets.length > 0) {
+            for (const target of sinkTargets) {
+                const sinkKind = target.getAttribute(CollectionSinkAttribute) ?? "";
 
-            return;
+                if (!this.sinks.dispatch(sinkKind, toCollectionChange(update, target, componentId, dynamicParameters)))
+                    logWarn("no collection sink is registered for the kind the component names.", { kind: sinkKind, update });
+            }
+
+            if (!(dynamicParameters.length === 0 && this.itemsTemplates.isTemplateComponent(componentId) && this.waitingDialogSinks.has(componentId)))
+                return;
         }
 
-        if (component === null && this.waitingDialogSinks.has(componentId)) {
+        if ((sinkTargets.length === 0 || (dynamicParameters.length === 0 && this.itemsTemplates.isTemplateComponent(componentId))) && this.waitingDialogSinks.has(componentId)) {
             let queue = this.heldSinkUpdates.get(componentId);
 
-            if (queue === undefined || getCollectionUpdateAction(update.action) === "Reset") {
+            if (queue === undefined) {
                 queue = [];
+                this.heldSinkUpdates.set(componentId, queue);
+            }
+            else if (getCollectionUpdateAction(update.action) === "Reset") {
+                queue = queue.filter(entry => !areValuesEqual(entry.component?.dynamicParameters ?? [], dynamicParameters));
                 this.heldSinkUpdates.set(componentId, queue);
             }
 
@@ -802,6 +836,8 @@ export class UpdateProcessor {
         // Only the host's subtree, read on the registry's next lookup: a change set of many updates reads the page once, not once each.
         if (drawn || this.changedHosts === null)
             this.dom.invalidate(host);
+
+        pruneUnusedFormOwners();
     }
 
     /** A row's index in its host's whole collection: a virtualized host's values, a windowed one's rows past its offset. */

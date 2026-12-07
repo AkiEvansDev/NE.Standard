@@ -30,11 +30,12 @@ public sealed class TabsComponentRenderer : WebComponentRendererBase
 
         SelectionStyleRenderer.RenderSelectionStyle(context, root);
 
-        TabsSelectionRenderer.RenderSelectedKey(context, root);
+        List<string> keys = ResolveTabKeys(context);
+
+        TabsSelectionRenderer.RenderSelectedKey(context, root, keys);
 
         RenderFlagClass(context, root, TabsComponent.ShowOverflowProperty, WebClassNames.TabsNoOverflow, WebValueCondition.IsFalse);
 
-        List<string> keys = ResolveTabKeys(context);
         var selected = ResolveSelectedTab(context, keys);
 
         // With actions, a band holds the strip (the tablist, which takes only tabs) and the actions after it, and draws the rule;
@@ -108,9 +109,18 @@ public sealed class TabsComponentRenderer : WebComponentRendererBase
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(keys);
 
+        if (keys.Count == 0)
+            return null;
+
+        if (TabsSelectionRenderer.TryReadAddressKey(context, out var addressKey)
+            && TabsSelectionRenderer.TryResolveQueryTab(context, addressKey, keys, out var queryTab))
+        {
+            return queryTab;
+        }
+
         WebRenderValueKind kind = ResolveRenderValue(context, TabsComponent.SelectedKeyProperty, out string? selected, out _);
 
-        if (keys.Count == 0 || (kind == WebRenderValueKind.Binding && selected is null))
+        if (kind == WebRenderValueKind.Binding && selected is null)
             return null;
 
         return selected is not null && keys.Contains(selected) ? selected : keys[0];

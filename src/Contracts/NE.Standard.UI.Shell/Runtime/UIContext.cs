@@ -410,8 +410,8 @@ public sealed class UIContext
     /// <summary>Ends the session; this page keeps running to finish its own answer.</summary>
     /// <remarks>
     /// Every later command under it is refused, the files uploaded under it go, and every other page open under it is sent to sign in
-    /// and its runtime ended — through <see cref="IUISessions"/> where the host registers one; without it, only the stored session and
-    /// its files go.
+    /// and its runtime ended — through <see cref="IUISessions"/> where the host registers one; without it, this runtime lets go of its
+    /// unsaved work and the stored session and its files go.
     /// </remarks>
     public async ValueTask SignOutAsync(CancellationToken cancellationToken = default)
     {
@@ -423,6 +423,9 @@ public sealed class UIContext
             await sessions.EndSessionAsync(sessionId, handle, cancellationToken).ConfigureAwait(false);
             return;
         }
+
+        if (_runtime is IUISessionChangeListener listener)
+            listener.ReleaseUnsavedWork();
 
         await Sessions.RemoveAsync(sessionId, cancellationToken).ConfigureAwait(false);
 

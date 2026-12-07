@@ -83,10 +83,10 @@ public static class UICard
         if (trailing.Length == 0)
             return card;
 
-        // One stands as it is; more stand in a row with a toolbar's air.
+        // One stands as it is; more stand in a row with a toolbar's air when any is a quiet glyph, else a pair's 8 px.
         return card.SetHeaderAction(trailing.Length == 1 ? trailing[0] : new StackPanelComponent()
             .SetOrientation(UIOrientation.Horizontal)
-            .SetSpacing(4)
+            .SetSpacing(Array.Exists(trailing, UIPage.IsQuietGlyph) ? 4 : 8)
             .SetVerticalAlignment(UIAlignment.Center)
             .AddChildren(trailing)
         );

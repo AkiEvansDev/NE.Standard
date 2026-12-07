@@ -264,6 +264,14 @@ export class ItemsTemplateRenderer {
         this.populateBoundElements(part, [], true);
     }
 
+    /** Populates item-scoped bindings inside a lazy surface (such as a row's closed flyout) mounted after its row was built. */
+    public populateMountedSurface(surface: Element): void {
+        const stack = this.stackOf(surface);
+
+        if (stack.length > 0)
+            this.populateBoundElements(surface, stack);
+    }
+
     /** Names what a row built from its template is given before its bindings (the update processor's held collections). */
     public setRowFiller(fill: (row: Element) => void): void {
         this.fillRow = fill;

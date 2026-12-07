@@ -191,7 +191,7 @@ export class MultiSelectCheckboxesEngine {
 
 /** The group's own boxes, a group nested in an option's template left out. */
 function boxesOf(group: HTMLElement): HTMLInputElement[] {
-    return ownDescendants(group, `.${MultiSelectCheckClass} > .${CheckboxInputClass}`, `.${MultiSelectCheckboxesClass}`) as HTMLInputElement[];
+    return ownDescendants<HTMLInputElement>(group, `.${MultiSelectCheckClass} > .${CheckboxInputClass}`, `.${MultiSelectCheckboxesClass}`);
 }
 
 /** The box an event is on and its group; null for anything else. */

@@ -169,13 +169,33 @@ public sealed partial class UIClientPage
             }
         }
 
-        if (!Transport.HasController)
-            return;
+        if (Transport.HasController)
+        {
+            UIBindingId[] bindings = [.. View.Bindings.All.Where(static binding => binding.Kind == CompiledUIBindingKind.ComponentProperty).Select(static binding => binding.Id)];
+            ServerChangeSet snapshot = await Transport.BuildAttachChangesAsync(bindings, cancellationToken).ConfigureAwait(false);
 
-        UIBindingId[] bindings = [.. View.Bindings.All.Where(static binding => binding.Kind == CompiledUIBindingKind.ComponentProperty).Select(static binding => binding.Id)];
-        ServerChangeSet snapshot = await Transport.BuildAttachChangesAsync(bindings, cancellationToken).ConfigureAwait(false);
+            if (!keepNavigation)
+            {
+                lock (_sync)
+                    _revisitingAddressTabs = true;
+            }
 
-        ApplyReceivedChanges(snapshot);
+            try
+            {
+                ApplyReceivedChanges(snapshot);
+            }
+            finally
+            {
+                if (!keepNavigation)
+                {
+                    lock (_sync)
+                        _revisitingAddressTabs = false;
+                }
+            }
+        }
+
+        if (!keepNavigation)
+            await SyncAddressKeyTabsFromNavigationAsync(initial: true, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Applies a change set the page was sent: an answer, a push or the flush.</summary>
@@ -338,6 +358,8 @@ public sealed partial class UIClientPage
                     break;
                 case ServerPageUIUpdate page:
                     HoldsUnsavedWork = page.HoldsUnsavedWork;
+                    if (page.QueryParameters is { Count: > 0 } queryPatch)
+                        MergeAddressParametersNoLock(queryPatch);
                     break;
                 case ServerFullResyncUIUpdate:
                     _resync = true;
@@ -1036,6 +1058,7 @@ public sealed partial class UIClientPage
                         _navigation = _history[_historyIndex];
                         StandInAddress = null;
                         _navigationChanged = true;
+                        SyncAddressKeyTabsFromNavigationNoLock(writes, initial: false);
                         _reactions.Add(new UIClientReaction(NavigateInPlace: _navigation.Parameters, HasNavigateInPlace: true));
                     }
                     else
@@ -1049,6 +1072,7 @@ public sealed partial class UIClientPage
                             StandInAddress = null;
                             _history[0] = fallback;
                             _navigationChanged = true;
+                            SyncAddressKeyTabsFromNavigationNoLock(writes, initial: false);
                             _reactions.Add(new UIClientReaction(NavigateInPlace: fallback.Parameters, HasNavigateInPlace: true, FallbackOrigin: origin));
                         }
                     }

@@ -300,3 +300,28 @@ test("a query reads as an attach reads it: a repeated key is an array, no query 
     assert.deepEqual(readQueryParameters("?tag=a&tag=b&q=x%20y"), { tag: ["a", "b"], q: "x y" });
     assert.equal(readQueryParameters(""), null);
 });
+
+test("mergeQuery updates and removes individual keys while keeping unmanaged keys, entry numbering, and skipping unchanged URLs", () => {
+    const { window, history } = watch("/workspace?id=42&extra=keep");
+
+    history.push({ id: "42", extra: "keep", step: "1" });
+    assert.deepEqual(window.history.state, { neEntry: 1 });
+
+    history.mergeQuery({ tab: "details", tag: ["ui", "web"] });
+    assert.equal(window.address, "/workspace?id=42&extra=keep&step=1&tab=details&tag=ui&tag=web");
+    assert.deepEqual(window.history.state, { neEntry: 1 });
+
+    // Merging the exact same values performs no redundant replaceState write.
+    const countBeforeNoOp = window.writes.length;
+    history.mergeQuery({ tab: "details" });
+    assert.equal(window.writes.length, countBeforeNoOp);
+
+    // Null or undefined removes managed keys while leaving unmanaged parameters intact.
+    history.mergeQuery({ tab: null, tag: undefined });
+    assert.equal(window.address, "/workspace?id=42&extra=keep&step=1");
+    assert.deepEqual(window.history.state, { neEntry: 1 });
+
+    // Removing every remaining key leaves a clean route path with no trailing '?'.
+    history.mergeQuery({ id: null, extra: null, step: null });
+    assert.equal(window.address, "/workspace");
+});

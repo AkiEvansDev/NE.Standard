@@ -7,6 +7,7 @@ using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Components.BuiltIns.Navigation;
 using NE.Standard.UI.Components.Foundation.Items;
+using NE.Standard.UI.Controllers;
 using NE.Standard.UI.Primitives.Binding;
 using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Primitives.Styling;
@@ -33,6 +34,59 @@ internal sealed partial class UIViewCompilationContext
             if (mode != UISelectionMode.Many && FindBinding(selectable, ISelectableItemsComponent.SelectedKeysProperty) is not null)
                 _warnings.Add(new(UICompileWarningKind.Advisory, $"Component '{selectable.Id}' binds '{nameof(ISelectableItemsComponent.SelectedKeys)}' but its selection mode is {mode}, which never reads it."));
         }
+    }
+
+    private void ValidateAddressKeys(UIComponentNode[] nodes)
+    {
+        UIQueryParameterDescriptor[] queryParameters = UIQueryParameterDescriptor.ForController(_controllerType);
+        Dictionary<string, string>? seenByKey = null;
+        Dictionary<UIComponentId, int>? parameterCounts = null;
+
+        for (var i = 0; i < _componentOrder.Count; i++)
+        {
+            IVisualComponent component = _componentOrder[i];
+
+            if (component is not IAddressKeyComponent { AddressKey: { } rawKey })
+                continue;
+
+            if (string.IsNullOrWhiteSpace(rawKey))
+                throw new InvalidOperationException($"Component '{component.Id}' ({component.TypeKey}) sets a blank '{nameof(IAddressKeyComponent.AddressKey)}'; pass a non-empty query parameter name or null.");
+
+            var key = rawKey.Trim();
+            UIComponentId componentId = GetComponentId(component.Id);
+
+            if (parameterCounts is null)
+            {
+                parameterCounts = [with(nodes.Length)];
+                for (var n = 0; n < nodes.Length; n++)
+                    parameterCounts[nodes[n].ComponentId] = nodes[n].ContextParameterCount;
+            }
+
+            if ((parameterCounts.TryGetValue(componentId, out var scopeDepth) && scopeDepth > 0) || IsInsideItemTemplateSlot(component.Id))
+                throw new InvalidOperationException($"Component '{component.Id}' ({component.TypeKey}) sets '{nameof(IAddressKeyComponent.AddressKey)}' ('{key}') inside an item template; a tab strip repeated per row cannot own one page query parameter.");
+
+            seenByKey ??= [with(StringComparer.Ordinal)];
+
+            if (!seenByKey.TryAdd(key, component.Id))
+                throw new InvalidOperationException($"Components '{seenByKey[key]}' and '{component.Id}' both claim query parameter '{key}' with '{nameof(IAddressKeyComponent.AddressKey)}'; each strip must use a distinct key.");
+
+            for (var q = 0; q < queryParameters.Length; q++)
+            {
+                if (string.Equals(queryParameters[q].Key, key, StringComparison.Ordinal))
+                    throw new InvalidOperationException($"Component '{component.Id}' claims query parameter '{key}' with '{nameof(IAddressKeyComponent.AddressKey)}', which '{_controllerType!.Name}.{queryParameters[q].PropertyName}' already binds with [UIQueryParameter]; use one or the other.");
+            }
+        }
+    }
+
+    private bool IsInsideItemTemplateSlot(string authoringId)
+    {
+        for (var current = authoringId; current is not null; current = _parentByComponentId.GetValueOrDefault(current))
+        {
+            if (_slotByRootComponentId.TryGetValue(current, out UIComponentSlot? slot) && slot.Kind is not (UIComponentSlotKind.Child or UIComponentSlotKind.Region))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>

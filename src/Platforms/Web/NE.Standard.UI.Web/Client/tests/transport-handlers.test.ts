@@ -67,7 +67,14 @@ test("a reconnecting handler that throws leaves the next one told, and the recon
         const internals = real<Internals>(transport);
 
         internals.connected = true;
-        internals.connection = { start: () => Promise.resolve(void started++), state: "Connected", connectionId: "c1" };
+        internals.connection = {
+            start: () => {
+                started++;
+                return Promise.resolve();
+            },
+            state: "Connected",
+            connectionId: "c1"
+        };
         internals.closed(new Error("dropped"));
         await new Promise(resolve => setTimeout(resolve, 50));
     });

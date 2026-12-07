@@ -27,6 +27,7 @@ internal sealed partial class UIRuntime
                 await _stateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
+                    CaptureQueryParameterDefaultsNoLock();
                     DiscardControllerChangesNoLock();
                     ClearPendingUpdatesNoLock();
 

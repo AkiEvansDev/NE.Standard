@@ -244,9 +244,9 @@ public static class UILayout
         // The line's own row, as close under the start as a text's two lines.
         _ = line?.SetMargin(UIThickness.All(0, 4, 0, 0));
 
-        // Words take a phone's row from the start, as the header's did ("Serv / ers"): judged by what the end holds, since nothing
-        // measures whether the two fit.
-        var under = Array.Exists(end, static item => item is IButtonComponent button && UIPage.ShowsWords(button));
+        // Words and field-shaped controls take a phone's row from the start, as the header's did ("Serv / ers"): judged by what the end
+        // holds, since nothing measures whether the two fit.
+        var under = Array.Exists(end, UIPage.WrapsBelowOnPhone);
 
         // A title's first line on the far end's middle only where a far end stands beside it at every width: with nothing there, or with
         // words that go under it on a phone, the title stays where it is and the row's middle holds them from md.
@@ -275,7 +275,7 @@ public static class UILayout
         StackPanelComponent far = new StackPanelComponent()
             .SetOrientation(UIOrientation.Horizontal)
             .SetGlyphEdge(UIAlignment.End)
-            .SetSpacing(under ? 8 : 4)
+            .SetSpacing(Array.Exists(end, UIPage.IsQuietGlyph) ? 4 : 8)
             .SetWrap(under)
             .SetHorizontalAlignment(UIAlignment.End)
             .SetVerticalAlignment(across)

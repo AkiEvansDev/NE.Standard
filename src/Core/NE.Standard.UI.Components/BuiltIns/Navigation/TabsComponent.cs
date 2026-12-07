@@ -15,7 +15,8 @@ namespace NE.Standard.UI.Components.BuiltIns.Navigation;
 /// <remarks>Pages are regions known when the view is written; pages from a collection are <see cref="TabsViewComponent"/>.</remarks>
 [UIComponentPropertyBlock(typeof(ISelectionStyleComponent))]
 [UIComponentPropertyBlock(typeof(ISelectedKeyComponent))]
-public abstract partial class TabsComponent<T>(string? id = null) : RegionContainerComponentBase<T>(id), ISelectionStyleComponent, ISelectedKeyComponent
+[UIComponentPropertyBlock(typeof(IAddressKeyComponent))]
+public abstract partial class TabsComponent<T>(string? id = null) : RegionContainerComponentBase<T>(id), ISelectionStyleComponent, ISelectedKeyComponent, IAddressKeyComponent
     where T : TabsComponent<T>, IUIComponentDefinition
 {
     // Whose actions a flyout's anchor is refused among.

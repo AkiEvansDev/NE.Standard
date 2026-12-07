@@ -1,9 +1,9 @@
 // `node --test` loads this module as it is: `.ts` on the value imports, `import type` on the rest.
-import { ensureElementId, FlyoutAnchorClass, FlyoutClass, FlyoutContentClass, FlyoutContentIdPrefix, FlyoutNoBackdropCloseAttribute, FlyoutNoEscapeCloseAttribute, FlyoutOpenClass, FlyoutSheetAttribute } from "../addressing/dom-attributes.ts";
+import { ensureElementId, FlyoutAnchorClass, FlyoutClass, FlyoutContentClass, FlyoutContentIdPrefix, FlyoutNoBackdropCloseAttribute, FlyoutNoEscapeCloseAttribute, FlyoutOpenClass, FlyoutSheetAttribute, FlyoutTemplateAttribute } from "../addressing/dom-attributes.ts";
 import type { AnchoredPopupPlacement } from "./anchored-popup.ts";
 import { isAnchoredPopupPlacement } from "./anchored-popup.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
-import { observeComponents } from "./dom-mutations.ts";
+import { flushRootMutations, observeComponents } from "./dom-mutations.ts";
 import { addedAmong, isInSight, observeLine, SightAttributes } from "./element-visibility.ts";
 import { isInert } from "./interactive-state.ts";
 import { OwnedPopups } from "./owned-popup.ts";
@@ -17,10 +17,12 @@ const DefaultPlacement: AnchoredPopupPlacement = "bottom-start";
 
 export type FlyoutInteractionEngineOptions = {
     readonly root?: ParentNode;
+    readonly onMount?: (surface: HTMLElement) => void;
 };
 
 export class FlyoutInteractionEngine {
     private readonly root: ParentNode;
+    private readonly onMount: ((surface: HTMLElement) => void) | undefined;
 
     // The open flyouts whose owner is only out of sight — a tab's page not shown, a closed dialog, a fold, a tier's Visibility: open
     // still, to their IsOpen and the server, each placed once it is in sight again. Watched only while one waits.
@@ -48,13 +50,14 @@ export class FlyoutInteractionEngine {
 
     public constructor(options: FlyoutInteractionEngineOptions = {}) {
         this.root = options.root ?? document;
+        this.onMount = options.onMount;
 
         // Every flyout, not only the open ones: a closed one still has to say `aria-expanded="false"`.
         for (const flyout of this.root.querySelectorAll<HTMLElement>(`.${FlyoutClass}`))
             this.place(flyout);
 
-        // Both the placement modifier and a server IsOpen patch are class changes, so re-placing keeps both live.
-        observeComponents(this.root, `.${FlyoutClass}`, { attributeFilter: ["class"] }, flyouts => {
+        // Both the placement modifier and a server IsOpen patch are class changes, and rows drawn later bring new flyouts.
+        observeComponents(this.root, `.${FlyoutClass}`, { childList: true, addedOnly: true, attributeFilter: ["class"] }, flyouts => {
             for (const flyout of flyouts)
                 this.place(flyout);
         });
@@ -69,8 +72,8 @@ export class FlyoutInteractionEngine {
     }
 
     /**
-     * Follows the flyout's open class, whoever set it: an open one placed, its focus taken in once as it opens — not one placed again as
-     * it comes back in sight, which the reader did not open now; a closed one taken down.
+     * Follows the flyout's open class, whoever set it: an open one mounted on first open and placed, its focus taken in once as it opens —
+     * not one placed again as it comes back in sight, which the reader did not open now; a closed one taken down.
      */
     private place(flyout: HTMLElement): void {
         const content = flyout.querySelector<HTMLElement>(`:scope > .${FlyoutContentClass}`);
@@ -87,6 +90,9 @@ export class FlyoutInteractionEngine {
             opener?.setAttribute("aria-expanded", "false");
             return;
         }
+
+        if (this.mount(content))
+            flushRootMutations(this.root);
 
         // Not a focus trap: Tab may leave, closing it unless `canDismiss` keeps it; one that may not stay open is taken down again.
         const open = this.flyouts.open({
@@ -107,6 +113,24 @@ export class FlyoutInteractionEngine {
             this.wait(flyout);
         else
             this.markClosed(flyout, false);
+    }
+
+    private mount(surface: HTMLElement): boolean {
+        for (const child of surface.children) {
+            if (child.localName === "template" && child.hasAttribute(FlyoutTemplateAttribute)) {
+                const template = child as HTMLTemplateElement;
+
+                if (template.content !== undefined) {
+                    template.replaceWith(template.content);
+                    this.onMount?.(surface);
+                    return true;
+                }
+
+                return false;
+            }
+        }
+
+        return false;
     }
 
     /** Keeps an open flyout whose owner is only out of sight open, to be placed once it is in sight again. */

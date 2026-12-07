@@ -117,7 +117,9 @@ test("a host revealed again and again puts no listener of its own on its viewpor
     const list = host(0, rowAt("m1", 0));
     let added = 0;
 
-    list.addEventListener = () => void added++;
+    list.addEventListener = () => {
+        added++;
+    };
 
     for (let i = 0; i < 3; i++)
         revealItem(real<Element>(list), "m1", "Start", "auto");

@@ -89,7 +89,7 @@ holds no application state and decides nothing; state survives a reload exactly 
 [controllers.html](https://akievansdev.github.io/NE.Standard/controllers.html) | [references/controllers-and-binding.md](references/controllers-and-binding.md)
 
 - `sealed partial class XController : UIControllerBase`. `[RecursiveMember] public partial T Name { get; set; }` generates the
-  notifying setter and the binding segment; a nested `RecursiveObservable` property makes a path (`"Group.Striped"`).
+  notifying setter and the binding segment; a nested `RecursiveObservable` property makes a path (`"Group.Striped"`). Add `[UIQueryParameter]` (default camelCase key) or `[UIQueryParameter("q")]` on a `[RecursiveMember]` scalar or `string[]` / `IReadOnlyList<string>` property to hydrate it from the URL query string before `OnNavigatedAsync` (including Back/Forward history steps) and merge controller writes back into the address bar (omitting values equal to the post-`OnInitializeAsync` default).
 - Collections are `RecursiveCollection<T>` under `[RecursiveMember(false)]` with no setter, mutated in place. An item is a
   `RecursiveObservable, IBindableItem` whose `Id` is `[RecursiveMember(false)]`, init-only: never re-key an item. A row by the key
   a command received: `TryGet(key, out item)`, `Remove(key)`, `Move(key, index)` (clamped) - never a loop over the collection.
@@ -197,7 +197,7 @@ rather than rebuilding the arrangement with your own widths and spacings. Each r
   `centered: true` in the middle) with `header.InColumn(width)` for the band over it, `Banner`, `Empty`/`BoundEmpty` (nothing chosen
   or made yet; the icon optional, the ways on in a row), `Outcome`/`BoundOutcome` (what a submit came to), `Status`/`BoundStatus` (not found,
   refused, failed). `UIHeaderSize` sizes a header. Words are `UIPhrase`; words the controller holds go through the `Bound*` twin.
-- `UILayout` - `Stack`, `Row`, `Columns`, `Split`, `Sidebar`, `Board`, `Ends` (trailing icon-only buttons stand 4 px apart, 8 px when any carries words — same in `UIPage.Header`), and `Panes` - a list beside the thing chosen in
+- `UILayout` - `Stack`, `Row`, `Columns`, `Split`, `Sidebar`, `Board`, `Ends` (quiet icon buttons stand 4 px apart with automatic `--ui-glyph-inset` seam spacing beside framed controls, 8 px — 8 / 12 px in `UIPage.Header` — when no item is a quiet glyph, and worded buttons / field inputs / button groups wrap below `< md` while switches stay inline), and `Panes` - a list beside the thing chosen in
   it (chats and a conversation, a tree and a note), one at a time on a phone (or switching in one column at every width when `stacked: true` is passed on both `UILayout.Panes` and `new UIPanesState(stacked: true)`):
   `UILayout.Panes(list, detail, nameof(Controller.Panes), placeholder: UIPage.Empty(...), splitter: true)` over a controller
   property `[RecursiveMember] public partial UIPanesState Panes { get; set; } = new();`. The page calls `Panes.ShowDetail()`
@@ -235,7 +235,7 @@ rather than rebuilding the arrangement with your own widths and spacings. Each r
   its glyph or words on the edge, an icon by its own `IconSize`. `UIMessage` - `Create`, `BoundCreate` (words at paths),
   `Info`, `Success`, `Warning`, `Danger` (`UIColorStyle`): a message that stays while true; `dismissCommand` runs as its ×
   hides it, for one gone for good.
-- `UIDialogs` - `Create`/`BoundCreate` (a `UIColumnWidth` keeps its content to a column, optional `trailing` stands in the header before the ×, and `content` is wrapped in a `ScrollContainerComponent` with `ScrollFade = true` and `8px` horizontal bleed room automatically — do not wrap normal scrolling content in an extra `ScrollContainerComponent`; `with { ... }` for the rest, `UIDialog`
+- `UIDialogs` - `Create`/`BoundCreate` (a `UIColumnWidth` keeps its content to a column, optional `trailing` stands in the header before the ×, and `content` is wrapped in a `ScrollContainerComponent` with `ScrollFade = true`, `2px` vertical bleed room and `8px` horizontal bleed room automatically — do not wrap normal scrolling content in an extra `ScrollContainerComponent`; `with { ... }` for the rest, `UIDialog`
   being a record), `Fill`/`BoundFill` (a full-height `Height = UILayoutLength.Fill()` dialog whose `Width` is `UILayoutLength.Fill()` unless a `UIColumnWidth` caps it, placing `Header` in an `Auto` row and self-scrolling `content` such as `CodeInputComponent`, `TextAreaComponent`, `TableComponent`, `DataGridComponent` or a `Graph` canvas directly in a `Star(1)` row with no outer `ScrollContainerComponent`), `Header`/`BoundHeader`, `Content`/`BoundContent`, `Form`/`BoundForm` (a real form: the key is its fields' form
   id and the primary its submit; the standard Cancel), `Confirm`, `BoundConfirm` (a written question, its words at a path), `CloseButton(key, action)` - the dialog's own
   Cancel, Close or Done, never written by hand. A dialog is named by the title it shows (`UIDialog.TitleId`; a hand-built one
@@ -299,8 +299,7 @@ calendar, colour, file, image), items (`ItemsViewComponent`, `TableComponent`, `
 
 - `application.Route<TView>(path)`, `Route<TView, TController>(path, route => route.Require(rule).AllowAnonymous().Identity("id")
   .CompilationMode(UIViewCompilationMode.Lazy).FlushInterval(interval))`.
-- Parameters arrive in `OnNavigatedAsync` (`navigation.TryGetParameter`); a page's state in its address is
-  `ReplaceAddressEffect`/`PushAddressEffect`; `Identity(...)` names the parameters that make another runtime.
+- Parameters arrive in `OnNavigatedAsync` (`navigation.TryGetParameter`), or declaratively via `[UIQueryParameter]` / `[UIQueryParameter("key")]` on `[RecursiveMember] partial` controller properties and `.SetAddressKey("tab")` on `TabsComponent` / `TabsViewComponent` (both keeping default state out of the URL and refusing collisions with `Identity(...)`); imperative address changes use `ReplaceAddressEffect`/`PushAddressEffect`; `Identity(...)` names the parameters that make another runtime.
 - `IUIViewFilter` (`AddViewFilter`, runs twice per page load - test `context.Phase`), `IUICommandFilter` (`AddCommandFilter`);
   `NotFoundView`, `ErrorView`.
 

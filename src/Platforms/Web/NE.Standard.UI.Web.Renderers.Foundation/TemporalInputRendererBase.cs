@@ -292,6 +292,7 @@ public abstract class TemporalInputRendererBase<TComponent, TValue> : TextConten
 
         _ = input.Class($"{SharedClassName}__field");
         NativeInputRendererBase.RenderFieldName(context, input, end ? "end-text" : "text");
+        NativeInputRendererBase.RenderCompanionFormOwner(context, input);
         _ = input.Class(WebClassNames.Field);
         _ = input.Attribute("type", "text");
         _ = input.Attribute("autocomplete", "off");

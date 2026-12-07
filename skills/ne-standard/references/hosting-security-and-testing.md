@@ -44,7 +44,8 @@ Full guides:
 - Route registration:
   `app.Route<OrderView, OrderController>("/orders", route => route.Identity("id").Require(rule));`
   - `.Identity("id")` gives each query parameter value (`/orders?id=42`) its own controller runtime instance.
-  - Read query parameters in `OnNavigatedAsync(UINavigationRequest request)` via `request.TryGetParameter("id", out var id)`.
+  - Bind non-`Identity` query state declaratively with `[UIQueryParameter]` / `[UIQueryParameter("q")]` on `[RecursiveMember] partial` controller properties, or `.SetAddressKey("tab")` on `TabsComponent` / `TabsViewComponent` (works on controllerless routes too; default values are omitted from the URL).
+  - Read query parameters imperatively in `OnNavigatedAsync(UINavigationRequest request)` via `request.TryGetParameter("id", out var id)` (runs after `[UIQueryParameter]` hydration, so clamping a `[UIQueryParameter]` property inside `OnNavigatedAsync` updates the address bar automatically).
 - Declarative security:
   - `[UIAuthorize("Admin,Support", Permissions = "orders.write", RolesMode = UIAccessMode.Any)]` on views, controllers, or `[UICommand]` methods.
   - `[UIAllowAnonymous]` opens a public view (such as SignIn) when `DefaultPolicy = UIAuthorizationDefault.Authenticated`.

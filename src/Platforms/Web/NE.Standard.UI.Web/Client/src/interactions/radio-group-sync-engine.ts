@@ -103,7 +103,7 @@ export class RadioGroupSyncEngine {
 
             group.setAttribute(RadioGroupNameAttribute, unique);
 
-            for (const radio of ownDescendants(group, `.${RadioGroupInputClass}`, `.${RadioGroupClass}`) as HTMLInputElement[])
+            for (const radio of ownDescendants<HTMLInputElement>(group, `.${RadioGroupInputClass}`, `.${RadioGroupClass}`))
                 radio.name = unique;
 
             this.sync(group);
@@ -133,7 +133,7 @@ export class RadioGroupSyncEngine {
         const groupBlocked = group.classList.contains(DisabledClass) || group.classList.contains(LoadingClass);
 
         // A read-only group keeps its radios focusable and readable; the refusal engine turns their change away.
-        for (const radio of ownDescendants(group, `.${RadioGroupInputClass}`, `.${RadioGroupClass}`) as HTMLInputElement[]) {
+        for (const radio of ownDescendants<HTMLInputElement>(group, `.${RadioGroupInputClass}`, `.${RadioGroupClass}`)) {
             // A row the client built has no name or binding of its own until here: one name makes the radios one choice.
             if (name !== null && radio.name !== name)
                 radio.name = name;

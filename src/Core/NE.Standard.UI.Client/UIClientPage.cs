@@ -257,6 +257,7 @@ public sealed partial class UIClientPage
         await DrainPendingReactionsAsync(cancellationToken).ConfigureAwait(false);
 
         IReadOnlyDictionary<string, object?>? parameters;
+        List<UIClientWrite> tabWrites = [];
         int mark;
 
         lock (_sync)
@@ -275,6 +276,7 @@ public sealed partial class UIClientPage
             _navigationChanged = true;
             parameters = _navigation.Parameters;
             mark = _effects.Count;
+            SyncAddressKeyTabsFromNavigationNoLock(tabWrites, initial: false);
         }
 
         if (!Transport.HasController)
@@ -283,6 +285,7 @@ public sealed partial class UIClientPage
             return UIClientCommandResult.RanOnPage(EffectsSince(mark));
         }
 
+        await SendValuesAsync(tabWrites, cancellationToken).ConfigureAwait(false);
         UICommandExecutionResult result = await Transport.NavigateInPlaceAsync(parameters, cancellationToken).ConfigureAwait(false);
 
         lock (_sync)

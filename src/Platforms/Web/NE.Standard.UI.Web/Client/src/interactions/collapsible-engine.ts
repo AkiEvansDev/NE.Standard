@@ -120,6 +120,7 @@ export class CollapsibleEngine {
 
         // The measure above styled the folded layout, where a menu's sections are gone; restyled open now, a section the fold closes
         // (menu-group-engine.ts, in the microtask it hears the fold in) has something to slide shut from.
+        // oxlint-disable-next-line typescript/no-meaningless-void-operator -- forces layout synchronously before starting animations
         void component.offsetWidth;
 
         // The standard curve, not enter/exit: the panel and the content beside it move against each other.

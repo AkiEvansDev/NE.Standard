@@ -141,9 +141,11 @@ internal sealed partial class UIRuntime
                 }
             }
 
-            // Only while it holds some: a page starts holding none, and an attach sets it back to none before it applies this.
-            if (HoldsUnsavedWork)
-                AddPendingUpdateNoLock(PageState());
+            // Only while it holds some or a navigation hook adjusted a [UIQueryParameter]: a clean page starts holding none.
+            var queryDrifted = HasQueryParameterDriftNoLock();
+
+            if (HoldsUnsavedWork || queryDrifted)
+                AddPendingUpdateNoLock(PageState(queryDrifted));
 
             // A snapshot is an answer, not a queued change: no instance filters it, and no drain takes it (the finally empties it).
             return new ServerChangeSet { Updates = CopyPendingUpdatesNoLock().Updates };

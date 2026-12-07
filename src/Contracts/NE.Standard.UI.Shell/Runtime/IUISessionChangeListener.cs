@@ -14,4 +14,7 @@ internal interface IUISessionChangeListener
     /// handle is already refreshed, <paramref name="previous"/> is the session it carried before.
     /// </summary>
     Task SessionChangedAsync(UIHandle handle, IUserSessionContext previous, CancellationToken cancellationToken);
+
+    /// <summary>Lets go of the runtime's unsaved work when its session ends without <see cref="IUISessions"/>.</summary>
+    void ReleaseUnsavedWork();
 }

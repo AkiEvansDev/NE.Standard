@@ -1425,6 +1425,12 @@ export const SelectQuietClass = "ui-select--quiet";
 
 export const DialogTemplateAttribute = "data-ui-dialog-template";
 
+export const FlyoutTemplateAttribute = "data-ui-flyout-template";
+
+export const AddressKeyAttribute = "data-ui-address-key";
+
+export const TabsDefaultAttribute = "data-ui-tabs-default";
+
 /** The names above a package reads too, handed to it as `names` so a rename here reaches it. */
 export const pluginDomNames = {
     componentId: ComponentIdAttribute,

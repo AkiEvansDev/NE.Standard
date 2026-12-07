@@ -141,7 +141,9 @@ internal sealed partial class UIRuntime
     {
         ArgumentNullException.ThrowIfNull(handle);
 
-        if (Controller is not IUIControllerLifecycle lifecycle)
+        IUIControllerLifecycle? lifecycle = Controller as IUIControllerLifecycle;
+
+        if (lifecycle is null && _queryParameters.Length == 0)
             return;
 
         UIInstance instance = handle.Instance;
@@ -156,13 +158,18 @@ internal sealed partial class UIRuntime
         await RunLifecycleHookAsync(handle, viewer ? "Attached" : "Navigated", async cancellation =>
         {
             // A runtime kept while its session moved elsewhere hears it here, before the hooks of the page it is attached for.
-            if (viewer)
+            if (viewer && lifecycle is not null)
                 await HearSessionAsync(handle, cancellation).ConfigureAwait(false);
 
             if (navigated)
-                await lifecycle.NavigatedAsync(instance.Navigation, cancellation).ConfigureAwait(false);
+            {
+                await ApplyNavigationQueryParametersAsync(instance.Navigation, cancellation).ConfigureAwait(false);
 
-            if (viewer)
+                if (lifecycle is not null)
+                    await lifecycle.NavigatedAsync(instance.Navigation, cancellation).ConfigureAwait(false);
+            }
+
+            if (viewer && lifecycle is not null)
             {
                 await lifecycle.AttachedAsync(instance.Navigation, cancellation).ConfigureAwait(false);
 

@@ -257,6 +257,7 @@ public sealed class ColorInputComponentRenderer : TextContentRendererBase
                 _ = input.Attribute("autocomplete", "off");
                 _ = input.Attribute(attribute);
                 NativeInputRendererBase.RenderFieldName(context, input, key);
+                NativeInputRendererBase.RenderCompanionFormOwner(context, input);
             });
         });
     }
@@ -275,6 +276,7 @@ public sealed class ColorInputComponentRenderer : TextContentRendererBase
                 _ = input.Attribute("autocomplete", "off");
                 _ = input.Attribute(WebAttributes.ColorChannel, channel);
                 NativeInputRendererBase.RenderFieldName(context, input, channel);
+                NativeInputRendererBase.RenderCompanionFormOwner(context, input);
             });
         });
     }
@@ -298,6 +300,7 @@ public sealed class ColorInputComponentRenderer : TextContentRendererBase
                 _ = input.Attribute("value", value.ToString(CultureInfo.InvariantCulture));
                 _ = input.Attribute(attribute);
                 NativeInputRendererBase.RenderFieldName(context, input, part);
+                NativeInputRendererBase.RenderCompanionFormOwner(context, input);
             });
 
             _ = row.Element("span", readout => readout

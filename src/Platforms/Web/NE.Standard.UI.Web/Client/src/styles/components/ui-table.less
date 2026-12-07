@@ -655,8 +655,8 @@
 // height and the track's width, so the drop line runs across it as across a cell. No column: the columns engine never counts it
 // (`leadsWithGrip` in table-columns-engine.ts for the start's), and every other row of the box leaves it empty.
 @ui-table-grip-track: calc(@ui-row-grip-size + 2 * @ui-space-1);
-@ui-table-gripped: ~".ui-table[data-ui-rows-draggable][data-ui-rows-drag-handle]";
-@ui-table-gripped-start: ~".ui-table[data-ui-rows-draggable][data-ui-rows-drag-handle].ui-drag-handle--start";
+@ui-table-gripped: ~".ui-table[data-ui-rows-drag-handle]:is([data-ui-rows-draggable], [data-ui-drag-kind])";
+@ui-table-gripped-start: ~".ui-table[data-ui-rows-drag-handle]:is([data-ui-rows-draggable], [data-ui-drag-kind]).ui-drag-handle--start";
 
 .ui-table > .ui-table__scroll > [data-ui-items-host] > .ui-table__row > .ui-row__grip {
     display: none;
@@ -733,7 +733,7 @@
         .ui-table-pinned-ground();
     }
 
-    @{ui-table-gripped-start}.ui-table--pinned > .ui-table__scroll > .ui-table__header::before {
+    @{ui-table-gripped-start}.ui-table--pinned > .ui-table__scroll > :not([data-ui-items-host])::before {
         position: sticky;
         left: 0;
         z-index: 3;

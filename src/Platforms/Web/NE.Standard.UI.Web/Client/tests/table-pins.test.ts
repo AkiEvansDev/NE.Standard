@@ -42,6 +42,10 @@ test("a start grip's track leads the columns' only while the table's rows drag b
     table.setAttribute("data-ui-rows-drag-handle", "");
     table.className = "ui-table ui-drag-handle--end";
     assert.equal(leadsWithGrip(real(table)), false);
+
+    const dragSourceGrid = FakeElement.of("ui-table ui-data-grid ui-drag-handle--start", { "data-ui-drag-kind": "order", "data-ui-rows-drag-handle": "" });
+
+    assert.equal(leadsWithGrip(real(dragSourceGrid)), true);
 });
 
 test("pinned columns exceeding 56% of a narrow scroll viewport set data-ui-table-unpinned and clear it once widened", () => {

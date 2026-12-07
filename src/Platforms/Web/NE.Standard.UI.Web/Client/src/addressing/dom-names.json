@@ -46,7 +46,6 @@
     {
         "constant":  "NoRowDragAttribute",
         "value":  "data-ui-no-row-drag",
-        "clientOnly":  true,
         "plugin":  "noRowDrag"
     },
     {
@@ -2490,6 +2489,10 @@
         "value":  "data-ui-dialog-template"
     },
     {
+        "constant":  "FlyoutTemplateAttribute",
+        "value":  "data-ui-flyout-template"
+    },
+    {
         "constant":  "OverlayScrollbarClass",
         "value":  "ui-overlay-scrollbar",
         "clientOnly":  true
@@ -3640,5 +3643,13 @@
     {
         "constant":  "SurfaceCircleClass",
         "value":  "ui-surface--circle"
+    },
+    {
+        "constant":  "AddressKeyAttribute",
+        "value":  "data-ui-address-key"
+    },
+    {
+        "constant":  "TabsDefaultAttribute",
+        "value":  "data-ui-tabs-default"
     }
 ]

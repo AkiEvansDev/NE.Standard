@@ -77,7 +77,14 @@ const windowKeys: ((domEvent: FakeEvent) => void)[] = [];
 const watchers: { readonly target: unknown; readonly callback: () => void }[] = [];
 
 installFakeDom({
-    window: { addEventListener: (type: string, listener: (domEvent: FakeEvent) => void) => void (type === "keydown" && windowKeys.push(listener)), setTimeout, clearTimeout },
+    window: {
+        addEventListener: (type: string, listener: (domEvent: FakeEvent) => void) => {
+            if (type === "keydown")
+                windowKeys.push(listener);
+        },
+        setTimeout,
+        clearTimeout
+    },
     MutationObserver: class {
         private readonly callback: () => void;
 

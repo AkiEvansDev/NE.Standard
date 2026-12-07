@@ -145,6 +145,9 @@ public static class WebAttributes
     /// <summary>On the inert template holding a closed dialog's content until the dialog is opened for the first time.</summary>
     public const string DialogTemplate = "data-ui-dialog-template";
 
+    /// <summary>On the inert template holding a closed flyout's content until the flyout is opened for the first time.</summary>
+    public const string FlyoutTemplate = "data-ui-flyout-template";
+
     public const string EmptyPlaceholder = "data-ui-empty-placeholder";
 
     public const string EmptyTemplate = "data-ui-empty-template";
@@ -940,4 +943,10 @@ public static class WebAttributes
 
     /// <summary>Responsive CSS width custom properties applied to an expandable field's modal dialog surface.</summary>
     public const string FieldExpandWidth = "data-ui-field-expand-width";
+
+    /// <summary>On a tabs host: the query parameter key in the page's address that mirrors its selected tab (<c>SetAddressKey</c>).</summary>
+    public const string AddressKey = "data-ui-address-key";
+
+    /// <summary>On a tabs host carrying <see cref="AddressKey"/>: its authored static <c>SelectedKey</c>, when set, so returning to it clears the query parameter.</summary>
+    public const string TabsDefault = "data-ui-tabs-default";
 }

@@ -106,7 +106,6 @@ test("a toast raised into a package's native dialog keeps its keys and presses f
 
 test("a sticky connection notification renders no close button and ignores Escape", () => {
     const { engine } = page();
-    const reload = FakeElement.of("", {}, "button");
     const toast = engine.show({
         message: "Connection lost.",
         tone: "danger",
@@ -124,5 +123,4 @@ test("a sticky connection notification renders no close button and ignores Escap
 
     assert.equal(escape.defaultPrevented, false);
     assert.equal(real<FakeElement>(toast).isConnected, true);
-    void reload;
 });

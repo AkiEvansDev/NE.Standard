@@ -26,9 +26,10 @@ namespace NE.Standard.UI.Components.BuiltIns.Navigation;
 [UIComponentPropertyBlock(typeof(ISelectionStyleComponent))]
 [UIComponentPropertyBlock(typeof(IEmptyStateComponent))]
 [UIComponentPropertyBlock(typeof(ISelectedKeyComponent))]
+[UIComponentPropertyBlock(typeof(IAddressKeyComponent))]
 [UIComponentPropertyBlock(typeof(IItemsHostAbilitiesComponent))]
 [UIComponentPropertyBlock(typeof(IAccessibleNameComponent))]
-public abstract partial class TabsViewComponent<T> : ItemsComponentBase<T, ITabItemModel, ITabItemComponent>, ISelectionStyleComponent, IRegionContainerComponent, IEmptyStateComponent, IPressablePartsComponent, ISelectedKeyComponent, IItemsHostAbilitiesComponent, IItemRemoveComponent, IItemRenameComponent, IAccessibleNameComponent, IConfigurationValidatedComponent
+public abstract partial class TabsViewComponent<T> : ItemsComponentBase<T, ITabItemModel, ITabItemComponent>, ISelectionStyleComponent, IRegionContainerComponent, IEmptyStateComponent, IPressablePartsComponent, ISelectedKeyComponent, IAddressKeyComponent, IItemsHostAbilitiesComponent, IItemRemoveComponent, IItemRenameComponent, IAccessibleNameComponent, IConfigurationValidatedComponent
     where T : TabsViewComponent<T>, IUIComponentDefinition
 {
     private readonly Dictionary<string, IVisualComponent> _regions;

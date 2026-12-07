@@ -662,7 +662,7 @@ public sealed partial class UIClientPage
             };
         }
 
-        if (WritesBack(host.ComponentId, ISelectedKeyComponent.SelectedKeyProperty))
+        if (host.TypeKey == TabsViewComponent.ComponentTypeKey || WritesBack(host.ComponentId, ISelectedKeyComponent.SelectedKeyProperty))
             return (ISelectedKeyComponent.SelectedKeyProperty, key);
 
         if (!View.State.TryGetValue(host.ComponentId, IInputComponent.IsReadOnlyProperty, out _) || !WritesBack(host.ComponentId, IInputComponent.ValueProperty))

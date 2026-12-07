@@ -20,6 +20,8 @@ import { applyRovingTabIndex, moveRovingFocus, resolveRovingTarget } from "./rov
 import { resolveShownKey, writeSelectedKey } from "./selected-key.ts";
 import { StripFitter } from "./strip-overflow.ts";
 import { trackInnerPointer } from "./surface-press-engine.ts";
+import { revisitTabAddressKey, seedInitialTabFromQuery, syncInitialTabAddressKey, syncTabToAddressQuery } from "./tab-address-key.ts";
+import type { AddressQuerySync } from "./tab-address-key.ts";
 import { fadeInPage, reserveCaptionWidth, slideCaptionMark } from "./tab-switch.ts";
 import { PinEntry, RenameEntry, TabMenuName, TabMenuPrefix, UnpinEntry, shownRules, tabMenuEntryParameters } from "./tab-menu.ts";
 import { raiseItemMove } from "./items-reorder-engine.ts";
@@ -68,12 +70,16 @@ export type TabsViewEngineOptions = {
     readonly root?: ParentNode;
     readonly effects?: EffectRunner;
     readonly propertyPatchEngine?: Pick<PropertyPatchEngine, "addValueChangeHandler">;
+    readonly address?: AddressQuerySync;
 };
 
 export class TabsViewEngine {
     private readonly root: ParentNode;
+    private readonly address: AddressQuerySync | undefined;
     private readonly fitter: StripFitter;
     private readonly unsubscribePatches: (() => void) | null;
+    private readonly initializedAddress = new WeakSet<HTMLElement>();
+    private revisitingAddress = false;
 
     // The caption text a committed rename replaced, put back when the server answers a refused RenamedTitle with no text of its own.
     private readonly beforeRename = new WeakMap<HTMLElement, string>();
@@ -89,6 +95,7 @@ export class TabsViewEngine {
 
     public constructor(options: TabsViewEngineOptions = {}) {
         this.root = options.root ?? document;
+        this.address = options.address;
         this.fitter = new StripFitter({
             rootClass: TabsViewClass,
             overflowingClass: TabsViewOverflowingClass,
@@ -148,6 +155,28 @@ export class TabsViewEngine {
         this.unsubscribePatches?.();
     }
 
+    public syncInitialAddress(parameters: Readonly<Record<string, unknown>> | null): void {
+        for (const root of this.root.querySelectorAll<HTMLElement>(`.${TabsViewClass}`)) {
+            const shownKeys = this.ownItems(root).filter(isLaidOut).map(tabKey);
+
+            syncInitialTabAddressKey(root, shownKeys, parameters, key => this.select(root, key));
+        }
+    }
+
+    public revisitAddress(parameters: Readonly<Record<string, unknown>> | null): void {
+        this.revisitingAddress = true;
+        try {
+            for (const root of this.root.querySelectorAll<HTMLElement>(`.${TabsViewClass}`)) {
+                const shownKeys = this.ownItems(root).filter(isLaidOut).map(tabKey);
+
+                revisitTabAddressKey(root, shownKeys, parameters, key => this.select(root, key));
+            }
+        }
+        finally {
+            this.revisitingAddress = false;
+        }
+    }
+
     private applyAll(): void {
         for (const root of this.root.querySelectorAll<HTMLElement>(`.${TabsViewClass}`))
             this.apply(root);
@@ -155,12 +184,15 @@ export class TabsViewEngine {
 
     /** Marks the current caption and shows its page; a selection naming no shown tab falls back to the first and writes that back. */
     private apply(root: HTMLElement): void {
+        seedInitialTabFromQuery(root, this.initializedAddress, this.address);
+
         const items = this.ownItems(root);
 
         markNoneRemovable(root, items);
         ownTabs(root, items);
 
         const shown = items.filter(isLaidOut);
+        const shownKeys = shown.map(tabKey);
         const selected = root.getAttribute(TabsSelectedAttribute) ?? "";
         const shownKey = resolveShownKey(shown, selected, tabKey);
 
@@ -171,6 +203,8 @@ export class TabsViewEngine {
             this.select(root, shownKey);
             return;
         }
+
+        syncTabToAddressQuery(root, selected, shownKeys, this.revisitingAddress, this.address);
 
         const reorderable = root.hasAttribute(TabsDraggableAttribute);
         const previous = items.find(item => item.classList.contains(TabItemSelectedClass))?.querySelector<HTMLElement>(`.${TabItemCaptionClass}`) ?? null;

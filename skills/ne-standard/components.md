@@ -29,7 +29,7 @@ with the item models and the enums on their own pages beside it.
 - `CollapsiblePanelComponent` - a panel folding to an edge (a sidebar, a properties pane, a log) with its own switch; a press on
   it raises `OnExpand`/`OnCollapse`, a pushed `Expanded` neither.
 - `FlyoutComponent` - a popup anchored to another component; its panel is named by the anchor's button unless `AccessibleName`
-  names it; `IsOpen` two-way, `OnClose` only for a person's dismissal (the anchor, a press outside, Escape), never the page's take-down.
+  names it, and closed flyout panels render inside an inert `<template>` and mount on first open; `IsOpen` two-way, `OnClose` only for a person's dismissal (the anchor, a press outside, Escape), never the page's take-down.
 - `GridSplitterComponent` - a dragged track boundary (`SetOrientation(UIOrientation.Horizontal, md: UIOrientation.Vertical)` supports cross-axis responsive splitters with per-tier `SetPlacement` and per-tier `SetColumn`/`SetRow`); `BindPosition` keeps the share in the controller.
 - `PaneContainerComponent` - panes the reader moves between places by a grip; `AddPane`, `BindLayout`.
 
@@ -97,8 +97,8 @@ Built-in item models: `TextItem`, `TextBaseItem`, `ButtonItem`, `MenuItem`, `Tab
 
 - `MenuComponent` with `MenuItemComponent` - navigation entries and nested submenus (`SetSubmenuDepth(1..4)`, auto-sized for static items), folding to icons or standing as a rail (`UIMenuDisplay.Rail`);
   its switch raises `OnExpand`/`OnCollapse`, a section of entries opening neither.
-- `TabsComponent` with `TabItemComponent` and `TabCaptionComponent` - fixed pages under captions; `TabCaptionRegion` draws a caption.
-- `TabsViewComponent` - document tabs over a collection, renamed in place (`RenameItemEffect`).
+- `TabsComponent` with `TabItemComponent` and `TabCaptionComponent` - fixed pages under captions; `TabCaptionRegion` draws a caption, and `SetAddressKey("tab")` syncs the active tab with a URL query parameter without requiring a controller property.
+- `TabsViewComponent` - document tabs over a collection, renamed in place (`RenameItemEffect`), with `SetAddressKey("tab")` for URL query synchronization.
 - `BreadcrumbsComponent` with `BreadcrumbItemComponent` - the trail back. `StepsComponent` - numbered wizard steps over `TextItem`s, one current by `SelectedKey` and the ones before it completed, auto-switching from horizontal to vertical when container width runs short.
 - `ButtonGroupComponent` - segments pressed flush, one current: a view's mode.
 
@@ -113,7 +113,7 @@ Each add-on's README (on its repository, and in the NuGet cache next to the pack
 - CodeInput (https://github.com/AkiEvansDev/NE.Standard.UI.CodeInput): `CodeInputComponent` - a code editor field with
   highlighting, `SetHeaderAction`/`SetHeaderActions`, full-height modal expansion with separate inline and dialog parameters (`SetExpandable(expand => ...)` — `UIExpandedCodeInputBuilder`: `SetLineNumbers`, `SetWrapLines`, `SetStatusBar`, `SetFormatBar`, `SetSearch`, `SetMultiCaret`, `SetCompletions`, `SetAppearance`, `SetWidth`, `SetShowButton` — and `ExpandFieldEffect`), inline completions (`AddCompletion`, `SetCompletionItems`, `SetCompletionTriggers`), custom mark/span/token styles (`SetMarkStyle`, `AddSpanStyle`, `AddTokenStyle`), find and replace; `MarkdownDisplayComponent` - a Markdown document as formatted text (`SetMarkStyle`, `AddSpanStyle`, `AddTokenStyle`).
 - DataGrid (https://github.com/AkiEvansDev/NE.Standard.UI.DataGrid): `DataGridComponent` - a table with typed columns, sorting,
-  filters (`AddFilter<TRow>`), editing, paging, totals and export; `DataGridCellComponent` - a typed column's cell; `DataGridFilterComponent` - one
+  filters (`AddFilter<TRow>`), editing, paging, cross-host row drag and drop (`SetDragKind`, `SetDragHandle`, `OnDrop`), totals and export; `DataGridCellComponent` - a typed column's cell; `DataGridFilterComponent` - one
   filter of a grid.
 - Charts (https://github.com/AkiEvansDev/NE.Standard.UI.Charts): `LineChartComponent`, `AreaChartComponent`, `BarChartComponent`,
   `PieChartComponent`, `ShareBarComponent` (parts of one bar against a total, with multi-column legend grid via `SetLegendColumns`), `ScatterChartComponent`, `RadarChartComponent`,

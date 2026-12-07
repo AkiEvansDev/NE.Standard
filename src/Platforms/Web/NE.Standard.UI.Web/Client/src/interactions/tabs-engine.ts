@@ -12,18 +12,25 @@ import { ownDescendants } from "./own-descendants.ts";
 import { applyRovingTabIndex, moveRovingFocus, resolveRovingTarget } from "./roving-focus.ts";
 import { resolveShownKey, writeSelectedKey } from "./selected-key.ts";
 import { StripFitter } from "./strip-overflow.ts";
+import { revisitTabAddressKey, seedInitialTabFromQuery, syncInitialTabAddressKey, syncTabToAddressQuery } from "./tab-address-key.ts";
+import type { AddressQuerySync } from "./tab-address-key.ts";
 import { fadeInPage, reserveCaptionWidth, slideCaptionMark } from "./tab-switch.ts";
 
 export type TabsEngineOptions = {
     readonly root?: ParentNode;
+    readonly address?: AddressQuerySync;
 };
 
 export class TabsEngine {
     private readonly root: ParentNode;
+    private readonly address: AddressQuerySync | undefined;
     private readonly fitter: StripFitter;
+    private readonly initializedAddress = new WeakSet<HTMLElement>();
+    private revisitingAddress = false;
 
     public constructor(options: TabsEngineOptions = {}) {
         this.root = options.root ?? document;
+        this.address = options.address;
         this.fitter = new StripFitter({
             rootClass: TabsClass,
             overflowingClass: TabsOverflowingClass,
@@ -48,6 +55,28 @@ export class TabsEngine {
         );
     }
 
+    public syncInitialAddress(parameters: Readonly<Record<string, unknown>> | null): void {
+        for (const root of this.root.querySelectorAll<HTMLElement>(`.${TabsClass}`)) {
+            const shownKeys = this.ownHeaders(root).filter(isShown).map(header => header.getAttribute(TabKeyAttribute) ?? "");
+
+            syncInitialTabAddressKey(root, shownKeys, parameters, key => this.select(root, key));
+        }
+    }
+
+    public revisitAddress(parameters: Readonly<Record<string, unknown>> | null): void {
+        this.revisitingAddress = true;
+        try {
+            for (const root of this.root.querySelectorAll<HTMLElement>(`.${TabsClass}`)) {
+                const shownKeys = this.ownHeaders(root).filter(isShown).map(header => header.getAttribute(TabKeyAttribute) ?? "");
+
+                revisitTabAddressKey(root, shownKeys, parameters, key => this.select(root, key));
+            }
+        }
+        finally {
+            this.revisitingAddress = false;
+        }
+    }
+
     private applyAll(roots: Iterable<HTMLElement>): void {
         for (const root of roots)
             this.apply(root);
@@ -55,15 +84,20 @@ export class TabsEngine {
 
     /** Marks the current caption and shows its page; a key naming no shown caption hands over to the first shown one and writes it back. */
     private apply(root: HTMLElement): void {
+        seedInitialTabFromQuery(root, this.initializedAddress, this.address);
+
         const selected = root.getAttribute(TabsSelectedAttribute) ?? "";
         const headers = this.ownHeaders(root);
         const shownHeaders = headers.filter(isShown);
+        const shownKeys = shownHeaders.map(header => header.getAttribute(TabKeyAttribute) ?? "");
         const shownKey = resolveShownKey(shownHeaders, selected, header => header.getAttribute(TabKeyAttribute) ?? "");
 
         if (shownKey !== null && shownKey !== selected) {
             this.select(root, shownKey);
             return;
         }
+
+        syncTabToAddressQuery(root, selected, shownKeys, this.revisitingAddress, this.address);
 
         const previous = headers.find(header => header.classList.contains(TabCaptionSelectedClass)) ?? null;
         let current: HTMLElement | null = null;

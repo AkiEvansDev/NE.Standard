@@ -4,7 +4,7 @@
 // choice, gives a menu whose display differs by breakpoint the width's shape, and holds every region with a part a package's engine
 // draws, before the first paint.
 
-import { ComponentNameAttribute, FileTileClass, FileTileSizeAttribute, FileTileSizeClass, FrameworkAttributePrefix, MenuRailTiersAttribute, PageWrittenAttribute, RootAttribute, TimestampClass, TimestampFormatAttribute, TimestampTextClass, TooltipAttribute, TreeRootClass, TreeRowClass, WordsAttribute, WordsTextTarget, writeAttribute } from "./addressing/dom-attributes.ts";
+import { AddressKeyAttribute, ComponentKeyAttribute, ComponentNameAttribute, FileTileClass, FileTileSizeAttribute, FileTileSizeClass, FrameworkAttributePrefix, MenuRailTiersAttribute, PageWrittenAttribute, RootAttribute, TabActionsAttribute, TabCaptionClass, TabCaptionSelectedClass, TabItemClass, TabItemLabelClass, TabItemPageClass, TabItemSelectedClass, TabKeyAttribute, TabPageAttribute, TabsClass, TabsSelectedAttribute, TabsViewClass, TimestampClass, TimestampFormatAttribute, TimestampTextClass, TooltipAttribute, TreeRootClass, TreeRowClass, WordsAttribute, WordsTextTarget, writeAttribute } from "./addressing/dom-attributes.ts";
 import { formatFileSize, serverFileSizePaint, tileSizeText } from "./rendering/file-size.ts";
 import { PageWrittenMarkSelector, paintedOfMark, readPageTemporal, readPageWrittenAttribute, serverMomentPaint } from "./rendering/first-paint-words.ts";
 import type { PaintedValue } from "./rendering/first-paint-words.ts";
@@ -101,6 +101,13 @@ import { LegacyTreeFoldSlots, readTreeFold, treeFoldWalk } from "./rendering/tre
     jobs.push(job(`[${PageWrittenAttribute}]`, element => writeValues(element, AnyPlace, () => readPageWrittenAttribute(element.getAttribute(PageWrittenAttribute)))));
     // The server leaves a tile's size empty, as no one render carries a reader's language: written here, the tile paints with it.
     jobs.push(job(`.${FileTileClass}`, element => writeTileSize(element)));
+
+    // Shared controllerless renders omit request query strings from the cache; pre-select `[data-ui-address-key]` tabs before first paint.
+    if (typeof location !== "undefined" && location.search.length > 1) {
+        const query = new URLSearchParams(location.search);
+
+        jobs.push(job(`[${AddressKeyAttribute}]`, element => applyAddressTab(element, query)));
+    }
 
     function job(selector: string, apply: (element: Element) => boolean): BootJob {
         return { selector, apply, done: new WeakSet<Element>(), pending: new Set<Element>() };
@@ -316,6 +323,74 @@ import { LegacyTreeFoldSlots, readTreeFold, treeFoldWalk } from "./rendering/tre
 
         if (size.textContent !== text)
             size.textContent = text;
+
+        return true;
+    }
+
+    /** Marks a cached strip's query-addressed tab as its captions and pages stream in, finishing once the document is parsed. */
+    function applyAddressTab(strip: Element, query: URLSearchParams): boolean {
+        const key = strip.getAttribute(AddressKeyAttribute)?.trim() ?? "";
+
+        if (key.length === 0)
+            return true;
+
+        const requested = query.get(key);
+
+        if (requested === null || requested.length === 0)
+            return true;
+
+        if (strip.classList.contains(TabsClass)) {
+            const captions = [...strip.querySelectorAll(`.${TabCaptionClass}`)].filter(caption => caption.closest(`.${TabsClass}`) === strip);
+
+            if (!captions.some(caption => caption.getAttribute(TabKeyAttribute) === requested))
+                return document.readyState !== "loading";
+
+            writeAttribute(strip, TabsSelectedAttribute, requested);
+
+            for (const caption of captions) {
+                const own = caption.getAttribute(TabKeyAttribute) === requested;
+
+                caption.classList.toggle(TabCaptionSelectedClass, own);
+                writeAttribute(caption, "aria-selected", own ? "true" : "false");
+            }
+
+            for (const group of strip.querySelectorAll<HTMLElement>(`[${TabActionsAttribute}]`)) {
+                if (group.closest(`.${TabsClass}`) === strip)
+                    group.hidden = group.getAttribute(TabActionsAttribute) !== requested;
+            }
+
+            for (const page of strip.querySelectorAll<HTMLElement>(`[${TabPageAttribute}]`)) {
+                if (page.closest(`.${TabsClass}`) === strip)
+                    page.hidden = page.getAttribute(TabPageAttribute) !== requested;
+            }
+
+            return document.readyState !== "loading";
+        }
+
+        if (strip.classList.contains(TabsViewClass)) {
+            const items = [...strip.querySelectorAll(`.${TabItemClass}`)].filter(item => item.closest(`.${TabsViewClass}`) === strip);
+            const keyOf = (item: Element): string => item.closest(`[${ComponentKeyAttribute}]`)?.getAttribute(ComponentKeyAttribute) ?? "";
+
+            if (!items.some(item => keyOf(item) === requested))
+                return document.readyState !== "loading";
+
+            writeAttribute(strip, TabsSelectedAttribute, requested);
+
+            for (const item of items) {
+                const own = keyOf(item) === requested;
+
+                item.classList.toggle(TabItemSelectedClass, own);
+                const label = item.querySelector(`.${TabItemLabelClass}`);
+
+                if (label !== null)
+                    writeAttribute(label, "aria-selected", own ? "true" : "false");
+
+                for (const page of item.querySelectorAll<HTMLElement>(`.${TabItemPageClass}`))
+                    page.hidden = !own;
+            }
+
+            return document.readyState !== "loading";
+        }
 
         return true;
     }

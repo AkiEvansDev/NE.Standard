@@ -69,6 +69,7 @@ import { clearLaterSplitMenus, setLaterSplitMenus, SplitButtonEngine } from "../
 import { StepsEngine } from "../interactions/steps-engine";
 import { SurfacePressEngine } from "../interactions/surface-press-engine";
 import { TableColumns, TableColumnsEngine } from "../interactions/table-columns-engine";
+import type { AddressQuerySync } from "../interactions/tab-address-key";
 import { TabsEngine } from "../interactions/tabs-engine";
 import { ItemMenuEntryEvent, tabPinEvent, TabsViewEngine } from "../interactions/tabs-view-engine";
 import { TemporalPickerEngine } from "../interactions/temporal-picker-engine";
@@ -129,6 +130,10 @@ export type EngineContext = {
     readonly effects: EffectRegistry;
     readonly validation: FieldValidation & EntryValidation & ShownValueValidation;
     readonly dialogs: DialogEngine;
+    /** Mounts a lazy template surface (such as a closed dialog or flyout) on first open. */
+    readonly mountSurface?: (surface: Element) => void;
+    /** Query-string reader and merger for components bound directly to an address key. */
+    readonly address?: AddressQuerySync;
     /** A virtualized host's rows past the drawn ones, as the row keyboard walks them. */
     readonly heldRows: HeldRows;
 };
@@ -266,8 +271,6 @@ const ComponentEngines: readonly ComponentEngineEntry[] = [
     ["grid splitter", ({ root }) => new GridSplitterEngine({ root }), ["standard.grid-splitter"]],
     ["pane container", ({ root }) => new PaneContainerEngine({ root }), ["standard.pane-container"]],
     ["accordion", ({ root }) => new AccordionEngine({ root }), ["standard.accordion", "standard.items-view"]],
-    ["tabs", ({ root }) => new TabsEngine({ root }), ["standard.tabs", "standard.tabs-view"]],
-    ["tabs view", ({ root, effects, propertyPatchEngine }) => new TabsViewEngine({ root, effects, propertyPatchEngine }), ["standard.tabs-view"]],
     ["command bar", ({ root }) => new CommandBarEngine({ root }), ["standard.command-bar"]],
     ["breadcrumbs", ({ root }) => new BreadcrumbsEngine({ root }), ["standard.breadcrumbs"]],
     ["steps", ({ root }) => new StepsEngine({ root }), ["standard.steps"]],
@@ -276,7 +279,7 @@ const ComponentEngines: readonly ComponentEngineEntry[] = [
     ["surface press", ({ root }) => new SurfacePressEngine({ root })],
     ["text selection", ({ root }) => new TextSelectionEngine({ root })],
     ["scroll group", ({ root }) => new ScrollGroupEngine({ root })],
-    ["flyout interaction", ({ root }) => new FlyoutInteractionEngine({ root }), ["standard.flyout"]],
+    ["flyout interaction", ({ root, mountSurface }) => new FlyoutInteractionEngine({ root, onMount: mountSurface }), ["standard.flyout"]],
     ["text fold", ({ root }) => new TextFoldEngine({ root })],
     ["tooltip", ({ root }) => startTooltips(root)]
 ];
@@ -290,9 +293,16 @@ export function startCoreComponentEngines(
     valueReaders: ValueReaderRegistry,
     valueBinding: ValueBindingEngine | undefined,
     engineDisposers: (() => void)[]
-): { readonly numberInputs: NumberInputEngine | null; readonly commitGate: CommitGate | null } {
+): {
+    readonly numberInputs: NumberInputEngine | null;
+    readonly commitGate: CommitGate | null;
+    readonly tabs: TabsEngine | null;
+    readonly tabsViews: TabsViewEngine | null;
+} {
     let numberInputs: NumberInputEngine | null = null;
     let commitGate: CommitGate | null = null;
+    let tabs: TabsEngine | null = null;
+    let tabsViews: TabsViewEngine | null = null;
     const record = (dispose: (() => void) | null): void => {
         if (dispose !== null)
             engineDisposers.push(dispose);
@@ -324,6 +334,20 @@ export function startCoreComponentEngines(
             record(startEngine(name, start, coreContext));
     }
 
+    if (metadata.allowsCoreEngine(["standard.tabs", "standard.tabs-view"])) {
+        record(startEngine("tabs", ({ root, address }) => {
+            tabs = new TabsEngine({ root, address });
+            return tabs;
+        }, coreContext));
+    }
+
+    if (metadata.allowsCoreEngine(["standard.tabs-view"])) {
+        record(startEngine("tabs view", ({ root, effects, propertyPatchEngine, address }) => {
+            tabsViews = new TabsViewEngine({ root, effects, propertyPatchEngine, address });
+            return tabsViews;
+        }, coreContext));
+    }
+
     // Apart from the list: a tree's filter and sort run in its own walk, which needs the rules and the rows' values.
     if (metadata.allowsCoreEngine(["standard.tree"]))
         record(startEngine("tree", ({ root, effects, propertyPatchEngine }) => new TreeEngine({ root, effects, propertyPatchEngine, rules: { metadata, state: propertyState, renderer: itemsRenderer, compareItems, itemMatchesFilters } }), engineContext));
@@ -344,7 +368,7 @@ export function startCoreComponentEngines(
         ? new OverlayScrollbarEngine()
         : undefined, engineContext));
 
-    return { numberInputs, commitGate };
+    return { numberInputs, commitGate, tabs, tabsViews };
 }
 
 function registerBuiltInPipelineEvents(

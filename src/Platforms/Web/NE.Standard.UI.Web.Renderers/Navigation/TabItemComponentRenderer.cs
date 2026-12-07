@@ -140,10 +140,24 @@ public sealed class TabItemComponentRenderer : WebComponentRendererBase
         WebRenderValueKind kind = ResolveRenderValue(owner, TabsViewComponent.SelectedKeyProperty, out string? selected, out _);
         (IReadOnlyList<object?> items, var isBound) = ResolveItems(owner);
 
-        if (isBound || items.Count == 0 || (kind == WebRenderValueKind.Binding && selected is null))
+        if (isBound || items.Count == 0)
             return null;
 
-        var opened = FindTab(items, selected) ?? (items[0] as IBindableItem)?.Id;
+        string? opened = null;
+
+        if (TabsSelectionRenderer.TryReadAddressKey(owner, out var addressKey)
+            && TabsSelectionRenderer.TryResolveQueryTab(owner, addressKey, validKeys: null, out var queryTab))
+        {
+            opened = FindTab(items, queryTab);
+        }
+
+        if (opened is null)
+        {
+            if (kind == WebRenderValueKind.Binding && selected is null)
+                return null;
+
+            opened = FindTab(items, selected) ?? (items[0] as IBindableItem)?.Id;
+        }
 
         return string.Equals(opened, context.Parameters[^1].Key, StringComparison.Ordinal);
     }

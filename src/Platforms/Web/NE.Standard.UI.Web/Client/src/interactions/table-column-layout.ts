@@ -3,7 +3,7 @@
 // and said to a screen reader on the cells, whose tree follows the markup rather than the stylesheet's order.
 
 // `.ts` on the value import: `node --test` loads this module as it is.
-import { DragHandleStartClass, RowsDraggableAttribute, RowsDragHandleAttribute, TableClass, TableColumnAttribute, TableColumnKeyAttribute, TableDropAttribute, TableFixedAttribute, TableHeaderCellClass, TableHeaderCellPinnedClass, TableHeaderClass, TableHiddenAttribute, TableHideBelowAttribute, TableHostClass, TablePinnedClass, TableResizerClass, TableRowClass, TableScrollClass as ScrollClass, TableStartsHiddenAttribute, TableUnpinnedAttribute, writeAttribute } from "../addressing/dom-attributes.ts";
+import { DragHandleStartClass, DragKindAttribute, RowsDraggableAttribute, RowsDragHandleAttribute, TableClass, TableColumnAttribute, TableColumnKeyAttribute, TableDropAttribute, TableFixedAttribute, TableHeaderCellClass, TableHeaderCellPinnedClass, TableHeaderClass, TableHiddenAttribute, TableHideBelowAttribute, TableHostClass, TablePinnedClass, TableResizerClass, TableRowClass, TableScrollClass as ScrollClass, TableStartsHiddenAttribute, TableUnpinnedAttribute, writeAttribute } from "../addressing/dom-attributes.ts";
 import { currentResponsiveTier, responsiveTiers } from "../rendering/responsive-tier.ts";
 import type { ResponsiveTier } from "../rendering/responsive-tier.ts";
 import { pinOffsets } from "./grid-tracks.ts";
@@ -234,7 +234,9 @@ export function captionHandle(target: Element): HTMLElement | null {
 
 /** Whether the rows' grips stand in a track before the columns' (`DragHandle` at the start, shown): a track no column owns. */
 export function leadsWithGrip(table: Element): boolean {
-    return table.hasAttribute(RowsDraggableAttribute) && table.hasAttribute(RowsDragHandleAttribute) && table.classList.contains(DragHandleStartClass);
+    return (table.hasAttribute(RowsDraggableAttribute) || table.hasAttribute(DragKindAttribute))
+        && table.hasAttribute(RowsDragHandleAttribute)
+        && table.classList.contains(DragHandleStartClass);
 }
 
 /** Puts the floors of the two columns a drag moved back level with their new widths, as the drag clamped to the author's floor. */

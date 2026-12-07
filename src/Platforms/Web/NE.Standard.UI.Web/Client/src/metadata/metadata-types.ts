@@ -339,10 +339,11 @@ export type ServerValidationUIUpdate = {
     readonly content?: boolean;
 };
 
-/** What the page as a whole holds: whether its controller says it holds work its reader has not saved. */
+/** What the page as a whole holds: whether its controller says it holds work its reader has not saved, and any declarative query parameters it updated. */
 export type ServerPageUIUpdate = {
     readonly kind: UIUpdateKindValue;
     readonly holdsUnsavedWork?: boolean;
+    readonly queryParameters?: Readonly<Record<string, unknown>>;
 };
 
 export type CollectionUpdateActionName =

@@ -3,6 +3,7 @@ import { ComponentIdAttribute, ItemsViewItemClass, KeyValueActionRowClass, RowCl
 import { readComponentId } from "../addressing/dom-registry.ts";
 import type { MetadataIndex, WebRenderItemsTemplateMetadata } from "../metadata/metadata-index.ts";
 import { markRowIdle } from "../rendering/row-idle.ts";
+import { ensureFormOwners } from "../updates/form-owner.ts";
 import { tryReadItemProperty } from "./binding-template-evaluator.ts";
 import type { ItemStackEntry } from "./binding-template-evaluator.ts";
 import { renderCompositeItem } from "./items-composite-renderer.ts";
@@ -45,6 +46,7 @@ function finishRow(row: Element | null, itemsTemplate: Pick<WebRenderItemsTempla
 
     markRowIdle(row);
     markRowClick(row, metadata, ancestors, key);
+    ensureFormOwners(row);
 
     return row;
 }
