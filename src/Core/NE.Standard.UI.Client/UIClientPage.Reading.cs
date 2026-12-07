@@ -424,6 +424,7 @@ public sealed partial class UIClientPage
             UIResponsive<UIFieldBoxAlignment> value => value.Resolve(tier),
             UIResponsive<UIThickness> value => value.Resolve(tier),
             UIResponsive<UICornerRadius> value => value.Resolve(tier),
+            UIResponsive<UIAspectRatio> value => value.Resolve(tier),
             UIResponsive<UILayoutLength> value => value.Resolve(tier),
             UIResponsive<UIGridPlacement> value => value.Resolve(tier),
             UIResponsive<UIGridUnit> value => value.Resolve(tier),

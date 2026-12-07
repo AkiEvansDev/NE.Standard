@@ -294,6 +294,29 @@ html {
     }
 }
 
+// Shared scroll-timeline fade keyframes for horizontally scrolling tables (`ui-table.less`) and vertically scrolling popup lists (`mixins/popup.less`).
+@keyframes ui-scroll-edge-start {
+    0% {
+        opacity: 0;
+    }
+
+    8%,
+    100% {
+        opacity: 1;
+    }
+}
+
+@keyframes ui-scroll-edge-end {
+    0%,
+    92% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: 0;
+    }
+}
+
 // How far a vertical scroller with ScrollFade (`data-ui-scroll-fade`) fades at its top and bottom edges while content is scrolled
 // beneath them, registered so its scroll timeline can carry the two.
 @property --ui-scroll-fade-start {

@@ -104,7 +104,7 @@ internal sealed class WebOutgoingValues
     private byte[]? MeasuredJson(object? value)
     {
         if (value is null or bool or char or Enum or DateTime or DateTimeOffset or TimeSpan or DateOnly or TimeOnly or Guid or decimal
-            or UIThickness or UICornerRadius or UIGridPlacement or UIGridUnit or UILayoutLength or UIThemeColor or UITextAppearance
+            or UIThickness or UICornerRadius or UIAspectRatio or UIGridPlacement or UIGridUnit or UILayoutLength or UIThemeColor or UITextAppearance
             or UISelectionStyle or UITemporalStep or UIFileSize or UIMoment
             || value.GetType().IsPrimitive)
         {

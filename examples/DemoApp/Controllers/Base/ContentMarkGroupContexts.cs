@@ -57,6 +57,9 @@ internal sealed partial class ImageGroupContext : TooltipGroupContext
     public partial UICornerRadius? BorderRadius { get; set; }
 
     [RecursiveMember]
+    public partial UIAspectRatio? AspectRatio { get; set; }
+
+    [RecursiveMember]
     public partial UIShape? Shape { get; set; }
 
     [RecursiveMember]
@@ -67,6 +70,7 @@ internal sealed partial class ImageGroupContext : TooltipGroupContext
         AddOption(nameof(Source), CycleSource, () => Source);
         AddOption(nameof(Fit), CycleFit, () => Fit);
         AddOption(nameof(BorderRadius), CycleBorderRadius, () => BorderRadius);
+        AddOption(nameof(AspectRatio), CycleAspectRatio, () => AspectRatio);
         AddOption(nameof(Shape), CycleShape, () => Shape);
         AddOption(nameof(AltText), ToggleAltText, () => AltText);
         AddTooltipOptions(SampleTooltip);
@@ -81,6 +85,9 @@ internal sealed partial class ImageGroupContext : TooltipGroupContext
 
     public void CycleBorderRadius()
         => SetLastChange(nameof(BorderRadius), BorderRadius = CycleValue(BorderRadius, UICornerRadius.Uniform(8), UICornerRadius.Top(24), UICornerRadius.Uniform(999), null));
+
+    public void CycleAspectRatio()
+        => SetLastChange(nameof(AspectRatio), AspectRatio = CycleValue(AspectRatio, UIAspectRatio.Square, UIAspectRatio.Of(16, 9), UIAspectRatio.Of(3, 4), null));
 
     // A circle squares the box and crops to the middle; against a landscape source it shows what it takes.
     public void CycleShape()

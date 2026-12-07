@@ -53,6 +53,7 @@ installFakeDom({
     }
 });
 
+const { CleanupScope } = await import("../src/runtime/cleanup-scope.ts");
 const {
     collectKnownTriggerTokens,
     filterTriggerItems,
@@ -183,49 +184,56 @@ test("an inserted trigger token renders a pill, deletes in one Backspace, highli
         "data-ui-trigger-click": ""
     }, "label").append(FakeElement.of("ui-text-input__row").append(field));
 
-    fakeDocument.body.append(owner);
-    new TextTriggerEngine({ root: real<ParentNode>(fakeDocument.body) });
+    fakeDocument.body.replaceChildren(owner);
+    const scope = new CleanupScope();
 
-    field.dispatchEvent(new FakeEvent("input"));
+    try {
+        scope.run(() => new TextTriggerEngine({ root: real<ParentNode>(fakeDocument.body) }));
 
-    const tokenSpan = owner.querySelector(".ui-text-trigger__token");
-    assert.notEqual(tokenSpan, null);
-    assert.equal(tokenSpan?.textContent, `${TriggerTokenPad}@Grace Kim${TriggerTokenPad}`);
-    assert.equal(stripTriggerTokenPadding(field.value), "@Grace Kim ");
-    assert.equal(tokenSpan?.getAttribute("data-ui-key"), "grace");
+        field.dispatchEvent(new FakeEvent("input"));
 
-    if (tokenSpan !== null)
-        tokenSpan.rect = { left: 10, top: 10, width: 80, height: 20 };
+        const tokenSpan = owner.querySelector(".ui-text-trigger__token");
+        assert.notEqual(tokenSpan, null);
+        assert.equal(tokenSpan?.textContent, `${TriggerTokenPad}@Grace Kim${TriggerTokenPad}`);
+        assert.equal(stripTriggerTokenPadding(field.value), "@Grace Kim ");
+        assert.equal(tokenSpan?.getAttribute("data-ui-key"), "grace");
 
-    const moveOver = new FakeEvent("pointermove") as FakeEvent & { clientX: number; clientY: number };
-    moveOver.clientX = 30;
-    moveOver.clientY = 18;
-    field.dispatchEvent(moveOver);
+        if (tokenSpan !== null)
+            tokenSpan.rect = { left: 10, top: 10, width: 80, height: 20 };
 
-    assert.equal(tokenSpan?.hasAttribute("data-ui-trigger-hovered"), true);
-    assert.equal(field.hasAttribute("data-ui-trigger-hovered"), true);
+        const moveOver = new FakeEvent("pointermove") as FakeEvent & { clientX: number; clientY: number };
+        moveOver.clientX = 30;
+        moveOver.clientY = 18;
+        field.dispatchEvent(moveOver);
 
-    let clickedDetail: { trigger: string; scope: string; value: string } | null = null;
-    field.addEventListener("trigger-click", (ev: FakeEvent) => {
-        clickedDetail = (ev as unknown as { detail: { trigger: string; scope: string; value: string } }).detail;
-    });
+        assert.equal(tokenSpan?.hasAttribute("data-ui-trigger-hovered"), true);
+        assert.equal(field.hasAttribute("data-ui-trigger-hovered"), true);
 
-    const clickEvent = new FakeEvent("click") as FakeEvent & { clientX: number; clientY: number };
-    clickEvent.clientX = 30;
-    clickEvent.clientY = 18;
-    field.dispatchEvent(clickEvent);
+        let clickedDetail: { trigger: string; scope: string; value: string } | null = null;
+        field.addEventListener("trigger-click", (ev: FakeEvent) => {
+            clickedDetail = (ev as unknown as { detail: { trigger: string; scope: string; value: string } }).detail;
+        });
 
-    assert.deepEqual(clickedDetail, { trigger: "@", scope: "people", value: "grace" });
+        const clickEvent = new FakeEvent("click") as FakeEvent & { clientX: number; clientY: number };
+        clickEvent.clientX = 30;
+        clickEvent.clientY = 18;
+        field.dispatchEvent(clickEvent);
 
-    // One Backspace immediately after the padded "@Grace Kim " deletes the entire token and its trailing space.
-    field.setSelectionRange(field.value.length, field.value.length);
+        assert.deepEqual(clickedDetail, { trigger: "@", scope: "people", value: "grace" });
 
-    const backspace = new FakeEvent("keydown", "Backspace");
-    field.dispatchEvent(backspace);
+        // One Backspace immediately after the padded "@Grace Kim " deletes the entire token and its trailing space.
+        field.setSelectionRange(field.value.length, field.value.length);
 
-    assert.equal(backspace.defaultPrevented, true);
-    assert.equal(field.value, "");
-    assert.equal(owner.querySelector(".ui-text-trigger__token"), null);
+        const backspace = new FakeEvent("keydown", "Backspace");
+        field.dispatchEvent(backspace);
+
+        assert.equal(backspace.defaultPrevented, true);
+        assert.equal(field.value, "");
+        assert.equal(owner.querySelector(".ui-text-trigger__token"), null);
+    }
+    finally {
+        scope.dispose();
+    }
 });
 
 test("server-loaded items for one trigger keep static items for a sibling trigger intact, and a value patch refreshes the token layer", () => {
@@ -293,4 +301,82 @@ test("server-loaded items for one trigger keep static items for a sibling trigge
     assert.equal(valueChangeHandlers.length, 1);
     valueChangeHandlers[0]({ components: [real<Element>(owner)] });
     assert.equal(owner.querySelector(".ui-text-trigger__token"), null);
+});
+
+test("IME composition opens and filters live without mutating field value until compositionend, mousedown keeps focus, and selectionchange updates caret", () => {
+    const triggersJson = JSON.stringify([{ prefix: "@" }]);
+    const itemsJson = JSON.stringify([
+        { id: "grace", title: "Grace", trigger: "@", insertText: "@Grace " },
+        { id: "sam", title: "Sam Ortega", trigger: "@", insertText: "@Sam Ortega " }
+    ]);
+
+    const field = new FakeInput();
+    field.className = "ui-text-input__field ui-field";
+
+    const row = FakeElement.of("ui-text-input__row").append(field);
+    // Simulate `SetActionsBelow` putting `display: contents` on `.ui-text-input__row`.
+    row.laidOut = false;
+
+    const owner = FakeElement.of("ui-text-input", {
+        "data-ui-triggers": triggersJson,
+        "data-ui-trigger-items": itemsJson
+    }, "label").append(row);
+    owner.rect = { left: 24, top: 500, width: 340, height: 84 };
+
+    fakeDocument.body.replaceChildren(owner);
+    const scope = new CleanupScope();
+
+    try {
+        scope.run(() => new TextTriggerEngine({ root: real<ParentNode>(fakeDocument.body) }));
+
+        field.focus();
+        field.value = "@Grace Kim @sa";
+        field.setSelectionRange(14, 14);
+        field.dispatchEvent(Object.assign(new FakeEvent("input"), { isComposing: true }));
+
+        // Opens and filters while composing, without rewriting `field.value` (`TriggerTokenPad` deferred until `compositionend`).
+        const optionsDuringIme = owner.querySelectorAll(".ui-select__option");
+        assert.equal(owner.classList.contains("ui-select--open"), true);
+        assert.equal(optionsDuringIme.length, 1);
+        assert.equal(optionsDuringIme[0].getAttribute("data-ui-key"), "sam");
+        assert.equal(optionsDuringIme[0].hasAttribute("tabindex"), false);
+        assert.equal(field.value, "@Grace Kim @sa");
+
+        // `display: contents` anchor fell back to `owner` rather than `(0, 0)`.
+        const popup = owner.querySelector(".ui-select__popup");
+        assert.notEqual(popup, null);
+        assert.equal(popup?.style.left, "24px");
+
+        // `mousedown` on a popup option prevents focus blur, keeping the field focused.
+        const optionDown = new FakeEvent("mousedown");
+        optionsDuringIme[0].dispatchEvent(optionDown);
+        assert.equal(optionDown.defaultPrevented, true);
+
+        // Async browser `selectionchange` with unchanged value/selection right after typing a query matching a completed token must not dismiss the popup.
+        field.value = "@Grace @Grace";
+        field.setSelectionRange(13, 13);
+        field.dispatchEvent(Object.assign(new FakeEvent("input"), { isComposing: true }));
+        assert.equal(owner.classList.contains("ui-select--open"), true);
+        fakeDocument.documentElement.dispatchEvent(new FakeEvent("selectionchange"));
+        assert.equal(owner.classList.contains("ui-select--open"), true);
+
+        // Virtual-keyboard `compositionend` pads completed tokens while updating active popup state.
+        field.value = "@Grace hello @sam";
+        field.setSelectionRange(17, 17);
+        field.dispatchEvent(new FakeEvent("compositionend"));
+        assert.ok(field.value.includes(`${TriggerTokenPad}@Grace${TriggerTokenPad}`));
+
+        // Touch caret drag / spacebar trackpad (`selectionchange`) updates/opens/closes when caret moves.
+        const posBeforeWord = field.value.indexOf("hello");
+        field.setSelectionRange(posBeforeWord, posBeforeWord);
+        fakeDocument.documentElement.dispatchEvent(new FakeEvent("selectionchange"));
+        assert.equal(owner.classList.contains("ui-select--open"), false);
+
+        field.setSelectionRange(field.value.length, field.value.length);
+        fakeDocument.documentElement.dispatchEvent(new FakeEvent("selectionchange"));
+        assert.equal(owner.classList.contains("ui-select--open"), true);
+    }
+    finally {
+        scope.dispose();
+    }
 });

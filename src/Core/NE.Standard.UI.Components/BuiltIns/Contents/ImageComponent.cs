@@ -68,6 +68,12 @@ public abstract partial class ImageComponent<T>(string? id = null) : VisualCompo
     public UIResponsive<UICornerRadius>? BorderRadius { get; set; }
 
     /// <summary>
+    /// Gets or sets the box's width-to-height proportion, optionally overridden per breakpoint; <see cref="UIShape.Circle"/> outranks it.
+    /// </summary>
+    [UIComponentProperty(DefaultValue = null)]
+    public UIResponsive<UIAspectRatio>? AspectRatio { get; set; }
+
+    /// <summary>
     /// Gets or sets the image's shape — <see cref="UIShape.Circle"/> for a person's avatar: a square box, cropped to its middle
     /// unless <see cref="Fit"/> says otherwise; a circle outranks <see cref="BorderRadius"/>.
     /// </summary>

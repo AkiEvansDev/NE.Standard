@@ -45,6 +45,11 @@
     .ui-responsive-property(border-radius, --ui-border-radius, ~"@{ui-list-entry-radius} @{ui-list-entry-radius} 0 0");
 }
 
+:is(.ui-surface, .ui-card) {
+    .ui-responsive-local-reset(--ui-aspect-ratio);
+    .ui-responsive-property(aspect-ratio, --ui-aspect-ratio, auto);
+}
+
 // Shape Circle: a square box with a true circular edge, outranking BorderRadius.
 .ui-surface--circle {
     aspect-ratio: 1;

@@ -341,6 +341,47 @@ export function toRadius(value: unknown): string {
     return `${topLeft}px ${topRight}px ${bottomRight}px ${bottomLeft}px`;
 }
 
+function isAutoAspectRatio(value: unknown): boolean {
+    if (value === null || value === undefined || typeof value !== "object") {
+        return false;
+    }
+
+    const model = value as { width?: number; height?: number };
+
+    return (model.width ?? 0) === 0 && (model.height ?? 0) === 0;
+}
+
+function toAspectRatio(value: unknown): string {
+    if (value === null || value === undefined || typeof value !== "object") {
+        return "";
+    }
+
+    const model = value as { width?: number; height?: number };
+    const width = model.width;
+    const height = model.height;
+
+    if (typeof width !== "number" || typeof height !== "number" || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+        return "";
+    }
+
+    return `${width} / ${height}`;
+}
+
+// Mirrors WebResponsiveCss.WriteAspectRatio: an explicit Auto tier above a narrower ratio writes `auto`.
+export function toResponsiveAspectRatio(value: unknown, tier: ResponsiveTier): string {
+    const own = toResponsiveTier(value, tier);
+
+    if (tier !== "base" && isAutoAspectRatio(own)) {
+        const below = resolveResponsiveTier(value, responsiveTiers[responsiveTiers.indexOf(tier) - 1]);
+
+        if (below !== null && below !== undefined && !isAutoAspectRatio(below) && toAspectRatio(below).length > 0) {
+            return "auto";
+        }
+    }
+
+    return toAspectRatio(own);
+}
+
 export function toGridUnit(value: unknown): string {
     const resolved = isTiered(value) ? resolveResponsiveTier(value, "base") : value;
 

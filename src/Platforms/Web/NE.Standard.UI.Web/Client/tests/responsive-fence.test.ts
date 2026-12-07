@@ -13,7 +13,7 @@ const css = (await less.render(readFileSync(source, "utf8"), { filename: source 
 
 /** The `@media (max-width: …)` block that takes `variable` back below `breakpoint`, on `selector`. */
 function fence(selector: string, variable: string, breakpoint: string): boolean {
-    const pattern = new RegExp(`@media \\(max-width: ${breakpoint}\\) \\{[^}]*${selector.replace(/[[\]*]/g, "\\$&")} \\{[^}]*${variable}: initial !important`);
+    const pattern = new RegExp(`@media \\(max-width: ${breakpoint}\\) \\{[^}]*${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{[^}]*${variable}: initial !important`);
 
     return pattern.test(css);
 }
@@ -39,4 +39,9 @@ test("a component's own spacing tiers and the splitter's tracks are fenced where
     assert.ok(fence(".ui-menu", "--ui-menu-spacing-xxl", "1535.98px"));
     assert.ok(fence(".ui-container", "--ui-split-columns-xl", "1279.98px"));
     assert.ok(fence(".ui-container", "--ui-split-rows-sm", "639.98px"));
+});
+
+test("aspect-ratio tiers are fenced on images and surfaces", () => {
+    assert.ok(fence(".ui-image", "--ui-aspect-ratio-xl", "1279.98px"));
+    assert.ok(fence(":is(.ui-surface, .ui-card)", "--ui-aspect-ratio-md", "767.98px"));
 });

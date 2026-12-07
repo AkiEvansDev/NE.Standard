@@ -127,7 +127,7 @@
 // Capped at a list's height and, on a short viewport, below that: a list is read a screenful at a time.
 .ui-select__popup {
     .ui-popup-surface();
-    .ui-popup-scroll(@ui-space-1);
+    .ui-popup-list-scroll(@ui-space-1; ~".ui-search > *"; ~".ui-search > *, [data-ui-triggers][data-ui-search-waiting]:not([data-ui-input-prefix-icon]) > *");
     .ui-popup-closed();
     .ui-entry-list();
     max-height: min(16rem, calc(100dvh - 2 * @ui-popup-viewport-margin));

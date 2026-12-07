@@ -13,6 +13,8 @@
     // BorderRadius, through the border's chain as a bordered component's corners are.
     .ui-responsive-property(border-radius, --ui-border-radius, 0);
     corner-shape: var(--ui-corner-shape, @ui-corner-shape);
+    .ui-responsive-local-reset(--ui-aspect-ratio);
+    .ui-responsive-property(aspect-ratio, --ui-aspect-ratio, auto);
 }
 
 :where(a.ui-image) {
@@ -108,6 +110,15 @@
     .ui-image-fit--none > .ui-image__picture {
         object-fit: none;
     }
+
+// With a circle or an authored AspectRatio, an unset axis stays `auto` so `aspect-ratio` computes it from the given axis even in a stretched grid track.
+:is(.ui-image-fit--fill, .ui-image-fit--contain, .ui-image-fit--cover):is(.ui-image--circle, [style*="--ui-aspect-ratio"]) {
+    .ui-responsive-property(height, --ui-height, auto);
+}
+
+.ui-image:is(.ui-image--circle, [style*="--ui-aspect-ratio"])[style*="--ui-height"] {
+    .ui-responsive-property(width, --ui-width, auto);
+}
 
 // A picture whose source is missing or failed, with no stand-in of its author's (or one that failed too): the framework's own
 // (image-fallback-engine.ts), a clear square on the wash with its fallback glyph laid over it (`.ui-icon-stand-in`) — never the

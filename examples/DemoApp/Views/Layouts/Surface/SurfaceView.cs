@@ -37,6 +37,7 @@ internal sealed class SurfaceView : DemoComponentView, IUIViewDefinition
             .BindBackgroundImageDimMode<SurfaceController>(static x => x.BackgroundImageGroup.BackgroundImageDimMode)
             .BindBackgroundImageBlur<SurfaceController>(static x => x.BackgroundImageGroup.BackgroundImageBlur)
             .BindOverflow<SurfaceController>(static x => x.SurfaceGroup.Overflow)
+            .BindAspectRatio<SurfaceController>(static x => x.SurfaceGroup.AspectRatio)
             .BindBorder(BorderGroup)
             // Set rather than bound: it is what the surface holds rather than something about the surface.
             .SetContent(new ParagraphComponent()

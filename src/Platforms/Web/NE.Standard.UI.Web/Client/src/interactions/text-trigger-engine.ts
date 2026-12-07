@@ -117,10 +117,15 @@ export class TextTriggerEngine {
         listen(this.root, "compositionend", domEvent => this.handleInput(domEvent), true);
         listen(this.root, "click", domEvent => this.handleClick(domEvent as MouseEvent), true);
         listen(this.root, "keyup", domEvent => this.handleCaretMove(domEvent as KeyboardEvent), true);
-        listen(this.root, "pointerdown", domEvent => this.handlePopupPointerDown(domEvent), true);
+        listen(this.root, "mousedown", domEvent => this.handlePopupMouseDown(domEvent), true);
         listen(this.root, "pointermove", domEvent => this.handlePointerMove(domEvent as PointerEvent), true);
         listen(this.root, "pointerout", domEvent => this.handlePointerOut(domEvent as PointerEvent), true);
         listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
+
+        const doc = "getElementById" in this.root ? (this.root as Document) : (this.root as Node).ownerDocument ?? (typeof document === "undefined" ? null : document);
+
+        if (doc !== null)
+            listen(doc, "selectionchange", () => this.handleSelectionChange(doc));
 
         observeComponents(this.root, TriggerOwnerSelector, {
             childList: true,
@@ -169,17 +174,16 @@ export class TextTriggerEngine {
     }
 
     private handleInput(domEvent: Event): void {
-        if ((domEvent as Partial<InputEvent>).isComposing === true)
-            return;
-
         const pair = resolveFieldAndOwner(domEvent.target);
 
         if (pair === null)
             return;
 
+        const composing = domEvent.type !== "compositionend" && (domEvent as Partial<InputEvent>).isComposing === true;
         const state = this.ensureState(pair.owner);
+        state.composing = composing;
         state.dismissedStart = -1;
-        this.evaluate(pair.owner, pair.field, state, true);
+        this.evaluate(pair.owner, pair.field, state, true, composing);
     }
 
     private handleCaretMove(domEvent: KeyboardEvent): void {
@@ -192,6 +196,31 @@ export class TextTriggerEngine {
             return;
 
         const state = this.ensureState(pair.owner);
+        this.evaluate(pair.owner, pair.field, state, false);
+    }
+
+    private handleSelectionChange(doc: Document): void {
+        const active = doc.activeElement;
+
+        if (active === null || (this.root !== doc && !("contains" in this.root && (this.root as Node).contains(active))))
+            return;
+
+        const pair = resolveFieldAndOwner(active);
+
+        if (pair === null)
+            return;
+
+        const state = this.ensureState(pair.owner);
+
+        if (state.composing)
+            return;
+
+        const selStart = pair.field.selectionStart ?? -1;
+        const selEnd = pair.field.selectionEnd ?? selStart;
+
+        if (pair.field.value === state.lastEvaluatedValue && selStart === state.lastSelectionStart && selEnd === state.lastSelectionEnd)
+            return;
+
         this.evaluate(pair.owner, pair.field, state, false);
     }
 
@@ -280,7 +309,7 @@ export class TextTriggerEngine {
         return null;
     }
 
-    private handlePopupPointerDown(domEvent: Event): void {
+    private handlePopupMouseDown(domEvent: Event): void {
         if (!(domEvent.target instanceof Element))
             return;
 
@@ -517,8 +546,11 @@ export class TextTriggerEngine {
         }
     }
 
-    private evaluate(owner: HTMLElement, field: HTMLInputElement | HTMLTextAreaElement, state: OwnerTriggerState, fromInput: boolean): void {
-        this.syncTokenLayer(owner, field, state);
+    private evaluate(owner: HTMLElement, field: HTMLInputElement | HTMLTextAreaElement, state: OwnerTriggerState, fromInput: boolean, composing = false): void {
+        this.syncTokenLayer(owner, field, state, composing);
+        state.lastEvaluatedValue = field.value;
+        state.lastSelectionStart = field.selectionStart ?? -1;
+        state.lastSelectionEnd = field.selectionEnd ?? (field.selectionStart ?? -1);
 
         if (field.readOnly || isReadOnly(owner) || isInert(owner)) {
             this.popups.close(owner);
@@ -580,8 +612,9 @@ export class TextTriggerEngine {
         this.renderPopup(owner, field, state, visibleItems);
     }
 
-    private syncTokenLayer(owner: HTMLElement, field: HTMLInputElement | HTMLTextAreaElement, state: OwnerTriggerState): void {
-        ensureTokenPadding(field, state);
+    private syncTokenLayer(owner: HTMLElement, field: HTMLInputElement | HTMLTextAreaElement, state: OwnerTriggerState, composing = false): void {
+        if (!composing)
+            ensureTokenPadding(field, state);
 
         if (state.renderedLayerValue === field.value && state.layer !== null)
             return;

@@ -136,15 +136,49 @@ test("a blurred button group that scrolls keeps its layer over what is in view: 
     assert.equal(rules.some(rule => rule.selector.startsWith(".ui-button-group[data-ui-surface-image]") && rule.selector.endsWith("::after")), false);
 });
 
-test("less motion spares only the strip's fade and a table's edge shades: the room kept by a timeline is one value end to end", () => {
+const popupScrollLists = ".ui-select__popup, .ui-search > .ui-select__popup > .ui-select__list, .ui-context-menu, .ui-split-button__menu, .ui-menu__submenu[data-ui-menu-flyout], .ui-language-switcher__menu, .ui-theme-switcher__menu, .ui-tab-overflow__menu, .ui-pager__sizes";
+
+test("less motion spares only the strip's fade and a table's or popup list's edge shades: the room kept by a timeline is one value end to end", () => {
     const exempt = rules.filter(rule => rule.body.includes("animation-duration: auto !important;")).map(rule => rule.selector);
 
-    assert.deepEqual(exempt, [".ui-button-group,\n  [data-ui-scroll-fade],\n  .ui-table > .ui-table__scroll::before,\n  .ui-table > .ui-table__scroll::after"]);
+    assert.deepEqual(exempt, [`.ui-button-group,\n  [data-ui-scroll-fade],\n  .ui-table > .ui-table__scroll::before,\n  .ui-table > .ui-table__scroll::after,\n  :is(${popupScrollLists})::before,\n  :is(${popupScrollLists})::after`]);
 
     const room = /@keyframes ui-scroll-room-overflowing\s*\{([^}]*)\}/.exec(css);
 
     assert.ok(room !== null);
     assert.match(room[1], /^\s*from,\s*to\s*\{?/);
+});
+
+test("dropdown lists and popup menus hide scrollbars and keep symmetric 4px padding without reserving scrollbar room", () => {
+    for (const selector of [
+        ".ui-select__popup",
+        ".ui-context-menu",
+        ".ui-split-button__menu",
+        ".ui-menu__submenu[data-ui-menu-flyout]",
+        ".ui-language-switcher__menu",
+        ".ui-theme-switcher__menu",
+        ".ui-tab-overflow__menu",
+        ".ui-pager__sizes"
+    ]) {
+        const match = rules.find(rule => rule.selector === selector)?.body ?? "";
+
+        assert.match(match, /scrollbar-width: none;/, selector);
+        assert.match(match, /--ui-overlay-thumb: none;/, selector);
+        assert.match(match, /padding: 0\.25rem;/, selector);
+        assert.doesNotMatch(match, /--ui-scroll-room-y/, selector);
+    }
+
+    const searchList = rules.find(rule => rule.selector === ".ui-search > .ui-select__popup > .ui-select__list")?.body ?? "";
+
+    assert.match(searchList, /scrollbar-width: none;/);
+    assert.match(searchList, /--ui-overlay-thumb: none;/);
+    assert.doesNotMatch(searchList, /--ui-scroll-room-y/);
+
+    for (const panel of [".ui-flyout__content", ".ui-color-input__popup", ".ui-temporal-input__popup"]) {
+        const match = rules.find(rule => rule.selector === panel)?.body ?? "";
+
+        assert.match(match, /padding-inline-end: max\([^;]*var\(--ui-scroll-room-y\)\);/, panel);
+    }
 });
 
 test("a container's free air after it (ScrollbarAir) is lent, up to the room, to the outermost scroller down its end, past its box", () => {

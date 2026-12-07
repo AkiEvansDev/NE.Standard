@@ -289,6 +289,9 @@ public static class WebDomConverters
     /// <summary>A corner radius tier (<c>WebCssValues.Radius</c>): a border's or a picture's rounding at that breakpoint.</summary>
     public static readonly WebResponsiveConverters ResponsiveRadiusCss = new("responsiveRadius", "Css");
 
+    /// <summary>An aspect-ratio tier (<c>WebResponsiveCss.WriteAspectRatio</c>): <c>width / height</c>, or <c>auto</c> where a wider tier clears a narrower ratio.</summary>
+    public static readonly WebResponsiveConverters ResponsiveAspectRatioCss = new("responsiveAspectRatio", "Css");
+
     /// <summary>A pixel tier (<c>WebCssValues.Pixels</c>): a spacing at that breakpoint.</summary>
     public static readonly WebResponsiveConverters ResponsivePixelsCss = new("responsivePixels", "Css");
 

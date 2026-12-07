@@ -36,6 +36,7 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
             .BindSource<ImageController>(static x => x.ImageGroup.Source)
             .BindFit<ImageController>(static x => x.ImageGroup.Fit)
             .BindBorderRadius<ImageController>(static x => x.ImageGroup.BorderRadius)
+            .BindAspectRatio<ImageController>(static x => x.ImageGroup.AspectRatio)
             .BindShape<ImageController>(static x => x.ImageGroup.Shape)
             .BindAltText<ImageController>(static x => x.ImageGroup.AltText)
             .BindTooltip<ImageController>(static x => x.ImageGroup.Tooltip)
@@ -97,19 +98,16 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
     /// </summary>
     private static ContainerComponent CreateGridGroup()
     {
-        // A wrapping stack, not a WrapPanel: the panel sizes by column span, which would make the tiles a
-        // fraction of the page rather than the same square.
         return DemoUI.CreateExample("Uniform thumbnail grid & missing-image fallback",
-            new StackPanelComponent()
-                .SetOrientation(UIOrientation.Horizontal)
-                .SetWrap(true)
+            new ContainerComponent()
+                .SetWidth(UILayoutLength.Fill())
                 .SetSpacing(8)
-                .AddChild(CreateTile(0))
-                .AddChild(CreateTile(1))
-                .AddChild(CreateTile(2))
-                .AddChild(CreateTile(3))
-                .AddChild(CreateTile(DemoImages.Missing, "A picture that no longer loads")),
-            note: "Two landscapes and two portraits in the same square: Cover fills each box and crops what is left over, where Contain would leave every tile bands of its own. A picture that fails keeps its box and shows a picture's glyph on the wash; `SetIconFallback` names another glyph."
+                .AddChild(CreateTile(0).SetPlacement(1, 1, 8, 1, md: UIGridPlacement.At(1, 1, 6, 1)))
+                .AddChild(CreateTile(1).SetPlacement(9, 1, 8, 1, md: UIGridPlacement.At(7, 1, 6, 1)))
+                .AddChild(CreateTile(2).SetPlacement(17, 1, 8, 1, md: UIGridPlacement.At(13, 1, 6, 1)))
+                .AddChild(CreateTile(3).SetPlacement(1, 2, 8, 1, md: UIGridPlacement.At(19, 1, 6, 1)))
+                .AddChild(CreateTile(DemoImages.Missing, "A picture that no longer loads").SetPlacement(9, 2, 8, 1, md: UIGridPlacement.At(1, 2, 6, 1))),
+            note: "Two landscapes and two portraits in fluid `UIAspectRatio.Square` grid cells: Cover fills each box and crops what is left over, where Contain would leave every tile bands of its own. A picture that fails keeps its box and shows a picture's glyph on the wash; `SetIconFallback` names another glyph."
         );
     }
 
@@ -122,8 +120,8 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
             .SetAltText(caption)
             .SetFit(UIImageFit.Cover)
             .SetBorderRadius(UICornerRadius.Uniform(6))
-            .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Absolute(76), md: UILayoutLength.Absolute(96)))
-            .SetHeight(UIResponsive<UILayoutLength>.Create(UILayoutLength.Absolute(76), md: UILayoutLength.Absolute(96)));
+            .SetWidth(UILayoutLength.Fill())
+            .SetAspectRatio(UIAspectRatio.Square);
 
     /// <summary>
     /// A face in a row: small and round, its shape a circle — the box squared and the picture cropped to its middle, not fitted.

@@ -266,6 +266,7 @@
 // Collapsed, a group's entries fly out beside the icon; the flyout mark outlasts the open one by the fade (menu-group-engine.ts).
 .ui-menu__submenu[data-ui-menu-flyout] {
     .ui-popup-list();
+    --ui-popup-fade-gap: .ui-responsive-chain(--ui-menu-spacing; @ui-list-entry-gap)[@value];
     width: max-content;
     block-size: auto;
 }

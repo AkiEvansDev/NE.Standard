@@ -125,6 +125,26 @@ public static class WebCssValues
     public static string Padding(UIThickness value)
         => string.Create(CultureInfo.InvariantCulture, $"{value.Top}px max({value.Right}px, var(--ui-scroll-room-right), var(--ui-scroll-cap)) max({value.Bottom}px, var(--ui-scroll-room-x)) max({value.Left}px, var(--ui-scroll-cap))");
 
+    /// <summary>
+    /// Formats <paramref name="value"/> as a CSS <c>aspect-ratio</c> expression, or <c>auto</c>.
+    /// </summary>
+    public static string AspectRatio(UIAspectRatio value)
+    {
+        value.Validate();
+
+        return value.IsAuto ? "auto" : string.Create(CultureInfo.InvariantCulture, $"{value.Width} / {value.Height}");
+    }
+
+    /// <summary>
+    /// Formats <paramref name="value"/> as a responsive custom property tier value, empty for <see cref="UIAspectRatio.Auto"/>.
+    /// </summary>
+    public static string ResponsiveAspectRatio(UIAspectRatio value)
+    {
+        value.Validate();
+
+        return value.IsAuto ? string.Empty : string.Create(CultureInfo.InvariantCulture, $"{value.Width} / {value.Height}");
+    }
+
     public static string Radius(UICornerRadius radius)
     {
         radius.Validate();

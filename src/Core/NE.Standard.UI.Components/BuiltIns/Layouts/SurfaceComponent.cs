@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Interaction;
+using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.Foundation;
 using NE.Standard.UI.Primitives.Annotations;
@@ -23,6 +24,12 @@ public abstract partial class SurfaceComponent<T>(string? id = null) : BorderedR
     /// <summary>Whether a clickable surface answers hover quietly — half the wash, no lift — for a strip the pointer crosses on its way elsewhere.</summary>
     [UIComponentProperty(DefaultValue = false)]
     public bool? QuietHover { get; set; }
+
+    /// <summary>
+    /// Gets or sets the surface's width-to-height proportion, optionally overridden per breakpoint; <see cref="UIShape.Circle"/> outranks it.
+    /// </summary>
+    [UIComponentProperty(DefaultValue = null)]
+    public UIResponsive<UIAspectRatio>? AspectRatio { get; set; }
 
     /// <summary>
     /// Gets or sets the surface's shape — <see cref="UIShape.Circle"/> for a square box with a circular edge that outranks

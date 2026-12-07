@@ -26,6 +26,9 @@ internal sealed partial class CardSurfaceGroupContext : DemoGroupContext
     [RecursiveMember]
     public partial UIOverflow? Overflow { get; set; } = UIOverflow.Hidden;
 
+    [RecursiveMember]
+    public partial UIAspectRatio? AspectRatio { get; set; }
+
     public CardSurfaceGroupContext()
     {
         AddOption(nameof(Surface), CycleSurface, () => Surface);
@@ -33,6 +36,7 @@ internal sealed partial class CardSurfaceGroupContext : DemoGroupContext
         AddOption(nameof(Padding), CyclePadding, () => Padding);
         AddOption(nameof(Background), CycleBackground, () => Background);
         AddOption(nameof(Overflow), CycleOverflow, () => Overflow);
+        AddOption(nameof(AspectRatio), CycleAspectRatio, () => AspectRatio);
     }
 
     public void CycleSurface()
@@ -50,6 +54,9 @@ internal sealed partial class CardSurfaceGroupContext : DemoGroupContext
 
     public void CycleOverflow()
         => SetLastChange(nameof(Overflow), Overflow = CycleEnum(Overflow));
+
+    public void CycleAspectRatio()
+        => SetLastChange(nameof(AspectRatio), AspectRatio = CycleValue(AspectRatio, UIAspectRatio.Square, UIAspectRatio.Of(16, 9), null));
 }
 
 /// <summary>

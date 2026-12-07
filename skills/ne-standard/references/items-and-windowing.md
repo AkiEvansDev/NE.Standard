@@ -17,7 +17,7 @@ Full guide: https://akievansdev.github.io/NE.Standard/items.html
       )
   ```
 - Polymorphic templates: `.SetTemplateKeyProperty<OrderItem>(x => x.Kind)` + `.AddTemplateVariant("invoice", ...)` (every variant must be non-null).
-- Empty states: `.SetEmptyTemplate(UIPage.Empty(UIGlyphs.Inbox, "No orders", "Create an order to get started"))`, `.ConfigureDefaultEmptyTemplate(...)`, or `.SetShowEmptyTemplate(false)` (collapses the host root when empty so nested tag/attachment lists leave no parent gap).
+- Empty & group states: `.SetEmptyTemplate(UIPage.Empty(UIGlyphs.Inbox, "No orders", "Create an order to get started"))`, `.ConfigureDefaultEmptyTemplate(...)`, `.ConfigureDefaultGroupTemplate(...)`, `.SetAccessibleName(...)`, `.SetDisplay(UIMenuDisplay.Rail, xl: UIMenuDisplay.List)` on navigation menus, or `.SetShowEmptyTemplate(false)` (collapses the host root when empty so nested tag/attachment lists leave no parent gap).
 - Accordion over a dynamic collection: `.SetLayoutType(UIItemsLayoutType.Accordion)` on `ItemsViewComponent` with an `ExpanderComponent` row template coordinates single-expand and connected borders/corners across visible rows on the client without controller `Expanded`/`BorderThickness`/`BorderRadius` state.
 
 ## Filtering, Sorting, Selection, and Row Events
@@ -28,7 +28,7 @@ Full guide: https://akievansdev.github.io/NE.Standard/items.html
   - `.AddItemReads<OrderItem>(x => x.ExtraField)` ensures custom properties needed by the client are projected.
 - Selection: `.SetSelectionMode(UISelectionMode.One | Many)` + `.BindSelectedKey(c => c.SelectedId)` / `.BindSelectedKeys(c => c.SelectedIds)`.
 - Clickable non-selectable rows & flush row bleed: `.OnItemClick*` (server command, client interaction, or per-key `.OnItemClick(key, effect)`) with `SelectionMode.None` automatically marks clickable rows (`cursor: pointer` and press ripple across `ItemsViewComponent`, `TableComponent`, `TreeComponent`, and `KeyValueActionComponent`; `OnItemOpen*` alone keeps `cursor: auto`). Inside a padded panel (`Padding >= 8`), `.SetRowBleed(true)` / `.BindRowBleed(...)` on a vertical `ItemsViewComponent` with `RowHoverable` or selection chrome aligns row content flush at `0px` with sibling labels/fields while bleeding hover/selection pills `-8px` into parent padding.
-- Standard row event blocks (`OnItemClick*`, `OnItemOpen*`, `OnItemRemove*`, `OnItemMove*`, `OnItemRename*`, `OnItemUnfold*`), each with 5 overloads (any inline rename via `.SetRenamable(true)`/`.BindRenamable(...)`, `OnItemRename*`, `UITabMenuEntries.Rename`, or `RenameItemEffect` also requires a writable `.BindRenamedTitle(...)`):
+- Standard row event blocks (`IItemClickComponent`, `IItemOpenComponent`, `IItemRemoveComponent`, `IItemMoveComponent` — `OnItemMoveWithItemKey` passes the new index too —, `IItemRenameComponent`, `IItemUnfoldComponent`: `OnItemClick*`, `OnItemOpen*`, `OnItemRemove*`, `OnItemMove*`, `OnItemRename*`, `OnItemUnfold*`), each with 5 overloads (any inline rename via `.SetRenamable(true)`/`.BindRenamable(...)`, `OnItemRename*`, `UITabMenuEntries.Rename`, or `RenameItemEffect` also requires a writable `.BindRenamedTitle(...)`):
   - `OnItemOpen(command)`
   - `OnItemOpenLiteral(command, args...)`
   - `OnItemOpenWithItem(command)`
@@ -67,6 +67,6 @@ public sealed class OrderSource : UIItemSourceBase<OrderItem>
   - `Replace(item)` (updates an item in-place if currently in the window)
   - `Move(item, oldIndex, newIndex)`
   - `Remove(key, sourceIndex?)`
-  - `Invalidate()` (forces the client to re-request the window from its current edge, including `AnchorToEnd` chat views).
+  - `Invalidate()` (forces the client to re-request the window from its current edge, including `AnchorToEnd` chat views); `LoadWindowAsync` reads a window on the server, and `UIComparisonEvaluator` evaluates `UIItemsQuery` filters in memory.
 - Use `.AnchorToEnd()` for chat/log views that start at the bottom and load older history when scrolling up.
 - Use `.SetLoadingLook(UIItemsLoadingLook.Indicator)` when rows have variable heights.

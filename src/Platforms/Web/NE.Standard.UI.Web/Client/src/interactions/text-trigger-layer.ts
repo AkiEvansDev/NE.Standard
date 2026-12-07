@@ -83,6 +83,10 @@ export type OwnerTriggerState = {
     layer: HTMLElement | null;
     renderedLayerValue: string | null;
     renderedItems: Map<string, TextTriggerItem>;
+    composing: boolean;
+    lastEvaluatedValue: string;
+    lastSelectionStart: number;
+    lastSelectionEnd: number;
 };
 
 type TriggerWait = { asked: number; timer: number | null };
@@ -382,6 +386,13 @@ export function ensureLayer(owner: HTMLElement, state: OwnerTriggerState): HTMLE
     if (state.layer !== null && state.layer.parentElement === owner)
         return state.layer;
 
+    const existing = owner.querySelector<HTMLElement>(`:scope > .${TriggerLayerClass}`);
+
+    if (existing !== null) {
+        state.layer = existing;
+        return existing;
+    }
+
     const layer = document.createElement("div");
     layer.className = TriggerLayerClass;
     layer.setAttribute("aria-hidden", "true");
@@ -394,6 +405,13 @@ export function ensureLayer(owner: HTMLElement, state: OwnerTriggerState): HTMLE
 export function ensurePopup(owner: HTMLElement, state: OwnerTriggerState): HTMLElement {
     if (state.popup !== null && state.popup.parentElement === owner)
         return state.popup;
+
+    const existing = owner.querySelector<HTMLElement>(`:scope > .${SelectPopupClass}`);
+
+    if (existing !== null) {
+        state.popup = existing;
+        return existing;
+    }
 
     const popup = document.createElement("div");
     popup.className = `${SelectPopupClass} ${SelectListClass}`;
@@ -448,7 +466,11 @@ export function createInitialTriggerState(owner: HTMLElement): OwnerTriggerState
         popup: null,
         layer: null,
         renderedLayerValue: null,
-        renderedItems: new Map()
+        renderedItems: new Map(),
+        composing: false,
+        lastEvaluatedValue: "",
+        lastSelectionStart: -1,
+        lastSelectionEnd: -1
     };
 }
 
@@ -516,7 +538,6 @@ export function createTriggerOption(item: TextTriggerItem): HTMLElement {
     const option = document.createElement("div");
     option.className = SelectOptionClass;
     option.setAttribute("role", "option");
-    option.setAttribute("tabindex", "-1");
     option.setAttribute(ComponentKeyAttribute, item.id);
     ensureElementId(option, SelectOptionIdPrefix);
 

@@ -48,6 +48,7 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
             .BindBackgroundImageDimMode<CardController>(static x => x.BackgroundImageGroup.BackgroundImageDimMode)
             .BindBackgroundImageBlur<CardController>(static x => x.BackgroundImageGroup.BackgroundImageBlur)
             .BindOverflow<CardController>(static x => x.CardGroup.Overflow)
+            .BindAspectRatio<CardController>(static x => x.CardGroup.AspectRatio)
             .BindBorder(BorderGroup)
             .ConfigureDefaultHeader(BindHeader)
             .SetContent(new ParagraphComponent()

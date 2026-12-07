@@ -95,6 +95,18 @@ public static class ResponsiveRenderer
     public static void ApplyResponsiveRadius(WebRenderContext context, IHtmlElementBuilder target, string propertyOwnerTypeKey, UIProperty property, string cssVariableName)
         => ApplyResponsive<UICornerRadius>(context, target, propertyOwnerTypeKey, property, cssVariableName, WebCssValues.Radius, WebDomConverters.ResponsiveRadiusCss);
 
+    public static void ApplyResponsiveAspectRatio(WebRenderContext context, IHtmlElementBuilder target, UIProperty property, string cssVariableName = WebResponsiveCss.AspectRatioVariable)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ApplyResponsiveAspectRatio(context, target, context.Node.TypeKey, property, cssVariableName);
+    }
+
+    public static void ApplyResponsiveAspectRatio(WebRenderContext context, IHtmlElementBuilder target, string propertyOwnerTypeKey, UIProperty property, string cssVariableName)
+        => ApplyResponsive<UIAspectRatio>(context, target, propertyOwnerTypeKey, property, cssVariableName, WebCssValues.ResponsiveAspectRatio, WebDomConverters.ResponsiveAspectRatioCss, writer: WriteAspectRatio);
+
+    private static void WriteAspectRatio(IHtmlElementBuilder target, UIResponsive<UIAspectRatio> ratio, string cssVariableName)
+        => WebResponsiveCss.WriteAspectRatio(target, ratio, cssVariableName);
+
     public static void ApplyResponsiveSpacing(WebRenderContext context, IHtmlElementBuilder target, UIProperty property, string cssVariableName)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -104,7 +116,7 @@ public static class ResponsiveRenderer
     public static void ApplyResponsiveSpacing(WebRenderContext context, IHtmlElementBuilder target, string propertyOwnerTypeKey, UIProperty property, string cssVariableName)
         => ApplyResponsive<double>(context, target, propertyOwnerTypeKey, property, cssVariableName, WebCssValues.Pixels, WebDomConverters.ResponsivePixelsCss);
 
-    private static void ApplyResponsive<T>(WebRenderContext context, IHtmlElementBuilder target, string propertyOwnerTypeKey, UIProperty property, string cssVariableName, Func<T, string> formatter, WebResponsiveConverters converters, WebDomOperation? after = null, string? part = null)
+    private static void ApplyResponsive<T>(WebRenderContext context, IHtmlElementBuilder target, string propertyOwnerTypeKey, UIProperty property, string cssVariableName, Func<T, string> formatter, WebResponsiveConverters converters, WebDomOperation? after = null, string? part = null, Action<IHtmlElementBuilder, UIResponsive<T>, string>? writer = null)
         where T : struct
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -113,11 +125,11 @@ public static class ResponsiveRenderer
 
         // Built once per variable, its converters, what runs after and the part it is written on, since a size and a plain length may
         // share a name: every component renders its sizes and padding through here.
-        ResponsiveProperty<T> responsive = ResponsiveProperty<T>.ByVariable.GetOrAdd((cssVariableName, converters, after, part), static (key, formatter) =>
+        ResponsiveProperty<T> responsive = ResponsiveProperty<T>.ByVariable.GetOrAdd((cssVariableName, converters, after, part, writer), static (key, formatter) =>
         {
             WebDomOperation[] tiers = TierOperations(key.Variable, key.Converters, (name, _, converter) => WebDomOperation.Style(name, key.Part, converter));
 
-            return new ResponsiveProperty<T>(key.Variable, formatter, key.After is null ? tiers : [.. tiers, key.After]);
+            return new ResponsiveProperty<T>(key.Variable, formatter, key.After is null ? tiers : [.. tiers, key.After], key.Writer);
         }, formatter);
 
         _ = WebComponentRendererBase.RenderProperty(context, target, propertyOwnerTypeKey, property, responsive.Write, responsive.Operations);
@@ -145,17 +157,22 @@ public static class ResponsiveRenderer
     }
 
     /// <summary>One responsive custom property's operations and its static write, shared by every component rendering it.</summary>
-    private sealed class ResponsiveProperty<T>(string cssVariableName, Func<T, string> formatter, WebDomOperation[] operations)
+    private sealed class ResponsiveProperty<T>(string cssVariableName, Func<T, string> formatter, WebDomOperation[] operations, Action<IHtmlElementBuilder, UIResponsive<T>, string>? writer)
         where T : struct
     {
-        public static readonly ConcurrentDictionary<(string Variable, WebResponsiveConverters Converters, WebDomOperation? After, string? Part), ResponsiveProperty<T>> ByVariable = new();
+        public static readonly ConcurrentDictionary<(string Variable, WebResponsiveConverters Converters, WebDomOperation? After, string? Part, Action<IHtmlElementBuilder, UIResponsive<T>, string>? Writer), ResponsiveProperty<T>> ByVariable = new();
 
         public WebDomOperation[] Operations { get; } = operations;
 
         public Action<IHtmlElementBuilder, UIResponsive<T>?> Write { get; } = (target, value) =>
         {
             if (value is UIResponsive<T> responsive)
-                WebResponsiveCss.WriteTiers(target, responsive, cssVariableName, formatter);
+            {
+                if (writer is not null)
+                    writer(target, responsive, cssVariableName);
+                else
+                    WebResponsiveCss.WriteTiers(target, responsive, cssVariableName, formatter);
+            }
         };
     }
 

@@ -180,7 +180,7 @@ public static class UIDialogs
             .AddChild(new StackPanelComponent()
                 .SetOrientation(UIOrientation.Horizontal)
                 .SetGlyphEdge(UIAlignment.End)
-                .SetSpacing(4)
+                .SetSpacing(0)
                 .SetMargin(UIThickness.All(8, 0, 0, 0))
                 .SetVerticalAlignment(UIAlignment.Center)
                 .AddChildren(trailing)

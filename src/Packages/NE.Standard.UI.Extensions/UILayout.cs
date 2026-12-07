@@ -275,7 +275,7 @@ public static class UILayout
         StackPanelComponent far = new StackPanelComponent()
             .SetOrientation(UIOrientation.Horizontal)
             .SetGlyphEdge(UIAlignment.End)
-            .SetSpacing(Array.Exists(end, UIPage.IsQuietGlyph) ? 4 : 8)
+            .SetSpacing(Array.Exists(end, UIPage.IsQuietGlyph) ? 0 : 8)
             .SetWrap(under)
             .SetHorizontalAlignment(UIAlignment.End)
             .SetVerticalAlignment(across)

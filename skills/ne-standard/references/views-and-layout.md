@@ -23,8 +23,9 @@ public sealed class OrdersView : UIViewBase, IUIViewDefinition
 ```
 
 - Regions (`protected virtual`, except `CreateContent` which is `protected abstract`): `CreateContent()` (required, returns `IVisualComponent`), `CreateHeader()`, `CreateFooter()`, `CreateLeftSide()`, `CreateRightSide()` (each returns `IVisualComponent?`; attach `.OnDrawerOpen(nameof(Controller.RefreshDrawer))` on the side root to run a command only when an unpinned drawer opens).
-- `CreateDialogs()` (`protected virtual`) returns `IReadOnlyList<UIDialog>` (use `UIDialogs.Create`, `UIDialogs.Fill`, `UIDialogs.Form`, `UIDialogs.Confirm`, or `(new UIDialog { Key = key, Content = content, TitleId = ..., CloseOnBackdrop = true, CloseOnEscape = true }).OnClose(command)`).
+- `CreateDialogs()` (`protected virtual`) returns `IReadOnlyList<UIDialog>` (use `UIDialogs.Create`, `UIDialogs.Fill`, `UIDialogs.Form`, `UIDialogs.Confirm`, or `(new UIDialog { Key = key, Content = content, TitleId = ..., CloseOnBackdrop = true, CloseOnEscape = true }).OnClose(command)` / `OnCloseLiteral(...)`).
 - `CreateShortcuts()` (`protected virtual`) returns `IReadOnlyList<UIShortcut>` (`new UIShortcut("Ctrl+S", nameof(OrdersController.Save))`).
+- Container & visual helpers: `AddChild`/`AddChildren`, `SetDefaults<T>(Action<T>)` (applies subtree defaults unless overridden on a descendant), `SetContextMenu(menu)` (right-click / phone long-press), `SetVisibility`, `SetTheme`, `TextSelectable`, `SetTooltipPlain(true)`, `ContainerComponent.ScrollbarRoom`.
 - Authored IDs (`new StackPanelComponent("sidebar")`) persist reader state (splitter share, collapsed state, pane layout) across reloads.
 
 ## 24-Column Grid & Responsive Values
@@ -42,7 +43,7 @@ public sealed class OrdersView : UIViewBase, IUIViewDefinition
 
 - **Surface/Card as a button**: `.OnClick(nameof(Controller.Open))` or `.OnClickWithItemKey(nameof(Controller.OpenRow))` makes `SurfaceComponent` or `CardComponent` interactive automatically (`SetClickable` is not needed unless turning it off).
 - **Surface/Card/Button/Action/FileTile as a link**: `.SetUrl("/path")` or `.BindUrl(c => c.Href)`.
-  - A linked surface/card **cannot** also have a click command or contain interactive controls inside it (buttons, inputs, tabs, pagers, switchers, expanders, trees, selectable tables, steps, data grids, or interactive charts).
+  - A linked surface/card **cannot** also have a click command or contain interactive controls inside it (buttons, inputs, tabs, pagers, switchers, expanders, trees, selectable tables, steps, data grids, interactive charts, or custom `IPressablePartsComponent` controls).
 - **Text markup**:
   - `TextComponent.Description` and `ParagraphComponent.Description` support inline emphasis/code/links unless `SetDescriptionPlain(true)` is set (or `Bound*` presets are used, which always render data plain).
   - `SetDescriptionAutolinks(true)` turns bare `http(s)://` URLs into links (ideal for chat messages).

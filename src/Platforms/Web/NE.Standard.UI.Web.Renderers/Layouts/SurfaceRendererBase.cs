@@ -37,6 +37,7 @@ public abstract class SurfaceRendererBase : WebComponentRendererBase
         ArgumentNullException.ThrowIfNull(root);
 
         SurfaceChromeRenderer.RenderChrome(context, root);
+        ResponsiveRenderer.ApplyResponsiveAspectRatio(context, root, SurfaceComponent.AspectRatioProperty, WebResponsiveCss.AspectRatioVariable);
         RenderShape(context, root);
         RenderClickable(context, root);
         RenderFlagClass(context, root, SurfaceComponent.QuietHoverProperty, "ui-surface--quiet-hover");

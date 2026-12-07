@@ -1,6 +1,6 @@
 // Placement for every popup engine: a popup is `position: fixed`, stays in the DOM, and needs no ancestor with a fixed containing block.
 
-import { BottomBarAttribute, DialogAttribute, DrawerOpenAttribute, NotificationHostClass, PopupCappedAttribute, PopupLiftedAttribute, PopupPlacementAttribute, PopupStoodInAttribute, RegionAttribute, SheetAttribute, SheetScrimClass, SurfaceImageBlurAttribute, ThemeAttribute } from "../addressing/dom-attributes.ts";
+import { BottomBarAttribute, DialogAttribute, DrawerOpenAttribute, FieldBoxClass, InputHeaderClass, InputHeaderRowClass, NotificationHostClass, PopupCappedAttribute, PopupLiftedAttribute, PopupPlacementAttribute, PopupStoodInAttribute, RegionAttribute, SheetAttribute, SheetScrimClass, SurfaceImageBlurAttribute, TextInputRowClass, ThemeAttribute, ValidationMessageAttribute } from "../addressing/dom-attributes.ts";
 import { afterTransitions, motion } from "../rendering/motion.ts";
 import { reachesTier } from "../rendering/responsive-tier.ts";
 import { withoutRuntimeCleanup } from "../runtime/cleanup-scope.ts";
@@ -441,7 +441,7 @@ function position(placed: Element, popup: HTMLElement, options: AnchoredPopupOpt
     if (popup.hasAttribute(PopupStoodInAttribute) !== stoodIn)
         popup.toggleAttribute(PopupStoodInAttribute, stoodIn);
 
-    const anchorRect = anchor.getBoundingClientRect();
+    const anchorRect = measureAnchorRect(anchor);
 
     if (options.minAnchorWidth === true)
         popup.style.minWidth = `${anchorRect.width}px`;
@@ -453,11 +453,11 @@ function position(placed: Element, popup: HTMLElement, options: AnchoredPopupOpt
     uncap(popup);
 
     const crossElement = anchor === placed ? options.crossAnchor ?? anchor : anchor;
-    const crossRect = crossElement === anchor ? anchorRect : crossElement.getBoundingClientRect();
+    const crossRect = crossElement === anchor ? anchorRect : measureAnchorRect(crossElement);
     // The edge the gap is kept from: the surface the anchor stands in, unless a stand-in has taken the anchor's place. A submenu
     // docked to a popup menu shares that menu's border along the seam between them.
     const surface = anchor === placed ? options.surface : undefined;
-    const edgeRect = surface !== undefined && surface !== anchor ? surface.getBoundingClientRect() : anchorRect;
+    const edgeRect = surface !== undefined && surface !== anchor ? measureAnchorRect(surface) : anchorRect;
     const docked = surface !== undefined && (options.docked ?? options.alignEntries === true);
     const gapFor = (placement: AnchoredPopupPlacement): number => {
         if (options.gap !== undefined)
@@ -516,6 +516,81 @@ function position(placed: Element, popup: HTMLElement, options: AnchoredPopupOpt
         popup.setAttribute(PopupPlacementAttribute, side);
 
     setArrowOffset(popup, crossRect, popupRect, side, top, left);
+}
+
+/** Measures an anchor element's visual box even when `display: contents` leaves `getClientRects()` empty (e.g. `SetActionsBelow` field boxes). */
+function measureAnchorRect(element: Element): DOMRect {
+    if (typeof element.getClientRects !== "function" || element.getClientRects().length > 0)
+        return element.getBoundingClientRect();
+
+    const owner = element.parentElement;
+
+    if ((element.classList?.contains(FieldBoxClass) || element.classList?.contains(TextInputRowClass))
+        && owner !== null
+        && (typeof owner.getClientRects !== "function" || owner.getClientRects().length > 0)) {
+        const ownerRect = owner.getBoundingClientRect();
+        let top = ownerRect.top;
+        let bottom = ownerRect.bottom;
+        const header = owner.querySelector<HTMLElement>(`:scope > .${InputHeaderClass}, :scope > .${InputHeaderRowClass}`);
+
+        if (header !== null && (typeof header.getClientRects !== "function" || header.getClientRects().length > 0)) {
+            const headerRect = header.getBoundingClientRect();
+            const marginBottom = typeof getComputedStyle === "function" ? Number.parseFloat(getComputedStyle(header).marginBottom ?? "0") || 0 : 0;
+            top = Math.max(top, headerRect.bottom + marginBottom);
+        }
+
+        const message = owner.querySelector<HTMLElement>(`:scope > [${ValidationMessageAttribute}]`);
+
+        if (message !== null && (typeof message.getClientRects !== "function" || message.getClientRects().length > 0)) {
+            const messageRect = message.getBoundingClientRect();
+            const marginTop = typeof getComputedStyle === "function" ? Number.parseFloat(getComputedStyle(message).marginTop ?? "0") || 0 : 0;
+            bottom = Math.min(bottom, messageRect.top - marginTop);
+        }
+
+        return {
+            left: ownerRect.left,
+            top,
+            right: ownerRect.right,
+            bottom,
+            width: ownerRect.width,
+            height: Math.max(0, bottom - top),
+            x: ownerRect.left,
+            y: top,
+            toJSON: () => undefined
+        };
+    }
+
+    let minLeft = Number.POSITIVE_INFINITY;
+    let minTop = Number.POSITIVE_INFINITY;
+    let maxRight = Number.NEGATIVE_INFINITY;
+    let maxBottom = Number.NEGATIVE_INFINITY;
+
+    for (const child of Array.from(element.children)) {
+        if (typeof child.getClientRects === "function" && child.getClientRects().length === 0)
+            continue;
+
+        const rect = child.getBoundingClientRect();
+        minLeft = Math.min(minLeft, rect.left);
+        minTop = Math.min(minTop, rect.top);
+        maxRight = Math.max(maxRight, rect.right);
+        maxBottom = Math.max(maxBottom, rect.bottom);
+    }
+
+    if (Number.isFinite(minLeft)) {
+        return {
+            left: minLeft,
+            top: minTop,
+            right: maxRight,
+            bottom: maxBottom,
+            width: Math.max(0, maxRight - minLeft),
+            height: Math.max(0, maxBottom - minTop),
+            x: minLeft,
+            y: minTop,
+            toJSON: () => undefined
+        };
+    }
+
+    return owner !== null ? measureAnchorRect(owner) : element.getBoundingClientRect();
 }
 
 /** Caps a popup's span along a placement's axis to `span` pixels, scrolling inside on that axis. */

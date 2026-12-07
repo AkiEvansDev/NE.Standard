@@ -86,7 +86,7 @@ public static class UICard
         // One stands as it is; more stand in a row with a toolbar's air when any is a quiet glyph, else a pair's 8 px.
         return card.SetHeaderAction(trailing.Length == 1 ? trailing[0] : new StackPanelComponent()
             .SetOrientation(UIOrientation.Horizontal)
-            .SetSpacing(Array.Exists(trailing, UIPage.IsQuietGlyph) ? 4 : 8)
+            .SetSpacing(Array.Exists(trailing, UIPage.IsQuietGlyph) ? 0 : 8)
             .SetVerticalAlignment(UIAlignment.Center)
             .AddChildren(trailing)
         );

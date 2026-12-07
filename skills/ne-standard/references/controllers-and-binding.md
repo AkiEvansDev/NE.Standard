@@ -30,7 +30,7 @@ public sealed partial class OrdersController : UIControllerBase
 - Return effects via `UICommandResult.Ok([new ShowNotificationEffect(...)])` or `UICommandResult.Fail("error", [...])`.
 - **Passing arguments from the view** (first parameter is the command parameter's `string name`):
   - Literal: `UIAction.Arg("mode", "literal")` (or `.OnClickLiteral(nameof(Controller.Run), KeyValuePair.Create<string, object?>("mode", "literal"))`).
-  - Current row key / item: `UIAction.ArgCurrentItemKey("id")`, `UIAction.ArgCurrentItem("item")`, or shorthand `.OnClickWithItemKey(nameof(Controller.Delete))`.
+  - Current row key / item / group: `UIAction.ArgCurrentItemKey("id")`, `UIAction.ArgCurrentItem("item")`, `UIAction.ArgGroupKey("group")`, or shorthand `.OnClickWithItemKey(nameof(Controller.Delete))`.
   - Bound value from scope: `UIAction.ArgRoot<OrdersController>("filter", c => c.Filter)`, `UIAction.ArgRelative<OrderItem>("status", x => x.Status)`, `UIAction.ArgParent<OrderGroup>("groupId", g => g.Id)`.
   - Event payload: `UIAction.ArgEventValue("value", index: 0)`.
 - **Compile-time verification**: the view compiler rejects paths that do not exist on the target type, row arguments used outside an item template, or missing required value-type parameters.
@@ -38,11 +38,13 @@ public sealed partial class OrdersController : UIControllerBase
 ## Lifecycle Hooks & Runtime Access
 
 - Hooks: `OnInitializeAsync`, `OnNavigatedAsync(UINavigationRequest)`, `OnAttachedAsync`, `OnDetachedAsync`, `OnVisibilityChangedAsync`, `OnLanguageChangedAsync`, `OnThemeChangedAsync`, `OnNotificationPermissionChangedAsync`, `OnLeaveRequestedAsync` (with `HoldsUnsavedWork`), `OnNotify(RecursiveChange)`.
-- `Context.Runtime`:
-  - `InvokeAsync(Action)` / `InvokeAsync(Func<CancellationToken, Task>)`: acquire the runtime lock and schedule changes for the next flush (safe from inside a command; throws if nested inside another `InvokeAsync` action).
+- `Context` (`UIContext`): `Dialogs` (`ShowAsync`/`HideAsync`), `Downloads`, `Uploads`, `Translate`, `Services` (scoped per page — resolve `IDbContextFactory<T>` and create a context per command), `Logger`, `Route`, `Handle`, `Connection`, `TimeZone`, `ToLocalTime`, `StartOfDayUtc`, `GetSessionAsync`, `SignInAsync`, `SignOutAsync`, `UpdateSessionAsync`, `SendEffectsAsync`, `SendEffectsToAllAsync`, `Subscribe`/`Unsubscribe(topic)`, `Runtime`.
+- `Context.Runtime` (`IUIRuntimeAccess`):
+  - `InvokeAsync(Action)` / `InvokeAsync(Func<CancellationToken, Task>)`: acquire the runtime lock and schedule changes for the next flush (throws if nested inside another `InvokeAsync` action).
   - `Post(Func<CancellationToken, Task>)`: queue work between exclusive commands.
-  - `Start(Func<CancellationToken, Task>)`: start a background task owned by the runtime.
+  - `Start(Func<CancellationToken, Task>)`: start a background task owned by the runtime; `SendEffectsToAllAsync`, `SendEffectsToAsync`.
 - Cross-session pub/sub: `Context.Subscribe("topic")` + `IUIBroadcast.PostAsync<OrdersController>("topic", c => ...)` / `PostToUserAsync<OrdersController>(userId, c => ...)`.
+- Runtime tuning: `[UIControllerRuntime(FlushIntervalMilliseconds = n)]`; lifetime `UIPersistenceOptions.Lifetime` (`PerPage`, `PerWindow` default, `PerClient`) in `ConfigurePersistence`.
 
 ## Binding Modes and Scopes
 
@@ -58,7 +60,7 @@ public sealed partial class OrdersController : UIControllerBase
 
 - Input validation rules (evaluated in browser; server enforces structural `Min`/`Max`/`Step`/`MaxLength`/option gates, while business rules run in the command):
   - `.Required(message)`, `.MinLength(min, message?)`, `.MaxLength(max, message?)`, `.Range(min, max, message?)`, `.Regex(pattern, message)`, `.RegexEach(pattern, message)`
-  - `.Validate(trigger, UIComparisonOperator, value, message, severity)`
+  - `.Validate(UIValidationTrigger, UIComparisonOperator, value, message, UIValidationSeverity)`
   - `.ValidateAgainst(otherInputOrId, UIComparisonOperator.Equal, message)` (cross-field validation, e.g. password confirmation)
   - `.ValidationInto(targetComponentOrId)` routes validation display to another component.
   - `.BindValidation(c => c.FieldValidation)` pushes server-side `UIValidationMessage` state.

@@ -53,6 +53,7 @@ public sealed class ImageComponentRenderer : WebComponentRendererBase
 
         // Through the border's radius chain, which the shape's circle outranks in the stylesheet.
         ResponsiveRenderer.ApplyResponsiveRadius(context, root, ImageComponent.BorderRadiusProperty, WebResponsiveCss.BorderRadiusVariable);
+        ResponsiveRenderer.ApplyResponsiveAspectRatio(context, root, ImageComponent.AspectRatioProperty, WebResponsiveCss.AspectRatioVariable);
 
         _ = RenderProperty<UIShape?>(context, root, ImageComponent.ShapeProperty, static (target, value) =>
         {

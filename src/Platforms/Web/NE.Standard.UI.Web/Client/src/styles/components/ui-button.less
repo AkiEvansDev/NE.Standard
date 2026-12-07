@@ -187,16 +187,22 @@
             .ui-responsive-property(max-width, --ui-max-width, calc(100% + var(--ui-glyph-inset)));
         }
 
-        @ui-seam-shown: ~":not(.ui-hidden, [hidden], [@{name}='collapsed'], .ui-language-switcher--single, [style*='--ui-margin'])";
+        @ui-seam-shown: ~":not(.ui-hidden, [hidden], [@{name}='collapsed'], .ui-language-switcher--single, [style*='--ui-margin'], .ui-tabs__tab-actions)";
         .ui-glyph-seam-row(@ui-glyph-seam-panel; @ui-seam-shown);
         .ui-glyph-seam-row(@ui-card-glyph-seam-panel; @ui-seam-shown);
+        .ui-glyph-seam-row(@ui-tabs-glyph-seam-panel; @ui-seam-shown);
     });
 
-    // Inside a 4 px glyph-edge row, two non-quiet controls step up to an 8 px pair gap, and a framed control meeting a quiet icon button
+    // Wrapped lines inside a 0 px glyph-edge row keep 4 px of vertical separation without changing single-line horizontal spacing.
+    :is(@{ui-glyph-seam-panel}, @{ui-card-glyph-seam-panel}).ui-stack-panel--wrap {
+        row-gap: @ui-space-1;
+    }
+
+    // Inside a 0 px glyph-edge row, two non-quiet controls step up to an 8 px pair gap, and a framed control meeting a quiet icon button
     // or switcher adds the quiet control's inset so border-to-glyph separation matches glyph-to-glyph rhythm.
     .ui-glyph-seam-row(@row; @shown) {
         @{row} > @{ui-glyph-non-quiet}@{shown} + @{ui-glyph-non-quiet}@{shown} {
-            margin-inline-start: @ui-space-1;
+            margin-inline-start: @ui-space-2;
         }
 
         @{row} > @{ui-glyph-framed}@{shown} + @{ui-glyph-hung}@{shown},

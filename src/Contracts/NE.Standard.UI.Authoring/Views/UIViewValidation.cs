@@ -228,6 +228,8 @@ public static class UIViewValidation
             {
                 ValidateResponsive(owner, nameof(IBorderedComponent.BorderRadius), ReadOwnProperty<UICornerRadius>(component, nameof(IBorderedComponent.BorderRadius)), static radius => radius.Validate());
             }
+
+            ValidateResponsive(owner, "AspectRatio", ReadOwnProperty<UIAspectRatio>(component, "AspectRatio"), static ratio => ratio.Validate());
         }
     }
 

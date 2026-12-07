@@ -37,6 +37,9 @@ public static class WebResponsiveCss
     public const string BorderThicknessVariable = "--ui-border-thickness";
     public const string BorderRadiusVariable = "--ui-border-radius";
 
+    /// <summary>A box's width-to-height proportion tiers, read by <c>ui-image</c> and <c>ui-surface</c>/<c>ui-card</c>.</summary>
+    public const string AspectRatioVariable = "--ui-aspect-ratio";
+
     /// <summary>A placed child's column, row and spans, each with tiers of its own, read by its placement host's grid lines.</summary>
     public const string PlacementColumnVariable = "--ui-placement-column";
     public const string PlacementRowVariable = "--ui-placement-row";
@@ -117,6 +120,31 @@ public static class WebResponsiveCss
     /// <summary>A width or a height tier's value, by axis (<see cref="WebCssValues.ResponsiveSize"/>).</summary>
     public static Func<UILayoutLength, string> SizeFormatter(UIOrientation axis)
         => axis == UIOrientation.Horizontal ? WidthFormatter : HeightFormatter;
+
+    /// <summary>Writes an aspect-ratio's tiers, writing <c>auto</c> where a wider tier clears a narrower ratio.</summary>
+    public static void WriteAspectRatio(IHtmlElementBuilder target, UIResponsive<UIAspectRatio> ratio, string cssVariableName = AspectRatioVariable)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+
+        var names = TierNames(cssVariableName);
+        var hasPriorRatio = false;
+
+        for (UIResponsiveTier tier = UIResponsiveTier.Base; tier <= UIResponsiveTier.Xxl; tier++)
+        {
+            if (ratio.Get(tier) is not UIAspectRatio tierValue)
+                continue;
+
+            var css = hasPriorRatio && tierValue.IsAuto
+                ? "auto"
+                : WebCssValues.ResponsiveAspectRatio(tierValue);
+
+            if (css.Length > 0)
+            {
+                _ = target.Style(names[(int)tier], css);
+                hasPriorRatio = !tierValue.IsAuto;
+            }
+        }
+    }
 
     /// <summary>Writes every tier the value carries; a tier formatting to nothing is left unwritten, so the stylesheet's default wins there.</summary>
     public static void WriteTiers<T>(IHtmlElementBuilder target, UIResponsive<T> value, string cssVariableName, Func<T, string> formatter)

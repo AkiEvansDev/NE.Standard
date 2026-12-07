@@ -16,6 +16,9 @@
 // The rows an action bar stands over, as each host's `.ui-row-bar()` call names them.
 @ui-bar-rows: ~".ui-items-view > [data-ui-items-host] > .ui-items-view__item[data-ui-row-bar], .ui-table > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-row-bar], .ui-tree > [data-ui-items-host] > .ui-tree__row[data-ui-row-bar]";
 
+// Barless popup lists and menus whose sticky top and bottom shades follow the list's scroll timeline.
+@ui-popup-scroll-lists: ~".ui-select__popup, .ui-search > .ui-select__popup > .ui-select__list, .ui-context-menu, .ui-split-button__menu, .ui-menu__submenu[data-ui-menu-flyout], .ui-language-switcher__menu, .ui-theme-switcher__menu, .ui-tab-overflow__menu, .ui-pager__sizes";
+
 // Movement goes, its end state stays. On every element, a package's too, so none keeps a guard of its own; a script's own animation
 // asks rendering/motion.ts, since this reaches no Web Animation.
 @media (prefers-reduced-motion: reduce) {
@@ -53,7 +56,9 @@
     .ui-button-group,
     [data-ui-scroll-fade],
     .ui-table > .ui-table__scroll::before,
-    .ui-table > .ui-table__scroll::after {
+    .ui-table > .ui-table__scroll::after,
+    :is(@{ui-popup-scroll-lists})::before,
+    :is(@{ui-popup-scroll-lists})::after {
         animation-duration: auto !important;
     }
 }

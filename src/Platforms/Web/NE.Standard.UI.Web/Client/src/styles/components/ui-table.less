@@ -142,37 +142,14 @@
         justify-self: start;
         left: 0;
         background: linear-gradient(to right, @ui-table-edge-shadow, transparent);
-        animation-name: ui-table-edge-start;
+        animation-name: ui-scroll-edge-start;
     }
 
     .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll::after {
         justify-self: end;
         right: 0;
         background: linear-gradient(to left, @ui-table-edge-shadow, transparent);
-        animation-name: ui-table-edge-end;
-    }
-}
-
-// The start's shade comes in over the first stretch of the scroll and the end's goes over the last, as a strip's do.
-@keyframes ui-table-edge-start {
-    0% {
-        opacity: 0;
-    }
-
-    8%,
-    100% {
-        opacity: 1;
-    }
-}
-
-@keyframes ui-table-edge-end {
-    0%,
-    92% {
-        opacity: 1;
-    }
-
-    100% {
-        opacity: 0;
+        animation-name: ui-scroll-edge-end;
     }
 }
 

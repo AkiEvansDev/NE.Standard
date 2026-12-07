@@ -76,10 +76,10 @@ test("the start shades in over the first stretch of the scroll and the end out o
     const end = declarations(block, `${scrolling} > .ui-table__scroll::after`);
 
     // Into the ground the table stands on, not a light strip on a dark page.
-    assert.match(start, /left: 0;[\s\S]*linear-gradient\(to right, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-table-edge-start;/);
-    assert.match(end, /right: 0;[\s\S]*linear-gradient\(to left, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-table-edge-end;/);
-    assert.match(css, /@keyframes ui-table-edge-start \{\s*0% \{\s*opacity: 0;\s*\}\s*8%,\s*100% \{\s*opacity: 1;/);
-    assert.match(css, /@keyframes ui-table-edge-end \{\s*0%,\s*92% \{\s*opacity: 1;\s*\}\s*100% \{\s*opacity: 0;/);
+    assert.match(start, /left: 0;[\s\S]*linear-gradient\(to right, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-start;/);
+    assert.match(end, /right: 0;[\s\S]*linear-gradient\(to left, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-end;/);
+    assert.match(css, /@keyframes ui-scroll-edge-start \{\s*0% \{\s*opacity: 0;\s*\}\s*8%,\s*100% \{\s*opacity: 1;/);
+    assert.match(css, /@keyframes ui-scroll-edge-end \{\s*0%,\s*92% \{\s*opacity: 1;\s*\}\s*100% \{\s*opacity: 0;/);
 });
 
 test("the edge's shade is the one a pinned column casts over what scrolled under it", () => {
@@ -87,7 +87,38 @@ test("the edge's shade is the one a pinned column casts over what scrolled under
 });
 
 test("less motion leaves the shades on the scroll's own length, as a strip's fade", () => {
-    assert.match(css, /\.ui-button-group,\s*\[data-ui-scroll-fade\],\s*\.ui-table > \.ui-table__scroll::before,\s*\.ui-table > \.ui-table__scroll::after \{\s*animation-duration: auto !important;/);
+    assert.match(css, /\.ui-button-group,\s*\[data-ui-scroll-fade\],\s*\.ui-table > \.ui-table__scroll::before,\s*\.ui-table > \.ui-table__scroll::after,\s*:is\([^)]+\)::before,\s*:is\([^)]+\)::after \{\s*animation-duration: auto !important;/);
+});
+
+test("dropdown lists and popup menus declare a vertical scroll timeline and sticky top/bottom edge shades", () => {
+    const block = timelineBlock();
+
+    for (const scroller of [
+        ".ui-select__popup",
+        ".ui-search > .ui-select__popup > .ui-select__list",
+        ".ui-context-menu",
+        ".ui-split-button__menu",
+        ".ui-menu__submenu[data-ui-menu-flyout]",
+        ".ui-language-switcher__menu",
+        ".ui-theme-switcher__menu",
+        ".ui-tab-overflow__menu",
+        ".ui-pager__sizes"
+    ])
+        assert.match(declarations(block, scroller), /scroll-timeline: --ui-popup-y y;/, scroller);
+
+    const selectPadBefore = declarations(block, ".ui-select__popup:where(:not([data-ui-sheet], .ui-search > *)):not(:empty)");
+    const selectPadAfter = declarations(block, ".ui-select__popup:where(:not([data-ui-sheet], .ui-search > *, [data-ui-triggers][data-ui-search-waiting]:not([data-ui-input-prefix-icon]) > *)):not(:empty)");
+    const selectBefore = declarations(block, ".ui-select__popup:where(:not([data-ui-sheet], .ui-search > *)):not(:empty)::before");
+    const selectAfter = declarations(block, ".ui-select__popup:where(:not([data-ui-sheet], .ui-search > *, [data-ui-triggers][data-ui-search-waiting]:not([data-ui-input-prefix-icon]) > *)):not(:empty)::after");
+
+    assert.match(selectPadBefore, /padding-top: 0;/);
+    assert.match(selectPadAfter, /padding-bottom: 0;/);
+    assert.match(selectBefore, /top: 0;/);
+    assert.match(selectBefore, /animation-name: ui-scroll-edge-start;/);
+    assert.match(selectBefore, /linear-gradient\(to bottom, var\(--ui-ground, var\(--ui-popup-ground, var\(--ui-popup-base, var\(--ui-color-surface\)\)\)\) 2px, transparent\)/);
+    assert.match(selectAfter, /bottom: 0;/);
+    assert.match(selectAfter, /animation-name: ui-scroll-edge-end;/);
+    assert.match(selectAfter, /linear-gradient\(to top, var\(--ui-ground, var\(--ui-popup-ground, var\(--ui-popup-base, var\(--ui-color-surface\)\)\)\) 2px, transparent\)/);
 });
 
 test("a vertical scroller with ScrollFade masks its top and bottom edges along its own block scroll timeline", () => {

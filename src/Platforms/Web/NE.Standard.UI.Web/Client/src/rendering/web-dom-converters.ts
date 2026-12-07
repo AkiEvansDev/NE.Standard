@@ -7,7 +7,7 @@ import {
     enumNames, isBackgroundImageBlurred, isTiered, toBackgroundImageCss, toBackgroundImageDimCss, toBadgeTitleFit, toBorderEdge,
     toCount, toDayTokens, toFiniteNumber, toGridPlacementPart, toGridTemplate, toGridTrackLimits, toGridUnit,
     toItemsQueryAttribute, toLayoutLength, toOptionalPixels, toPadding, toPixels, toPositiveCount, toProgressValue,
-    toRadius, toResponsiveFixedColumns, toResponsiveGridTemplate, toResponsiveSize, toSelectedKeysAttribute, toSelectionFontWeight, toSelectionMark,
+    toRadius, toResponsiveAspectRatio, toResponsiveFixedColumns, toResponsiveGridTemplate, toResponsiveSize, toSelectedKeysAttribute, toSelectionFontWeight, toSelectionMark,
     toSelectionStylePart, toSize, toTabMenuTokens, toTextAppearanceClass, toTextAppearanceField, toThickness,
     toThicknessSum, toUniqueSelectedKeysAttribute, toWindowAggregatesAttribute
 } from "./converter-values.ts";
@@ -328,6 +328,7 @@ export const webDomConverters = new Map<string, WebDomConverter>([
     ...tierConverters("responsiveThicknessHorizontal", "Css", (value, tier) => toThicknessSum(toResponsiveTier(value, tier), "horizontal")),
     ...tierConverters("responsiveThicknessVertical", "Css", (value, tier) => toThicknessSum(toResponsiveTier(value, tier), "vertical")),
     ...tierConverters("responsiveRadius", "Css", (value, tier) => toRadius(toResponsiveTier(value, tier))),
+    ...tierConverters("responsiveAspectRatio", "Css", (value, tier) => toResponsiveAspectRatio(value, tier)),
     ...tierConverters("responsivePixels", "Css", (value, tier) => toOptionalPixels(toResponsiveTier(value, tier))),
     ...tierConverters("responsiveAlignment", "Css", (value, tier) => toOptionalToken(toResponsiveTier(value, tier), alignmentTokens)),
     ...tierConverters("visibility", "Attribute", (value, tier) => toVisibilityAttribute(value, tier)),
