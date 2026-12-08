@@ -6,12 +6,13 @@
 @ui-glyph-hung: ~":is(.ui-button[data-ui-text-icon]:not([data-ui-text-title]), .ui-theme-switcher, .ui-language-switcher):is(.ui-button--ghost, .ui-button--link)";
 
 // A direct child in a glyph-edge row carrying a quiet glyph inset — either the button/switcher itself or a flyout anchored by one.
-@ui-glyph-quiet: ~":is(.ui-button[data-ui-text-icon]:not([data-ui-text-title]):is(.ui-button--ghost, .ui-button--link), .ui-theme-switcher:is(.ui-button--ghost, .ui-button--link), .ui-language-switcher:is(.ui-button--ghost, .ui-button--link), .ui-flyout[data-ui-glyph-hung])";
+@ui-glyph-quiet: ~":is(@{ui-glyph-hung}, .ui-flyout[data-ui-glyph-hung])";
 @ui-glyph-non-quiet: ~":not(@{ui-glyph-quiet})";
-@ui-glyph-framed: ~":not(@{ui-glyph-quiet}, .ui-button--ghost, .ui-button--link, .ui-select--quiet, .ui-input--ghost)";
+@ui-glyph-framed: ~":not(.ui-button--ghost, .ui-button--link, .ui-flyout[data-ui-glyph-hung], .ui-select--quiet, .ui-input--ghost)";
 @ui-glyph-seam-panel: ~".ui-stack-panel.ui-orientation--horizontal[style*='--ui-stack-panel-spacing: 0px']:is(.ui-stack-panel--glyph-start, .ui-stack-panel--glyph-end)";
 @ui-card-glyph-seam-panel: ~".ui-card__header--content > .ui-card__header-action > .ui-stack-panel.ui-orientation--horizontal[style*='--ui-stack-panel-spacing: 0px']";
 @ui-tabs-glyph-seam-panel: ~":is(.ui-tabs__actions, .ui-tabs__actions > .ui-tabs__tab-actions)";
+@ui-glyph-seam-rows: ~":is(@{ui-glyph-seam-panel}, @{ui-card-glyph-seam-panel}, @{ui-tabs-glyph-seam-panel})";
 
 // The edges a band names: a panel's own (GlyphEdge), which a preset sets on the panels it builds since only it knows the panel is a
 // band's end; and the core's own bands, which take it by default where they end in a quiet control: a card header's far end, whose

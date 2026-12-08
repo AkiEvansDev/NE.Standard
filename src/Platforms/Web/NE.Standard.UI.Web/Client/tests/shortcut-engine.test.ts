@@ -330,3 +330,51 @@ test("a closed split-button menu does not claim chords page-wide, and answers it
         console.warn = originalWarn;
     }
 });
+
+test("closed dialogs, closed flyouts, and hidden tabs do not poison page chords, and open dialogs or flyouts answer ahead of the page", () => {
+    const warnings: unknown[] = [];
+    const originalWarn = console.warn;
+
+    console.warn = (...args: unknown[]) => warnings.push(args);
+
+    try {
+        const pageSave = button("Ctrl+S");
+        const inactiveTabSave = button("Ctrl+S");
+        const dialogSave = button("Ctrl+S");
+        const flyoutSave = button("Ctrl+S");
+        const dialog = FakeElement.of("ui-dialog", { "data-ui-dialog": "edit", hidden: "" }).append(dialogSave.element);
+        const flyoutContent = FakeElement.of("ui-flyout__content").append(flyoutSave.element);
+        const flyout = FakeElement.of("ui-flyout").append(flyoutContent);
+
+        inactiveTabSave.element.laidOut = false;
+        dialog.laidOut = false;
+        flyoutContent.laidOut = false;
+
+        page([pageSave.element, inactiveTabSave.element, dialog, flyout]);
+
+        // Page fires cleanly while sibling tab, dialog, and flyout are closed/hidden.
+        assert.equal(press(pageSave.element, "s", "KeyS", { ctrl: true }), true);
+        assert.deepEqual([pageSave.presses, dialogSave.presses, flyoutSave.presses], [1, 0, 0]);
+
+        // Opening the dialog routes Ctrl+S to the dialog; closing it restores the page chord with zero collision warnings.
+        dialog.removeAttribute("hidden");
+        dialog.laidOut = true;
+        assert.equal(press(dialogSave.element, "s", "KeyS", { ctrl: true }), true);
+        assert.deepEqual([pageSave.presses, dialogSave.presses, flyoutSave.presses], [1, 1, 0]);
+
+        dialog.setAttribute("hidden", "");
+        dialog.laidOut = false;
+        assert.equal(press(pageSave.element, "s", "KeyS", { ctrl: true }), true);
+        assert.deepEqual([pageSave.presses, dialogSave.presses, flyoutSave.presses], [2, 1, 0]);
+
+        // Opening the flyout routes Ctrl+S to the flyout ahead of the page.
+        flyout.classList.add("ui-flyout--open");
+        flyoutContent.laidOut = true;
+        assert.equal(press(flyoutSave.element, "s", "KeyS", { ctrl: true }), true);
+        assert.deepEqual([pageSave.presses, dialogSave.presses, flyoutSave.presses], [2, 1, 1]);
+        assert.deepEqual(warnings, []);
+    }
+    finally {
+        console.warn = originalWarn;
+    }
+});

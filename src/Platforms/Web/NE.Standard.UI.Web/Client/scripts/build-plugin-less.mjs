@@ -6,8 +6,8 @@
 // Only definitions go in: every file below is variables and parenthesised mixins, which emit nothing on their own; a rule would
 // be painted once per package that imports it. The `@import` lines are dropped, since the imports are the files concatenated.
 
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 
 const Sources = [
     "core/tokens.less",
@@ -50,4 +50,17 @@ const output = resolve(import.meta.dirname, "../plugin/ne-standard-ui.less");
 const content = `${Header}\n${parts.join("\n")}`;
 
 writeFileSync(output, content);
+
+for (const addon of [
+    "Charts/src/NE.Standard.UI.Web.Charts",
+    "CodeInput/src/NE.Standard.UI.Web.CodeInput",
+    "DataGrid/src/NE.Standard.UI.Web.DataGrid",
+    "Graph/src/NE.Standard.UI.Web.Graph"
+]) {
+    const target = resolve(import.meta.dirname, "../../../../../../addons", addon, "Client/plugin/ne-standard-ui.less");
+
+    if (existsSync(dirname(target)))
+        writeFileSync(target, content);
+}
+
 console.log(`plugin/ne-standard-ui.less: ${Sources.length} files, ${(content.length / 1024).toFixed(1)} KB`);

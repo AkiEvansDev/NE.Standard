@@ -70,6 +70,12 @@ export class TextAreaGrowEngine {
 
         this.widths.set(area, area.clientWidth);
 
+        // Hidden mounts measure 0x0; wait for ResizeObserver instead of pinning inline height to borders alone.
+        if (area.clientWidth === 0 && area.scrollHeight === 0) {
+            area.style.removeProperty("height");
+            return;
+        }
+
         // Down to its rows first, or the text's height reads as at least the one it stands at.
         area.style.height = "auto";
 

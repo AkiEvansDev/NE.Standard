@@ -1336,3 +1336,13 @@ test("the bar is no control of its row's own: a row that is one button stays tha
     assert.notEqual(barOf(at.host), null);
     assert.equal(soleControlOf(real(row)), tile);
 });
+
+test("a touch drag past tap slop cancels the pending tap so lifting does not open the bar", () => {
+    const at = scene();
+
+    at.text.dispatchEvent(new FakeMouseEvent("pointerdown", { pointerType: "touch", button: 0, clientX: 10, clientY: 10, pointerId: 3 }));
+    at.text.dispatchEvent(new FakeMouseEvent("pointermove", { pointerType: "touch", button: 0, clientX: 30, clientY: 10, pointerId: 3 }));
+    at.text.dispatchEvent(new FakeMouseEvent("pointerup", { pointerType: "touch", button: 0, clientX: 30, clientY: 10, pointerId: 3 }));
+
+    assert.equal(barOf(at.host), null);
+});

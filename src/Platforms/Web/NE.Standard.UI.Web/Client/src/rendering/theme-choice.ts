@@ -8,8 +8,8 @@ import { SwitcherFieldValue, ThemeAttribute, ThemeChoiceAttribute, ThemeSwitcher
 export const ThemeFieldPartSelector = `[${ThemeSwitcherAttribute}="${SwitcherFieldValue}"] [${ThemeChoiceAttribute}]`;
 
 /** The theme the page is set to, as its root spells it: `light`, `dark`, or `auto` — the platform's, which System stands for. */
-export function declaredTheme(): string {
-    const declared = document.documentElement.getAttribute(ThemeAttribute);
+export function declaredTheme(doc: Pick<Document, "documentElement"> = document): string {
+    const declared = doc.documentElement.getAttribute(ThemeAttribute);
 
     return declared === "light" || declared === "dark" ? declared : "auto";
 }

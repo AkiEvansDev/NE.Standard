@@ -201,3 +201,70 @@ test("a page's own pin is a toggle that announces its side's pin, pressed or res
 
     assert.deepEqual(heard, ["true"], "a pin the page came back with");
 });
+
+test("a pinned side keeps its pin across soft navigation to a route without the drawer and back, and unpinning clears it", () => {
+    width = 1300;
+
+    const first = shell("xl");
+    const rightPin = FakeElement.of("", { "data-ui-drawer-pin": "right-side", "aria-pressed": "false" }, "button");
+    const rightDrawer = FakeElement.of("", { "data-ui-region": "right-side", "data-ui-name": "inspector" }).append(rightPin);
+
+    first.root.append(rightDrawer);
+    first.pin.setAttribute("data-ui-value-kind", "pressed");
+
+    first.pin.dispatchEvent(new FakeEvent("click"));
+    rightPin.dispatchEvent(new FakeEvent("click"));
+    assert.equal(stored.get("ne.ui:settings:pinned"), "true");
+    assert.equal(stored.get("ne.ui:inspector:pinned"), "true");
+
+    // Soft navigation to a route without drawers swaps #ui-root cleanly.
+    const settingsShell = FakeElement.of("", { "data-ui-root": "", "data-ui-side-drawers": "xl" });
+
+    fakeDocument.body.children.length = 0;
+    fakeDocument.body.append(settingsShell);
+    new SideDrawerEngine({ root: real<ParentNode>(fakeDocument.body) });
+    assert.equal(settingsShell.hasAttribute("data-ui-pinned-left-side"), false);
+
+    // Returning via soft navigation renders a fresh #ui-root without head boot patches having run on it.
+    const returnedToggle = FakeElement.of("", { "data-ui-drawer-toggle": "left-side" }, "button");
+    const returnedPin = FakeElement.of("", { "data-ui-drawer-pin": "left-side", "data-ui-value-kind": "pressed", "aria-pressed": "false" }, "button");
+    const returnedRightPin = FakeElement.of("", { "data-ui-drawer-pin": "right-side", "aria-pressed": "false" }, "button");
+    const returnedLeftDrawer = FakeElement.of("", { "data-ui-region": "left-side" }).append(FakeElement.of("", { "data-ui-name": "settings" }).append(returnedPin));
+    const returnedRightDrawer = FakeElement.of("", { "data-ui-region": "right-side", "data-ui-name": "inspector" }).append(returnedRightPin);
+    const returnedRoot = FakeElement.of("", { "data-ui-root": "", "data-ui-side-drawers": "xl" }).append(FakeElement.of("", { "data-ui-region": "header" }).append(returnedToggle), returnedLeftDrawer, returnedRightDrawer);
+    const restoredChanges: string[] = [];
+
+    returnedPin.addEventListener("change", () => void restoredChanges.push(returnedPin.getAttribute("aria-pressed") ?? ""));
+
+    fakeDocument.body.children.length = 0;
+    fakeDocument.body.append(returnedRoot);
+    new SideDrawerEngine({ root: real<ParentNode>(fakeDocument.body) });
+
+    assert.equal(returnedRoot.hasAttribute("data-ui-pinned-left-side"), true);
+    assert.equal(returnedRoot.hasAttribute("data-ui-pinned-right-side"), true);
+    assert.equal(returnedPin.getAttribute("aria-pressed"), "true");
+    assert.equal(returnedRightPin.getAttribute("aria-pressed"), "true");
+    assert.deepEqual(restoredChanges, ["true"]);
+
+    // Unpinning left-side removes stored state so subsequent soft-navigated shells remain unpinned.
+    returnedPin.dispatchEvent(new FakeEvent("click"));
+    assert.equal(stored.has("ne.ui:settings:pinned"), false);
+
+    const thirdToggle = FakeElement.of("", { "data-ui-drawer-toggle": "left-side" }, "button");
+    const thirdPin = FakeElement.of("", { "data-ui-drawer-pin": "left-side", "aria-pressed": "false" }, "button");
+    const thirdDrawer = FakeElement.of("", { "data-ui-region": "left-side" }).append(FakeElement.of("", { "data-ui-name": "settings" }).append(thirdPin));
+    const thirdRoot = FakeElement.of("", { "data-ui-root": "", "data-ui-side-drawers": "xl" }).append(FakeElement.of("", { "data-ui-region": "header" }).append(thirdToggle), thirdDrawer);
+
+    fakeDocument.body.children.length = 0;
+    fakeDocument.body.append(thirdRoot);
+    new SideDrawerEngine({ root: real<ParentNode>(fakeDocument.body) });
+
+    assert.equal(thirdRoot.hasAttribute("data-ui-pinned-left-side"), false);
+    assert.equal(thirdPin.getAttribute("aria-pressed"), "false");
+
+    // Bottom bar sides never restore a persisted pin.
+    thirdDrawer.setAttribute("data-ui-bottom-bar", "");
+    stored.set("ne.ui:settings:pinned", "true");
+    new SideDrawerEngine({ root: real<ParentNode>(fakeDocument.body) });
+    assert.equal(thirdRoot.hasAttribute("data-ui-pinned-left-side"), false);
+});

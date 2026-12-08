@@ -5,9 +5,29 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { FakeElement, FakeEvent, FakeTextArea, fakeDocument, installFakeDom, real } from "./fake-dom.ts";
 
+const observedAreas = new Set<FakeTextArea>();
+let resizeCallback: ((entries: readonly { target: Element }[]) => void) | null = null;
+
 installFakeDom({
     MutationObserver: class {
         public observe(): void {
+        }
+    },
+    ResizeObserver: class {
+        public constructor(callback: (entries: readonly { target: Element }[]) => void) {
+            resizeCallback = callback;
+        }
+
+        public observe(target: Element): void {
+            observedAreas.add(target as unknown as FakeTextArea);
+        }
+
+        public unobserve(target: Element): void {
+            observedAreas.delete(target as unknown as FakeTextArea);
+        }
+
+        public disconnect(): void {
+            observedAreas.clear();
         }
     },
     getComputedStyle: () => ({ borderTopWidth: "1px", borderBottomWidth: "1px" })
@@ -63,4 +83,20 @@ test("a pushed value fits the component's area, and one that stopped growing is 
     pushed({ components: [real<Element>(component)] });
 
     assert.equal(shown.style.height, undefined);
+});
+
+test("an area mounted in a hidden tab waits for ResizeObserver instead of pinning border-only height", () => {
+    const hiddenArea = growingArea(0);
+
+    hiddenArea.rect = { left: 0, top: 0, width: 0, height: 0 };
+    root.append(hiddenArea);
+
+    pushed({ components: [real<Element>(hiddenArea)] });
+    assert.equal(hiddenArea.style.height, undefined);
+    assert.equal(observedAreas.has(hiddenArea), true);
+
+    hiddenArea.rect = { left: 0, top: 0, width: 240, height: 64 };
+    Object.assign(hiddenArea, { scrollHeight: 64 });
+    resizeCallback?.([{ target: real<Element>(hiddenArea) }]);
+    assert.equal(hiddenArea.style.height, "66px");
 });

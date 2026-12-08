@@ -226,4 +226,30 @@ public static class TabRegionNames
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         return PagePrefix + key;
     }
+
+    /// <summary>Extracts the owning tab key when <paramref name="regionName"/> names a tab page or a tab-scoped action.</summary>
+    public static bool TryGetTabKey(string? regionName, out string tabKey)
+    {
+        if (regionName is not null)
+        {
+            if (regionName.StartsWith(PagePrefix, StringComparison.Ordinal) && regionName.Length > PagePrefix.Length)
+            {
+                tabKey = regionName[PagePrefix.Length..];
+                return true;
+            }
+
+            if (regionName.StartsWith(TabActionPrefix, StringComparison.Ordinal))
+            {
+                var separator = regionName.AsSpan().LastIndexOf(':');
+                if (separator > TabActionPrefix.Length)
+                {
+                    tabKey = regionName[TabActionPrefix.Length..separator];
+                    return true;
+                }
+            }
+        }
+
+        tabKey = string.Empty;
+        return false;
+    }
 }

@@ -46,27 +46,30 @@
 @supports (animation-timeline: scroll()) {
     .ui-button-group {
         mask-image: linear-gradient(to right, transparent, #000 var(--ui-strip-fade-start), #000 calc(100% - var(--ui-strip-fade-end)), transparent);
-        animation: ui-strip-fade linear both;
+        animation-name: ui-strip-fade-start, ui-strip-fade-end;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
         animation-timeline: scroll(self inline);
+        animation-range: 0px @ui-strip-fade, ~"calc(100% - @{ui-strip-fade}) 100%";
     }
 }
 
-@keyframes ui-strip-fade {
-    0% {
+@keyframes ui-strip-fade-start {
+    from {
         --ui-strip-fade-start: 0px;
+    }
+
+    to {
+        --ui-strip-fade-start: @ui-strip-fade;
+    }
+}
+
+@keyframes ui-strip-fade-end {
+    from {
         --ui-strip-fade-end: @ui-strip-fade;
     }
 
-    8% {
-        --ui-strip-fade-start: @ui-strip-fade;
-    }
-
-    92% {
-        --ui-strip-fade-end: @ui-strip-fade;
-    }
-
-    100% {
-        --ui-strip-fade-start: @ui-strip-fade;
+    to {
         --ui-strip-fade-end: 0px;
     }
 }

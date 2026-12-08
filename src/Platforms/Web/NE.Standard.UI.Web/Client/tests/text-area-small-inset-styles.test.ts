@@ -22,7 +22,7 @@ function declarations(selector: string): string {
 }
 
 test("a small text area's message starts at the area's own inset, its box keeping its padding", () => {
-    assert.match(declarations(".ui-text-area__field"), /padding: 0\.5rem 0\.75rem;/);
+    assert.match(declarations(".ui-text-area__field"), /padding: 0\.3125rem 0\.75rem;/);
     assert.match(declarations(".ui-text-area.ui-input--small"), /--ui-field-inset: var\(--ui-text-area-inset\);/);
 });
 

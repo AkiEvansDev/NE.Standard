@@ -57,8 +57,18 @@ export class TimeSegmentEngine {
             this.applyAll(componentParts(change.components, `.${TemporalInputClass}`));
         });
 
-        // Min/Max change nothing drawn, but a patched format changes which segments exist at all.
-        observeComponents(this.root, `.${TemporalInputClass}`, { attributeFilter: [...PickerAttributes] }, roots => this.applyAll(roots));
+        // Min/Max change nothing drawn, but a patched format changes which segments exist at all, and newly mounted surfaces bring fresh roots.
+        observeComponents(
+            this.root,
+            `.${TemporalInputClass}`,
+            {
+                childList: true,
+                addedOnly: true,
+                attributeFilter: [...PickerAttributes],
+                relevant: mutation => mutation.type !== "childList" || !(mutation.target instanceof Element && mutation.target.closest(`.${TemporalInputClass}`) !== null)
+            },
+            roots => this.applyAll(roots)
+        );
 
         listen(this.root, "change", domEvent => this.handleValueChange(domEvent));
         listen(this.root, "keydown", domEvent => this.handleKeydown(domEvent as KeyboardEvent), true);
@@ -103,16 +113,27 @@ export class TimeSegmentEngine {
             const unit = element.getAttribute(TemporalSegmentAttribute);
 
             if (unit === null) {
-                element.textContent = renderLiteral(element.dataset.token ?? "", element.dataset.formatted !== undefined, value, culture);
+                const literalText = renderLiteral(element.dataset.token ?? "", element.dataset.formatted !== undefined, value, culture);
+
+                if (element.textContent !== literalText)
+                    element.textContent = literalText;
+
                 continue;
             }
 
             const width = Number(element.dataset.width ?? "2");
+            const segmentText = renderSegment(unit as SegmentUnit, width, value, culture);
 
-            element.textContent = renderSegment(unit as SegmentUnit, width, value, culture);
+            if (element.textContent !== segmentText)
+                element.textContent = segmentText;
+
             element.classList.toggle(TemporalInputSegmentEmptyClass, value === null);
             // A read-only clock stays in the tab order and readable, as a read-only field does; every key is refused.
-            element.tabIndex = isInert(root) ? -1 : 0;
+            const nextTabIndex = isInert(root) ? -1 : 0;
+
+            if (element.tabIndex !== nextTabIndex)
+                element.tabIndex = nextTabIndex;
+
             writeAria(element, unit as SegmentUnit, value, isReadOnly(root));
         }
     }

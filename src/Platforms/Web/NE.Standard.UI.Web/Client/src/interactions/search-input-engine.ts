@@ -245,7 +245,14 @@ export function refreshEmptyState(select: HTMLElement): void {
 
 /** Puts the owner's empty template in its list while a search leaves nothing there, and takes it out again — a select's, a menu's. */
 export function toggleNoMatchPlaceholder(owner: HTMLElement, list: HTMLElement, show: boolean): void {
-    const existing = list.querySelector<HTMLElement>(`:scope > [${EmptyPlaceholderAttribute}]`);
+    let existing: Element | null = null;
+
+    for (const child of list.children) {
+        if (child.hasAttribute(EmptyPlaceholderAttribute)) {
+            existing = child;
+            break;
+        }
+    }
 
     if (!show) {
         existing?.remove();
@@ -259,7 +266,14 @@ export function toggleNoMatchPlaceholder(owner: HTMLElement, list: HTMLElement, 
 
 /** Clones the owner's empty template into the list and answers whether it had one. */
 function appendNoMatchPlaceholder(owner: HTMLElement, list: HTMLElement): boolean {
-    const template = owner.querySelector<HTMLTemplateElement>(`:scope > template[${EmptyTemplateAttribute}]`);
+    let template: HTMLTemplateElement | null = null;
+
+    for (const child of owner.children) {
+        if (child.localName === "template" && child.hasAttribute(EmptyTemplateAttribute)) {
+            template = child as HTMLTemplateElement;
+            break;
+        }
+    }
 
     if (template === null)
         return false;

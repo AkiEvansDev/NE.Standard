@@ -20,15 +20,17 @@
 @ui-space-4: 1rem;     
 @ui-space-5: 1.5rem;   
 
-@ui-control-height: 2.5rem;
-// A button says its own size — see UISize. @ui-control-height stays the medium one so other controls reading it are unaffected.
-@ui-button-height-sm: 1.75rem;
-@ui-button-height-lg: 3rem;  
+@ui-control-height: 2rem;
+// A button says its own size — see UISize. Unified with fields (24 / 32 / 40 px) so adjacent controls share one row height.
+@ui-button-height-sm: 1.5rem;
+@ui-button-height-lg: 2.5rem;
 // A field says its own size too — see UISize. A small one is a line of caption text with room for a glyph, for a dense surface.
 @ui-control-height-sm: 1.5rem;
-@ui-control-height-lg: 3rem;
+@ui-control-height-lg: 2.5rem;
 // A small field's side padding, and the gap between the parts of its row: half a medium field's padding, for a caption line.
 @ui-field-padding-sm: 0.375rem;
+// A field's caption-to-box gap (`ui-input-root`, `AlignWithFieldBoxes`, `UIPage.Labelled`), tightened to bind labels closely to boxes.
+@ui-field-caption-gap: 0.125rem;
 
 // The icon scale: every glyph's and icon's size is one of these whole pixels, in rem at the default 16 px root. At a fraction of its
 // text (1.25em of 14 px) an icon lands on half a pixel, where the icon fonts round their ascent and stand the glyph off centre.
@@ -104,6 +106,9 @@
 // A scrollbar's thumb and its arrows, and a dragged bar's thick line: one ink at rest, a firmer one under the pointer or held.
 @ui-scroll-ink: color-mix(in srgb, var(--ui-color-on-surface) 32%, transparent);
 @ui-scroll-ink-hover: color-mix(in srgb, var(--ui-color-on-surface) 48%, transparent);
+// A barless popup list's recessed edge shadow (darker than the popup ground so inter-row gaps never read as extra padding) and pixel ramp.
+@ui-popup-scroll-shadow: color-mix(in srgb, var(--ui-color-shadow) 64%, transparent);
+@ui-scroll-edge-ramp: 1rem;
 
 // An outline button's edge, in its own ink. 48% under the pointer, not near-solid: it only firms up the hairline, since the wash
 // already says "pointed at".

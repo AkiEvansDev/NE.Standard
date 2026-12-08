@@ -37,9 +37,12 @@ test("an option is a list's row: the menu entry's least height and padding", () 
 test("a small field's option is a step denser: its caption text in the small field's height", () => {
     const small = declarations(".ui-input--small .ui-select__popup:where(:not([data-ui-sheet])) .ui-select__option");
 
+    const smallText = declarations(".ui-input--small .ui-select__popup:where(:not([data-ui-sheet])) .ui-select__option > .ui-text");
+
     assert.match(small, /min-height: 1\.5rem;/);
     assert.doesNotMatch(small, /padding/);
-    assert.match(declarations(".ui-input--small .ui-select__popup:where(:not([data-ui-sheet])) .ui-select__option > .ui-text"), /font-size: var\(--ui-text-caption-font-size\);/);
+    assert.match(smallText, /font-size: var\(--ui-text-caption-font-size\);/);
+    assert.match(smallText, /--ui-text-glyph: 0\.875rem;/);
 });
 
 test("on a phone's sheet an option keeps a finger's row", () => {
@@ -65,4 +68,15 @@ test("a select trigger's chosen text inherits both font size and line height, an
 
     assert.match(smallChevron, /font-size: 0\.75rem;/);
     assert.match(smallChevron, /translate: 0 1px;/);
+});
+
+test("a search popup's field scales across Small, Medium and Large for both Ghost and boxed appearances", () => {
+    assert.match(declarations(".ui-search__field"), /min-height: 1\.75rem;/);
+    assert.match(declarations(".ui-input--small .ui-select__popup:where(:not([data-ui-sheet])) .ui-search__field"), /min-height: 1\.5rem;/);
+    assert.match(declarations(".ui-input--large .ui-select__popup:where(:not([data-ui-sheet])) .ui-search__field"), /min-height: 2rem;/);
+
+    assert.match(declarations(".ui-search > .ui-select__popup > .ui-search__head.ui-input--ghost > .ui-search__field"), /min-height: 2rem;/);
+    assert.match(declarations(".ui-search.ui-input--small > .ui-select__popup:where(:not([data-ui-sheet])) > .ui-search__head.ui-input--ghost > .ui-search__field"), /min-height: 1\.5rem;/);
+    assert.match(declarations(".ui-search.ui-input--large > .ui-select__popup:where(:not([data-ui-sheet])) > .ui-search__head.ui-input--ghost > .ui-search__field"), /min-height: 2\.25rem;/);
+    assert.match(declarations(".ui-input--small .ui-select__popup:where(:not([data-ui-sheet])) .ui-search__glyph"), /font-size: 0\.75rem;/);
 });

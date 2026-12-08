@@ -44,12 +44,16 @@ type ShownBar = {
     readonly row: Element | null;
 };
 
+const PendingTapSlop = 6;
+
 /**
- * A finger's press on its way to a tap: its host is chosen as it lifts, unless the press turned into a scroll or a long press — the
+ * A finger's press on its way to a tap: its host is chosen as it lifts, unless the press turned into a scroll, drag, or a long press — the
  * host drawn in its place where the press itself redrew it (a canvas settling a node it began to drag).
  */
 type PendingTap = {
     readonly pointerId: number;
+    readonly x: number;
+    readonly y: number;
     readonly host: HTMLElement | null;
     readonly identity: HostIdentity | null;
 };
@@ -85,6 +89,7 @@ export class ActionBarEngine {
         this.components = options.dom ?? null;
 
         listen(this.root, "pointerdown", domEvent => this.handlePointerDown(domEvent));
+        listen(this.root, "pointermove", domEvent => this.handlePointerMove(domEvent), { passive: true });
         listen(this.root, "pointerup", domEvent => this.handlePointerUp(domEvent));
         listen(this.root, "pointercancel", () => {
             this.pendingTap = null;
@@ -133,7 +138,13 @@ export class ActionBarEngine {
         const host = pressed !== null && pressed !== this.chosen && pressesOwnControl(target, pressed) ? null : pressed;
 
         if (pointer.pointerType === "touch") {
-            this.pendingTap = { pointerId: pointer.pointerId ?? 0, host, identity: host === null ? null : identityOf(host) };
+            this.pendingTap = {
+                pointerId: pointer.pointerId ?? 0,
+                x: pointer.clientX ?? 0,
+                y: pointer.clientY ?? 0,
+                host,
+                identity: host === null ? null : identityOf(host)
+            };
             return;
         }
 
@@ -148,6 +159,21 @@ export class ActionBarEngine {
             this.askAgain(host);
         else
             this.choose(host);
+    }
+
+    private handlePointerMove(domEvent: Event): void {
+        const tap = this.pendingTap;
+
+        if (tap === null)
+            return;
+
+        const pointer = domEvent as Partial<PointerEvent>;
+
+        if ((pointer.pointerId ?? 0) !== tap.pointerId)
+            return;
+
+        if (Math.hypot((pointer.clientX ?? tap.x) - tap.x, (pointer.clientY ?? tap.y) - tap.y) > PendingTapSlop)
+            this.pendingTap = null;
     }
 
     /** A finger lifted from a tap chooses what it tapped; a press its host kept shut (a drag beginning) asks for the bar again. */
@@ -593,10 +619,12 @@ export class ActionBarEngine {
         });
     }
 
-    /** A bar whose host the scroll took wholly out of sight is not seen floating against nothing; back in sight, it is again. */
+    /** A bar whose host the scroll or canvas drag moved keeps standing over it, or hides while wholly out of sight. */
     private markOut(): void {
-        for (const [host, shown] of this.shown)
+        for (const [host, shown] of this.shown) {
+            repositionAnchoredPopup(shown.bar);
             shown.bar.classList.toggle(ActionBarOutClass, isClippedOut(host));
+        }
     }
 
     /** Whether the focus went into the menu a shown bar's "more" opened, which may stand outside its host (a package's node menu). */

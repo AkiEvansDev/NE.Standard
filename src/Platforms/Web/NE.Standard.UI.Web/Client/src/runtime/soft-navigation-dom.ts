@@ -4,6 +4,7 @@ import {
     KeyboardUpAttribute, MetadataAttribute, NotificationHostClass, PageTemporalAttribute, RegionAttribute, RootAttribute,
     StringsAttribute, ThemeColorsAttribute, ThemeStylesheetAttribute, writeAttribute
 } from "../addressing/dom-attributes.ts";
+import { applyPrePaintPass } from "../rendering/pre-paint-pass.ts";
 import { logWarn } from "../metadata/logger.ts";
 import { isLocalRoute } from "../rendering/url-safety.ts";
 
@@ -158,25 +159,34 @@ export async function syncDocumentHeadAsync(
         pendingSheets.push(loadStylesheetAsync(currentDoc, href));
     }
 
+    const seenModules = new Set<string>();
+    const pendingModules: Promise<void>[] = [];
+
     for (const nextModule of nextDoc.querySelectorAll<HTMLScriptElement>("script[type='module'][src]")) {
         const src = nextModule.getAttribute("src") ?? "";
         const resolved = tryParseUrl(src, origin);
 
-        if (resolved === null || existingVersions.has(resolved.pathname) || loadedModules.has(resolved.href))
+        if (resolved === null || existingVersions.has(resolved.pathname) || loadedModules.has(resolved.href) || seenModules.has(resolved.href))
             continue;
 
-        try {
-            await importModule(resolved.href);
+        seenModules.add(resolved.href);
+        pendingModules.push(Promise.resolve().then(() => importModule(resolved.href)).then(() => {
             loadedModules.add(resolved.href);
+        }));
+    }
+
+    if (pendingModules.length > 0) {
+        try {
+            await Promise.all([...pendingSheets, ...pendingModules]);
         }
         catch (error) {
             logWarn("loading an add-on module during soft navigation failed; falling back to a full page load.", error);
             return false;
         }
     }
-
-    if (pendingSheets.length > 0)
+    else if (pendingSheets.length > 0) {
         await Promise.all(pendingSheets);
+    }
 
     syncPreloadFonts(currentDoc, nextDoc, origin);
     currentDoc.title = nextDoc.title;
@@ -190,7 +200,7 @@ export async function syncDocumentHeadAsync(
 }
 
 /** Replaces the shell root, hidden form owners, metadata, strings, and hydration JSON in `currentDoc.body` from `nextDoc`. */
-export function swapDocumentBody(currentDoc: Document, nextDoc: Document): boolean {
+export function swapDocumentBody(currentDoc: Document, nextDoc: Document, search = ""): boolean {
     const currentRoot = currentDoc.querySelector(`form[${RootAttribute}]`);
     const nextRoot = nextDoc.querySelector(`form[${RootAttribute}]`);
 
@@ -206,7 +216,10 @@ export function swapDocumentBody(currentDoc: Document, nextDoc: Document): boole
             toastHost.firstElementChild.remove();
     }
 
-    replaceElement(currentRoot, currentDoc.importNode(nextRoot, true));
+    const importedRoot = currentDoc.importNode(nextRoot, true);
+
+    applyPrePaintPass(importedRoot, currentDoc, search);
+    replaceElement(currentRoot, importedRoot);
 
     syncBodySlot(currentDoc, nextDoc, `[${FormsHolderAttribute}]`);
     syncBodySlot(currentDoc, nextDoc, `script[${MetadataAttribute}]`);

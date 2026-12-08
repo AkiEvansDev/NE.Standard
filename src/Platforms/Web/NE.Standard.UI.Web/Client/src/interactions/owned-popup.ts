@@ -11,7 +11,7 @@ import type { AnchoredPopupOptions } from "./anchored-popup.ts";
 import type { PopupDismissReason } from "./popup-dismissal.ts";
 import type { ComponentIndex } from "./popup-focus.ts";
 import { isSheet, placeAnchoredPopup, placesAsSheet, releaseAnchoredPopup, resolveStandIn } from "./anchored-popup.ts";
-import { isClippedOut, isInSight } from "./element-visibility.ts";
+import { isClippedOut, isInSight, resolveVisualRect } from "./element-visibility.ts";
 import { isFocusable, isInert, isReadOnly } from "./interactive-state.ts";
 import { isComposing } from "./keyboard-shortcut.ts";
 import { BackRankPopup, pushBackLayer } from "./back-watcher.ts";
@@ -524,9 +524,9 @@ function returnStrandedFocus(owner: HTMLElement): void {
         focusAsLastInput(back);
 }
 
-/** Whether a part with a box of its own stands wholly out of sight; one boxing nothing itself (`display: contents`) is not judged. */
+/** Whether an anchor or owner stands wholly clipped/scrolled out of sight (`display: contents` resolved via its visual children). */
 function scrolledOut(element: Element): boolean {
-    return element.getClientRects().length > 0 && isClippedOut(element);
+    return resolveVisualRect(element) !== null && isClippedOut(element);
 }
 
 /** A node and every node above it, as an event's path lists them. */

@@ -1,4 +1,4 @@
-import { CollapsedAttribute, ScrollYDisabledClass, VisibilityTierAttributes } from "../addressing/dom-attributes.ts";
+import { CollapsedAttribute, FieldBoxClass, InputHeaderClass, InputHeaderRowClass, ScrollYDisabledClass, TextInputRowClass, ValidationMessageAttribute, VisibilityTierAttributes } from "../addressing/dom-attributes.ts";
 
 /**
  * The attributes whose change may put what stands inside out of sight — `hidden` (a closed dialog, a tab's page), a class (the
@@ -66,11 +66,86 @@ export function isInSight(element: Element): boolean {
 type Box = { left: number; top: number; right: number; bottom: number };
 
 /**
+ * Resolves an element's visual bounding box even when `display: contents` leaves `getClientRects()` empty (such as `SetActionsBelow`
+ * field boxes or wrapping `ItemsView` item wrappers), returning `null` only when neither the element nor any descendant produces a box.
+ */
+export function resolveVisualRect(element: Element): DOMRect | null {
+    if (typeof element.getClientRects !== "function" || element.getClientRects().length > 0)
+        return element.getBoundingClientRect();
+
+    const owner = element.parentElement;
+
+    if ((element.classList?.contains(FieldBoxClass) || element.classList?.contains(TextInputRowClass))
+        && owner !== null
+        && (typeof owner.getClientRects !== "function" || owner.getClientRects().length > 0)) {
+        const ownerRect = owner.getBoundingClientRect();
+        let top = ownerRect.top;
+        let bottom = ownerRect.bottom;
+
+        for (const child of owner.children) {
+            if (!(child instanceof HTMLElement) || (typeof child.getClientRects === "function" && child.getClientRects().length === 0))
+                continue;
+
+            if (child.classList.contains(InputHeaderClass) || child.classList.contains(InputHeaderRowClass)) {
+                const childRect = child.getBoundingClientRect();
+                const marginBottom = typeof getComputedStyle === "function" ? Number.parseFloat(getComputedStyle(child).marginBottom ?? "0") || 0 : 0;
+
+                top = Math.max(top, childRect.bottom + marginBottom);
+            }
+            else if (child.hasAttribute(ValidationMessageAttribute)) {
+                const messageRect = child.getBoundingClientRect();
+                const marginTop = typeof getComputedStyle === "function" ? Number.parseFloat(getComputedStyle(child).marginTop ?? "0") || 0 : 0;
+
+                bottom = Math.min(bottom, messageRect.top - marginTop);
+            }
+        }
+
+        return makeDomRect(ownerRect.left, top, ownerRect.right, bottom);
+    }
+
+    let minLeft = Number.POSITIVE_INFINITY;
+    let minTop = Number.POSITIVE_INFINITY;
+    let maxRight = Number.NEGATIVE_INFINITY;
+    let maxBottom = Number.NEGATIVE_INFINITY;
+
+    for (const child of element.children) {
+        const rect = resolveVisualRect(child);
+
+        if (rect === null)
+            continue;
+
+        minLeft = Math.min(minLeft, rect.left);
+        minTop = Math.min(minTop, rect.top);
+        maxRight = Math.max(maxRight, rect.right);
+        maxBottom = Math.max(maxBottom, rect.bottom);
+    }
+
+    return Number.isFinite(minLeft) ? makeDomRect(minLeft, minTop, maxRight, maxBottom) : null;
+}
+
+function makeDomRect(left: number, top: number, right: number, bottom: number): DOMRect {
+    return {
+        left,
+        top,
+        right,
+        bottom,
+        width: Math.max(0, right - left),
+        height: Math.max(0, bottom - top),
+        x: left,
+        y: top,
+        toJSON: () => undefined
+    };
+}
+
+/**
  * Whether the element is wholly out of sight: scrolled or clipped out of a box around it that clips its overflow, or out of the
  * window. Only the boxes that clip it count — a fixed element (a popup) escapes every one, an absolute one those below its containing block.
  */
 export function isClippedOut(element: Element): boolean {
-    const rect = element.getBoundingClientRect();
+    const rect = resolveVisualRect(element);
+
+    if (rect === null)
+        return false;
     // Edges that touch still show: a zero-size anchor (a chart's point) is in sight on the line it stands on.
     const visible: Box = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
     let position = getComputedStyle(element).position;

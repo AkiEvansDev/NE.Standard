@@ -29,7 +29,7 @@
 .ui-stack-panel.ui-field-aligned[data-ui-id] {
     @lines: .ui-responsive-chain(--ui-field-aligned; 0)[@value];
     @box: .ui-responsive-chain(--ui-field-aligned-box; 0px)[@value];
-    @caption: ~"calc(@{lines} * (var(--ui-text-caption-line-height) + @{ui-space-1}))";
+    @caption: ~"calc(@{lines} * (var(--ui-text-caption-line-height) + @{ui-field-caption-gap}))";
     .ui-responsive-property(padding, --ui-padding, ~"@{caption} 0 0");
     .ui-responsive-property(min-height, --ui-min-height, ~"calc(@{caption} + @{box})");
 }

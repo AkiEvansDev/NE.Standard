@@ -32,7 +32,7 @@ test("an open row's field speaks in a line, a table cell's in a mark, and the ro
 test("an open row stands its cells in its first line, so a message line under the field moves neither the key nor the buttons", () => {
     const row = declarations(Editing);
 
-    assert.match(row, /--ui-key-value-line: calc\(1\.75rem \+ 2px\);/);
+    assert.match(row, /--ui-key-value-line: calc\(1\.5rem \+ 2px\);/);
     assert.match(row, /align-items: start;/);
 
     const sides = declarations(`${Editing} > :is(.ui-key-value-action__key, .ui-key-value-action__edit-action)`);
@@ -40,7 +40,7 @@ test("an open row stands its cells in its first line, so a message line under th
     assert.match(sides, /display: grid;/);
     assert.match(sides, /align-content: center;/);
     assert.match(sides, /min-height: var\(--ui-key-value-line\);/);
-    assert.match(declarations(`${Editing} > .ui-key-value-action__value-input[data-ui-boxed-editor]`), /padding-top: calc\(\(var\(--ui-key-value-line\) - 1\.75rem\) \/ 2\);/);
+    assert.match(declarations(`${Editing} > .ui-key-value-action__value-input[data-ui-boxed-editor]`), /padding-top: calc\(\(var\(--ui-key-value-line\) - 1\.5rem\) \/ 2\);/);
     assert.match(declarations(`.ui-key-value-action__value-input > ${Appearances}`), /align-self: flex-start;/);
 });
 

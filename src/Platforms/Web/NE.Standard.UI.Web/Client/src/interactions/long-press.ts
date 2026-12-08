@@ -168,8 +168,10 @@ export class LongPress {
         if (opened !== null && pointer.pointerId === opened.pointerId && Math.hypot((pointer.clientX ?? opened.x) - opened.x, (pointer.clientY ?? opened.y) - opened.y) > LongPressSlop) {
             this.slid = true;
 
-            // A handle's drag holds the pointer from its press (pointer-drag.ts): the slide is the drag's, and the menu goes.
-            if ((this.answered?.closest(`[${SplittingAttribute}]`) ?? null) !== null)
+            // A handle's drag or touch-action:none canvas surface holds the pointer from its press: sliding clear of the context menu leaves the menu to the drag.
+            const target = domEvent.target instanceof Element ? domEvent.target : null;
+
+            if (hasTouchDragSurface(this.answered) && target?.closest(`[${ContextMenuAttribute}]`) === null)
                 this.leaveMenuToDrag();
         }
 
@@ -327,4 +329,22 @@ export class LongPress {
         domEvent.preventDefault();
         domEvent.stopImmediatePropagation();
     }
+}
+
+function hasTouchDragSurface(element: Element | null): boolean {
+    if (element === null)
+        return false;
+
+    if (element.closest(`[${SplittingAttribute}]`) !== null)
+        return true;
+
+    if (typeof getComputedStyle !== "function")
+        return false;
+
+    for (let current: (Element & { readonly parent?: Element | null }) | null = element; current !== null; current = current.parentElement ?? current.parent ?? null) {
+        if (getComputedStyle(current).touchAction === "none")
+            return true;
+    }
+
+    return false;
 }

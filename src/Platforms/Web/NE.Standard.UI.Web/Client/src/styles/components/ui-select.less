@@ -124,13 +124,13 @@
         .ui-chevron-up();
     }
 
-// Capped at a list's height and, on a short viewport, below that: a list is read a screenful at a time.
+// Capped at 8.5 rows (slicing the 9th option's text midline so overflow is unmistakable) and, on a short viewport, below that.
 .ui-select__popup {
     .ui-popup-surface();
     .ui-popup-list-scroll(@ui-space-1; ~".ui-search > *"; ~".ui-search > *, [data-ui-triggers][data-ui-search-waiting]:not([data-ui-input-prefix-icon]) > *");
     .ui-popup-closed();
     .ui-entry-list();
-    max-height: min(16rem, calc(100dvh - 2 * @ui-popup-viewport-margin));
+    max-height: min(16.25rem, calc(100dvh - 2 * @ui-popup-viewport-margin));
 }
 
 .ui-select--open > .ui-select__popup {
@@ -291,6 +291,7 @@
         .ui-input--small .ui-select__popup:where(:not([data-ui-sheet])) .ui-select__option > .ui-text {
             font-size: var(--ui-text-caption-font-size);
             line-height: var(--ui-text-caption-line-height);
+            --ui-text-glyph: @ui-glyph-sm;
         }
 
 // The list's current option (Enter's), marked by attribute since a search keeps the focus in its field; the pointer moves the mark,

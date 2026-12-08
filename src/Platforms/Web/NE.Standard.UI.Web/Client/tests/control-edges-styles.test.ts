@@ -84,7 +84,7 @@ test("a warning and an info colour a field's edge in their own colour as an erro
     const color = /var\(--ui-validation-color, var\(--ui-color-danger-ink\)\)/;
 
     assert.match(declarations(`${marked} > :is(${state})`) ?? "", color);
-    assert.match(declarations(`${marked}:not(.ui-disabled):where(:not(.ui-input--no-focus-edge)) > :is(${state})${focus}`) ?? "", /box-shadow: 0 0 0 var\(--ui-input-focus-ring, 2px\) color-mix\(in srgb, var\(--ui-validation-color, var\(--ui-color-danger-ink\)\) 28%, transparent\);/);
+    assert.match(declarations(`${marked}:not(.ui-disabled):where(:not(.ui-input--no-focus-edge)) > :is(${state})${focus}`) ?? "", /border-color: var\(--ui-validation-color, var\(--ui-color-danger-ink\)\);/);
     assert.ok(css.includes(`.ui-input--ghost${marked}:not(.ui-disabled) > :is(${state}):focus-within`), "a ghost's edge drops a message under focus");
     assert.ok(css.includes(":not(.ui-invalid, .ui-validation--warning, .ui-validation--info) > .ui-image-input__surface"), "a picture's hover covers a message's edge");
 });
@@ -93,13 +93,13 @@ test("a field told to leave out its focus edge draws no brand edge under a focus
     const state = `${fields}, .ui-field-box, .ui-image-input__surface`;
     const focus = ":focus-within:where(:not([data-ui-pointer-focus], [data-ui-focus-within='pointer']))";
     const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(match => ({ selector: match[1].trim(), body: match[2] }));
-    const edges = rules.filter(rule => rule.selector.includes(focus) && /var\(--ui-mark-field\)|--ui-input-focus-ring/.test(rule.body) && !rule.selector.startsWith(".ui-color-input__field-input"));
+    const edges = rules.filter(rule => rule.selector.includes(focus) && rule.body.includes("var(--ui-mark-field)") && !rule.selector.startsWith(".ui-color-input__field-input"));
 
-    assert.ok(edges.length >= 3, "the field's focus edges were not found");
+    assert.ok(edges.length >= 2, "the field's focus edges were not found");
 
     for (const rule of edges)
         assert.ok(rule.selector.split(",\n").filter(part => part.includes(focus)).every(part => part.includes(":where(:not(.ui-input--no-focus-edge))")), `a focus edge drawn without the guard: ${rule.selector}`);
 
-    assert.match(declarations(`:not(.ui-disabled):where(:not(.ui-input--no-focus-edge)) > :is(${state})${focus}`) ?? "", /box-shadow: 0 0 0 var\(--ui-input-focus-ring, 2px\) color-mix\(in srgb, var\(--ui-mark-field\) 28%, transparent\);/, "the shared focus halo is missing");
+    assert.match(declarations(`:not(.ui-disabled):where(:not(.ui-input--no-focus-edge)) > :is(${state})${focus}`) ?? "", /border-color: var\(--ui-mark-field\);/, "the shared focus border is missing");
     assert.match(declarations(`  :not(.ui-disabled) > :is(${state})${focus}`) ?? "", /outline: 2px solid Highlight;/, "the forced palette drops the field's focus");
 });

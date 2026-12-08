@@ -7,7 +7,8 @@
 // the menu is drawn with them; drawn, it stays while its row does, as one drawn with the row did.
 
 // `node --test` loads this module as it is: `.ts` on the value imports, `import type` on the rest.
-import { ComponentSelector, ContextMenuLaterAttribute, ContextMenuTemplateAttribute, DialogTemplateAttribute, FlyoutTemplateAttribute, ItemsHostAttribute, ShortcutAttribute, SplitMenuLaterAttribute, SplitMenuTemplateAttribute } from "../addressing/dom-attributes.ts";
+import { ComponentSelector, ContextMenuLaterAttribute, ContextMenuTemplateAttribute, ItemsHostAttribute, ShortcutAttribute, SplitMenuLaterAttribute, SplitMenuTemplateAttribute } from "../addressing/dom-attributes.ts";
+import { isDeferredSurfaceTemplate } from "../addressing/deferred-surface.ts";
 import { findOwningComponentId, readComponentId } from "../addressing/dom-registry.ts";
 import { forEachSubtree } from "../rendering/client-strings.ts";
 import { logWarn } from "../metadata/logger.ts";
@@ -199,7 +200,7 @@ export class RowMenus {
             if (template.content === undefined || !("querySelectorAll" in template.content))
                 continue;
 
-            if (template.hasAttribute(DialogTemplateAttribute) || template.hasAttribute(FlyoutTemplateAttribute)) {
+            if (isDeferredSurfaceTemplate(template)) {
                 this.scanContainer(template.content, hosts, outermost);
                 continue;
             }

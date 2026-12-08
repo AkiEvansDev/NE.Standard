@@ -1,9 +1,10 @@
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
-import { ClearAttribute, ClearTargetAttribute, ComponentSelector, cssAttributeValue, DialogTemplateAttribute, DraftDroppedEventName, FlyoutTemplateAttribute, FormIdAttribute, SecretFieldAttribute, TemporalEndAttribute, ValueBindingAttribute, ValueKindAttribute } from "../addressing/dom-attributes.ts";
+import { ClearAttribute, ClearTargetAttribute, ComponentSelector, cssAttributeValue, DraftDroppedEventName, FormIdAttribute, SecretFieldAttribute, TemporalEndAttribute, ValueBindingAttribute, ValueKindAttribute } from "../addressing/dom-attributes.ts";
 import { isBufferedMode, isWritableMode, resolveWritableBinding, ValueSyncEventNames } from "../addressing/dom-registry.ts";
 import type { ComponentResolveResult, DomRegistry, FormValues, PressedForm } from "../addressing/dom-registry.ts";
 import { clearElementValue } from "../extensions/value-readers.ts";
 import type { ValueReaderRegistry } from "../extensions/value-readers.ts";
+import { isDeferredSurfaceTemplate } from "../addressing/deferred-surface.ts";
 import { isCaretField } from "../interactions/caret-fields.ts";
 import { isInert, isReadOnly } from "../interactions/interactive-state.ts";
 import { focusAsLastInput } from "../interactions/popup-focus.ts";
@@ -863,7 +864,7 @@ export class ValueBindingEngine {
 
     private hasUnmountedDialogs(scope: ParentNode = this.root): boolean {
         for (const template of scope.querySelectorAll("template")) {
-            if (template.hasAttribute(DialogTemplateAttribute) || template.hasAttribute(FlyoutTemplateAttribute))
+            if (isDeferredSurfaceTemplate(template))
                 return true;
 
             if (template.content !== undefined && "querySelectorAll" in template.content && this.hasUnmountedDialogs(template.content))

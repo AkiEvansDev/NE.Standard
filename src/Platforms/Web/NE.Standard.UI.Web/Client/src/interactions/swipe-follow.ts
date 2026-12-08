@@ -129,8 +129,11 @@ export function followSwipe(element: HTMLElement, follower: SwipeFollower): () =
             return;
 
         const forward = (along(touch) - drag.startAlong) * sign;
+        const aside = Math.abs(across(touch) - drag.startAcross);
+        const distance = follower.oneWay === true ? forward : Math.abs(forward);
 
-        if (drag.moving || (follower.oneWay === true ? forward > 0 : forward !== 0))
+        // Wait until horizontal travel clears tap slop before preventing default, so micro-rolls on a button tap still click cleanly.
+        if (drag.moving || (distance > SwipeSlop && distance > aside))
             domEvent.preventDefault();
     };
 

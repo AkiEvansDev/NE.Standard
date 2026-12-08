@@ -25,7 +25,7 @@
     justify-content: center;
     width: 2.25rem;
     height: 2.25rem;
-    margin: @ui-space-3 0 0 @ui-space-2;
+    margin: @ui-space-2 0 0 @ui-space-2;
     border: 0;
     border-radius: var(--ui-radius-button);
     corner-shape: @ui-corner-shape;
@@ -41,15 +41,15 @@
     }
 
     .ui-shell__drawer-toggle[data-ui-drawer-toggle="right-side"] {
-        margin: @ui-space-3 @ui-space-2 0 0;
+        margin: @ui-space-2 @ui-space-2 0 0;
     }
 
-// The button's middle stands on the page header's title line: UIPage.Header's 40 px controls and its title's line sit at its top
-// padding, 10 px on a phone and 20 from the medium breakpoint, so the 36 px button stands 2 px lower than that — 12, then 22.
+// The button's middle stands on the page header's row-1 line: UIPage.Header's 32 px phone controls sit at 10 px top padding
+// (middle 26 -> 8 px top margin for the 36 px button), and from md the 36 px Display line sits at 20 px top padding (middle 38 -> 20 px).
 @media (min-width: @ui-breakpoint-md) {
     .ui-shell__drawer-toggle,
     .ui-shell__drawer-toggle[data-ui-drawer-toggle="right-side"] {
-        margin-top: 1.375rem;
+        margin-top: 1.125rem;
     }
 }
 
@@ -113,10 +113,9 @@
         .ui-popup-ground-lifted(var(--ui-color-surface));
         .ui-elevation-3();
         visibility: hidden;
-        content-visibility: hidden;
         contain: layout paint style;
         // The dialog's sheet's tempo, for the same motion: a panel entering from an edge.
-        transition: transform @ui-motion-normal @ui-motion-exit, visibility 0s linear @ui-motion-normal, content-visibility 0s linear @ui-motion-normal allow-discrete;
+        transition: transform @ui-motion-normal @ui-motion-exit, visibility 0s linear @ui-motion-normal;
     }
 
     // A side whose root names its width (marked by the render) keeps it slid out, as its column gives it pinned, under the same cap: a drawer of the shell's
@@ -144,7 +143,6 @@
     @{ui-drawers}@{ui-drawers-right}[data-ui-drawer-open="right-side"] > [data-ui-region="right-side"] {
         visibility: visible;
         transform: none;
-        content-visibility: visible;
         contain: style;
         transition: transform @ui-motion-normal @ui-motion-enter;
     }
@@ -266,6 +264,7 @@
     inset: 0;
     z-index: @ui-z-drawer-veil;
     .ui-dialog-veil();
+    touch-action: manipulation;
     opacity: 0;
     transition: opacity @ui-motion-normal @ui-motion-exit, display @ui-motion-normal allow-discrete;
 }

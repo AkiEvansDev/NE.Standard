@@ -55,8 +55,8 @@ export class SelectInteractionEngine {
                 popup.style.minHeight = "";
         },
         closesOnTab: true,
-        // Not a search's or a free-text entry's list: the on-screen keyboard is up while it shows, and the field stays in sight.
-        sheetOnPhone: ({ owner }) => typedFieldOf(owner) === null
+        // Not a free-text multi-select's list: its entry stands in the field on the page, which a modal sheet would cover.
+        sheetOnPhone: ({ owner }) => entryOf(owner) === null
     });
 
     private readonly typeAhead = new TypeAhead();

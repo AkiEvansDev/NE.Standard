@@ -7,6 +7,7 @@ import { collectDynamicParameters, readParameterCount } from "../addressing/dyna
 import { DefaultItemSize, readWindowFlag, readWindowNumber, resolveHostMode } from "../addressing/items-host-mode.ts";
 import { findOwningComponentId } from "../addressing/dom-registry.ts";
 import type { ItemAnchorName, WebUIItemWindowRequest } from "../metadata/metadata-index.ts";
+import { observeSize } from "../interactions/element-size.ts";
 import { isEndAnchored } from "../interactions/scroll-anchor-engine.ts";
 import { keepHeldRow } from "../addressing/item-reveal.ts";
 import { logWarn } from "../metadata/logger.ts";
@@ -69,6 +70,9 @@ type WindowState = {
     // The skeleton's row and tile, as last measured: 0 and null until a row was.
     skeletonRow: number;
     skeletonTile: number | null;
+    // Set when initial reveal ran while hidden at 0×0 so the first non-zero ResizeObserver frame places the viewport.
+    unrevealed: boolean;
+    stopSize: (() => void) | null;
 };
 
 export type { ItemWindows } from "../addressing/item-pages.ts";
@@ -101,29 +105,47 @@ export class ItemsWindowEngine {
 
         this.started = true;
 
-        for (const host of this.hosts()) {
-            const fresh = this.forgotten.delete(host) || firstStart;
+        for (const host of this.hosts())
+            this.startHost(host, this.forgotten.delete(host) || firstStart);
+    }
 
-            this.noteShownRow(host);
-            this.layout(host);
+    /** Adopts and initializes any newly mounted windowed hosts inside `scope` (e.g. a lazy dialog or flyout opened after `start()`). */
+    public mountIn(scope: ParentNode): void {
+        if (!this.started)
+            return;
 
-            if (countItems(host) === 0) {
-                // A read asked before the connection dropped still waits to go: a second would clear `pending` under the other.
-                if (!this.getState(host).pending)
-                    void this.requestAsync(host, emptyAnchor(host), 0, null, false);
-
-                continue;
-            }
-
-            if (fresh) {
-                this.revealWindow(host);
-                continue;
-            }
-
-            // Attached again: a read the dropped connection cut cleared its pending skeleton and was never asked again.
-            this.realign(host);
-            this.considerRequest(host);
+        for (const host of scope.querySelectorAll(`[${ItemsHostAttribute}][${HostModeAttribute}="windowed"]`)) {
+            if (!this.held.has(host))
+                this.startHost(host, true);
         }
+    }
+
+    private startHost(host: Element, fresh: boolean): void {
+        const state = this.getState(host);
+
+        state.stopSize ??= observeSize(host, () => this.handleHostResize(host));
+        this.noteShownRow(host);
+        this.layout(host);
+
+        if (countItems(host) === 0) {
+            // A read asked before the connection dropped still waits to go: a second would clear `pending` under the other.
+            if (!state.pending)
+                void this.requestAsync(host, emptyAnchor(host), 0, null, false);
+
+            return;
+        }
+
+        if (fresh) {
+            const box = host.getBoundingClientRect();
+
+            state.unrevealed = box.width === 0 && box.height === 0 && readHostScroll(host).height === 0;
+            this.revealWindow(host);
+            return;
+        }
+
+        // Attached again: a read the dropped connection cut cleared its pending skeleton and was never asked again.
+        this.realign(host);
+        this.considerRequest(host);
     }
 
     /**
@@ -137,8 +159,12 @@ export class ItemsWindowEngine {
 
             const state = this.states.get(host);
 
-            if (state !== undefined && state.scheduled !== 0)
-                window.clearTimeout(state.scheduled);
+            if (state !== undefined) {
+                if (state.scheduled !== 0)
+                    window.clearTimeout(state.scheduled);
+
+                state.stopSize?.();
+            }
 
             this.states.delete(host);
             this.held.delete(host);
@@ -151,9 +177,14 @@ export class ItemsWindowEngine {
         for (const host of new Set([...this.held, ...this.hosts()])) {
             const state = this.states.get(host);
 
-            if (state !== undefined && state.scheduled !== 0) {
-                window.clearTimeout(state.scheduled);
-                state.scheduled = 0;
+            if (state !== undefined) {
+                if (state.scheduled !== 0) {
+                    window.clearTimeout(state.scheduled);
+                    state.scheduled = 0;
+                }
+
+                state.stopSize?.();
+                state.stopSize = null;
             }
 
             this.states.delete(host);
@@ -318,6 +349,38 @@ export class ItemsWindowEngine {
             if (host.isConnected && resolveScroller(host) === "window")
                 this.scheduleRequest(host);
         }
+    }
+
+    private handleHostResize(host: Element): void {
+        const state = this.states.get(host);
+
+        if (state === undefined)
+            return;
+
+        if (!host.isConnected) {
+            state.stopSize?.();
+            state.stopSize = null;
+            this.held.delete(host);
+            return;
+        }
+
+        const box = host.getBoundingClientRect();
+
+        if (box.width === 0 && box.height === 0 && readHostScroll(host).height === 0)
+            return;
+
+        if (state.unrevealed) {
+            state.unrevealed = false;
+            this.layout(host);
+            this.revealWindow(host);
+            this.scheduleRequest(host);
+            return;
+        }
+
+        if (host.clientWidth !== state.measuredWidth)
+            this.layout(host);
+
+        this.scheduleRequest(host);
     }
 
     private scheduleRequest(host: Element): void {
@@ -589,7 +652,9 @@ export class ItemsWindowEngine {
                 shown: null,
                 scheduled: 0,
                 skeletonRow: 0,
-                skeletonTile: null
+                skeletonTile: null,
+                unrevealed: false,
+                stopSize: null
             };
             this.states.set(host, state);
             this.held.add(host);

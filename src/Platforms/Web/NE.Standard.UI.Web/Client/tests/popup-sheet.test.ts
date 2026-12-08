@@ -11,6 +11,7 @@ let phone = true;
 
 installFakeDom({
     window: { addEventListener: () => undefined, removeEventListener: () => undefined, setTimeout, innerWidth: 390, innerHeight: 844 },
+    MouseEvent: FakeEvent,
     // Asked of the small breakpoint (`min-width: 640px`), which a phone is under.
     matchMedia: () => ({ get matches() { return !phone; }, addEventListener: () => undefined }),
     getComputedStyle: () => ({ transform: "none", filter: "none", perspective: "none", direction: "ltr", transitionProperty: "all", transitionDuration: "0s", getPropertyValue: () => "" }),
@@ -37,7 +38,8 @@ function scene(): { anchor: FakeElement; popup: FakeElement; page: FakeElement; 
     const page = new FakeElement("main").append(anchor);
 
     entry.textContent = "Open in";
-    fakeDocument.body.children.length = 0;
+    for (const child of [...fakeDocument.body.children])
+        child.remove();
     fakeDocument.body.append(page, FakeElement.of("", { "data-ui-id": "1" }).append(popup, nested));
 
     return { anchor, popup, page, entry, nested };
@@ -169,7 +171,8 @@ test("hiding the page beside a sheet leaves the sheet's own line and anything hi
     const line = new FakeElement().append(sheet, sibling);
     const aside = new FakeElement();
 
-    fakeDocument.body.children.length = 0;
+    for (const child of [...fakeDocument.body.children])
+        child.remove();
     fakeDocument.body.append(line, aside, hiddenAlready);
 
     const hidden = hideAround(real(sheet));
@@ -217,4 +220,130 @@ test("handleOnly restricts a touch swipe-down to the top handle band so drags in
     assert.equal(closed, 1);
 
     detach();
+});
+
+test("a sheet with a dedicated inner list scroller only swipes down from the list once scrolled to the top, while its pinned header always swipes", () => {
+    const header = FakeElement.of("ui-search__head");
+    const list = FakeElement.of("ui-select__list");
+    const option = FakeElement.of("ui-select__option");
+    const sheet = new FakeElement().append(header, list.append(option));
+    sheet.rect = { left: 0, top: 200, width: 390, height: 300 };
+    list.scrollTop = 64;
+    let closed = 0;
+
+    const pointer = (type: string, y: number, timeStamp: number): FakeEvent => Object.assign(new FakeEvent(type), {
+        isPrimary: true,
+        button: 0,
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: 100,
+        clientY: y,
+        timeStamp
+    });
+
+    const detach = followSwipeDown(real(sheet), real(list), () => closed++);
+
+    // While the inner list is scrolled down, dragging down on an option scrolls the list rather than closing the sheet.
+    option.dispatchEvent(pointer("pointerdown", 300, 0));
+    sheet.dispatchEvent(pointer("pointermove", 450, 50));
+    sheet.dispatchEvent(pointer("pointerup", 450, 100));
+    assert.equal(closed, 0);
+
+    // Dragging down from the pinned search header above the list still closes the sheet even when the list is scrolled.
+    header.dispatchEvent(pointer("pointerdown", 240, 200));
+    sheet.dispatchEvent(pointer("pointermove", 390, 250));
+    sheet.dispatchEvent(pointer("pointerup", 390, 300));
+    assert.equal(closed, 1);
+
+    // Once the inner list reaches scrollTop 0, dragging down on an option closes the sheet.
+    list.scrollTop = 0;
+    option.dispatchEvent(pointer("pointerdown", 300, 400));
+    sheet.dispatchEvent(pointer("pointermove", 450, 450));
+    sheet.dispatchEvent(pointer("pointerup", 450, 500));
+    assert.equal(closed, 2);
+
+    detach();
+});
+
+test("Search opens as a phone sheet while free-text MultiSelect stays anchored, menu Flyouts open as sheets, and scrim clicks leave underlying Flyouts open", async () => {
+    phone = true;
+    const { SelectInteractionEngine } = await import("../src/interactions/select-interaction-engine.ts");
+    const { FlyoutInteractionEngine } = await import("../src/interactions/flyout-interaction-engine.ts");
+    const { FakeInput } = await import("./fake-dom.ts");
+
+    const host = new FakeElement("div");
+    for (const child of [...fakeDocument.body.children])
+        child.remove();
+    fakeDocument.body.append(host);
+
+    // 1. SearchComponent -> opens as bottom sheet on phone.
+    const searchInput = Object.assign(new FakeInput("search"), { className: "ui-search__input ui-field" });
+    const searchTrigger = FakeElement.of("ui-select__trigger", {}, "button");
+    const searchList = FakeElement.of("ui-select__list", { role: "listbox" }).append(FakeElement.of("ui-select__option", { role: "option", "data-ui-key": "a" }));
+    const searchPopup = FakeElement.of("ui-select__popup").append(FakeElement.of("ui-search__head").append(FakeElement.of("ui-search__field").append(searchInput)), searchList);
+    const search = FakeElement.of("ui-search ui-select", { "data-ui-id": "10" }).append(searchTrigger, FakeElement.of("ui-select__value", { type: "hidden" }, "input"), searchPopup);
+
+    // 2. Free-text MultiSelectComponent -> stays anchored (inline entry sits in the trigger on the page).
+    const freeEntry = Object.assign(new FakeInput("text"), { className: "ui-multi-select__entry", value: "al" });
+    const freeTrigger = FakeElement.of("ui-select__trigger").append(FakeElement.of("ui-multi-select__chips").append(freeEntry));
+    const freeOption = FakeElement.of("ui-select__option", { role: "option", "data-ui-key": "alpha" });
+    freeOption.textContent = "Alpha";
+    const freePopup = FakeElement.of("ui-select__popup ui-select__list", { role: "listbox" }).append(freeOption);
+    const freeMulti = FakeElement.of("ui-multi-select ui-select", { "data-ui-id": "11", "data-ui-select-free-text": "" }).append(freeTrigger, freePopup);
+    freeTrigger.rect = { left: 10, top: 40, width: 200, height: 32 };
+    freePopup.rect = { left: 0, top: 0, width: 200, height: 80 };
+
+    // 3. Menu Flyout -> opens as bottom sheet on phone; Panel Flyout -> stays anchored, and tapping scrim of a Select inside it closes only the Select sheet.
+    const menuAnchorBtn = FakeElement.of("ui-button", {}, "button");
+    const menuFlyoutContent = FakeElement.of("ui-flyout__content", { role: "dialog", tabindex: "-1" }).append(FakeElement.of("ui-menu"));
+    const menuFlyout = FakeElement.of("ui-flyout", { "data-ui-id": "12" }).append(FakeElement.of("ui-flyout__anchor").append(menuAnchorBtn), menuFlyoutContent);
+
+    const innerSelectTrigger = FakeElement.of("ui-select__trigger", {}, "button");
+    const innerSelectPopup = FakeElement.of("ui-select__popup ui-select__list", { role: "listbox" }).append(FakeElement.of("ui-select__option", { role: "option", "data-ui-key": "x" }));
+    const innerSelect = FakeElement.of("ui-select", { "data-ui-id": "14" }).append(innerSelectTrigger, FakeElement.of("ui-select__value", { type: "hidden" }, "input"), innerSelectPopup);
+    const panelAnchorBtn = FakeElement.of("ui-button", {}, "button");
+    const panelContent = FakeElement.of("ui-flyout__content", { role: "dialog", tabindex: "-1" }).append(FakeElement.of("ui-container").append(innerSelect));
+    const panelFlyout = FakeElement.of("ui-flyout", { "data-ui-id": "13" }).append(FakeElement.of("ui-flyout__anchor").append(panelAnchorBtn), panelContent);
+    panelAnchorBtn.rect = { left: 10, top: 100, width: 100, height: 32 };
+    panelContent.rect = { left: 0, top: 0, width: 220, height: 120 };
+
+    host.append(search, freeMulti, menuFlyout, panelFlyout);
+
+    new SelectInteractionEngine({ root: real<ParentNode>(host) });
+    const flyoutEngine = new FlyoutInteractionEngine({ root: real<ParentNode>(host) });
+
+    searchTrigger.click();
+    assert.equal(searchPopup.getAttribute("data-ui-sheet"), "root");
+    assert.equal(searchPopup.popoverOpen, true);
+    searchTrigger.click();
+    assert.equal(searchPopup.popoverOpen, false);
+
+    freeEntry.dispatchEvent(new FakeKeyboardEvent("ArrowDown", freeEntry));
+    assert.equal(freeMulti.classes.has("ui-select--open"), true);
+    assert.equal(freePopup.hasAttribute("data-ui-sheet"), false);
+    fakeDocument.documentElement.dispatchEvent(new FakeKeyboardEvent("Escape", freeEntry));
+
+    menuAnchorBtn.click();
+    assert.equal(menuFlyoutContent.getAttribute("data-ui-sheet"), "root");
+    assert.equal(menuFlyoutContent.popoverOpen, true);
+    menuAnchorBtn.click();
+
+    panelAnchorBtn.click();
+    assert.equal(panelFlyout.classes.has("ui-flyout--open"), true);
+    assert.equal(panelContent.hasAttribute("data-ui-sheet"), false);
+
+    innerSelectTrigger.click();
+    assert.equal(innerSelect.classes.has("ui-select--open"), true);
+    assert.equal(innerSelectPopup.getAttribute("data-ui-sheet"), "root");
+
+    const scrim = fakeDocument.body.querySelector(".ui-sheet-scrim")!;
+    const scrimPath = (): unknown[] => [scrim, fakeDocument.body, fakeDocument.documentElement];
+    fakeDocument.documentElement.dispatchEvent(Object.assign(new FakeEvent("pointerdown"), { target: scrim, button: 0, composedPath: scrimPath }));
+    fakeDocument.documentElement.dispatchEvent(Object.assign(new FakeEvent("click"), { target: scrim, button: 0, composedPath: scrimPath }));
+
+    assert.equal(innerSelect.classes.has("ui-select--open"), false, "scrim click dismisses the child Select sheet");
+    assert.equal(panelFlyout.classes.has("ui-flyout--open"), true, "scrim click preserves the underlying anchored Flyout");
+
+    panelAnchorBtn.click();
+    flyoutEngine.dispose();
 });

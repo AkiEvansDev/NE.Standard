@@ -5,7 +5,7 @@
 // their owned popup's (`OwnedPopupsOptions.sheetOnPhone`); the look is ui-sheet.less's.
 
 // `node --test` loads this module as it is: `.ts` on the value imports.
-import { PopupLiftedAttribute, SheetAttribute, SheetBackClass, SheetBackMarkClass, SheetCoveredAttribute, SheetScrimClass, SheetScrimLeavingAttribute } from "../addressing/dom-attributes.ts";
+import { PopupLiftedAttribute, SelectListClass, SheetAttribute, SheetBackClass, SheetBackMarkClass, SheetCoveredAttribute, SheetScrimClass, SheetScrimLeavingAttribute } from "../addressing/dom-attributes.ts";
 import { isSheet, liftIntoTopLayer, lowerIntoPlace } from "./anchored-popup.ts";
 import { BackRankSheet, pushBackLayer } from "./back-watcher.ts";
 import { focusAsLastInput, trapTab } from "./popup-focus.ts";
@@ -91,12 +91,13 @@ export function presentSheet(popup: HTMLElement, opening: SheetOpening): void {
     showScrim();
     liftIntoTopLayer(popup);
 
+    const scroller = popup.querySelector<HTMLElement>(`:scope > .${SelectListClass}`) ?? popup;
     const sheet: OpenSheet = {
         popup,
         parent,
         opening,
         hidden: [],
-        detachSwipe: followSwipeDown(popup, popup, () => closeOutward(popup), opening.handleSwipeOnly === true),
+        detachSwipe: followSwipeDown(popup, scroller, () => closeOutward(popup), opening.handleSwipeOnly === true),
         detachBack: pushBackLayer(BackRankSheet, () => opening.close(), { element: popup })
     };
 

@@ -1,4 +1,6 @@
 using System;
+using NE.Standard.UI.Abstractions.Identity;
+using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 
 namespace NE.Standard.UI.Web.Renderers.DI;
@@ -14,4 +16,7 @@ internal sealed class WebComponentRendererAlias(string componentTypeKey, IWebCom
 
     public void Render(WebRenderContext context)
         => _inner.Render(context);
+
+    public WebClipReach GetClipReach(CompiledView view, UIComponentId componentId)
+        => _inner.GetClipReach(view, componentId);
 }

@@ -56,6 +56,8 @@ export async function startManagedWebUIAsync(options: WebUIRuntimeOptions = {}):
             return;
 
         try {
+            const savedScroll = captureSideScroll(document);
+
             await leaving.prepareSoftSwapAsync();
             await pageSessionKey.settled();
 
@@ -106,7 +108,6 @@ export async function startManagedWebUIAsync(options: WebUIRuntimeOptions = {}):
                 return;
             }
 
-            const savedScroll = captureSideScroll(document);
             const sharedTransport = leaving.sharedTransport;
 
             leaving.dispose({ keepTransport: true });
@@ -121,7 +122,7 @@ export async function startManagedWebUIAsync(options: WebUIRuntimeOptions = {}):
                 window.history.replaceState(window.history.state, "", nextAddress);
             }
 
-            if (!swapDocumentBody(document, nextDoc)) {
+            if (!swapDocumentBody(document, nextDoc, responseUrl.search)) {
                 fallbackLoad(target.href);
                 return;
             }
@@ -141,6 +142,9 @@ export async function startManagedWebUIAsync(options: WebUIRuntimeOptions = {}):
             logElapsed("soft navigation swapped route", started, { route: responseUrl.pathname });
 
             await startPromise;
+
+            if (currentRuntime === nextRuntime)
+                restoreSideScroll(document, savedScroll);
         }
         catch (error) {
             if (controller.signal.aborted || sequence !== activeSequence)

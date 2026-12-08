@@ -1,5 +1,6 @@
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
-import { CollectionSinkAttribute, ComponentKeyAttribute, ComponentSelector, DialogTemplateAttribute, FlyoutTemplateAttribute, ItemsEmptyAttribute, ItemsHostAttribute } from "../addressing/dom-attributes.ts";
+import { CollectionSinkAttribute, ComponentKeyAttribute, ComponentSelector, ItemsEmptyAttribute, ItemsHostAttribute } from "../addressing/dom-attributes.ts";
+import { isDeferredSurfaceTemplate } from "../addressing/deferred-surface.ts";
 import { findOwningComponentAddress, findOwningComponentId, readComponentId } from "../addressing/dom-registry.ts";
 import type { DomRegistry } from "../addressing/dom-registry.ts";
 import { onNotCarried, readItemValuePath } from "../items/binding-template-evaluator.ts";
@@ -9,6 +10,7 @@ import { readItemProjections } from "../items/item-projections.ts";
 import type { ItemProjections } from "../items/item-projections.ts";
 import { getRealItemElements } from "../addressing/items-empty-renderer.ts";
 import { getSourceOrder, insertSourceItem, removeSourceItem, resetSourceOrder } from "../addressing/items-source-order.ts";
+import { flushRootMutations } from "../interactions/dom-mutations.ts";
 import { focusedElement, handFocusOnIfHidden } from "../interactions/focus-handoff.ts";
 import { unmarkDraggedRow } from "../interactions/items-reorder-engine.ts";
 import { resolveHostMode, windowOffset } from "../addressing/items-host-mode.ts";
@@ -130,7 +132,7 @@ export class UpdateProcessor {
             if (template.content === undefined || !("querySelectorAll" in template.content))
                 continue;
 
-            if (template.hasAttribute(DialogTemplateAttribute) || template.hasAttribute(FlyoutTemplateAttribute)) {
+            if (isDeferredSurfaceTemplate(template)) {
                 for (const element of template.content.querySelectorAll(ComponentSelector)) {
                     const componentId = readComponentId(element);
 
@@ -209,41 +211,25 @@ export class UpdateProcessor {
         this.dom.invalidate(part);
         registerRenderedRows(part, this.metadata, this.itemsRenderer, this.projections);
         this.itemsRenderer.writePushedValues(part);
+        this.hydrateMountedHosts(part, false);
+        this.dom.invalidate(part);
+        flushRootMutations(this.dom.root);
 
-        const done = new Set<Element>();
+        const mountedIds = new Set<number>();
 
-        // A list drawn may hold lists of its own (a submenu's), drawn in turn.
-        for (let host = nextHost(part, done); host !== null; host = nextHost(part, done)) {
-            done.add(host);
+        for (const element of part.querySelectorAll(ComponentSelector)) {
+            const componentId = readComponentId(element);
 
-            const owner = findOwningComponentAddress(host);
-
-            if (owner === null)
-                continue;
-
-            // A server-drawn menu's shared list was painted before the page took the collection in: drawn from it as well.
-            const items = owner.dynamicParameters.length > 0
-                ? this.held.getRow(owner.componentId, owner.dynamicParameters)
-                : this.held.takeWaiting(host) ?? this.held.get(owner.componentId);
-
-            if (items !== undefined)
-                this.refillHost(host, { componentId: owner.componentId, dynamicParameters: owner.dynamicParameters, items });
-
-            const submenuId = this.itemsTemplates.getSubmenuComponentId?.(owner.componentId);
-
-            if (submenuId !== undefined) {
-                for (const row of getRealItemElements(host)) {
-                    const rowKey = row.getAttribute(ComponentKeyAttribute);
-
-                    if (rowKey !== null && (this.held.getRow(submenuId, [...owner.dynamicParameters, rowKey])?.length ?? 0) > 0)
-                        this.mountRowSubmenu(row, rowKey, owner.componentId);
-                }
-            }
+            if (componentId > 0)
+                mountedIds.add(componentId);
         }
+
+        if (mountedIds.size > 0)
+            this.propertyPatchEngine.replayComponents(mountedIds);
     }
 
     /**
-     * Brings a dialog surface just mounted from its inert template up to date: registers server-drawn rows, refills held collections,
+     * Brings a dialog or flyout surface just mounted from its inert template up to date: registers server-drawn rows, refills held collections,
      * initializes untouched item hosts, replays pushed property values and flushes buffered collection-sink updates.
      */
     public mountDialogSurface(surface: Element): void {
@@ -266,42 +252,7 @@ export class UpdateProcessor {
         this.dom.invalidate(surface);
         this.itemsRenderer.populateMountedSurface?.(surface);
         registerRenderedRows(surface, this.metadata, this.itemsRenderer, this.projections);
-
-        const done = new Set<Element>();
-
-        for (let host = nextHost(surface, done); host !== null; host = nextHost(surface, done)) {
-            done.add(host);
-
-            const owner = findOwningComponentAddress(host);
-
-            if (owner === null)
-                continue;
-
-            const items = owner.dynamicParameters.length > 0
-                ? this.held.getRow(owner.componentId, owner.dynamicParameters)
-                : this.held.takeWaiting(host) ?? this.held.get(owner.componentId);
-
-            if (items !== undefined) {
-                this.refillHost(host, { componentId: owner.componentId, dynamicParameters: owner.dynamicParameters, items });
-
-                if (!this.itemsTemplates.isTemplateComponent(owner.componentId) && !this.rowMenus.holds(owner.componentId))
-                    this.held.forget(owner.componentId);
-            }
-            else {
-                this.syncItemsHost(host, owner.componentId);
-            }
-
-            const submenuId = this.itemsTemplates.getSubmenuComponentId?.(owner.componentId);
-
-            if (submenuId !== undefined) {
-                for (const row of getRealItemElements(host)) {
-                    const rowKey = row.getAttribute(ComponentKeyAttribute);
-
-                    if (rowKey !== null && (this.held.getRow(submenuId, [...owner.dynamicParameters, rowKey])?.length ?? 0) > 0)
-                        this.mountRowSubmenu(row, rowKey, owner.componentId);
-                }
-            }
-        }
+        this.hydrateMountedHosts(surface, true);
 
         for (const element of surface.querySelectorAll(ComponentSelector)) {
             const componentId = readComponentId(element);
@@ -311,6 +262,7 @@ export class UpdateProcessor {
         }
 
         this.dom.invalidate(surface);
+        flushRootMutations(this.dom.root);
         this.propertyPatchEngine.replayComponents(mountedIds);
 
         for (const componentId of mountedIds) {
@@ -342,33 +294,85 @@ export class UpdateProcessor {
             if (remaining.length > 0)
                 this.heldSinkUpdates.set(componentId, remaining);
             else
-                this.heldSinkUpdates.delete(componentId);
+            this.heldSinkUpdates.delete(componentId);
+        }
+    }
+
+    private hydrateMountedHosts(container: Element, syncUntouched: boolean): void {
+        const done = new Set<Element>();
+
+        for (let host = nextHost(container, done); host !== null; host = nextHost(container, done)) {
+            done.add(host);
+
+            const owner = findOwningComponentAddress(host);
+
+            if (owner === null)
+                continue;
+
+            const items = owner.dynamicParameters.length > 0
+                ? this.held.getRow(owner.componentId, owner.dynamicParameters)
+                : this.held.takeWaiting(host) ?? this.held.get(owner.componentId);
+
+            if (items !== undefined) {
+                this.refillHost(host, { componentId: owner.componentId, dynamicParameters: owner.dynamicParameters, items });
+
+                if (syncUntouched && !this.itemsTemplates.isTemplateComponent(owner.componentId) && !this.rowMenus.holds(owner.componentId))
+                    this.held.forget(owner.componentId);
+            }
+            else if (syncUntouched) {
+                this.syncItemsHost(host, owner.componentId);
+            }
+
+            const submenuId = this.itemsTemplates.getSubmenuComponentId?.(owner.componentId);
+
+            if (submenuId !== undefined) {
+                for (const row of getRealItemElements(host)) {
+                    const rowKey = row.getAttribute(ComponentKeyAttribute);
+
+                    if (rowKey !== null && (this.held.getRow(submenuId, [...owner.dynamicParameters, rowKey])?.length ?? 0) > 0)
+                        this.mountRowSubmenu(row, rowKey, owner.componentId);
+                }
+            }
         }
     }
 
     /**
-     * A patch to a part of a waiting menu's entry (a pin's words, a check): the entry's held item takes the value as it was sent,
-     * whether the menu is drawn or not, so a menu drawn later — or drawn again with its row — shows it, in the reader's language then.
-     * The entry is named by its key after its row's (a row's menu), or by its key alone (a link's menu outside the rows); a list not
-     * held yet starts from the rows the render drew in it.
+     * A patch to a part of a waiting menu's entry or a deferred surface's held item: the held item takes the value as it was sent,
+     * whether drawn yet or not, so a menu or virtualized host drawn later shows it.
      */
     private writeHeldItemValue(change: PropertyValueChange): void {
         const componentId = getIdValue(change.reference.componentId);
         const parameters = change.dynamicParameters;
 
-        if (parameters.length < 1 || !this.rowMenus.holds(componentId))
+        if (parameters.length < 1)
+            return;
+
+        const holdsMenu = this.rowMenus.holds(componentId);
+
+        if (!holdsMenu && !this.waitingDialogComponents.has(componentId))
             return;
 
         const binding = this.metadata.getBindingByComponentAndPropertyId(componentId, change.reference.propertyId);
         const path = binding === undefined ? null : readItemValuePath(binding);
 
-        // Only a path into the entry itself: one into the row around the menu is the row's item, which the rule watcher keeps.
-        if (path === null || (path.scopeComponentId > 0 && !this.rowMenus.inOneMenu(path.scopeComponentId, componentId)))
+        if (path === null)
             return;
 
         const value = this.state.get(change.reference, parameters);
         const row = parameters.slice(0, -1);
         const key = String(parameters[parameters.length - 1] ?? "");
+
+        if (!holdsMenu) {
+            if (path.scopeComponentId > 0 && this.waitingDialogComponents.has(path.scopeComponentId))
+                this.held.writeItem(path.scopeComponentId, row, key, item => writeItemValuePath(item, path.steps, value));
+
+            return;
+        }
+
+        // Only a path into the entry itself: one into the row around the menu is the row's item, which the rule watcher keeps.
+        if (path.scopeComponentId > 0 && !this.rowMenus.inOneMenu(path.scopeComponentId, componentId))
+            return;
+
         let written = false;
 
         for (const list of this.rowMenus.menuComponentsOf(componentId)) {
@@ -668,6 +672,9 @@ export class UpdateProcessor {
 
         // The reference carries the mark on into the state, so a language switch shows the item's words as written as well. A null
         // value is left out on the wire.
+        if (this.changedHosts !== null && this.changedHosts.size > 0)
+            flushRootMutations(this.dom.root);
+
         this.propertyPatchEngine.applyPropertyValue(update.content === true ? { ...binding, content: true } : binding, dynamicParameters, update.value ?? null, false);
     }
 
@@ -711,6 +718,9 @@ export class UpdateProcessor {
 
         // A component that names a sink takes its collection as values, not rows: the sink draws what it likes from them.
         if (sinkTargets.length > 0) {
+            if (this.changedHosts !== null && this.changedHosts.size > 0)
+                flushRootMutations(this.dom.root);
+
             for (const target of sinkTargets) {
                 const sinkKind = target.getAttribute(CollectionSinkAttribute) ?? "";
 

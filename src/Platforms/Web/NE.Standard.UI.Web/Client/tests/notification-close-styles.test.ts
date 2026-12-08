@@ -28,7 +28,7 @@ test("the close is a square on the first line, overhanging it by as much as the 
     assert.match(close, /grid-column: 2;\s*grid-row: 1;/);
     assert.match(close, /aspect-ratio: 1;/);
     assert.match(close, /padding: 0\.25rem;/);
-    assert.match(close, /margin: calc\(\(var\(--ui-text-body-line-height\) - 1\.75rem\) \/ 2\);/);
+    assert.match(close, /margin: calc\(\(var\(--ui-text-body-line-height\) - 1\.5rem\) \/ 2\);/);
 });
 
 test("it draws the core's cross as its whole face and does not scale on press", () => {

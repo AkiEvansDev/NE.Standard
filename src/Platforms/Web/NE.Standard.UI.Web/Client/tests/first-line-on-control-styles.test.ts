@@ -13,7 +13,7 @@ const source = resolve(dirname(fileURLToPath(import.meta.url)), "../src/ui.less"
 const css = (await less.render(readFileSync(source, "utf8"), { filename: source })).css;
 
 test("each size sets the first child down by half its height less the child's own line", () => {
-    for (const [size, height] of [["small", "1.75rem"], ["medium", "2.5rem"], ["large", "3rem"]]) {
+    for (const [size, height] of [["small", "1.5rem"], ["medium", "2rem"], ["large", "2.5rem"]]) {
         const rule = `.ui-stack-panel--line-on-${size} > [data-ui-id]:first-child {\n  margin: var(--ui-margin-xxl, var(--ui-margin-xl, var(--ui-margin-md, var(--ui-margin-sm, var(--ui-margin, calc((${height} - 1lh) / 2) 0 0)))));\n}`;
 
         assert.ok(css.includes(rule), size);

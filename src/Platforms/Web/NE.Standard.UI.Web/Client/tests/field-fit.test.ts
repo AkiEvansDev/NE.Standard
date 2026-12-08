@@ -54,7 +54,7 @@ test("a select's and a slider's floor yields to the room they stand in, as to an
 
 test("a split button among a field's actions keeps no padding of its own; its parts take the compact one", () => {
     for (const host of [".ui-text-input__action", ".ui-text-area__action", ".ui-select__action"]) {
-        assert.match(declarationsOf(`${host} > .ui-button`), /min-height: [^;]*1\.75rem/);
+        assert.match(declarationsOf(`${host} > .ui-button`), /min-height: [^;]*1\.5rem/);
         // Padded here too, a split button stood 36px tall to the others' 28 and lifted the whole group off the text's line.
         assert.doesNotMatch(declarationsOf(`${host} > .ui-button`), /padding/);
         assert.match(declarationsOf(`${host} > .ui-button:not(.ui-split-button)`), /padding: [^;]*0\.25rem 0\.5rem\)/);
@@ -81,7 +81,7 @@ test("a flyout among a field's actions has its anchor compacted as the field's o
     for (const host of [".ui-text-input__action", ".ui-text-area__action", ".ui-select__action"]) {
         const anchor = `${host} > .ui-flyout > .ui-flyout__anchor > .ui-button`;
 
-        assert.match(declarationsOf(anchor), /min-height: [^;]*1\.75rem/);
+        assert.match(declarationsOf(anchor), /min-height: [^;]*1\.5rem/);
         assert.match(declarationsOf(`${anchor}:not(.ui-split-button)`), /padding: [^;]*0\.25rem 0\.5rem\)/);
         assert.match(declarationsOf(`${anchor}.ui-button--ghost:not(.ui-disabled):not(.ui-loading):not(:disabled):where(:not([data-ui-popup-hover])):active`), /color: var\(--ui-color-on-surface\)/);
     }

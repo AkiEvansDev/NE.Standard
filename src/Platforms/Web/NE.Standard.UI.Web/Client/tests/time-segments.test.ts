@@ -5,11 +5,24 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { FakeElement, FakeEvent, FakeInput, FakeKeyboardEvent, fakeDocument, installFakeDom, real } from "./fake-dom.ts";
 
+const observers: ((records: readonly MutationRecord[]) => void)[] = [];
+
 installFakeDom({
     window: { addEventListener: () => undefined },
     Event: class extends FakeEvent { public constructor(type: string) { super(type); } },
     MutationObserver: class {
+        public constructor(callback: (records: readonly MutationRecord[]) => void) {
+            observers.push(callback);
+        }
+
         public observe(): void {
+        }
+
+        public disconnect(): void {
+        }
+
+        public takeRecords(): MutationRecord[] {
+            return [];
         }
     }
 });
@@ -123,4 +136,45 @@ test("with no end yet, a start stepped toward Max stops an hour short of it, whe
 
     key(closing.endHours, "ArrowDown");
     assert.match(closing.end.value, /^09:00/);
+});
+
+test("a time input mounted lazily after the engine starts draws its segments as soon as its subtree arrives", () => {
+    const page = FakeElement.of("page");
+
+    fakeDocument.body.replaceChildren(page);
+    new TimeSegmentEngine({ root: real<ParentNode>(fakeDocument.body) });
+
+    const value = Object.assign(new FakeInput("hidden"), { value: "08:15:00" });
+
+    value.classes.add("ui-temporal-input__value-input");
+
+    const segments = FakeElement.of("ui-temporal-input__segments");
+    const root = FakeElement.of("ui-temporal-input ui-time-input", { "data-ui-id": "42", "data-ui-temporal-mode": "time", "data-ui-temporal-default-format": "HH:mm" })
+        .append(segments, value);
+    const dialogBody = FakeElement.of("ui-dialog__body").append(root);
+
+    page.append(dialogBody);
+
+    for (const observer of observers)
+        observer([{ type: "childList", target: real<Node>(page), addedNodes: [real<Node>(dialogBody)], removedNodes: [], attributeName: null } as unknown as MutationRecord]);
+
+    const minutes = segments.querySelector("[data-ui-temporal-segment=\"minute\"]");
+
+    assert.ok(minutes !== null, "lazy-mounted time input draws its minute segment");
+    key(minutes, "ArrowUp");
+    assert.match(value.value, /^08:16/);
+
+    // Internal childList records emitted by segment textContent writes inside `.ui-temporal-input` must never re-enter applySegments.
+    let reentered = 0;
+    const originalQuery = root.querySelectorAll.bind(root);
+
+    root.querySelectorAll = (selector: string): FakeElement[] => {
+        reentered++;
+        return originalQuery(selector);
+    };
+
+    for (const observer of observers)
+        observer([{ type: "childList", target: real<Node>(minutes), addedNodes: [], removedNodes: [], attributeName: null } as unknown as MutationRecord]);
+
+    assert.equal(reentered, 0, "internal segment childList mutations do not re-trigger applySegments");
 });

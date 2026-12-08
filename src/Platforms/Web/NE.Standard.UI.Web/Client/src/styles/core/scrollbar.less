@@ -294,25 +294,24 @@ html {
     }
 }
 
-// Shared scroll-timeline fade keyframes for horizontally scrolling tables (`ui-table.less`) and vertically scrolling popup lists (`mixins/popup.less`).
+// Shared scroll-timeline fade keyframes for horizontally scrolling tables (`ui-table.less`) and vertically scrolling popup lists (`mixins/popup.less`),
+// ramped over fixed pixel `animation-range` windows so long lists do not stretch the fade ramp across hundreds of pixels.
 @keyframes ui-scroll-edge-start {
-    0% {
+    from {
         opacity: 0;
     }
 
-    8%,
-    100% {
+    to {
         opacity: 1;
     }
 }
 
 @keyframes ui-scroll-edge-end {
-    0%,
-    92% {
+    from {
         opacity: 1;
     }
 
-    100% {
+    to {
         opacity: 0;
     }
 }
@@ -337,33 +336,37 @@ html {
 @supports (animation-timeline: scroll()) {
     @{ui-scroll-faded} {
         mask-image: linear-gradient(to bottom, transparent, #000 var(--ui-scroll-fade-start), #000 calc(100% - var(--ui-scroll-fade-end)), transparent);
-        animation: ui-scroll-fade linear both;
+        animation-name: ui-scroll-fade-start, ui-scroll-fade-end;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
         animation-timeline: scroll(self block);
+        animation-range: 0px @ui-scroll-fade, ~"calc(100% - @{ui-scroll-fade}) 100%";
     }
 
     @media @{ui-can-hover} and (forced-colors: none) {
         html[data-ui-overlay-scrollbars] @{ui-scrollers-y-unbounded}[data-ui-scroll-fade] {
-            animation-name: ui-scroll-room-overflowing, ui-scroll-fade;
+            animation-name: ui-scroll-room-overflowing, ui-scroll-fade-start, ui-scroll-fade-end;
+            animation-range: normal, 0px @ui-scroll-fade, ~"calc(100% - @{ui-scroll-fade}) 100%";
         }
     }
 }
 
-@keyframes ui-scroll-fade {
-    0% {
+@keyframes ui-scroll-fade-start {
+    from {
         --ui-scroll-fade-start: 0px;
+    }
+
+    to {
+        --ui-scroll-fade-start: @ui-scroll-fade;
+    }
+}
+
+@keyframes ui-scroll-fade-end {
+    from {
         --ui-scroll-fade-end: @ui-scroll-fade;
     }
 
-    8% {
-        --ui-scroll-fade-start: @ui-scroll-fade;
-    }
-
-    92% {
-        --ui-scroll-fade-end: @ui-scroll-fade;
-    }
-
-    100% {
-        --ui-scroll-fade-start: @ui-scroll-fade;
+    to {
         --ui-scroll-fade-end: 0px;
     }
 }

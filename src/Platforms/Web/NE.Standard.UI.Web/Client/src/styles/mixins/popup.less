@@ -11,7 +11,7 @@
     background: @ui-popup-ground;
     // A field inside mixes its fill into the popup's colour, not the page's.
     --ui-surface-fill: @ui-popup-ground;
-    --ui-field-ground-share: 12%;
+    --ui-field-ground-share: 8%;
     // Muted text inside fades the popup's own ink, not a filled ground the popup's anchor stands on.
     --ui-faint-base: initial;
     --ui-ground: @ui-popup-ground;
@@ -188,8 +188,8 @@
     @pad-block: if((length(@padding) > 1), extract(@padding, 1), @padding);
     @pad-inline: if((length(@padding) > 1), extract(@padding, 2), @padding);
     @neg-inline: (0 - @pad-inline);
-    @shade: if((@pad-block = 0px), @ui-space-4, calc(@ui-space-4 + @pad-block));
-    @solid-stop: if((@pad-block > 0), 2px, 0);
+    @shade: if((@pad-block = 0px), @fade, calc(@fade + @pad-block));
+    @fade: @ui-space-3;
     @guard-before: if((@exclude-before = ~""), ~":where(:not([data-ui-sheet]))", ~":where(:not([data-ui-sheet], @{exclude-before}))");
     @guard-after: if((@exclude-after = ~""), ~":where(:not([data-ui-sheet]))", ~":where(:not([data-ui-sheet], @{exclude-after}))");
 
@@ -236,17 +236,19 @@
         &@{guard-before}:not(:empty)::before {
             top: 0;
             margin-top: 0;
-            margin-bottom: calc(-1 * (@ui-space-4 + var(--ui-popup-fade-gap, 0px)));
-            background-image: linear-gradient(to bottom, var(--ui-ground, @ui-popup-ground) @solid-stop, transparent);
+            margin-bottom: calc(-1 * (@fade + var(--ui-popup-fade-gap, 0px)));
+            background-image: linear-gradient(to bottom, @ui-popup-scroll-shadow, transparent);
             animation-name: ui-scroll-edge-start;
+            animation-range: 0px @ui-scroll-edge-ramp;
         }
 
         &@{guard-after}:not(:empty)::after {
             bottom: 0;
-            margin-top: calc(-1 * (@ui-space-4 + var(--ui-popup-fade-gap, 0px)));
+            margin-top: calc(-1 * (@fade + var(--ui-popup-fade-gap, 0px)));
             margin-bottom: 0;
-            background-image: linear-gradient(to top, var(--ui-ground, @ui-popup-ground) @solid-stop, transparent);
+            background-image: linear-gradient(to top, @ui-popup-scroll-shadow, transparent);
             animation-name: ui-scroll-edge-end;
+            animation-range: ~"calc(100% - @{ui-scroll-edge-ramp}) 100%";
         }
     }
 }

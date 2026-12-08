@@ -261,11 +261,12 @@ const ComponentEngines: readonly ComponentEngineEntry[] = [
     ["button group", ({ root }) => new ButtonGroupEngine({ root }), ["standard.button-group"]],
     ["menu", ({ root }) => new MenuEngine({ root })],
     ["action bar", ({ root, dom }) => new ActionBarEngine({ root, dom })],
-    // Before the group engine: it restores a menu's fold, and groups are opened against the shape that leaves.
+    // Ahead of menu group: side drawer restores data-ui-pinned-<side> on the root (including after soft navigation) and
+    // collapsible restores a menu's fold, so MenuGroupEngine fits menu shapes against both.
+    ["side drawer", ({ root }) => new SideDrawerEngine({ root })],
     ["collapsible", ({ root }) => new CollapsibleEngine({ root }), ["standard.collapsible-panel", "standard.expander", "standard.menu", "standard.accordion"]],
     ["menu group", ({ root }) => new MenuGroupEngine({ root }), ["standard.menu"]],
     ["menu search", ({ root }) => new MenuSearchEngine({ root }), ["standard.menu"]],
-    ["side drawer", ({ root }) => new SideDrawerEngine({ root })],
     ["screen keyboard", () => new ScreenKeyboardEngine()],
     ["window foot", ({ root }) => new WindowFootEngine({ root })],
     ["grid splitter", ({ root }) => new GridSplitterEngine({ root }), ["standard.grid-splitter"]],

@@ -28,17 +28,18 @@ internal static class LayoutClipReachRenderer
 {
     public const string ClipReachAttribute = "data-ui-clip-reach";
 
-    private const byte None = 0;
-    private const byte Contour = 1;
-    private const byte Glyph = 2;
+    private const byte None = (byte)WebClipReach.None;
+    private const byte Contour = (byte)WebClipReach.Contour;
+    private const byte Glyph = (byte)WebClipReach.Glyph;
 
     private static readonly ConditionalWeakTable<CompiledView, ConcurrentDictionary<UIComponentId, byte>> ReachByView = [];
 
     public static void Render(WebRenderContext context, IHtmlElementBuilder root)
     {
         CompiledView view = context.ViewResolution.View;
+        IWebRendererRegistry? renderers = context.Renderers;
         ConcurrentDictionary<UIComponentId, byte> cache = ReachByView.GetValue(view, static _ => new ConcurrentDictionary<UIComponentId, byte>());
-        var reach = cache.GetOrAdd(context.Node.ComponentId, id => Compute(view, id));
+        var reach = cache.GetOrAdd(context.Node.ComponentId, id => Compute(view, renderers, id));
 
         if (reach == Glyph)
             _ = root.Attribute(ClipReachAttribute, "glyph");
@@ -46,7 +47,7 @@ internal static class LayoutClipReachRenderer
             _ = root.Attribute(ClipReachAttribute, "contour");
     }
 
-    private static byte Compute(CompiledView view, UIComponentId id)
+    private static byte Compute(CompiledView view, IWebRendererRegistry? renderers, UIComponentId id)
     {
         if (HasStaticFrame(view, id))
             return None;
@@ -56,21 +57,33 @@ internal static class LayoutClipReachRenderer
 
         for (var i = 0; i < children.Count; i++)
         {
-            UIComponentId childId = children[i];
-            UIComponentNode child = view.Graph.GetRequired(childId);
-
-            if (HasNegativeMargin(view, childId))
-                reach = Contour;
-
-            var childReach = ChildReach(view, childId, child.TypeKey);
-            if (childReach == Glyph)
+            reach = CombineChild(view, renderers, children[i], reach);
+            if (reach == Glyph)
                 return Glyph;
+        }
 
-            if (childReach > reach)
-                reach = childReach;
+        foreach (UIComponentSlot slot in view.Graph.GetRequired(id).Slots)
+        {
+            if (slot.Kind != UIComponentSlotKind.Region)
+                continue;
+
+            reach = CombineChild(view, renderers, slot.RootComponentId, reach);
+            if (reach == Glyph)
+                return Glyph;
         }
 
         return reach;
+    }
+
+    private static byte CombineChild(CompiledView view, IWebRendererRegistry? renderers, UIComponentId childId, byte reach)
+    {
+        UIComponentNode child = view.Graph.GetRequired(childId);
+
+        if (HasNegativeMargin(view, childId) && reach < Contour)
+            reach = Contour;
+
+        var childReach = ChildReach(view, renderers, childId, child.TypeKey);
+        return childReach > reach ? childReach : reach;
     }
 
     private static bool HasStaticFrame(CompiledView view, UIComponentId id)
@@ -124,20 +137,32 @@ internal static class LayoutClipReachRenderer
         return false;
     }
 
-    private static byte ChildReach(CompiledView view, UIComponentId childId, string typeKey)
+    private static byte ChildReach(CompiledView view, IWebRendererRegistry? renderers, UIComponentId childId, string typeKey)
     {
+        var customReach = renderers?.TryGet(typeKey, out IWebComponentRenderer? customRenderer) == true
+            ? (byte)customRenderer.GetClipReach(view, childId)
+            : None;
+        if (customReach == Glyph)
+            return Glyph;
+
         if (typeKey == StackPanelComponent.ComponentTypeKey)
         {
             if (TryGetStatic(view, childId, StackPanelComponent.GlyphEdgeProperty, out UIAlignment? edge) && edge is UIAlignment.Start or UIAlignment.End)
                 return Glyph;
 
-            return Compute(view, childId);
+            return Max(customReach, Compute(view, renderers, childId));
         }
 
-        if (typeKey == ContainerComponent.ComponentTypeKey || typeKey == WrapPanelComponent.ComponentTypeKey || typeKey == AccordionComponent.ComponentTypeKey)
-            return Compute(view, childId);
+        if (typeKey == ContainerComponent.ComponentTypeKey
+            || typeKey == PaneContainerComponent.ComponentTypeKey
+            || typeKey == CollapsiblePanelComponent.ComponentTypeKey
+            || typeKey == WrapPanelComponent.ComponentTypeKey
+            || typeKey == AccordionComponent.ComponentTypeKey)
+        {
+            return Max(customReach, Compute(view, renderers, childId));
+        }
 
-        // Every IInputComponent (built-in or add-on) carries IsReadOnly in View.State and draws a 2 px focus halo, toggle wash or thumb.
+        // Every IInputComponent (built-in or add-on) carries IsReadOnly in View.State and draws a focus edge, toggle wash or thumb.
         if (view.State.TryGetValue(childId, IInputComponent.IsReadOnlyProperty, out _))
         {
             if (view.Graph.TryGetSlot(childId, UIComponentSlotKind.Region, out _, RegionNames.HeaderAction))
@@ -149,9 +174,10 @@ internal static class LayoutClipReachRenderer
                 return Glyph;
             }
 
-            return TryGetStatic(view, childId, IFieldInputComponent.ShowFocusEdgeProperty, out bool? showFocusEdge) && showFocusEdge == false
+            var inputReach = TryGetStatic(view, childId, IFieldInputComponent.ShowFocusEdgeProperty, out bool? showFocusEdge) && showFocusEdge == false
                 ? None
                 : Contour;
+            return Max(customReach, inputReach);
         }
 
         if (typeKey == BreadcrumbsComponent.ComponentTypeKey || typeKey == TabsViewComponent.ComponentTypeKey)
@@ -174,8 +200,8 @@ internal static class LayoutClipReachRenderer
         if (typeKey == FlyoutComponent.ComponentTypeKey && view.Graph.TryGetSlot(childId, UIComponentSlotKind.Region, out UIComponentSlot? anchorSlot, RegionNames.Anchor))
         {
             UIComponentId anchorId = anchorSlot.RootComponentId;
-            var anchorReach = ChildReach(view, anchorId, view.Graph.GetRequired(anchorId).TypeKey);
-            return anchorReach == None && HasNegativeMargin(view, anchorId) ? Contour : anchorReach;
+            var anchorReach = ChildReach(view, renderers, anchorId, view.Graph.GetRequired(anchorId).TypeKey);
+            return Max(customReach, anchorReach == None && HasNegativeMargin(view, anchorId) ? Contour : anchorReach);
         }
 
         if (typeKey == KeyValueActionComponent.ComponentTypeKey)
@@ -200,8 +226,11 @@ internal static class LayoutClipReachRenderer
                 : None;
         }
 
-        return None;
+        return customReach;
     }
+
+    private static byte Max(byte first, byte second)
+        => first >= second ? first : second;
 
     private static bool HasTabActions(CompiledView view, UIComponentId tabsId)
     {

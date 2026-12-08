@@ -18,7 +18,10 @@ export function observeSize(element: Element, handler: (element: Element) => voi
         const onResize = (): void => handler(element);
 
         window.addEventListener("resize", onResize);
-        rawStop = () => window.removeEventListener("resize", onResize);
+        rawStop = () => {
+            if (typeof window.removeEventListener === "function")
+                window.removeEventListener("resize", onResize);
+        };
     }
 
     const entry: ActiveObservation = {

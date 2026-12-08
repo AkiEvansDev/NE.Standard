@@ -79,7 +79,7 @@ public static class UIPage
                 .SetOrientation(UIOrientation.Horizontal)
                 .SetGlyphEdge(UIAlignment.Start)
                 .SetMargin(UIResponsive<UIThickness>.Create(UIThickness.All(0, 0, 4, 0), md: UIThickness.All(0, 0, LeadingGlyphInset, 0)))
-                .SetVerticalAlignment(UIAlignment.Start)
+                .SetVerticalAlignment(UIResponsive<UIAlignment>.Create(UIAlignment.Start, md: UIAlignment.Center))
                 .AddChild(leading)
                 .SetPlacement(1, 1, 1, 1);
 
@@ -136,7 +136,7 @@ public static class UIPage
                 .SetWrap(actionsUnder)
                 .SetMargin(UIResponsive<UIThickness>.Create(actionsUnder ? UIThickness.All(0, 12, 0, 0) : UIThickness.All(8, 0, 0, 0), md: beside))
                 .SetHorizontalAlignment(UIAlignment.End)
-                .SetVerticalAlignment(UIAlignment.Start)
+                .SetVerticalAlignment(UIResponsive<UIAlignment>.Create(UIAlignment.Start, md: UIAlignment.Center))
                 .AddChildren(trailing)
                 .SetPlacement(actionsUnder ? UIResponsive<UIGridPlacement>.Create(UIGridPlacement.At(first, 3, 25 - first, 1), md: end) : UIResponsive<UIGridPlacement>.Create(end))
             );
@@ -158,8 +158,8 @@ public static class UIPage
     internal static bool ShowsWords(IButtonComponent button)
         => button.Title is not null || PresetBindings.Binds(button, ITextBaseComponent.TitleProperty);
 
-    // Half of an icon button's 40 px less its 18 px glyph: from md, the name's gap after the leading action's glyph.
-    private const double LeadingGlyphInset = 11;
+    // Half of an icon button's 32 px less its 18 px glyph: from md, the name's gap after the leading action's glyph.
+    private const double LeadingGlyphInset = 7;
 
     /// <summary>The page's name in the background's ink, written out or bound.</summary>
     private static TextComponent HeaderTitle(BandWords words)
@@ -644,7 +644,7 @@ public static class UIPage
             .SetOrientation(UIOrientation.Vertical)
             .SetVerticalAlignment(UIAlignment.Start)
             .SetFirstChildAsCaption(true)
-            .SetSpacing(4)
+            .SetSpacing(2)
             .AddChild(wrap ? overline.SetTitleWrap(true) : overline)
             .AddChild(content);
     }
@@ -1015,15 +1015,15 @@ public static class UIPage
         ContainerComponent bar = UILayout.Ends(heading, barActions);
         IVisualComponent head = subheader is null ? bar : UILayout.Stack(DrawerSpacing, bar, subheader);
 
+        // The side padding and top/bottom of a drawer bar: header 8 px, footer 6 px around compact bands.
         ContainerComponent panel = new ContainerComponent(id)
             .SetRow(1, UIGridUnit.Auto())
             .AddRow(UIGridUnit.Star())
             .SetWidth(DrawerWidth)
             .SetMaxWidth(UILayoutLength.Fill())
             .SetHeight(UILayoutLength.Fill())
-            .SetPadding(UIThickness.All(0, DrawerPadding, 0, 0))
             .AddChild(new ContainerComponent()
-                .SetPadding(UIThickness.All(DrawerPadding, 0, DrawerPadding, DrawerPadding))
+                .SetPadding(UIThickness.All(DrawerPadding, DrawerHeaderPaddingY, DrawerPadding, DrawerHeaderPaddingY))
                 .SetBorderThickness(UIThickness.All(0, 0, 0, 1))
                 .SetBorderColor(UIThemeColor.Border)
                 .AddChild(head)
@@ -1041,7 +1041,7 @@ public static class UIPage
             : panel
                 .AddRow(UIGridUnit.Auto())
                 .AddChild(new ContainerComponent()
-                    .SetPadding(UIThickness.Uniform(DrawerPadding))
+                    .SetPadding(UIThickness.All(DrawerPadding, DrawerFooterPaddingY, DrawerPadding, DrawerFooterPaddingY))
                     .SetBorderThickness(UIThickness.All(0, 1, 0, 0))
                     .SetBorderColor(UIThemeColor.Border)
                     .AddChild(footer)
@@ -1090,6 +1090,8 @@ public static class UIPage
 
     private static readonly UIResponsive<UILayoutLength> DrawerWidth = UIResponsive<UILayoutLength>.Create(UILayoutLength.Absolute(320), md: UILayoutLength.Absolute(380));
     private const double DrawerPadding = 12;
+    private const double DrawerHeaderPaddingY = 8;
+    private const double DrawerFooterPaddingY = 6;
     private const double DrawerSpacing = 12;
 
     /// <summary>The words of a band — its name and description — written out as phrases, or bound at paths as the thing's own words.</summary>

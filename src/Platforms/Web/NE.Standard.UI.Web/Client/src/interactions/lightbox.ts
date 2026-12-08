@@ -54,6 +54,7 @@ type LightboxParts = {
 };
 
 type Showing = {
+    readonly dialogs: DialogEngine;
     readonly pictures: readonly LightboxPicture[];
     index: number;
 };
@@ -78,7 +79,7 @@ export function showLightbox(dialogs: DialogEngine, pictures: readonly LightboxP
         return false;
     }
 
-    parts ??= buildLightbox(dialogs);
+    parts ??= buildLightbox();
 
     // At the body's end at every opening: the open dialog last in the document is the one on top, so a lightbox opened from a dialog
     // stands over it, and Escape and the backdrop are its own. Not while it is open: moved, it would drop the focus it holds.
@@ -89,7 +90,7 @@ export function showLightbox(dialogs: DialogEngine, pictures: readonly LightboxP
     const skipped = pictures.slice(0, Math.max(0, start)).filter(picture => readImageSource(picture.source) === null).length;
 
     turning = null;
-    showing = { pictures: safe, index: clampIndex(start - skipped, safe.length) };
+    showing = { dialogs, pictures: safe, index: clampIndex(start - skipped, safe.length) };
     parts.dialog.toggleAttribute(LightboxSetAttribute, safe.length > 1);
 
     for (const neighbour of parts.neighbours)
@@ -157,7 +158,7 @@ function clampIndex(index: number, count: number): number {
     return Math.min(Math.max(0, Math.trunc(Number.isFinite(index) ? index : 0)), count - 1);
 }
 
-function buildLightbox(dialogs: DialogEngine): LightboxParts {
+function buildLightbox(): LightboxParts {
     const { dialog, surface } = buildPageDialog({
         key: LightboxKey,
         className: LightboxClass,
@@ -201,7 +202,7 @@ function buildLightbox(dialogs: DialogEngine): LightboxParts {
     dialog.addEventListener("click", domEvent => {
         switch (Parts.pressed(domEvent)) {
             case "close":
-                dialogs.dismiss(LightboxKey);
+                showing?.dialogs.dismiss(LightboxKey);
                 break;
             case "previous":
                 turn(-1);

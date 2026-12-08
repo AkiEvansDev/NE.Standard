@@ -143,6 +143,7 @@
         left: 0;
         background: linear-gradient(to right, @ui-table-edge-shadow, transparent);
         animation-name: ui-scroll-edge-start;
+        animation-range: 0px @ui-scroll-edge-ramp;
     }
 
     .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll::after {
@@ -150,6 +151,7 @@
         right: 0;
         background: linear-gradient(to left, @ui-table-edge-shadow, transparent);
         animation-name: ui-scroll-edge-end;
+        animation-range: ~"calc(100% - @{ui-scroll-edge-ramp}) 100%";
     }
 }
 

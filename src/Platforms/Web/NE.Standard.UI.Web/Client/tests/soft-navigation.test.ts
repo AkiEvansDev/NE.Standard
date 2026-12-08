@@ -247,6 +247,43 @@ test("swapDocumentBody updates root, forms, metadata, strings, hydration, and pr
     assert.equal(currentDoc.body.querySelector(`script[${HydrationAttribute}]`)?.textContent, "{\"pageId\":\"p2\"}");
 });
 
+test("swapDocumentBody runs the pre-paint pass so query-addressed tabs are pre-selected before mount", () => {
+    const { doc: currentDoc } = createFakeShellDocument("https://app.example");
+    const { doc: nextDoc } = createFakeShellDocument("https://app.example");
+    const nextRoot = nextDoc.querySelector(`form[${RootAttribute}]`)!;
+    const tabs = nextDoc.createElement("div");
+
+    tabs.className = "ui-tabs";
+    tabs.setAttribute("data-ui-address-key", "tab");
+    tabs.setAttribute("data-ui-tabs-selected", "first");
+
+    const firstCaption = nextDoc.createElement("button");
+    firstCaption.className = "ui-tab-caption ui-tab-caption--selected";
+    firstCaption.setAttribute("data-ui-tab-key", "first");
+    firstCaption.setAttribute("aria-selected", "true");
+
+    const secondCaption = nextDoc.createElement("button");
+    secondCaption.className = "ui-tab-caption";
+    secondCaption.setAttribute("data-ui-tab-key", "second");
+    secondCaption.setAttribute("aria-selected", "false");
+
+    const firstPage = nextDoc.createElement("div");
+    firstPage.setAttribute("data-ui-tab-page", "first");
+    const secondPage = nextDoc.createElement("div");
+    secondPage.setAttribute("data-ui-tab-page", "second");
+    secondPage.hidden = true;
+
+    tabs.append(firstCaption, secondCaption, firstPage, secondPage);
+    nextRoot.append(tabs);
+
+    assert.equal(swapDocumentBody(currentDoc as unknown as Document, nextDoc as unknown as Document, "?tab=second"), true);
+
+    const mountedTabs = currentDoc.querySelector(".ui-tabs")!;
+    assert.equal(mountedTabs.getAttribute("data-ui-tabs-selected"), "second");
+    assert.equal(currentDoc.querySelector("[data-ui-tab-page=\"first\"]")?.hidden, true);
+    assert.equal(currentDoc.querySelector("[data-ui-tab-page=\"second\"]")?.hidden, false);
+});
+
 test("exposeGlobalApi replays loaded add-on registrations onto subsequent soft-navigated runtimes", () => {
     Object.assign(globalThis, { window: {} });
     const api = installGlobalApi();

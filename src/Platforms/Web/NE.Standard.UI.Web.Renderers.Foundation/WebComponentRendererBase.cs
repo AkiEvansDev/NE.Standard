@@ -139,6 +139,10 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
 
     public abstract string ComponentTypeKey { get; }
 
+    /// <inheritdoc />
+    public virtual WebClipReach GetClipReach(CompiledView view, UIComponentId componentId)
+        => WebClipReach.None;
+
     protected virtual string ElementName => "div";
     protected abstract string ClassName { get; }
 

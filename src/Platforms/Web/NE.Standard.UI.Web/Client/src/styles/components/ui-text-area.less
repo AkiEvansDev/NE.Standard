@@ -10,12 +10,12 @@
 
 // A <textarea> holds its own text, so it wears .ui-field-box for its ground and states instead of a row.
 .ui-text-area__field {
-    // What the field adds to its lines, for a growing area's bounds below.
-    --ui-text-area-chrome: calc(2 * @ui-space-2 + 2 * var(--ui-border-width, 1px));
+    // What the field adds to its lines, for a growing area's bounds below (`2 * 5px` padding + borders = `32px` 1-row box).
+    --ui-text-area-chrome: calc(0.625rem + 2 * var(--ui-border-width, 1px));
     width: 100%;
     max-width: 100%;
     min-height: @ui-control-height;
-    padding: @ui-space-2 @ui-space-3;
+    padding: 0.3125rem @ui-space-3;
     // At least the overlay bar's room, which its words wrap before (core/scrollbar.less).
     padding-inline-end: max(@ui-space-3, var(--ui-scroll-room-y));
     font: inherit;
@@ -43,23 +43,23 @@
     align-items: flex-end;
     gap: 0.4em;
     min-height: @ui-control-height;
-    padding: @ui-space-1 @ui-space-3;
+    padding: 0.1875rem @ui-space-3;
 }
 
     .ui-text-area__box > .ui-text-area__field {
-        --ui-text-area-chrome: calc(2 * @ui-space-1);
+        --ui-text-area-chrome: 0.25rem;
         // From nothing, not its text's width: a field sized to its content would otherwise ask for its longest line.
         flex: 1 1 0;
         width: auto;
         min-height: 0;
-        padding: @ui-space-1 0;
+        padding: 0.125rem 0;
         padding-inline-end: var(--ui-scroll-room-y);
     }
 
 // Each group as tall as one line of the text, so its buttons centre on the last line however many lines stand above it.
 .ui-text-area__action {
     .ui-field-actions();
-    min-height: calc(1lh + 2 * @ui-space-1);
+    min-height: calc(1lh + 0.25rem);
 }
 
 .ui-input--underline > .ui-text-area__box > .ui-text-area__action,

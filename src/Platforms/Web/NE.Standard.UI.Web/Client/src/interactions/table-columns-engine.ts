@@ -148,6 +148,7 @@ export class TableColumnsEngine {
                 if (this.restored.has(table)) {
                     this.stampUnstyledColumns(table, true);
                     this.indexColumns(table, true);
+                    this.pin(table);
                 }
             }
 

@@ -76,10 +76,10 @@ test("the start shades in over the first stretch of the scroll and the end out o
     const end = declarations(block, `${scrolling} > .ui-table__scroll::after`);
 
     // Into the ground the table stands on, not a light strip on a dark page.
-    assert.match(start, /left: 0;[\s\S]*linear-gradient\(to right, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-start;/);
-    assert.match(end, /right: 0;[\s\S]*linear-gradient\(to left, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-end;/);
-    assert.match(css, /@keyframes ui-scroll-edge-start \{\s*0% \{\s*opacity: 0;\s*\}\s*8%,\s*100% \{\s*opacity: 1;/);
-    assert.match(css, /@keyframes ui-scroll-edge-end \{\s*0%,\s*92% \{\s*opacity: 1;\s*\}\s*100% \{\s*opacity: 0;/);
+    assert.match(start, /left: 0;[\s\S]*linear-gradient\(to right, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-start;[\s\S]*animation-range: 0px 1rem;/);
+    assert.match(end, /right: 0;[\s\S]*linear-gradient\(to left, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-end;[\s\S]*animation-range: calc\(100% - 1rem\) 100%;/);
+    assert.match(css, /@keyframes ui-scroll-edge-start \{\s*from \{\s*opacity: 0;\s*\}\s*to \{\s*opacity: 1;/);
+    assert.match(css, /@keyframes ui-scroll-edge-end \{\s*from \{\s*opacity: 1;\s*\}\s*to \{\s*opacity: 0;/);
 });
 
 test("the edge's shade is the one a pinned column casts over what scrolled under it", () => {
@@ -115,10 +115,12 @@ test("dropdown lists and popup menus declare a vertical scroll timeline and stic
     assert.match(selectPadAfter, /padding-bottom: 0;/);
     assert.match(selectBefore, /top: 0;/);
     assert.match(selectBefore, /animation-name: ui-scroll-edge-start;/);
-    assert.match(selectBefore, /linear-gradient\(to bottom, var\(--ui-ground, var\(--ui-popup-ground, var\(--ui-popup-base, var\(--ui-color-surface\)\)\)\) 2px, transparent\)/);
+    assert.match(selectBefore, /animation-range: 0px 1rem;/);
+    assert.match(selectBefore, /linear-gradient\(to bottom, color-mix\(in srgb, var\(--ui-color-shadow\) 64%, transparent\), transparent\)/);
     assert.match(selectAfter, /bottom: 0;/);
     assert.match(selectAfter, /animation-name: ui-scroll-edge-end;/);
-    assert.match(selectAfter, /linear-gradient\(to top, var\(--ui-ground, var\(--ui-popup-ground, var\(--ui-popup-base, var\(--ui-color-surface\)\)\)\) 2px, transparent\)/);
+    assert.match(selectAfter, /animation-range: calc\(100% - 1rem\) 100%;/);
+    assert.match(selectAfter, /linear-gradient\(to top, color-mix\(in srgb, var\(--ui-color-shadow\) 64%, transparent\), transparent\)/);
 });
 
 test("a vertical scroller with ScrollFade masks its top and bottom edges along its own block scroll timeline", () => {
@@ -126,8 +128,9 @@ test("a vertical scroller with ScrollFade masks its top and bottom edges along i
     const faded = declarations(block, "[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always)");
 
     assert.match(faded, /mask-image: linear-gradient\(to bottom, transparent, #000 var\(--ui-scroll-fade-start\), #000 calc\(100% - var\(--ui-scroll-fade-end\)\), transparent\);/);
-    assert.match(faded, /animation: ui-scroll-fade linear both;/);
+    assert.match(faded, /animation-name: ui-scroll-fade-start, ui-scroll-fade-end;/);
     assert.match(faded, /animation-timeline: scroll\(self block\);/);
+    assert.match(faded, /animation-range: 0px 1rem, calc\(100% - 1rem\) 100%;/);
 });
 
 test("a dialog preset's stack fits the dialog's max-height and lets its scroll container take the remaining height", () => {
@@ -139,7 +142,7 @@ test("a dialog preset's stack fits the dialog's max-height and lets its scroll c
 
 test("an expander's header action is positioned out of the header's height flow and centres on any header height", () => {
     assert.match(css, /\.ui-expander\[open\]::details-content \{[\s\S]*?content-visibility 0s allow-discrete;/);
-    assert.match(css, /\.ui-expander__header-action \{\s*position: absolute;\s*top: calc\(0\.75rem \+ \(var\(--ui-expander-header-line-height, var\(--ui-text-title-line-height, 1\.75rem\)\) - 1\.75rem\) \/ 2\);/);
-    assert.match(css, /\.ui-expander--quiet > \.ui-expander__header-action \{\s*top: calc\(\(var\(--ui-expander-header-line-height, var\(--ui-text-caption-line-height, 1rem\)\) - 1\.75rem\) \/ 2\);\s*right: 0;\s*\}/);
+    assert.match(css, /\.ui-expander__header-action \{\s*position: absolute;\s*top: calc\(0\.75rem \+ \(var\(--ui-expander-header-line-height, var\(--ui-text-title-line-height, 1\.75rem\)\) - 1\.5rem\) \/ 2\);/);
+    assert.match(css, /\.ui-expander--quiet > \.ui-expander__header-action \{\s*top: calc\(\(var\(--ui-expander-header-line-height, var\(--ui-text-caption-line-height, 1rem\)\) - 1\.5rem\) \/ 2\);\s*right: 0;\s*\}/);
     assert.match(css, /@supports \(anchor-name: --ui-expander-header\) and \(align-self: anchor-center\) \{[\s\S]*?\.ui-expander--has-action > \.ui-expander__header-action \{\s*position-anchor: --ui-expander-header;\s*inset-block: -1rem;\s*align-self: anchor-center;\s*\}\s*\}/);
 });

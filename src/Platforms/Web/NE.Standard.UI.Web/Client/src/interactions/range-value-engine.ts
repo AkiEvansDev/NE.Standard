@@ -4,6 +4,7 @@ import { componentParts } from "../addressing/dom-registry.ts";
 import type { PropertyPatchTarget } from "../state/property-state-store.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
 import { placeAnchoredPopup, releaseAnchoredPopup } from "./anchored-popup.ts";
+import { observeComponents } from "./dom-mutations.ts";
 import { isInert, isReadOnly } from "./interactive-state.ts";
 import { PointerDrag } from "./pointer-drag.ts";
 import { focusAsLastInput } from "./popup-focus.ts";
@@ -84,10 +85,18 @@ export class RangeValueEngine {
         });
 
         // The page as drawn: a value off the step or past the bounds the browser has already moved, which the server does not know.
-        for (const input of this.root.querySelectorAll<HTMLInputElement>(`.${SliderInputClass}`)) {
-            this.settled.set(input, input.value);
-            this.reportClamped(input, input.defaultValue);
-        }
+        const seedInputs = (inputs: Iterable<Element>): void => {
+            for (const input of inputs) {
+                if (!(input instanceof HTMLInputElement) || this.settled.has(input))
+                    continue;
+
+                this.settled.set(input, input.value);
+                this.reportClamped(input, input.defaultValue);
+            }
+        };
+
+        seedInputs(this.root.querySelectorAll<HTMLInputElement>(`.${SliderInputClass}`));
+        observeComponents(this.root, `.${SliderInputClass}`, { childList: true, addedOnly: true }, inputs => seedInputs(inputs));
 
         // A push moves the fill and readings as a drag does; the browser's silent clamp — of a pushed value, or of the value a pushed
         // Min, Max or Step moved — is reported back through the two-way channel.

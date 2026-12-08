@@ -204,7 +204,7 @@
 
 .ui-field-aligned[data-ui-id]:not(.ui-stack-panel) {
     @lines: .ui-responsive-chain(--ui-field-aligned; 0)[@value];
-    .ui-responsive-property(margin, --ui-margin, ~"calc(@{lines} * (var(--ui-text-caption-line-height) + @{ui-space-1})) 0 0");
+    .ui-responsive-property(margin, --ui-margin, ~"calc(@{lines} * (var(--ui-text-caption-line-height) + @{ui-field-caption-gap})) 0 0");
 }
 
 // Held by its top where it stands level, as a form row holds its fields: centred or stretched, a field growing its message would

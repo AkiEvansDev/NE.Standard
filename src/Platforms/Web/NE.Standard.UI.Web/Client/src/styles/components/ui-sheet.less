@@ -85,7 +85,35 @@
 [data-ui-sheet][popover] {
     font-size: var(--ui-text-body-font-size);
     line-height: var(--ui-text-body-line-height);
+    --ui-text-glyph: @ui-glyph-md;
 }
+
+// A search sheet keeps its handle and search field pinned at the top while only the listbox below scrolls into the bottom safe area.
+.ui-search > .ui-select__popup[data-ui-sheet][popover] {
+    overflow: hidden;
+    padding-bottom: 0;
+}
+
+    .ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-select__list {
+        overscroll-behavior: contain;
+        padding-bottom: calc(@ui-space-2 + env(safe-area-inset-bottom));
+    }
+
+    .ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-search__head > .ui-search__field {
+        min-height: @ui-control-height-lg;
+    }
+
+    .ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-search__head.ui-input--ghost {
+        margin: 0 calc(-1 * (@ui-space-2 + env(safe-area-inset-right, 0px))) 0 calc(-1 * (@ui-space-2 + env(safe-area-inset-left, 0px)));
+    }
+
+        .ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-search__head.ui-input--ghost > .ui-search__field {
+            padding: 0 calc(@ui-space-4 + env(safe-area-inset-right, 0px)) 0 calc(@ui-space-4 + env(safe-area-inset-left, 0px));
+        }
+
+    .ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-search__head .ui-search__glyph {
+        font-size: @ui-glyph-md;
+    }
 
 // An option's content is its template's: centred down the taller row, at its full width — a grid, where the template's own
 // `align-self` stays on the block axis. A multi-select's option keeps its row, its check at the end of the words' line: a grid

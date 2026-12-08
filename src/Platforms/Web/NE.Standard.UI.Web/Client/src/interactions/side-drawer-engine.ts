@@ -5,10 +5,11 @@
 // in it too, once no popup is open.
 // A side the view leaves modeless (UIViewOptions.LeftDrawerModal) opens over the page as it is, which keeps working beside it, and
 // Escape puts it away only from inside it. A pin (MenuComponent.DrawerPin, ButtonComponent.PinsDrawer) stands a side in its column
-// from the extra-large breakpoint up, kept in the browser under the first authored id in the side and written on the root as the parser
-// reaches that id (boot.ts): before the content after it paints, a right side's not before the content ahead of it.
+// from the extra-large breakpoint up, kept in the browser under the first authored id in the side, written on the root as the
+// parser reaches that id (`boot.ts`), and restored here across soft navigation where `boot.ts` does not run again.
 
 import { BottomBarAttribute, CollapsedAttribute, CollapseToggleAttribute, CollapsibleBarClass, CollapsibleClass, ComponentNameAttribute, ComponentSelector, cssAttributeValue, DrawerBackdropAttribute, DrawerModelessAttribute, DrawerOpenAttribute, DrawerPinAttribute, DrawerSwitchAttribute, DrawerSwitchRowAttribute, DrawerToggleAttribute, FocusHolderAttribute, MenuItemClass, MenuPopupSelector, pinnedAttribute, RegionAttribute, RootAttribute, SideLeftClass, SideRightClass, SliderClass, SplittingAttribute, ValueKindAttribute } from "../addressing/dom-attributes.ts";
+import { observeComponents } from "./dom-mutations.ts";
 import { isInSight } from "./element-visibility.ts";
 import { escapeIsClaimed } from "./field-escape.ts";
 import { isComposing } from "./keyboard-shortcut.ts";
@@ -29,8 +30,16 @@ import { focusAsLastInput, isPointerLast, moveFocusInto, restoreFocusTo, trapTab
 
 const RootSelector = `[${RootAttribute}]`;
 const LinkSelector = "a[href]";
+const LeftSide = "left-side";
 const RightSide = "right-side";
+const Sides: readonly string[] = [LeftSide, RightSide];
 const PinnedSlot = "pinned";
+const drawerEngines = new WeakMap<ParentNode, SideDrawerEngine>();
+
+/** Closes any open side drawer under `root` immediately without moving focus, e.g. when starting soft navigation. */
+export function closeOpenDrawers(root: ParentNode): void {
+    drawerEngines.get(root)?.closeAllWithoutRefocus();
+}
 
 export type SideDrawerEngineOptions = {
     readonly root?: ParentNode;
@@ -49,11 +58,13 @@ export class SideDrawerEngine {
 
     // The name each open drawer's own switch had before it was called what it does there, given back as the drawer is put away.
     private readonly switchNames = new Map<HTMLElement, string | null>();
+    private readonly restored = new WeakSet<Element>();
 
     private readonly store = new ClientStore();
 
     public constructor(options: SideDrawerEngineOptions = {}) {
         this.root = options.root ?? document;
+        drawerEngines.set(this.root, this);
 
         listen(this.root, "click", domEvent => this.handleClick(domEvent));
         // Capturing, ahead of the field keys' leave: a drawer closes on the first Escape, as a dialog does.
@@ -62,8 +73,36 @@ export class SideDrawerEngine {
         // Across a breakpoint a side may stand in its column again: a drawer left open would hold the page under its backdrop.
         onTierChange(() => this.refit(), DrawerBreakpointTiers);
 
-        for (const shell of document.querySelectorAll<HTMLElement>(RootSelector))
-            markPins(shell);
+        for (const shell of shellsOf(this.root))
+            this.restorePins(shell);
+
+        // Soft navigation or late side/pin swaps may insert the shell or drawer after startup without firing boot.ts.
+        observeComponents(this.root, RootSelector, { childList: true, addedOnly: true, relevant: addsSideOrPin }, shells => {
+            for (const shell of shells)
+                this.restorePins(shell);
+        });
+    }
+
+    /** Restores stored drawer pins onto `shell` (needed after soft navigation where `<head>` boot patches do not re-run) and syncs pin buttons. */
+    private restorePins(shell: HTMLElement): void {
+        for (const side of Sides) {
+            const drawer = drawerOf(shell, side);
+
+            if (drawer === null || isBottomBarSide(shell, side))
+                continue;
+
+            const owner = ownerOf(drawer);
+
+            if (owner === null || this.restored.has(owner))
+                continue;
+
+            this.restored.add(owner);
+
+            if (this.store.read(owner, PinnedSlot) === "true")
+                shell.setAttribute(pinnedAttribute(side), "");
+        }
+
+        markPins(shell);
     }
 
     private handleClick(domEvent: Event): void {
@@ -350,10 +389,15 @@ export class SideDrawerEngine {
                 focusAsLastInput(toggle);
         }
 
-        const owner = drawer.querySelector(`[${ComponentNameAttribute}]`);
+        const owner = ownerOf(drawer);
 
         if (owner !== null)
             this.store.write(owner, PinnedSlot, pinned ? "true" : null, pinned ? { root: true, attributes: { [pinnedAttribute(side)]: "" } } : null);
+    }
+
+    public closeAllWithoutRefocus(): void {
+        for (const shell of document.querySelectorAll<HTMLElement>(`${RootSelector}[${DrawerOpenAttribute}]`))
+            this.close(shell, false);
     }
 
     private closeAll(): void {
@@ -591,11 +635,34 @@ function drawerOf(shell: HTMLElement, side: string): HTMLElement | null {
     return shell.querySelector<HTMLElement>(`:scope > [${RegionAttribute}="${cssAttributeValue(side)}"]`);
 }
 
+function ownerOf(drawer: HTMLElement): Element | null {
+    return drawer.hasAttribute(ComponentNameAttribute) ? drawer : drawer.querySelector(`[${ComponentNameAttribute}]`);
+}
+
+function shellsOf(root: ParentNode): readonly HTMLElement[] {
+    if (root instanceof HTMLElement && root.matches(RootSelector))
+        return [root, ...root.querySelectorAll<HTMLElement>(RootSelector)];
+
+    return [...root.querySelectorAll<HTMLElement>(RootSelector)];
+}
+
+function addsSideOrPin(mutation: MutationRecord): boolean {
+    for (const node of mutation.addedNodes) {
+        if (!(node instanceof Element))
+            continue;
+
+        if (node.matches(RootSelector) || node.matches(`[${RegionAttribute}], [${DrawerPinAttribute}]`) || node.querySelector(`[${RegionAttribute}], [${DrawerPinAttribute}]`) !== null)
+            return true;
+    }
+
+    return false;
+}
+
 function keepsHorizontalTouch(target: EventTarget | null, drawer: HTMLElement, direction: 1 | -1): boolean {
     if (!(target instanceof Element))
         return false;
 
-    if (target.closest(`input[type='range'], .${SliderClass}, [${SplittingAttribute}]`) !== null)
+    if (target.closest(`input, textarea, select, [contenteditable="true"], [contenteditable=""], [${DrawerToggleAttribute}], [${DrawerPinAttribute}], [${DrawerSwitchAttribute}], .${SliderClass}, [${SplittingAttribute}]`) !== null)
         return true;
 
     for (let current: Element | null = target; current !== null && current !== drawer; current = current.parentElement) {

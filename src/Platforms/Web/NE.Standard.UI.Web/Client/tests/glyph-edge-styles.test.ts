@@ -36,8 +36,8 @@ test("each band hangs the edge's button once for every kind and size, by the ins
     for (const rule of endRules)
         assert.match(rule.body, /margin-inline-end: calc\(-1 \* var\(--ui-glyph-inset\) \* var\(--ui-glyph-hang-end, 1\)\);/);
 
-    assert.match(css, /--ui-glyph-box: 2\.5rem;\s*--ui-glyph-size: 1\.125rem;\s*--ui-glyph-inset: calc\(\(var\(--ui-glyph-box\) - var\(--ui-glyph-size\)\) \/ 2\);/, "a medium button's 40 px box round its 18 px glyph: 11 px");
-    assert.match(css, /\.ui-button--small \{\s*--ui-glyph-box: 1\.75rem;\s*--ui-glyph-size: 1rem;/, "a small one's 28 px round 16 px: 6 px");
+    assert.match(css, /--ui-glyph-box: 2rem;\s*--ui-glyph-size: 1\.125rem;\s*--ui-glyph-inset: calc\(\(var\(--ui-glyph-box\) - var\(--ui-glyph-size\)\) \/ 2\);/, "a medium button's 32 px box round its 18 px glyph: 7 px");
+    assert.match(css, /\.ui-button--small \{\s*--ui-glyph-box: 1\.5rem;\s*--ui-glyph-size: 1rem;/, "a small one's 24 px round 16 px: 4 px");
 });
 
 test("an icon-only button with an IconSize of its own hangs by that glyph, which its root carries", () => {
@@ -70,13 +70,13 @@ test("an input's header action hangs by its compact 20 px box round its 16 px gl
 });
 
 test("a tab strip's action hangs by a field action's small box round its glyph, whatever the button's size", () => {
-    assert.match(css, /\.ui-tabs__actions > :is\(\.ui-button\[data-ui-text-icon\]:not\(\[data-ui-text-title\]\), \.ui-theme-switcher, \.ui-language-switcher\):is\(\.ui-button--ghost, \.ui-button--link\),\n\.ui-tabs__actions > \.ui-tabs__tab-actions > [^{]*\{\s*--ui-glyph-box: 1\.75rem;/);
+    assert.match(css, /\.ui-tabs__actions > :is\(\.ui-button\[data-ui-text-icon\]:not\(\[data-ui-text-title\]\), \.ui-theme-switcher, \.ui-language-switcher\):is\(\.ui-button--ghost, \.ui-button--link\),\n\.ui-tabs__actions > \.ui-tabs__tab-actions > [^{]*\{\s*--ui-glyph-box: 1\.5rem;/);
 });
 
-test("a toast's close hangs past the toast's end by its 6 px inset, its cross on the content's edge", () => {
+test("a toast's close hangs past the toast's end by its 4 px inset, its cross on the content's edge", () => {
     const close = /\n\.ui-notification__close \{([^}]*)\}/.exec(css)?.[1] ?? "";
 
-    assert.match(close, /--ui-glyph-inset: calc\(\(1\.75rem - 1rem\) \/ 2\);/);
+    assert.match(close, /--ui-glyph-inset: calc\(\(1\.5rem - 1rem\) \/ 2\);/);
     assert.match(close, /margin-inline-end: calc\(-1 \* var\(--ui-glyph-inset\) \* var\(--ui-glyph-hang-end, 1\)\);/);
 });
 
@@ -114,10 +114,9 @@ test("a glyph-edge panel, a horizontal row on its edge, and any unframed clippin
 });
 
 test("a 0 px glyph-edge row compensates the seam between framed controls and quiet icon buttons or switchers while widening non-quiet pairs to 8 px", () => {
-    assert.match(css, /\.ui-stack-panel\.ui-orientation--horizontal\[style\*='--ui-stack-panel-spacing: 0px'\]:is\(\.ui-stack-panel--glyph-start, \.ui-stack-panel--glyph-end\) > :not\([^{}+]*\):not\(\.ui-hidden, \[hidden\], \[data-ui-visibility='collapsed'\], \.ui-language-switcher--single, \[style\*='--ui-margin'\], \.ui-tabs__tab-actions\) \+ :not\([^{}+]*\):not\(\.ui-hidden, \[hidden\], \[data-ui-visibility='collapsed'\], \.ui-language-switcher--single, \[style\*='--ui-margin'\], \.ui-tabs__tab-actions\) \{\s*margin-inline-start: 0\.5rem;\s*\}/);
-    assert.match(css, /\.ui-stack-panel\.ui-orientation--horizontal\[style\*='--ui-stack-panel-spacing: 0px'\]:is\(\.ui-stack-panel--glyph-start, \.ui-stack-panel--glyph-end\) > :not\([^{}+]*, \.ui-button--ghost, \.ui-button--link, \.ui-select--quiet, \.ui-input--ghost\):not\([^{}+]*\) \+ :is\(\.ui-button\[data-ui-text-icon\]:not\(\[data-ui-text-title\]\), \.ui-theme-switcher, \.ui-language-switcher\):is\(\.ui-button--ghost, \.ui-button--link\):not\([^{}+]*\),\s*\.ui-stack-panel\.ui-orientation--horizontal\[style\*='--ui-stack-panel-spacing: 0px'\]:is\(\.ui-stack-panel--glyph-start, \.ui-stack-panel--glyph-end\) > :not\([^{}+]*\) \+ \.ui-flyout\[data-ui-glyph-hung\]:not\([^{}+]*\) > \.ui-flyout__anchor > :is\([^{}]*\) \{\s*margin-inline-start: var\(--ui-glyph-inset\);\s*\}/);
-    assert.match(css, /:is\(\.ui-tabs__actions, \.ui-tabs__actions > \.ui-tabs__tab-actions\) > :not\([^{}+]*\):not\(\.ui-hidden, \[hidden\], \[data-ui-visibility='collapsed'\], \.ui-language-switcher--single, \[style\*='--ui-margin'\], \.ui-tabs__tab-actions\) \+ :not\([^{}+]*\) \{\s*margin-inline-start: 0\.5rem;\s*\}/);
+    assert.match(css, /:is\(\.ui-stack-panel\.ui-orientation--horizontal\[style\*='--ui-stack-panel-spacing: 0px'\]:is\(\.ui-stack-panel--glyph-start, \.ui-stack-panel--glyph-end\), [^{}+]*\.ui-tabs__actions > \.ui-tabs__tab-actions\)\) > :not\([^{}+]*\):not\(\.ui-hidden, \[hidden\], \[data-ui-visibility='collapsed'\], \.ui-language-switcher--single, \[style\*='--ui-margin'\], \.ui-tabs__tab-actions\) \+ :not\([^{}+]*\):not\(\.ui-hidden, \[hidden\], \[data-ui-visibility='collapsed'\], \.ui-language-switcher--single, \[style\*='--ui-margin'\], \.ui-tabs__tab-actions\) \{\s*margin-inline-start: 0\.5rem;\s*\}/);
+    assert.match(css, /:is\(\.ui-stack-panel\.ui-orientation--horizontal\[style\*='--ui-stack-panel-spacing: 0px'\]:is\(\.ui-stack-panel--glyph-start, \.ui-stack-panel--glyph-end\), [^{}+]*\) > :not\(\.ui-button--ghost, \.ui-button--link, \.ui-flyout\[data-ui-glyph-hung\], \.ui-select--quiet, \.ui-input--ghost\):not\([^{}+]*\) \+ :is\(\.ui-button\[data-ui-text-icon\]:not\(\[data-ui-text-title\]\), \.ui-theme-switcher, \.ui-language-switcher\):is\(\.ui-button--ghost, \.ui-button--link\):not\([^{}+]*\),\s*:is\([^{}+]*\) > :not\([^{}+]*\) \+ \.ui-flyout\[data-ui-glyph-hung\]:not\([^{}+]*\) > \.ui-flyout__anchor > :is\([^{}]*\) \{\s*margin-inline-start: var\(--ui-glyph-inset\);\s*\}/);
     assert.match(css, /row-gap: 0\.25rem;/, "wrapped 0 px glyph-edge rows keep 4 px vertical gap");
-    assert.match(css, /margin-inline-start: calc\(\(2\.5rem - 1\.125rem\) \/ 2\);/, "medium quiet control before framed control adds 11 px");
-    assert.match(css, /margin-inline-start: calc\(\(1\.75rem - 1rem\) \/ 2\);/, "small quiet icon button or flyout before framed control adds 6 px");
+    assert.match(css, /margin-inline-start: calc\(\(2rem - 1\.125rem\) \/ 2\);/, "medium quiet control before framed control adds 7 px");
+    assert.match(css, /margin-inline-start: calc\(\(1\.5rem - 1rem\) \/ 2\);/, "small quiet icon button or flyout before framed control adds 4 px");
 });

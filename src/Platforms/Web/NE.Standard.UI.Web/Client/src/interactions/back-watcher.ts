@@ -127,7 +127,7 @@ function pruneDisconnected(): void {
     for (let index = layers.length - 1; index >= 0; index--) {
         const element = layers[index].element;
 
-        if (element !== undefined && !element.isConnected)
+        if (element !== undefined && (!element.isConnected || element.hasAttribute("hidden")))
             layers.splice(index, 1);
     }
 }

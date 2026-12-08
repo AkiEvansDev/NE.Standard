@@ -45,6 +45,7 @@ public sealed class PaneContainerComponentRenderer : WebComponentRendererBase
         _ = root.Class(WebClassNames.PaneContainer);
 
         ContainerStyleRenderer.RenderContainerStyle(context, root);
+        LayoutClipReachRenderer.Render(context, root);
         ContainerComponentRenderer.RenderTracks(context, root, ContainerComponent.ColumnsProperty, ContainerComponentRenderer.ColumnsVariable, WebAttributes.ColumnLimits);
         ContainerComponentRenderer.RenderTracks(context, root, ContainerComponent.RowsProperty, ContainerComponentRenderer.RowsVariable, WebAttributes.RowLimits);
         ContainerComponentRenderer.RenderSpacing(context, root);

@@ -15,7 +15,7 @@ const css = (await less.render(readFileSync(source, "utf8"), { filename: source 
 const Selector = ".ui-field-aligned[data-ui-id]";
 const PanelSelector = ".ui-stack-panel.ui-field-aligned[data-ui-id]";
 const Lines = "var(--ui-field-aligned-xxl, var(--ui-field-aligned-xl, var(--ui-field-aligned-md, var(--ui-field-aligned-sm, var(--ui-field-aligned, 0)))))";
-const Line = `calc(${Lines} * (var(--ui-text-caption-line-height) + 0.25rem))`;
+const Line = `calc(${Lines} * (var(--ui-text-caption-line-height) + 0.125rem))`;
 const Box = "var(--ui-field-aligned-box-xxl, var(--ui-field-aligned-box-xl, var(--ui-field-aligned-box-md, var(--ui-field-aligned-box-sm, var(--ui-field-aligned-box, 0px)))))";
 
 /** The declarations of every rule whose selector list is exactly `selector`, top level or inside a media query. */
@@ -47,10 +47,10 @@ test("a panel's band under the line is as tall as a field's box of the size writ
     assert.match(declarations(PanelSelector).join(""), new RegExp(`min-height: var\\(--ui-min-height-xxl, .*var\\(--ui-min-height, calc\\(${literal(Line)} \\+ ${literal(Box)}\\)\\)`));
     // The boxes the renderer names, by a field's Size (ui-input.less: @ui-control-height-sm, @ui-control-height, @ui-control-height-lg).
     assert.match(rule, /--ui-field-box-small: 1\.5rem;/);
-    assert.match(rule, /--ui-field-box-medium: 2\.5rem;/);
-    assert.match(rule, /--ui-field-box-large: 3rem;/);
+    assert.match(rule, /--ui-field-box-medium: 2rem;/);
+    assert.match(rule, /--ui-field-box-large: 2\.5rem;/);
     assert.match(css, /\.ui-input--small > :is\([^)]*\) \{\s*min-height: 1\.5rem;/);
-    assert.match(css, /\.ui-input--large > :is\([^)]*\) \{\s*min-height: 3rem;/);
+    assert.match(css, /\.ui-input--large > :is\([^)]*\) \{\s*min-height: 2\.5rem;/);
 });
 
 test("a row's children are centred across the band unless they say otherwise", () => {

@@ -109,7 +109,8 @@ function scene(...lists: FakeElement[]): Scene {
             return () => undefined;
         },
         // The patch engine's own lookup: the components the value lands on, through the same index.
-        applyPropertyValue: (_binding: unknown, parameters: readonly unknown[]) => log.push(`patch ${dom.findAllComponents(8, parameters).length}`)
+        applyPropertyValue: (_binding: unknown, parameters: readonly unknown[]) => log.push(`patch ${dom.findAllComponents(8, parameters).length}`),
+        replayComponents: () => undefined
     };
     const metadata = {
         metadata: { items: [] },

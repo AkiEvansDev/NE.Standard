@@ -69,7 +69,7 @@ installFakeDom({
         public disconnect(): void {
         }
     },
-    getComputedStyle: () => ({ display: "block", visibility: "visible" })
+    getComputedStyle: (element: FakeElement) => ({ display: "block", visibility: "visible", touchAction: (element.style as { touchAction?: string }).touchAction ?? "auto" })
 });
 
 mock.timers.enable({ apis: ["setTimeout"] });
@@ -480,4 +480,22 @@ test("a hold on a row of a host whose menu it is shows on the row; on a part wit
     mock.timers.tick(600);
     assert.equal(holdNews.length, 0);
     pointer("pointerup", words);
+});
+
+test("on a graph viewport, sliding past slop clear of the context menu leaves the menu to the drag", () => {
+    const at = scene();
+    const viewport = FakeElement.of("ui-canvas-viewport");
+    const node = FakeElement.of("ui-canvas-node");
+
+    (viewport.style as { touchAction?: string }).touchAction = "none";
+
+    viewport.append(node);
+    at.owner.append(viewport);
+    pointer("pointerdown", node, { x: 20, y: 20 });
+    mock.timers.tick(500);
+    assert.equal(isOpen(at), true);
+
+    pointer("pointermove", node, { x: 50, y: 20 });
+    assert.equal(isOpen(at), false);
+    pointer("pointerup", node, { x: 50, y: 20 });
 });

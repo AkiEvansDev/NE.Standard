@@ -107,7 +107,8 @@ public static class UIText
 
     // A small icon's hang past a glyph edge (ui-button.less: half a small button's 28 px less its 16 px glyph), kept inside the quote as
     // its end's padding where it ends in an ×: past the quote's box, the wash ran out of it (PresetMeasureSyncTests).
-    private const double CloseHang = 6;
+    // Half of a small quiet icon button's 24 px box less its 16 px glyph, so an end close icon stands flush with the quote edge.
+    private const double CloseHang = 4;
 
     /// <summary>What it quotes beside the stroke, the × after it where there is one, the whole pressable where it jumps.</summary>
     private static SurfaceComponent Quote<T>(T content, string? clickCommand, string? closeCommand)

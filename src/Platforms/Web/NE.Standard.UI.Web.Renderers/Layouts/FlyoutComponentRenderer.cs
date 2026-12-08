@@ -7,6 +7,7 @@ using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
+using NE.Standard.UI.Components.BuiltIns.Navigation;
 using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Web.Abstractions.Html;
@@ -41,6 +42,9 @@ public sealed class FlyoutComponentRenderer : WebComponentRendererBase
 
         if (HasQuietGlyphAnchor(context.ViewResolution.View, context.Node.ComponentId, out var anchorSize))
             _ = root.Attribute(GlyphHungAttribute, anchorSize);
+
+        if (HasMenuContent(context.ViewResolution.View, context.Node.ComponentId))
+            _ = root.Attribute(WebAttributes.FlyoutSheet);
 
         _ = RenderProperty<UIPopupPlacement?>(context, root, IPopupPlacementComponent.PopupPlacementProperty, static (target, value) =>
         {
@@ -117,7 +121,9 @@ public sealed class FlyoutComponentRenderer : WebComponentRendererBase
             }
 
             _ = TryGetStatic(view, anchorId, ISwitcherComponent.SizeProperty, out UIResponsive<UISize>? switcherSize);
-            size = AnchorSizeToken(switcherSize);
+            var sizeSuffix = AnchorSizeToken(switcherSize);
+            var prefix = typeKey == ThemeSwitcherComponent.ComponentTypeKey ? "theme" : "lang";
+            size = sizeSuffix.Length == 0 ? prefix : $"{prefix}-{sizeSuffix}";
             return true;
         }
 
@@ -146,4 +152,8 @@ public sealed class FlyoutComponentRenderer : WebComponentRendererBase
             UISize.Large => "large",
             _ => string.Empty
         };
+
+    private static bool HasMenuContent(CompiledView view, UIComponentId flyoutId)
+        => view.Graph.TryGetSlot(flyoutId, UIComponentSlotKind.Region, out UIComponentSlot? slot, RegionNames.Content)
+            && view.Graph.GetRequired(slot.RootComponentId).TypeKey == MenuComponent.ComponentTypeKey;
 }

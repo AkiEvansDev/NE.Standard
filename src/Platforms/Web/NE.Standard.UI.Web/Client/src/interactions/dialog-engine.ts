@@ -1,11 +1,11 @@
 // `.ts` on the value imports: `node --test` loads this module as it is (the lightbox's test).
-import { ComponentSelector, cssAttributeValue, DialogAttribute, DialogBackdropAttribute, DialogCloseBackdropAttribute, DialogCloseEscapeAttribute, DialogModalAttribute, DialogPlacementAttribute, DialogSurfaceClass, DialogTemplateAttribute, FormIdAttribute } from "../addressing/dom-attributes.ts";
+import { ComponentSelector, cssAttributeValue, DialogAttribute, DialogBackdropAttribute, DialogCloseBackdropAttribute, DialogCloseEscapeAttribute, DialogModalAttribute, DialogPlacementAttribute, DialogSurfaceClass, FormIdAttribute } from "../addressing/dom-attributes.ts";
 import { logWarn } from "../metadata/logger.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
 import { syncLiftedPopups } from "./anchored-popup.ts";
 import { BackRankDialog, pushBackLayer } from "./back-watcher.ts";
 import { isCaretField } from "./caret-fields.ts";
-import { flushRootMutations } from "./dom-mutations.ts";
+import { mountDeferredSurface } from "./deferred-surface.ts";
 import { escapeIsClaimed } from "./field-escape.ts";
 import { isComposing } from "./keyboard-shortcut.ts";
 import { popupHolding } from "./owned-popup.ts";
@@ -64,14 +64,11 @@ export class DialogEngine {
             return true;
 
         const surface = dialog.querySelector<HTMLElement>(`.${DialogSurfaceClass}`) ?? dialog;
-        const mounted = this.mount(surface, key);
 
         standOnTop(dialog);
         dialog.removeAttribute("hidden");
         syncLiftedPopups();
-
-        if (mounted)
-            flushRootMutations(this.root);
+        mountDeferredSurface(surface, this.root, () => this.onMount?.(surface, key));
 
         // A dialog with nothing focusable in it still takes the focus on its surface, or Tab escapes back to the page behind. Its body
         // starts at the top, not where the last opening was scrolled to: the dialog is one per page, reused for every item it shows.
@@ -151,24 +148,6 @@ export class DialogEngine {
             if (key !== null)
                 this.close(key);
         }
-    }
-
-    private mount(surface: HTMLElement, key: string): boolean {
-        for (const child of surface.children) {
-            if (child.localName === "template" && child.hasAttribute(DialogTemplateAttribute)) {
-                const template = child as HTMLTemplateElement;
-
-                if (template.content !== undefined) {
-                    template.replaceWith(template.content);
-                    this.onMount?.(surface, key);
-                    return true;
-                }
-
-                return false;
-            }
-        }
-
-        return false;
     }
 
     private find(key: string): HTMLElement | null {

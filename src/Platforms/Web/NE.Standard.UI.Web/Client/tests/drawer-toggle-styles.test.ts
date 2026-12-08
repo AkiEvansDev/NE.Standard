@@ -20,13 +20,13 @@ function declarations(selector: string, opening?: string): string | null {
     return match?.[1] ?? null;
 }
 
-test("on a phone the button stands 12 px down, 2 below the header's 10 px padding", () => {
-    assert.match(declarations(".ui-shell__drawer-toggle") ?? "", /margin: 0\.75rem 0 0 0\.5rem;/);
-    assert.match(declarations(".ui-shell__drawer-toggle[data-ui-drawer-toggle=\"right-side\"]") ?? "", /margin: 0\.75rem 0\.5rem 0 0;/);
+test("on a phone the button stands 8 px down, 2 above the header's 10 px padding", () => {
+    assert.match(declarations(".ui-shell__drawer-toggle") ?? "", /margin: 0\.5rem 0 0 0\.5rem;/);
+    assert.match(declarations(".ui-shell__drawer-toggle[data-ui-drawer-toggle=\"right-side\"]") ?? "", /margin: 0\.5rem 0\.5rem 0 0;/);
 });
 
-test("from the medium breakpoint it stands 22 px down, 2 below the header's 20 px padding, a left and a right one alike", () => {
+test("from the medium breakpoint it stands 18 px down, 2 above the header's 20 px padding, a left and a right one alike", () => {
     const selector = ".ui-shell__drawer-toggle,\n  .ui-shell__drawer-toggle[data-ui-drawer-toggle=\"right-side\"]";
 
-    assert.match(declarations(selector, "@media (min-width: 768px) {") ?? "", /margin-top: 1\.375rem;/);
+    assert.match(declarations(selector, "@media (min-width: 768px) {") ?? "", /margin-top: 1\.125rem;/);
 });

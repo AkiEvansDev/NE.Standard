@@ -1,9 +1,10 @@
 // `node --test` loads this module as it is: `.ts` on the value imports, `import type` on the rest.
-import { ensureElementId, FlyoutAnchorClass, FlyoutClass, FlyoutContentClass, FlyoutContentIdPrefix, FlyoutNoBackdropCloseAttribute, FlyoutNoEscapeCloseAttribute, FlyoutOpenClass, FlyoutSheetAttribute, FlyoutTemplateAttribute } from "../addressing/dom-attributes.ts";
+import { ensureElementId, FlyoutAnchorClass, FlyoutClass, FlyoutContentClass, FlyoutContentIdPrefix, FlyoutNoBackdropCloseAttribute, FlyoutNoEscapeCloseAttribute, FlyoutOpenClass, FlyoutSheetAttribute, MenuRootClass, SheetBackClass } from "../addressing/dom-attributes.ts";
 import type { AnchoredPopupPlacement } from "./anchored-popup.ts";
 import { isAnchoredPopupPlacement } from "./anchored-popup.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
-import { flushRootMutations, observeComponents } from "./dom-mutations.ts";
+import { mountDeferredSurface } from "./deferred-surface.ts";
+import { observeComponents } from "./dom-mutations.ts";
 import { addedAmong, isInSight, observeLine, SightAttributes } from "./element-visibility.ts";
 import { isInert } from "./interactive-state.ts";
 import { OwnedPopups } from "./owned-popup.ts";
@@ -44,7 +45,7 @@ export class FlyoutInteractionEngine {
         },
         single: false,
         closesWhenReadOnly: false,
-        sheetOnPhone: ({ owner }) => owner.hasAttribute(FlyoutSheetAttribute),
+        sheetOnPhone: ({ owner, popup }) => owner.hasAttribute(FlyoutSheetAttribute) || holdsMenu(popup),
         canDismiss: ({ owner }, reason) => !owner.hasAttribute(reason === "escape" ? FlyoutNoEscapeCloseAttribute : FlyoutNoBackdropCloseAttribute)
     });
 
@@ -91,8 +92,7 @@ export class FlyoutInteractionEngine {
             return;
         }
 
-        if (this.mount(content))
-            flushRootMutations(this.root);
+        mountDeferredSurface(content, this.root, () => this.onMount?.(content));
 
         // Not a focus trap: Tab may leave, closing it unless `canDismiss` keeps it; one that may not stay open is taken down again.
         const open = this.flyouts.open({
@@ -113,24 +113,6 @@ export class FlyoutInteractionEngine {
             this.wait(flyout);
         else
             this.markClosed(flyout, false);
-    }
-
-    private mount(surface: HTMLElement): boolean {
-        for (const child of surface.children) {
-            if (child.localName === "template" && child.hasAttribute(FlyoutTemplateAttribute)) {
-                const template = child as HTMLTemplateElement;
-
-                if (template.content !== undefined) {
-                    template.replaceWith(template.content);
-                    this.onMount?.(surface);
-                    return true;
-                }
-
-                return false;
-            }
-        }
-
-        return false;
     }
 
     /** Keeps an open flyout whose owner is only out of sight open, to be placed once it is in sight again. */
@@ -210,6 +192,23 @@ export class FlyoutInteractionEngine {
         if (this.flyouts.isOpen(flyout))
             announce(flyout, true);
     }
+}
+
+/** Whether a flyout's panel holds a single menu (`MenuComponent`) — a menu button's list, which opens as a sheet on phones. */
+function holdsMenu(content: HTMLElement): boolean {
+    let found = false;
+
+    for (const child of content.children) {
+        if (child.classList.contains(SheetBackClass))
+            continue;
+
+        if (found || !child.classList.contains(MenuRootClass))
+            return false;
+
+        found = true;
+    }
+
+    return found;
 }
 
 /** Whether a flyout is only out of sight — on the page and answering the reader, but drawn by nothing — rather than gone or refusing. */

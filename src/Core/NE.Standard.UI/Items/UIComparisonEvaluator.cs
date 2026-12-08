@@ -21,7 +21,7 @@ namespace NE.Standard.UI.Items;
 public static class UIComparisonEvaluator
 {
     // A pattern arriving from an author is still a pattern that can backtrack for ever.
-    private static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(2);
     private const int MaxCachedRegexes = 128;
     private static readonly ConcurrentDictionary<string, Regex> RegexCache = new(StringComparer.Ordinal);
 

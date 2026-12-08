@@ -22,12 +22,12 @@ function declarations(selector: string): string {
 const paths = ["", ".ui-split-button > .ui-split-button__main"];
 
 test("both shapes take the padding of each size from the one rule", () => {
-    assert.match(declarations(".ui-button"), /padding: var\(--ui-padding-xxl, .*0\.5rem 1rem\)/);
-    assert.match(declarations(".ui-split-button__main"), /padding: var\(--ui-padding-xxl, .*0\.5rem 1rem\)/);
+    assert.match(declarations(".ui-button"), /padding: var\(--ui-padding-xxl, .*0\.25rem 0\.75rem\)/);
+    assert.match(declarations(".ui-split-button__main"), /padding: var\(--ui-padding-xxl, .*0\.25rem 0\.75rem\)/);
 
     for (const path of paths) {
-        assert.match(declarations(`.ui-button--small${path}`), /0\.25rem 0\.5rem\)/, `small${path}`);
-        assert.match(declarations(`.ui-button--large${path}`), /0\.75rem 1\.5rem\)/, `large${path}`);
+        assert.match(declarations(`.ui-button--small${path}`), /0\.125rem 0\.5rem\)/, `small${path}`);
+        assert.match(declarations(`.ui-button--large${path}`), /0\.375rem 1rem\)/, `large${path}`);
     }
 });
 

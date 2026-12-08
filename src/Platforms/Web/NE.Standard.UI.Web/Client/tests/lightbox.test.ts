@@ -338,3 +338,17 @@ test("A picture read off the page takes its own list's other drawn rows only whe
     assert.equal(picturesOnPage(real<Element>(surface), false, every)?.pictures[0].source, "/card.jpg");
     assert.equal(picturesOnPage(real<Element>(FakeElement.of("ui-surface")), false, every), null);
 });
+
+test("reopening the shared lightbox under a new DialogEngine after soft navigation dismisses through the active engine on close click", () => {
+    const openerB = FakeElement.of("ui-button", {}, "button");
+    const nextDialogs = new DialogEngine({ root: real<ParentNode>(body) });
+
+    body.append(openerB);
+    openerB.focus();
+
+    assert.equal(showLightbox(nextDialogs, [{ source: "/route-b.jpg" }], 0), true);
+    part("close").click();
+
+    assert.equal(lightbox().hasAttribute("hidden"), true);
+    assert.equal(fakeDocument.activeElement, openerB);
+});

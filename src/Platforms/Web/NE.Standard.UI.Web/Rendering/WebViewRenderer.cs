@@ -435,6 +435,7 @@ internal sealed class WebViewRenderer : IWebViewRenderer
             Parameters = [],
             Html = html,
             Renderer = this,
+            Renderers = _renderers,
             Metadata = metadata,
             Translator = _translator,
             Theme = _theme,

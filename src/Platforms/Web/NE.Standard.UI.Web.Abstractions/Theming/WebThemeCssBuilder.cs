@@ -184,7 +184,7 @@ public static class WebThemeCssBuilder
         Append(builder, "text-selected", dark ? "#F6F6F6" : "var(--ui-color-on-surface)");
         Append(builder, "text-muted-share", dark ? "64%" : "70%");
         Append(builder, "text-placeholder-share", dark ? "48%" : "54%");
-        Append(builder, "field-rest-share", dark ? "8%" : "10%");
+        Append(builder, "field-rest-share", dark ? "6%" : "10%");
         Append(builder, "popup-base", "var(--ui-color-surface)");
         Append(builder, "tint-ground", dark ? "var(--ui-color-surface)" : "var(--ui-color-background)");
         Append(builder, "tint-share", dark ? "28%" : "20%");
@@ -305,10 +305,10 @@ public static class WebThemeCssBuilder
         Append(builder, "mark-selected", MarkTone(theme.SelectionMark, "var(--ui-color-primary-mark)"));
     }
 
-    // Neutral steps the control border (`--ui-color-mark`) toward the surface ink by 28% (~#6C6C6C on dark): a full-white line read as
+    // Neutral steps the control border (`--ui-color-mark`) toward the surface ink by 40% (~#828282 on dark): a full-white line read as
     // louder than the brand's it stood in for.
     private static string MarkTone(UIMarkTone tone, string brand)
-        => tone == UIMarkTone.Neutral ? "color-mix(in srgb, var(--ui-color-on-surface) 28%, var(--ui-color-mark))" : brand;
+        => tone == UIMarkTone.Neutral ? "color-mix(in srgb, var(--ui-color-on-surface) 40%, var(--ui-color-mark))" : brand;
 
     private static void AppendInkOnTint(StringBuilder builder, string role, string share)
         => Append(builder, $"color-{role}-ink-on-tint", $"color-mix(in srgb, var(--ui-color-{role}-ink) {share}, var(--ui-color-on-surface))");

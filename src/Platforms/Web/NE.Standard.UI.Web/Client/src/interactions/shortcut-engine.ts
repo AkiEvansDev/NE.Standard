@@ -6,7 +6,7 @@
 // in the bubble phase), an unmodified key typed into a field is the text's, an open modal keeps everything outside it out of reach,
 // and a chord claimed twice fires neither.
 
-import { CommitInPlaceEventName, ContextMenuAttribute, MenuItemClass, MenuItemShortcutAttribute, MenuItemShortcutClass, PopupLiftedAttribute, ShortcutAttribute, SplitButtonMenuClass, SplitButtonOpenClass, TextTitleClass } from "../addressing/dom-attributes.ts";
+import { CommitInPlaceEventName, ComponentSelector, ContextMenuAttribute, DialogAttribute, FlyoutContentClass, FlyoutOpenClass, MenuFlyoutAttribute, MenuItemClass, MenuItemShortcutAttribute, MenuItemShortcutClass, PopupLiftedAttribute, ShortcutAttribute, SplitButtonMenuClass, SplitButtonOpenClass, TextTitleClass } from "../addressing/dom-attributes.ts";
 import type { WebUIMetadata } from "../metadata/metadata-index.ts";
 import { escapeInlineMarkup } from "../rendering/inline-markup.ts";
 import { logWarn } from "../metadata/logger.ts";
@@ -15,10 +15,11 @@ import { isShownEntry } from "./action-bar.ts";
 import { isCaretField, isFieldKey } from "./caret-fields.ts";
 import { contextMenuAt, keyboardPlace } from "./context-menu-engine.ts";
 import { observeMutations } from "./dom-mutations.ts";
+import { isInSight } from "./element-visibility.ts";
 import { isInert } from "./interactive-state.ts";
 import type { KeyboardShortcut } from "./keyboard-shortcut.ts";
 import { formatShortcut, isComposing, matchesShortcut, parseShortcut, shortcutKey } from "./keyboard-shortcut.ts";
-import { findOpenModalDialog } from "./open-dialogs.ts";
+import { findOpenModalDialog, findTopmostOpenDialog } from "./open-dialogs.ts";
 import { isRovingCandidate } from "./roving-focus.ts";
 import type { TooltipWordsProvider } from "./tooltip-engine.ts";
 import { registerTooltipWords } from "./tooltip-engine.ts";
@@ -30,6 +31,10 @@ const ViewShortcutPrefix = "shortcut:";
 const EntryShortcutSelector = `:scope > .${MenuItemShortcutClass}`;
 const ContextMenuSelector = `[${ContextMenuAttribute}]`;
 const SplitButtonMenuSelector = `.${SplitButtonMenuClass}`;
+const FlyoutContentSelector = `.${FlyoutContentClass}`;
+const MenuFlyoutSelector = `[${MenuFlyoutAttribute}]`;
+const DialogSelector = `[${DialogAttribute}]`;
+const PopupLayerSelector = `${SplitButtonMenuSelector}, ${FlyoutContentSelector}, ${MenuFlyoutSelector}`;
 const ShortcutSelector = `[${ShortcutAttribute}]`;
 const TitleSelector = `.${TextTitleClass}`;
 
@@ -58,12 +63,11 @@ type Claim = {
 export class ShortcutEngine {
     private readonly root: ParentNode;
     private readonly options: ShortcutEngineOptions;
-    // By the chord's canonical form; null is a chord claimed twice, which fires nothing, on purpose.
-    private readonly claims = new Map<string, Claim | null>();
+    private readonly candidates: Claim[] = [];
     // The chords some context menu's entry carries, so a key no entry names never asks a menu to open.
     private readonly entryShortcuts = new Map<string, KeyboardShortcut>();
-    // The chords some split button's popup menu carries, active only while that menu is open.
-    private readonly splitMenuShortcuts = new Map<string, KeyboardShortcut>();
+    // The chords some popup surface (split-button menu, flyout panel, menu flyout) carries, active only while open.
+    private readonly popupShortcuts = new Map<string, KeyboardShortcut>();
     private stale = true;
     // The waiting menus' chords' version the registry was built on.
     private laterVersion = -1;
@@ -99,68 +103,110 @@ export class ShortcutEngine {
         if (this.stale || this.laterVersion !== (this.options.laterChords?.version ?? -1))
             this.rebuild();
 
-        if (this.claims.size === 0 && this.entryShortcuts.size === 0 && this.splitMenuShortcuts.size === 0)
+        if (this.candidates.length === 0 && this.entryShortcuts.size === 0 && this.popupShortcuts.size === 0)
             return;
 
         const modal = findOpenModalDialog(this.root);
 
-        // An open split-button menu answers its own chords before the page behind it.
-        if (this.pressOpenSplitMenuEntry(domEvent, modal))
+        // 1. An open popup surface (split-button menu, flyout panel, menu flyout) answers its own chords ahead of dialogs and the page.
+        if (this.pressOpenPopupTarget(domEvent, modal))
             return;
 
-        // The row under the keyboard first: its menu is nearer the reader than anything page-wide claiming the same chord.
+        // 2. The row under the keyboard next: its menu is nearer the reader than anything dialog- or page-wide claiming the same chord.
         if (this.pressContextEntry(domEvent, modal))
             return;
 
-        for (const claim of this.claims.values()) {
-            if (claim === null || !matchesShortcut(claim.shortcut, domEvent))
-                continue;
+        // 3. The topmost open dialog answers its own chords ahead of the page behind it; a modal dialog blocks the page even on a miss.
+        const openDialog = findTopmostOpenDialog(this.root);
 
-            const target = claim.element ?? this.contentOf(claim.view);
-
-            // An open modal keeps outside controls out of reach, as it does the pointer; a control that is not shown is not pressed.
-            if (target === null || !isRovingCandidate(target) || (modal !== null && !modal.contains(target)))
+        if (openDialog !== null) {
+            if (this.pressLayerClaim(domEvent, this.candidates.filter(claim => claim.element !== null && openDialog.contains(claim.element))))
                 return;
 
-            domEvent.preventDefault();
-            commitField(domEvent);
-
-            if (claim.view === null)
-                target.click();
-            else
-                target.dispatchEvent(new CustomEvent(claim.view.name, { bubbles: true }));
-
-            return;
+            if (modal !== null)
+                return;
         }
+
+        if (modal !== null)
+            return;
+
+        // 4. Page-level claims (excluding closed dialogs, which belong to layer 3).
+        this.pressLayerClaim(domEvent, this.candidates.filter(claim => claim.element === null || claim.element.closest(DialogSelector) === null));
     }
 
-    /** Presses the matching entry of an open split-button menu; closed split-button menus never claim or fire page-wide chords. */
-    private pressOpenSplitMenuEntry(domEvent: KeyboardEvent, modal: HTMLElement | null): boolean {
+    /** Presses the matching control or entry inside the topmost open popup surface; closed popups never claim or fire page-wide chords. */
+    private pressOpenPopupTarget(domEvent: KeyboardEvent, modal: HTMLElement | null): boolean {
         let named = false;
 
-        for (const shortcut of this.splitMenuShortcuts.values())
+        for (const shortcut of this.popupShortcuts.values())
             named ||= matchesShortcut(shortcut, domEvent);
 
         if (!named)
             return false;
 
-        const menu = this.findOpenSplitMenu(domEvent.target);
+        const popup = this.findOpenPopupLayer(domEvent.target);
 
-        if (menu === null || (modal !== null && !modal.contains(menu) && !menu.hasAttribute(PopupLiftedAttribute)))
+        if (popup === null || (modal !== null && !modal.contains(popup) && !popup.hasAttribute(PopupLiftedAttribute)))
             return false;
 
-        return this.pressMenuEntry(menu, domEvent, "split button menu shortcut is claimed twice and will fire nothing.");
+        return this.pressMenuEntry(popup, domEvent, "popup shortcut is claimed twice and will fire nothing.");
     }
 
-    private findOpenSplitMenu(target: EventTarget | null): HTMLElement | null {
-        const fromTarget = target instanceof Element ? target.closest<HTMLElement>(SplitButtonMenuSelector) : null;
+    private findOpenPopupLayer(target: EventTarget | null): HTMLElement | null {
+        const fromTarget = target instanceof Element ? target.closest<HTMLElement>(PopupLayerSelector) : null;
 
-        if (fromTarget !== null && (fromTarget.hasAttribute(PopupLiftedAttribute) || fromTarget.closest(`.${SplitButtonOpenClass}`) !== null))
+        if (fromTarget !== null && isPopupLayerOpen(fromTarget))
             return fromTarget;
 
-        const openOwner = this.root.querySelector<HTMLElement>(`.${SplitButtonOpenClass}`);
+        const openLayers = [...this.root.querySelectorAll<HTMLElement>(PopupLayerSelector)].filter(isPopupLayerOpen);
 
-        return openOwner?.querySelector<HTMLElement>(`:scope > ${SplitButtonMenuSelector}`) ?? null;
+        return openLayers.length === 0 ? null : openLayers[openLayers.length - 1];
+    }
+
+    private pressLayerClaim(domEvent: KeyboardEvent, pool: readonly Claim[]): boolean {
+        const shown: { readonly claim: Claim; readonly target: HTMLElement }[] = [];
+
+        for (const claim of pool) {
+            if (!matchesShortcut(claim.shortcut, domEvent))
+                continue;
+
+            const target = claim.element ?? this.contentOf(claim.view);
+
+            if (target !== null && isInSight(target))
+                shown.push({ claim, target });
+        }
+
+        if (shown.length === 0)
+            return false;
+
+        let chosen = shown[0];
+
+        if (shown.length > 1) {
+            const focusedEntry = resolveFocusedMenuEntry(shown, domEvent.target);
+
+            if (focusedEntry === null) {
+                logWarn("shortcut is claimed twice and will fire nothing.", {
+                    shortcut: shortcutKey(chosen.claim.shortcut),
+                    claims: shown.map(entry => entry.claim)
+                });
+                return true;
+            }
+
+            chosen = focusedEntry;
+        }
+
+        if (!isRovingCandidate(chosen.target))
+            return true;
+
+        domEvent.preventDefault();
+        commitField(domEvent);
+
+        if (chosen.claim.view === null)
+            chosen.target.click();
+        else
+            chosen.target.dispatchEvent(new CustomEvent(chosen.claim.view.name, { bubbles: true }));
+
+        return true;
     }
 
     /**
@@ -213,11 +259,11 @@ export class ShortcutEngine {
         return element instanceof HTMLElement ? element : null;
     }
 
-    /** Rebuilds the registry; a chord claimed by two controls, or a control and the view, fires neither. */
+    /** Rebuilds the registry; duplicate claims are evaluated per active visible layer at keydown time so hidden branches never poison live ones. */
     private rebuild(): void {
-        this.claims.clear();
+        this.candidates.length = 0;
         this.entryShortcuts.clear();
-        this.splitMenuShortcuts.clear();
+        this.popupShortcuts.clear();
         this.stale = false;
 
         for (const element of this.root.querySelectorAll<HTMLElement>(ShortcutSelector)) {
@@ -234,11 +280,11 @@ export class ShortcutEngine {
             // A context menu's entry acts on what the menu is opened on: it is looked for at the keyboard's place, not page-wide.
             if (element.closest(ContextMenuSelector) !== null)
                 this.entryShortcuts.set(shortcutKey(shortcut), shortcut);
-            // A split button's popup menu stays closed until opened: its chords act only while that menu is open, never page-wide.
-            else if (element.closest(SplitButtonMenuSelector) !== null)
-                this.splitMenuShortcuts.set(shortcutKey(shortcut), shortcut);
+            // A popup surface (split-button menu, flyout content, menu flyout) acts only while open, never page-wide.
+            else if (element.closest(PopupLayerSelector) !== null)
+                this.popupShortcuts.set(shortcutKey(shortcut), shortcut);
             else
-                this.claim({ shortcut, element, view: null });
+                this.candidates.push({ shortcut, element, view: null });
         }
 
         // A row's menu waiting to be drawn has no entries on the page: its chords are named by its template and the rows' held items.
@@ -255,25 +301,43 @@ export class ShortcutEngine {
             const shortcut = parseShortcut(view.name.slice(ViewShortcutPrefix.length));
 
             if (shortcut !== null)
-                this.claim({ shortcut, element: null, view });
+                this.candidates.push({ shortcut, element: null, view });
         }
     }
+}
 
-    private claim(claim: Claim): void {
-        const key = shortcutKey(claim.shortcut);
+function isPopupLayerOpen(layer: HTMLElement): boolean {
+    if (layer.hasAttribute(PopupLiftedAttribute))
+        return isInSight(layer);
 
-        if (!this.claims.has(key)) {
-            this.claims.set(key, claim);
-            return;
-        }
+    if (layer.matches(SplitButtonMenuSelector))
+        return layer.closest(`.${SplitButtonOpenClass}`) !== null && isInSight(layer);
 
-        const existing = this.claims.get(key);
+    if (layer.matches(FlyoutContentSelector))
+        return layer.parentElement?.classList.contains(FlyoutOpenClass) === true && isInSight(layer);
 
-        if (existing !== null)
-            logWarn("shortcut is claimed twice and will fire nothing.", { shortcut: key, claims: [existing, claim] });
+    return isInSight(layer);
+}
 
-        this.claims.set(key, null);
-    }
+function resolveFocusedMenuEntry(
+    shown: readonly { readonly claim: Claim; readonly target: HTMLElement }[],
+    eventTarget: EventTarget | null
+): { readonly claim: Claim; readonly target: HTMLElement } | null {
+    if (!shown.every(entry => entry.claim.element?.classList.contains(MenuItemClass) === true))
+        return null;
+
+    const focusNode = eventTarget instanceof Element ? eventTarget : typeof document !== "undefined" ? document.activeElement : null;
+
+    if (focusNode === null)
+        return null;
+
+    const matching = shown.filter(entry => {
+        const owner = entry.target.closest(ComponentSelector)?.parentElement?.closest(ComponentSelector);
+
+        return owner !== null && owner !== undefined && owner.contains(focusNode);
+    });
+
+    return matching.length === 1 ? matching[0] : null;
 }
 
 /** The view's own chords its metadata declares: the events raised on its content, a command's or an effect's. */

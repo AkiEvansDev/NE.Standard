@@ -17,6 +17,7 @@ import { NotificationEngine } from "../interactions/notification-engine";
 import { NumberInputEngine } from "../interactions/number-input-engine";
 import { clearPopupComponents, setPopupComponents } from "../interactions/owned-popup";
 import { registerChoosableKeysReader } from "../interactions/row-selection";
+import { closeOpenDrawers } from "../interactions/side-drawer-engine";
 import { TableColumnsEngine } from "../interactions/table-columns-engine";
 import type { TabsEngine } from "../interactions/tabs-engine";
 import type { TabsViewEngine } from "../interactions/tabs-view-engine";
@@ -203,6 +204,7 @@ export class WebUIRuntime {
                 if (restored > 0)
                     logDebug(`${restored} unsaved value(s) carried over the reload were put back on lazy surface mount.`);
 
+                this.windows.mountIn(surface);
                 this.windows.reconsider();
             };
 
@@ -713,6 +715,8 @@ export class WebUIRuntime {
     }
 
     public async prepareSoftSwapAsync(): Promise<void> {
+        closeOpenDrawers(this.root);
+
         try {
             await this.settleValues();
         }

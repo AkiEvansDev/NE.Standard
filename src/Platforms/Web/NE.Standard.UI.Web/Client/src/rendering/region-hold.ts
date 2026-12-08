@@ -4,14 +4,14 @@
 // marked region at most 1.5 s (runtime.less), so a script that never runs leaves it as it was.
 
 // `.ts` on the value imports: `node --test` runs this module and resolves files literally.
-import { AwaitsDrawAttribute, RegionAttribute } from "../addressing/dom-attributes.ts";
+import { AwaitsDrawAttribute, DialogAttribute, RegionAttribute } from "../addressing/dom-attributes.ts";
 
 /** What the boot script looks for as the parser hands the body over. */
 export const AwaitsDrawSelector = `[${AwaitsDrawAttribute}]`;
 
 /** Holds the region a part awaiting its draw stands in; a part outside any region or inside a closed dialog holds nothing. */
 export function holdRegionOf(part: Element): void {
-    if (part.closest("dialog:not([open])") !== null)
+    if (part.closest(`dialog:not([open]), [${DialogAttribute}][hidden]`) !== null)
         return;
 
     const region = part.closest(`[${RegionAttribute}]`);

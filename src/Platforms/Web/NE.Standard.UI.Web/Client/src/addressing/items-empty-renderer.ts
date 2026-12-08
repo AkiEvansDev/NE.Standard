@@ -33,7 +33,12 @@ export function toNodes(element: Element | null): Element[] {
 }
 
 export function findEmptyPlaceholder(host: Element): Element | null {
-    return host.querySelector<Element>(`:scope > [${EmptyPlaceholderAttribute}]`);
+    for (const child of host.children) {
+        if (child.hasAttribute(EmptyPlaceholderAttribute))
+            return child;
+    }
+
+    return null;
 }
 
 // Counts visible items, so a filter (a class toggle) runs first; a virtualized host passes its own answer, since it draws less than it holds.

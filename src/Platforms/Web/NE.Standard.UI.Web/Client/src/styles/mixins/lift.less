@@ -1,8 +1,11 @@
-// A popup opened on a surface ground — a surface panel, a dialog, a node — stands one step off it: 8 % more of the text, and a
-// field, a border and a control's mark step off that ground too so they keep their contrast over it.
+// A popup opened on a surface ground — a surface panel, a dialog, a node — stands one step off it: 8 % more of the text, and
+// direct children's borders and control marks step off that ground while the outer panel/drawer border itself stays the page's structural border.
 .ui-popup-ground-lifted(@ground) {
     --ui-popup-ground: color-mix(in srgb, @ground 92%, var(--ui-color-on-surface) 8%);
-    --ui-field-ground-share: 12%;
-    --ui-color-border: color-mix(in srgb, var(--ui-surface-fill, @ground) 82%, var(--ui-color-on-surface) 18%);
-    --ui-color-mark: color-mix(in srgb, var(--ui-surface-fill, @ground) 76%, var(--ui-color-on-surface) 24%);
+    --ui-field-ground-share: 8%;
+
+    > * {
+        --ui-color-border: color-mix(in srgb, var(--ui-surface-fill, @ground) 88%, var(--ui-color-on-surface) 12%);
+        --ui-color-mark: color-mix(in srgb, var(--ui-surface-fill, @ground) 80%, var(--ui-color-on-surface) 20%);
+    }
 }

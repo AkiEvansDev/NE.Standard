@@ -1,5 +1,6 @@
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
-import { ComponentSelector, DialogTemplateAttribute, EmptyTemplateAttribute, FlyoutTemplateAttribute, GroupTemplateAttribute, TemplateAttribute } from "../addressing/dom-attributes.ts";
+import { ComponentSelector, EmptyTemplateAttribute, GroupTemplateAttribute, TemplateAttribute } from "../addressing/dom-attributes.ts";
+import { isDeferredSurfaceTemplate } from "../addressing/deferred-surface.ts";
 import { readComponentId } from "../addressing/dom-registry.ts";
 import type { DomRegistry } from "../addressing/dom-registry.ts";
 import { SubmenuVariantKey } from "./menu-row-decorator.ts";
@@ -131,7 +132,7 @@ function indexTemplates(root: ParentNode): IndexedTemplates {
             }
 
             if (template.content !== undefined && "querySelectorAll" in template.content)
-                walk(template.content, insideItemTemplate || (!template.hasAttribute(DialogTemplateAttribute) && !template.hasAttribute(FlyoutTemplateAttribute)));
+                walk(template.content, insideItemTemplate || !isDeferredSurfaceTemplate(template));
         }
     };
 

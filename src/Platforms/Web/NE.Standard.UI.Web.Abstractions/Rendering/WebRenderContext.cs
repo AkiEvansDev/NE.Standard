@@ -22,6 +22,9 @@ public sealed class WebRenderContext
 
     public required IWebViewRenderer Renderer { get; init; }
 
+    /// <summary>The registered component renderers, when available, so layout passes can query add-on renderer metadata without coupling.</summary>
+    public IWebRendererRegistry? Renderers { get; init; }
+
     public required WebRenderMetadata Metadata { get; init; }
 
     public required ITranslator Translator { get; init; }
@@ -138,6 +141,7 @@ public sealed class WebRenderContext
             Parameters = parameters,
             Html = html,
             Renderer = Renderer,
+            Renderers = Renderers,
             Metadata = Metadata,
             Translator = Translator,
             Theme = Theme,

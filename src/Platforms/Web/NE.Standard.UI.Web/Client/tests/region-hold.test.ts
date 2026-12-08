@@ -42,8 +42,12 @@ class FakeElement {
     }
 
     public closest(selector: string): FakeElement | null {
-        if (selector === "dialog:not([open])")
-            return this.tagName === "dialog" && !this.hasAttribute("open") ? this : this.parent?.closest(selector) ?? null;
+        if (selector === "dialog:not([open]), [data-ui-dialog][hidden]") {
+            const isClosedDialog = (this.tagName === "dialog" && !this.hasAttribute("open"))
+                || (this.hasAttribute("data-ui-dialog") && this.hasAttribute("hidden"));
+
+            return isClosedDialog ? this : this.parent?.closest(selector) ?? null;
+        }
 
         return this.hasAttribute(attributeOf(selector)) ? this : this.parent?.closest(selector) ?? null;
     }
@@ -98,6 +102,13 @@ test("a part inside a closed dialog does not hold the enclosing region, while on
     const closedDisplay = new FakeElement(closedDialog, [AwaitsDrawAttribute]);
 
     holdRegionOf(closedDisplay as unknown as Element);
+
+    assert.equal(content.hasAttribute(AwaitsDrawAttribute), false);
+
+    const closedNonModal = new FakeElement(content, ["data-ui-dialog", "hidden"], "div");
+    const closedNonModalDisplay = new FakeElement(closedNonModal, [AwaitsDrawAttribute]);
+
+    holdRegionOf(closedNonModalDisplay as unknown as Element);
 
     assert.equal(content.hasAttribute(AwaitsDrawAttribute), false);
 

@@ -10,12 +10,15 @@ installFakeDom({
     window: { addEventListener: () => undefined, setTimeout, clearTimeout, innerWidth: 1024, innerHeight: 768 },
     getComputedStyle: (element: FakeElement) => ({
         getPropertyValue: () => "",
+        display: element.style.display ?? "block",
         transform: element.style.transform ?? "none",
         filter: "none",
         perspective: "none",
         position: element.style.position ?? "static",
         overflowX: element.style.overflowX ?? "visible",
-        overflowY: element.style.overflowY ?? "visible"
+        overflowY: element.style.overflowY ?? "visible",
+        marginTop: element.style.marginTop ?? "0px",
+        marginBottom: element.style.marginBottom ?? "0px"
     }),
     ResizeObserver: class {
         public observe(): void {
@@ -26,7 +29,7 @@ installFakeDom({
     }
 });
 
-const { isClippedOut } = await import("../src/interactions/element-visibility.ts");
+const { isClippedOut, resolveVisualRect } = await import("../src/interactions/element-visibility.ts");
 const { startTooltips, tooltips } = await import("../src/interactions/tooltip-engine.ts");
 
 startTooltips();
@@ -151,4 +154,22 @@ test("a tooltip whose control goes out of sight while it stands — a dialog clo
     scroll(elsewhere);
 
     assert.equal(shows(anchor), false);
+});
+
+test("a display: contents wrapper resolves its box from its visible children or field parts so clipping still sees when it leaves sight", () => {
+    const { body } = page(150);
+    const item = FakeElement.of("ui-items-view__item");
+    const tile = FakeElement.of("ui-card");
+
+    item.laidOut = false;
+    item.style.display = "contents";
+    tile.rect = { left: 120, top: 40, width: 80, height: 28 };
+    item.append(tile);
+    body.replaceChildren(item);
+
+    assert.deepEqual(resolveVisualRect(real<Element>(item))?.top, 40);
+    assert.equal(clipped(item), true);
+
+    tile.rect = { left: 120, top: 160, width: 80, height: 28 };
+    assert.equal(clipped(item), false);
 });

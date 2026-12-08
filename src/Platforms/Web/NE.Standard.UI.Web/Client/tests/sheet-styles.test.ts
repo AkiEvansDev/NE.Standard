@@ -80,3 +80,11 @@ test("bottom sheets sit on the page background with a 1px top border, while lock
     assert.match(lockedParts, /opacity: var\(--ui-disabled-opacity\);/);
     assert.doesNotMatch(css, /\.ui-select\[data-ui-select-locked\] > \.ui-select__trigger > \.ui-select__chevron \{\s*display: none;/);
 });
+
+test("a phone search sheet pins its search field at finger height above the scrolling listbox and resets --ui-text-glyph", () => {
+    assert.match(css, /\[data-ui-sheet\]\[popover\] \{[^}]*--ui-text-glyph: 1rem;/);
+    assert.match(rule(".ui-search > .ui-select__popup[data-ui-sheet][popover]"), /overflow: hidden;/);
+    assert.match(rule(".ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-select__list"), /env\(safe-area-inset-bottom\)/);
+    assert.match(rule(".ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-search__head > .ui-search__field"), /min-height: 2\.5rem;/);
+    assert.match(rule(".ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-search__head .ui-search__glyph"), /font-size: 1rem;/);
+});

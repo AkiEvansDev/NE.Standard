@@ -2,6 +2,7 @@
 // Escape is one document listener over every dismissal, closing only one popup: the innermost, else the newest. A popup behind an
 // open modal dialog is left alone: a press in the dialog is not outside it, and Escape is the dialog's.
 
+import { SheetAttribute, SheetCoveredAttribute, SheetScrimClass } from "../addressing/dom-attributes.ts";
 import { addedAmong, observeLine, SightAttributes } from "./element-visibility.ts";
 import { escapeClaimant } from "./field-escape.ts";
 import { isComposing } from "./keyboard-shortcut.ts";
@@ -312,8 +313,35 @@ export class PopupDismissal {
     }
 
     private isInside(popup: HTMLElement, path: readonly EventTarget[]): boolean {
-        return this.options.isInside === undefined ? path.includes(popup) : this.options.isInside(popup, path);
+        return (this.options.isInside === undefined ? path.includes(popup) : this.options.isInside(popup, path)) || isInSheetAbove(popup, path);
     }
+}
+
+/**
+ * Whether `path` landed on a modal sheet or its veil standing over `popup` — a sheet opened from inside an anchored flyout, or a nested
+ * body-hung sheet covering its parent sheet: the tap belongs to the sheet above, not to the outside of `popup` beneath it.
+ */
+function isInSheetAbove(popup: HTMLElement, path: readonly EventTarget[]): boolean {
+    if (typeof popup.hasAttribute !== "function")
+        return false;
+
+    const coveredSheet = popup.hasAttribute(SheetCoveredAttribute);
+
+    if (popup.hasAttribute(SheetAttribute) && !coveredSheet)
+        return false;
+
+    for (const target of path) {
+        if (!(target instanceof Element))
+            continue;
+
+        if (!coveredSheet && target.classList?.contains(SheetScrimClass) === true)
+            return typeof popup.closest !== "function" || popup.closest(`[${SheetAttribute}]`) === null;
+
+        if (typeof target.hasAttribute === "function" && target.hasAttribute(SheetAttribute))
+            return typeof target.contains !== "function" || !target.contains(popup);
+    }
+
+    return false;
 }
 
 export type WatchedPopups = {
