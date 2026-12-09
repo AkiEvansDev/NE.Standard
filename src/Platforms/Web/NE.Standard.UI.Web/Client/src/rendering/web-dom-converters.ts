@@ -264,7 +264,15 @@ export const webDomConverters = new Map<string, WebDomConverter>([
     tokenClass("groupSeparatorClass", "ui-command-bar--separator-", groupSeparatorTokens),
     ["selectionModeAttribute", value => toToken(value, selectionModeTokens)],
     ["selectionBackgroundCss", value => toThemeColor(toSelectionStylePart(value, "background"))],
-    ["selectionForegroundCss", value => toThemeColor(toSelectionStylePart(value, "foreground"))],
+    ["selectionForegroundCss", value => {
+        const foreground = toSelectionStylePart(value, "foreground");
+
+        if (foreground !== null && foreground !== undefined)
+            return toThemeColor(foreground);
+
+        const onGround = toThemeOnColor(toSelectionStylePart(value, "background"));
+        return onGround === "initial" ? "" : onGround;
+    }],
     ["selectionMarkColorCss", value => toThemeColor(toSelectionStylePart(value, "markColor"))],
     ["selectionMarkCss", value => {
         const mark = toSelectionStylePart(value, "mark");

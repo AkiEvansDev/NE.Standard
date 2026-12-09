@@ -29,14 +29,15 @@ test("the swatch is a clickable square button inside the field row, with a check
     assert.match(own, /box-shadow: inset 0 0 0 1px var\(--ui-color-mark\);/);
 });
 
-test("the popup's mode switcher is a right-aligned segmented capsule framed in the mark", () => {
+test("the popup's mode switcher is a right-aligned recessed segmented track with a raised neutral pill", () => {
     const tabs = declarations(".ui-color-input__tabs") ?? "";
     const selectedTab = declarations(".ui-color-input__tab[data-ui-color-tab-selected]") ?? "";
 
     assert.match(tabs, /align-self: flex-end;/);
-    assert.match(tabs, /border: 1px solid var\(--ui-color-mark\);/);
+    assert.match(tabs, /border: 0;/);
     assert.match(tabs, /padding: 2px;/);
-    assert.match(selectedTab, /background: var\(--ui-selected-background, var\(--ui-wash-selected\)\);/);
+    assert.match(tabs, /background-color: var\(--ui-field-rest\);/);
+    assert.match(selectedTab, /background: var\(--ui-selected-background, light-dark\(#ffffff, color-mix\(in srgb, var\(--ui-color-on-surface\) 14%, var\(--ui-field-rest\)\)\)\);/);
     assert.match(selectedTab, /color: var\(--ui-selected-foreground, var\(--ui-text-selected\)\);/);
 });
 

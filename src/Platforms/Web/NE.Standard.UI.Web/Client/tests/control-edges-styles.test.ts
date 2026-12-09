@@ -71,10 +71,12 @@ test("a Ghost field shows its focus's wash under the pointer and no edge, steps 
     assert.match(underRow, /background: none;/);
 });
 
-test("a range's track, a picture's drop edge and a button group's capsule read in the mark", () => {
+test("a range's track and a picture's drop edge read in the mark, while a button group sits borderless on a field's recessed ground", () => {
     assert.match(declarations(".ui-slider__input::-webkit-slider-runnable-track") ?? "", /background-color: var\(--ui-color-mark\);/);
     assert.match(declarations(".ui-image-input__surface") ?? "", /border-color: var\(--ui-color-mark\);/);
-    assert.match(declarations(".ui-button-group") ?? "", /border-color: var\(--ui-color-mark\);/);
+    const buttonGroup = declarations(".ui-button-group") ?? "";
+    assert.match(buttonGroup, /background-color: var\(--ui-surface-color, var\(--ui-field-rest\)\);/);
+    assert.match(buttonGroup, /var\(--ui-border-thickness, 0\)/);
 });
 
 test("a warning and an info colour a field's edge in their own colour as an error does, in every appearance and through a focus", () => {

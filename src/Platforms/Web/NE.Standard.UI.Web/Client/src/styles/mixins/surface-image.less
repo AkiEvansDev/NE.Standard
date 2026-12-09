@@ -3,8 +3,8 @@
 // A surface's picture, mixed in after `background-color` (a `background` shorthand would reset it); reset first, since the
 // properties inherit and a nested surface would wear its host's picture.
 //
-// Its dim and blur are the browser's, so a bound value moves them with no new picture (SurfaceStyleRenderer). The dim is a black
-// veil laid over the picture as a background layer — evenly, or on the edges alone (`data-ui-surface-image-dim="vignette"`). The
+// Its dim and blur are the browser's, so a bound value moves them with no new picture (SurfaceStyleRenderer). The dim is a veil —
+// pure black on a dark surface, the page's background on a light one — laid over the picture as a background layer, evenly or on the edges alone (`data-ui-surface-image-dim="vignette"`). The
 // blur is a layer under the content blurring what the root paints beneath it (`backdrop-filter`, which mirrors at the layer's edge,
 // so nothing outside the box bleeds in and its corners stay the root's); the root isolates its stacking for the layer to sit between
 // its ground and its content. `@layer` is the pseudo-element the root leaves free; `@scroller` keeps the layer over the visible part
@@ -99,5 +99,6 @@
     }
 }
 
-// The surface's own ground at the dim's share; a reference to a dim that is not set leaves the veil unset.
-@ui-surface-image-veil: color-mix(in srgb, @ui-ground calc(var(--ui-surface-image-dim) * 100%), transparent);
+// Pure black on dark themes (so surface grey never muddies dark shadows) and the page's background on light ones (so dark words stay readable);
+// a reference to a dim that is not set leaves the veil unset.
+@ui-surface-image-veil: color-mix(in srgb, light-dark(var(--ui-color-background), #000) calc(var(--ui-surface-image-dim) * 100%), transparent);

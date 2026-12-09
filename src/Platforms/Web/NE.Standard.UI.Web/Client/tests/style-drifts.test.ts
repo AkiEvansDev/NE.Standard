@@ -98,11 +98,12 @@ test("a key-value list's row hover is its own rows', live ones only, as an items
     assert.equal(css.includes(".ui-key-value-action--row-hover .ui-key-value-action__row:hover"), false);
 });
 
-test("a button group's chosen segment takes the neutral pill wash and 3rd-degree selected ink", () => {
+test("a button group's chosen segment takes the raised neutral pill and 3rd-degree selected ink", () => {
     const chosen = bodiesOf(".ui-button-group__item[data-ui-selected] > .ui-button");
 
-    assert.match(chosen, /background: var\(--ui-selected-background, var\(--ui-wash-selected\)\);/);
+    assert.match(chosen, /background: var\(--ui-selected-background, light-dark\(#ffffff, color-mix\(in srgb, var\(--ui-color-on-surface\) 14%, var\(--ui-field-rest\)\)\)\);/);
     assert.match(chosen, /color: var\(--ui-selected-foreground, var\(--ui-text-selected\)\);/);
+    assert.match(chosen, /box-shadow: var\(--ui-selected-mark,/);
 });
 
 test("every input's root is the one shell: a column centred across a row, as tall as it stands, never wider than its room — a calendar its grid", () => {

@@ -90,6 +90,11 @@ test("less motion leaves the shades on the scroll's own length, as a strip's fad
     assert.match(css, /\.ui-button-group,\s*\[data-ui-scroll-fade\],\s*\.ui-table > \.ui-table__scroll::before,\s*\.ui-table > \.ui-table__scroll::after,\s*:is\([^)]+\)::before,\s*:is\([^)]+\)::after \{\s*animation-duration: auto !important;/);
 });
 
+test("a button group wears mask-image: none at rest so fitting strips keep ClearType subpixel AA, activating its fade mask only while scroll(self inline) runs", () => {
+    assert.match(css, /@supports \(animation-timeline: scroll\(\)\) \{\s*\.ui-button-group \{\s*mask-image: none;[\s\S]*?animation-name: ui-strip-fade-mask, ui-strip-fade-start, ui-strip-fade-end;[\s\S]*?animation-composition: replace, add, add;[\s\S]*?animation-timeline: scroll\(self inline\);/);
+    assert.match(css, /@keyframes ui-strip-fade-mask \{\s*from,\s*to \{\s*mask-image:/);
+});
+
 test("dropdown lists and popup menus declare a vertical scroll timeline and sticky top/bottom edge shades", () => {
     const block = timelineBlock();
 

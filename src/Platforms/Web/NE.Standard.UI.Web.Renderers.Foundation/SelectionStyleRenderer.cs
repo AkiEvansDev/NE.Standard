@@ -42,8 +42,15 @@ public static class SelectionStyleRenderer
             if (style.Background is UIThemeColor background && WebCssValues.ThemeColor(background) is { Length: > 0 } backgroundCss)
                 _ = target.Style(BackgroundVariable, backgroundCss);
 
-            if (style.Foreground is UIThemeColor foreground && WebCssValues.ThemeColor(foreground) is { Length: > 0 } foregroundCss)
-                _ = target.Style(ForegroundVariable, foregroundCss);
+            if (style.Foreground is UIThemeColor foreground)
+            {
+                if (WebCssValues.ThemeColor(foreground) is { Length: > 0 } foregroundCss)
+                    _ = target.Style(ForegroundVariable, foregroundCss);
+            }
+            else if (style.Background is UIThemeColor filledGround && WebCssValues.ThemeOnColor(filledGround) is { Length: > 0 } onColorCss && onColorCss != "initial")
+            {
+                _ = target.Style(ForegroundVariable, onColorCss);
+            }
 
             if (style.MarkColor is UIThemeColor markColor && WebCssValues.ThemeColor(markColor) is { Length: > 0 } markColorCss)
                 _ = target.Style(MarkColorVariable, markColorCss);

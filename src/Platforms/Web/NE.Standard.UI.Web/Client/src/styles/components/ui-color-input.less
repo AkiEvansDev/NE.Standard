@@ -108,28 +108,32 @@
     .ui-popup-open(flex);
 }
 
-// Compact ButtonGroup-style segmented switcher aligned to the right edge of the popup.
+// Compact ButtonGroup-style segmented switcher aligned to the right edge of the popup (24px tall inside its 2px track pad).
 .ui-color-input__tabs {
+    --ui-field-ground: var(--ui-surface-fill, var(--ui-color-background));
+    --ui-field-rest: color-mix(in srgb, var(--ui-color-on-surface) var(--ui-field-ground-share, var(--ui-field-rest-share, 6%)), var(--ui-field-ground));
     display: inline-flex;
     align-self: flex-end;
     align-items: center;
+    min-height: @ui-button-height-sm;
     gap: 2px;
     padding: 2px;
-    border: 1px solid var(--ui-color-mark);
-    border-radius: calc(var(--ui-radius-button) + 2px);
+    border: 0;
+    border-radius: var(--ui-radius-button);
     corner-shape: @ui-corner-shape;
-    background-color: var(--ui-color-background);
+    background-color: var(--ui-field-rest);
 }
 
 .ui-color-input__tab {
     .ui-bare-button();
     padding: 2px @ui-space-2;
-    border-radius: calc(var(--ui-radius-button) - 1px);
+    border-radius: calc(var(--ui-radius-button) - 2px);
     corner-shape: @ui-nested-corner-shape;
     color: @ui-text-muted;
     font-size: var(--ui-text-caption-font-size);
     line-height: var(--ui-text-caption-line-height);
-    transition: background-color @ui-motion-fast @ui-motion-ease, color @ui-motion-fast @ui-motion-ease;
+    font-weight: @ui-segmented-segment-weight;
+    transition: background-color @ui-motion-fast @ui-motion-ease, color @ui-motion-fast @ui-motion-ease, box-shadow @ui-motion-fast @ui-motion-ease;
 }
 
     @media @{ui-can-hover} {
@@ -150,8 +154,9 @@
     }
 
 .ui-color-input__tab[data-ui-color-tab-selected] {
-    .ui-selected-ground(var(--ui-wash-selected));
-    .ui-selected-ink(var(--ui-text-selected); @ui-chosen-weight);
+    .ui-selected-ground(@ui-segmented-pill-ground);
+    .ui-selected-ink(var(--ui-text-selected); @ui-segmented-segment-weight);
+    .ui-selected-mark(@ui-segmented-pill-edge);
 }
 
 .ui-color-input__pane {
