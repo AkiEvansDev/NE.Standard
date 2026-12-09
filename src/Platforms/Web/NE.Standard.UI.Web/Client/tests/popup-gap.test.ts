@@ -34,7 +34,7 @@ test("no engine places a popup at a gap of its own: the framework's is left unse
 test("the popup gap is one number, kept in one place", () => {
     const anchored = files.find(file => file.name === "interactions/anchored-popup.ts");
 
-    assert.match(anchored?.text ?? "", /export const PopupGap = 4;/);
+    assert.match(anchored?.text ?? "", /export const PopupGap = 2;/);
 
     for (const file of files.filter(each => each.name !== "interactions/anchored-popup.ts"))
         assert.doesNotMatch(file.text, /const (Popup|Menu|Content)Gap = /, `${file.name} keeps its own copy of the popup gap`);

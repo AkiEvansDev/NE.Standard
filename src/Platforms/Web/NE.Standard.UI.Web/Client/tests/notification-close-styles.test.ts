@@ -27,7 +27,7 @@ test("the close is a square on the first line, overhanging it by as much as the 
 
     assert.match(close, /grid-column: 2;\s*grid-row: 1;/);
     assert.match(close, /aspect-ratio: 1;/);
-    assert.match(close, /padding: 0\.25rem;/);
+    assert.match(close, /padding: 0\.125rem;/);
     assert.match(close, /margin: calc\(\(var\(--ui-text-body-line-height\) - 1\.5rem\) \/ 2\);/);
 });
 

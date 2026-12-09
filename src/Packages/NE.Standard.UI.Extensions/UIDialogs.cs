@@ -88,7 +88,7 @@ public static class UIDialogs
     {
         ArgumentNullException.ThrowIfNull(content);
 
-        return UILayout.Stack(16, header, ScrollBody(content));
+        return UILayout.Stack(12, header, ScrollBody(content));
     }
 
     /// <summary>The dialog's scrollable body with top and bottom edge fade, reusing <paramref name="content"/> when it is already a scroll container.</summary>
@@ -121,7 +121,7 @@ public static class UIDialogs
 
         ContainerComponent body = new ContainerComponent()
             .SetHeight(UILayoutLength.Fill())
-            .SetSpacing(16)
+            .SetSpacing(12)
             .SetRow(1, UIGridUnit.Auto())
             .AddRow(UIGridUnit.Star())
             .AddChild(header.SetPlacement(1, 1, 24, 1))
@@ -180,7 +180,7 @@ public static class UIDialogs
             .AddChild(new StackPanelComponent()
                 .SetOrientation(UIOrientation.Horizontal)
                 .SetGlyphEdge(UIAlignment.End)
-                .SetSpacing(0)
+                .SetSpacing(UIPage.QuietGlyphSpacing)
                 .SetMargin(UIThickness.All(8, 0, 0, 0))
                 .SetVerticalAlignment(UIAlignment.Center)
                 .AddChildren(trailing)
@@ -264,7 +264,7 @@ public static class UIDialogs
         ArgumentNullException.ThrowIfNull(safe);
         ArgumentNullException.ThrowIfNull(primary);
 
-        StackPanelComponent heading = UILayout.Stack(4, title.AsTitle().SetTitleWrap(true));
+        StackPanelComponent heading = UILayout.Stack(2, title.AsTitle().SetTitleWrap(true));
 
         // A note, as UIText.Note draws one.
         if (description is not null)
@@ -276,7 +276,7 @@ public static class UIDialogs
         if (primary.SubmitFormId is null && !PresetBindings.Binds(primary, ButtonComponent.SubmitFormIdProperty))
             primary.SubmitFormId = key;
 
-        return Dialog(key, UILayout.Stack(16, heading, ScrollBody(content), UIButtons.Pair(safe, primary)), UIColumnWidth.Form) with { CloseOnBackdrop = false };
+        return Dialog(key, UILayout.Stack(12, heading, ScrollBody(content), UIButtons.Pair(safe, primary)), UIColumnWidth.Form) with { CloseOnBackdrop = false };
     }
 
     /// <summary>
@@ -382,7 +382,7 @@ public static class UIDialogs
             TitleId = TitleId(key),
             // A press beside a question is no answer to it; Escape is, as Cancel's key.
             CloseOnBackdrop = false,
-            Content = UILayout.Stack(16, words, answers).SetMinWidth(UILayoutLength.Absolute(320))
+            Content = UILayout.Stack(12, words, answers).SetMinWidth(UILayoutLength.Absolute(320))
         };
 
         return cancelCommand is null ? dialog : dialog.OnClose(cancelCommand);

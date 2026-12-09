@@ -6,18 +6,17 @@
 // The caption-row button that opens an expandable TextArea or CodeInput in a full-height modal dialog.
 .ui-input__expand {
     aspect-ratio: 1;
-    padding: @ui-space-1;
     .ui-glyph-host();
 
     &::before {
-        .ui-glyph(@ui-glyph-fullscreen; @ui-glyph-md);
+        .ui-glyph(@ui-glyph-fullscreen; @ui-glyph-sm);
     }
 }
 
 .ui-field-expand-dialog > .ui-field-expand-dialog__surface {
     display: flex;
     flex-direction: column;
-    gap: @ui-space-4;
+    gap: @ui-space-3;
     .ui-responsive-property(width, --ui-width, var(--ui-fill-width));
     .ui-responsive-property(height, --ui-height, var(--ui-fill-height));
     overflow: clip;
@@ -44,14 +43,14 @@
 .ui-field-expand-dialog__actions {
     display: flex;
     align-items: center;
-    gap: @ui-space-1;
+    gap: @ui-list-entry-gap;
     flex: 0 0 auto;
 }
 
 .ui-field-expand-dialog__close {
     --ui-glyph-inset: calc((@{ui-button-height-sm} - @{ui-glyph-md}) / 2);
     aspect-ratio: 1;
-    padding: @ui-space-1;
+    padding: 0.125rem;
     .ui-glyph-hang-end();
     .ui-cross-glyph(@ui-glyph-md);
 }

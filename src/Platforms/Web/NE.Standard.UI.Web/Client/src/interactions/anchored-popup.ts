@@ -29,7 +29,7 @@ export function isAnchoredPopupPlacement(token: string): token is AnchoredPopupP
  * The room between a popup and what it opens from — a control's box, or the popup or bar its anchor stands in — for every popup that
  * opens from something; one with an arrow (a tooltip, a slider's bubble) or a bar over its host keeps its own.
  */
-export const PopupGap = 4;
+export const PopupGap = 2;
 
 export type AnchoredPopupOptions = {
     /** Preferred side, not a demand — a side with no room flips to its opposite, and with room on neither, to a side across. */

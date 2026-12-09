@@ -29,6 +29,10 @@
     transition: @ui-root-transition, background-color @ui-motion-fast @ui-motion-ease, border-color @ui-motion-fast @ui-motion-ease, color @ui-motion-fast @ui-motion-ease, opacity @ui-motion-fast @ui-motion-ease, filter @ui-motion-fast @ui-motion-ease, box-shadow @ui-motion-fast @ui-motion-ease;
 }
 
+.ui-button[hidden] {
+    display: none;
+}
+
 // A non-root button would inherit these from its host; a root resets them in runtime.less, this one here.
 .ui-button:not([data-ui-id]) {
     --ui-surface-color: initial;
@@ -169,7 +173,20 @@
     }
 
     @{ui-glyph-hung}.ui-language-switcher.ui-button--large {
-        --ui-glyph-inset: @ui-space-5;
+        --ui-glyph-inset: @ui-space-4;
+    }
+
+    // A quiet select's words and chevron after its trigger's border and padding (ui-select.less: 6 / 8 / 12 px).
+    @{ui-glyph-hung}.ui-select--quiet {
+        --ui-glyph-inset: @ui-space-2;
+    }
+
+    @{ui-glyph-hung}.ui-select--quiet.ui-input--small {
+        --ui-glyph-inset: @ui-field-padding-sm;
+    }
+
+    @{ui-glyph-hung}.ui-select--quiet.ui-input--large {
+        --ui-glyph-inset: @ui-space-3;
     }
 
     .ui-glyph-ends({
@@ -188,19 +205,23 @@
         }
 
         @ui-seam-shown: ~":not(.ui-hidden, [hidden], [@{name}='collapsed'], .ui-language-switcher--single, [style*='--ui-margin'], .ui-tabs__tab-actions)";
-        .ui-glyph-seam-row(@ui-glyph-seam-rows; @ui-seam-shown);
+        .ui-glyph-seam-row(@ui-glyph-seam-rows; @ui-glyph-seam-0-rows; @ui-glyph-seam-2-rows; @ui-seam-shown);
     });
 
-    // Wrapped lines inside a 0 px glyph-edge row keep 4 px of vertical separation without changing single-line horizontal spacing.
+    // Wrapped lines inside a 0 px or 2 px glyph-edge row keep 4 px of vertical separation without changing single-line horizontal spacing.
     :is(@{ui-glyph-seam-panel}, @{ui-card-glyph-seam-panel}).ui-stack-panel--wrap {
         row-gap: @ui-space-1;
     }
 
-    // Inside a 0 px glyph-edge row, two non-quiet controls step up to an 8 px pair gap, and a framed control meeting a quiet icon button
-    // or switcher adds the quiet control's inset so border-to-glyph separation matches glyph-to-glyph rhythm.
-    .ui-glyph-seam-row(@row; @shown) {
-        @{row} > @{ui-glyph-non-quiet}@{shown} + @{ui-glyph-non-quiet}@{shown} {
+    // Inside a 0 px or 2 px glyph-edge row, two non-quiet controls step up to an 8 px pair gap, and a framed control meeting a quiet icon
+    // button, switcher or quiet select adds the quiet control's inset so border-to-glyph separation matches glyph-to-glyph rhythm.
+    .ui-glyph-seam-row(@row; @row0; @row2; @shown) {
+        @{row0} > @{ui-glyph-non-quiet}@{shown} + @{ui-glyph-non-quiet}@{shown} {
             margin-inline-start: @ui-space-2;
+        }
+
+        @{row2} > @{ui-glyph-non-quiet}@{shown} + @{ui-glyph-non-quiet}@{shown} {
+            margin-inline-start: calc(@ui-space-2 - @ui-list-entry-gap);
         }
 
         @{row} > @{ui-glyph-framed}@{shown} + @{ui-glyph-hung}@{shown},
@@ -237,7 +258,19 @@
         }
 
         @{row} > :is(.ui-language-switcher.ui-button--large, .ui-flyout[data-ui-glyph-hung="lang-large"])@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
-            margin-inline-start: @ui-space-5;
+            margin-inline-start: @ui-space-4;
+        }
+
+        @{row} > .ui-select--quiet@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+            margin-inline-start: @ui-space-2;
+        }
+
+        @{row} > .ui-select--quiet.ui-input--small@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+            margin-inline-start: @ui-field-padding-sm;
+        }
+
+        @{row} > .ui-select--quiet.ui-input--large@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+            margin-inline-start: @ui-space-3;
         }
     }
 

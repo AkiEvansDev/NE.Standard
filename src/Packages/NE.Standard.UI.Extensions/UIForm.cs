@@ -41,7 +41,7 @@ public static class UIForm
     private static StackPanelComponent Column(IVisualComponent input)
         => new StackPanelComponent()
             .SetOrientation(UIOrientation.Vertical)
-            .SetSpacing(4)
+            .SetSpacing(2)
             .AddChild(input);
 
     /// <summary>Places <paramref name="input"/> above a plain content hint bound at <paramref name="hintPath"/>.</summary>
@@ -65,7 +65,7 @@ public static class UIForm
     /// Fields side by side on one line — a city and its postcode, a first name and a last — in equal columns, their tops level.
     /// </summary>
     public static ContainerComponent Row(params IVisualComponent[] fields)
-        => Row(16, fields);
+        => Row(12, fields);
 
     /// <summary>Places <paramref name="fields"/> side by side in equal top-aligned columns, <paramref name="spacing"/> apart.</summary>
     /// <remarks>Uncaptioned controls align with sibling field boxes while side by side (<see cref="IVisualComponent.AlignWithFieldBoxes"/>).</remarks>

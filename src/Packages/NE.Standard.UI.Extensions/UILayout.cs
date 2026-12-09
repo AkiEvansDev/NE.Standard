@@ -21,7 +21,7 @@ namespace NE.Standard.UI.Extensions;
 public static class UILayout
 {
     /// <summary>Things down a column, with the same air between each pair.</summary>
-    public static StackPanelComponent Stack(double spacing = 12, params IVisualComponent[] children)
+    public static StackPanelComponent Stack(double spacing = 10, params IVisualComponent[] children)
     {
         ArgumentNullException.ThrowIfNull(children);
 
@@ -241,8 +241,8 @@ public static class UILayout
         ArgumentNullException.ThrowIfNull(start);
         ArgumentNullException.ThrowIfNull(end);
 
-        // The line's own row, as close under the start as a text's two lines.
-        _ = line?.SetMargin(UIThickness.All(0, 4, 0, 0));
+        // The line's own row, as close under the start as a section heading's muted note.
+        _ = line?.SetMargin(UIThickness.All(0, 2, 0, 0));
 
         // Words and field-shaped controls take a phone's row from the start, as the header's did ("Serv / ers"): judged by what the end
         // holds, since nothing measures whether the two fit.
@@ -275,7 +275,7 @@ public static class UILayout
         StackPanelComponent far = new StackPanelComponent()
             .SetOrientation(UIOrientation.Horizontal)
             .SetGlyphEdge(UIAlignment.End)
-            .SetSpacing(Array.Exists(end, UIPage.IsQuietGlyph) ? 0 : 8)
+            .SetSpacing(Array.Exists(end, UIPage.IsQuietGlyph) ? UIPage.QuietGlyphSpacing : 8)
             .SetWrap(under)
             .SetHorizontalAlignment(UIAlignment.End)
             .SetVerticalAlignment(across)

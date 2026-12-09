@@ -26,18 +26,18 @@
         gap: @ui-space-1;
         min-width: 0;
         min-height: 0;
-        .ui-responsive-property(padding, --ui-padding, @ui-space-2 @ui-space-3);
+        .ui-responsive-property(padding, --ui-padding, @ui-space-1 @ui-space-3);
         border-radius: inherit;
         corner-shape: inherit;
         .ui-interactive-base();
     }
 
     .ui-button--small.ui-language-switcher .ui-language-switcher__trigger {
-        .ui-responsive-property(padding, --ui-padding, @ui-space-1 @ui-space-2);
+        .ui-responsive-property(padding, --ui-padding, 0.125rem @ui-space-2);
     }
 
     .ui-button--large.ui-language-switcher .ui-language-switcher__trigger {
-        .ui-responsive-property(padding, --ui-padding, @ui-space-3 @ui-space-5);
+        .ui-responsive-property(padding, --ui-padding, 0.375rem @ui-space-4);
     }
 
     // Every language's words stacked in one cell, one shown: as wide as the widest, so a switch moves nothing beside it; narrow, it gives way first.

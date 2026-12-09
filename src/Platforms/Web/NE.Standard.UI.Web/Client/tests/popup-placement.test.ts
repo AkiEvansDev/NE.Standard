@@ -272,7 +272,7 @@ test("a gap left unset is the framework's one popup gap", () => {
     placeAnchoredPopup(real(anchor), real(popup), { placement: "bottom-start" });
     releaseAnchoredPopup(real(popup));
 
-    assert.equal(PopupGap, 4);
+    assert.equal(PopupGap, 2);
     assert.equal(placedAt(popup).top, 130 + PopupGap);
 });
 

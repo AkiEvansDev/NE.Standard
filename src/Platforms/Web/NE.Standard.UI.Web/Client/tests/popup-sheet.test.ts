@@ -81,7 +81,7 @@ test("from the small breakpoint up the same list stands beside its anchor", () =
     const handle = popups.open(real(anchor), real(popup), options());
 
     assert.equal(popup.hasAttribute("data-ui-sheet"), false);
-    assert.equal(popup.style.top, "44px");
+    assert.equal(popup.style.top, "42px");
 
     handle.close();
     phone = true;

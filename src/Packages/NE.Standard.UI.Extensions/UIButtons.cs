@@ -115,7 +115,7 @@ public static class UIButtons
             .SetOrientation(UIOrientation.Horizontal)
             .SetGlyphEdge(UIAlignment.Start)
             .SetHorizontalAlignment(UIAlignment.Start)
-            .SetSpacing(0)
+            .SetSpacing(UIPage.QuietGlyphSpacing)
             .SetWrap(true)
             .AddChildren([.. buttons]);
     }

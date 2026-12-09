@@ -5,6 +5,7 @@ using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Indicators;
+using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.BuiltIns.Navigation;
 using NE.Standard.UI.Components.BuiltIns.Regions;
@@ -132,7 +133,7 @@ public static class UIPage
             .AddChild(new StackPanelComponent()
                 .SetOrientation(UIOrientation.Horizontal)
                 .SetGlyphEdge(UIAlignment.End)
-                .SetSpacing(hasQuietGlyph ? UIResponsive<double>.FromValue(0) : UIResponsive<double>.Create(8, md: 12))
+                .SetSpacing(hasQuietGlyph ? UIResponsive<double>.FromValue(QuietGlyphSpacing) : UIResponsive<double>.Create(8, md: 12))
                 .SetWrap(actionsUnder)
                 .SetMargin(UIResponsive<UIThickness>.Create(actionsUnder ? UIThickness.All(0, 12, 0, 0) : UIThickness.All(8, 0, 0, 0), md: beside))
                 .SetHorizontalAlignment(UIAlignment.End)
@@ -183,6 +184,9 @@ public static class UIPage
         return words.DescriptionPath is null ? description.SetDescription(words.Description) : description.BindDescription(words.DescriptionPath, words.Scope).SetDescriptionPlain(true).AsContent(ITextComponent.DescriptionProperty);
     }
 
+    // Air between quiet icon buttons, matching @ui-list-entry-gap so adjacent pressed and hovered grounds never merge into one block.
+    internal const double QuietGlyphSpacing = 2;
+
     /// <summary>Whether <paramref name="component"/> is a borderless icon button, page switcher or flyout whose box carries a transparent glyph inset.</summary>
     internal static bool IsQuietGlyph(IVisualComponent component)
         => component switch
@@ -192,6 +196,8 @@ public static class UIPage
                 && (button.Icon is not null || PresetBindings.Binds(button, ITextBaseComponent.IconProperty)),
             ISwitcherComponent switcher => switcher.Variant != UISwitcherVariant.Field
                 && (switcher.ButtonVariant ?? UIButtonVariant.Ghost) is UIButtonVariant.Ghost or UIButtonVariant.Link,
+            SelectComponent { Variant: UISelectVariant.Quiet } select => select.TitlePlacement == UIInputTitlePlacement.Inside
+                || (select.Title is null && !PresetBindings.Binds(select, ITextBaseComponent.TitleProperty)),
             FlyoutComponent { Anchor: { } anchor } => IsQuietGlyph(anchor),
             _ => false
         };
@@ -264,7 +270,7 @@ public static class UIPage
         return header.AddChild(new StackPanelComponent()
             .SetOrientation(UIOrientation.Horizontal)
             .SetGlyphEdge(UIAlignment.End)
-            .SetSpacing(Array.Exists(trailing, IsQuietGlyph) ? 0 : 8)
+            .SetSpacing(Array.Exists(trailing, IsQuietGlyph) ? QuietGlyphSpacing : 8)
             .SetMargin(UIThickness.All(12, 0, 0, 0))
             .SetVerticalAlignment(UIAlignment.Center)
             .AddChildren(trailing)
@@ -432,7 +438,7 @@ public static class UIPage
         ArgumentNullException.ThrowIfNull(heading);
         ArgumentNullException.ThrowIfNull(content);
 
-        return UILayout.Stack(16).AddChild(heading).AddChildren(content);
+        return UILayout.Stack(12).AddChild(heading).AddChildren(content);
     }
 
     /// <summary>Builds a titled page section whose title and optional description are bound as plain content at <paramref name="titlePath"/> and <paramref name="descriptionPath"/>.</summary>
@@ -460,7 +466,7 @@ public static class UIPage
     {
         // The heading and its note sit closer to each other than to the content: two stacks, not one spacing. A heading is prose, so on
         // a phone a long one wraps rather than losing its end.
-        StackPanelComponent heading = UILayout.Stack(4).AddChild(title.SetHeadingLevel(title.HeadingLevel ?? 2).SetTitleWrap(true));
+        StackPanelComponent heading = UILayout.Stack(2).AddChild(title.SetHeadingLevel(title.HeadingLevel ?? 2).SetTitleWrap(true));
 
         return note is null ? heading : heading.AddChild(note);
     }
@@ -580,7 +586,7 @@ public static class UIPage
             .SetVariant(UIExpanderVariant.Quiet)
             // A caption rather than a title: between two fields or in a narrow panel, a heading would make it a part of its own.
             .ConfigureDefaultHeader(header => words(header.AsCaption()))
-            .SetContent(UILayout.Stack(12, content));
+            .SetContent(UILayout.Stack(10, content));
 
         return expanded ? fold.SetExpanded() : fold.SetCollapsed();
     }

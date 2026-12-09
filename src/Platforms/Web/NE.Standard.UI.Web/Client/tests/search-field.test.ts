@@ -431,8 +431,8 @@ test("a search popup held above its field lowers minHeight when the keyboard shr
         viewport.innerHeight = 220;
         repositionAll(null);
 
-        assert.equal(popup.style["max-height"], "132px");
-        assert.equal(popup.style.minHeight, "132px");
+        assert.equal(popup.style["max-height"], "134px");
+        assert.equal(popup.style.minHeight, "134px");
 
         // Keyboard closes: the original 260 px floor comes back.
         at.trigger.rect = { left: 20, top: 340, width: 350, height: 40 };

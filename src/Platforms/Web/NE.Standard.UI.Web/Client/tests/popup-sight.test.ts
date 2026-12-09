@@ -87,7 +87,7 @@ test("a list opened beside its anchor stays beside it when placed again below th
     handle.reposition();
 
     assert.equal(popup.hasAttribute("data-ui-sheet"), false);
-    assert.equal(popup.style.top, "44px");
+    assert.equal(popup.style.top, "42px");
 
     resize(390);
 
@@ -110,7 +110,7 @@ test("a sheet the window widens past the small breakpoint closes, and opened aga
     const handle = popups.open(real(anchor), real(popup), list([]));
 
     assert.equal(popup.hasAttribute("data-ui-sheet"), false);
-    assert.equal(popup.style.top, "44px");
+    assert.equal(popup.style.top, "42px");
 
     handle.close();
     await slid();
@@ -136,7 +136,7 @@ test("a sheet closed takes its look off once its slide is over, and the next ope
     const again = popups.open(real(anchor), real(popup), list([]));
 
     assert.equal(popup.hasAttribute("data-ui-sheet"), false);
-    assert.equal(popup.style.top, "44px");
+    assert.equal(popup.style.top, "42px");
 
     again.close();
 });

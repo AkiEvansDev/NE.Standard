@@ -1068,7 +1068,7 @@ test("more stands only while the menu holds an entry out of the bar, and opens t
     assert.equal(at.menu.getAttribute("aria-labelledby"), more.id);
     // Under "more" as a menu button's list, the popup gap below the bar rather than the button inside it.
     assert.equal(at.menu.style.left, "300px");
-    assert.equal(at.menu.style.top, "55px");
+    assert.equal(at.menu.style.top, "53px");
     // Not a long press: no row of icons atop it.
     assert.equal(at.menu.children[0].classes.has("ui-action-bar"), false);
 
