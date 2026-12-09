@@ -15,6 +15,8 @@ export type StripFitterOptions = {
     readonly rootClass: string;
     /** On the root while a caption is hidden, which shows the "…" control. */
     readonly overflowingClass: string;
+    /** On the root while trailing `actions` wrap onto their own row because even the kept caption cannot fit beside them. */
+    readonly actionsWrappedClass?: string;
     /** Whether the strip wraps or stacks its captions rather than hiding them — ShowOverflow off, a wrapping or vertical bar. */
     readonly wraps: (root: HTMLElement) => boolean;
     /** On a caption past the room. */
@@ -39,6 +41,8 @@ export type StripLayout = {
     /** The captions in strip order; a caption not laid out at all is not among them. */
     readonly captions: readonly HTMLElement[];
     readonly selected: HTMLElement | null;
+    /** Trailing actions sharing the band with `room`; wrapped onto their own row when even the kept caption and "…" cannot fit beside them. */
+    readonly actions?: HTMLElement | null;
 };
 
 export type StripOverflowEntry = {
@@ -114,8 +118,20 @@ export class StripFitter {
     public fit(root: HTMLElement, layout: StripLayout): void {
         // Watched whatever the strip does with its captions: a room that changed size has a strip of another height under it.
         this.resizes?.observe(layout.room);
+        if (layout.actions !== undefined && layout.actions !== null)
+            this.resizes?.observe(layout.actions);
+
         this.switches?.observe(root, { attributeFilter: ["class", "style"] });
 
+        const actionsWrappedClass = this.options.actionsWrappedClass;
+        if (actionsWrappedClass !== undefined)
+            root.classList.remove(actionsWrappedClass);
+
+        const canWrapActions = actionsWrappedClass !== undefined
+            && layout.actions !== undefined
+            && layout.actions !== null
+            && !layout.actions.hidden
+            && layout.actions.getBoundingClientRect().width > 0;
         const wraps = this.options.wraps(root);
         const host = layout.captions[0]?.parentElement ?? null;
 
@@ -127,6 +143,10 @@ export class StripFitter {
                 caption.classList.remove(this.options.hiddenClass);
 
             root.classList.remove(this.options.overflowingClass);
+
+            if (canWrapActions && layout.room.clientWidth > 0 && layout.captions.some(caption => caption.getBoundingClientRect().width > layout.room.clientWidth))
+                root.classList.add(actionsWrappedClass);
+
             this.closeListOf(root);
             return;
         }
@@ -137,9 +157,22 @@ export class StripFitter {
         root.classList.remove(this.options.overflowingClass);
 
         const showButton = (): void => root.classList.add(this.options.overflowingClass);
-        const overflowing = this.options.trailing === true
-            ? this.fitTrailing(layout, showButton)
-            : fitStrip({ ...layout, hiddenClass: this.options.hiddenClass, showButton });
+        let overflowing: boolean;
+
+        if (this.options.trailing === true) {
+            overflowing = this.fitTrailing(layout, showButton);
+        }
+        else {
+            let stripFit = fitStrip({ ...layout, hiddenClass: this.options.hiddenClass, showButton });
+
+            if (stripFit.cramped && canWrapActions) {
+                root.classList.remove(this.options.overflowingClass);
+                root.classList.add(actionsWrappedClass);
+                stripFit = fitStrip({ ...layout, hiddenClass: this.options.hiddenClass, showButton });
+            }
+
+            overflowing = stripFit.overflowing;
+        }
 
         root.classList.toggle(this.options.overflowingClass, overflowing);
 
@@ -190,8 +223,14 @@ type StripFit = StripLayout & {
     readonly showButton: () => void;
 };
 
-/** Hides the captions past the room, keeping the selected one whatever its place; answers whether any is hidden. */
-function fitStrip(fit: StripFit): boolean {
+type StripFitResult = {
+    readonly overflowing: boolean;
+    /** Even the kept caption and "…" exceed `room.clientWidth`. */
+    readonly cramped: boolean;
+};
+
+/** Hides the captions past the room, keeping the selected one whatever its place; answers whether any is hidden and whether the kept caption still overflows. */
+function fitStrip(fit: StripFit): StripFitResult {
     for (const caption of fit.captions)
         caption.classList.remove(fit.hiddenClass);
 
@@ -203,7 +242,7 @@ function fitStrip(fit: StripFit): boolean {
         total += width;
 
     if (total <= fit.room.clientWidth)
-        return false;
+        return { overflowing: false, cramped: false };
 
     fit.showButton();
 
@@ -222,7 +261,7 @@ function fitStrip(fit: StripFit): boolean {
             caption.classList.add(fit.hiddenClass);
     }
 
-    return true;
+    return { overflowing: true, cramped: fit.room.clientWidth > 0 && used > available };
 }
 
 /**

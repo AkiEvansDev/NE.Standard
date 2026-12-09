@@ -79,7 +79,7 @@ arguments, or literal ones: `OnChangeLiteral`/`OnBlurLiteral`). A field with a b
 
 ## Items
 
-- `ItemsViewComponent` - a collection held whole, virtualized or windowed from a source (`BindSource`), grouped, scrolled,
+- `ItemsViewComponent` - a collection held whole, virtualized or windowed from a source (`BindSource`, `SetWindowSize`, `SetMaxWindowSize`), grouped, scrolled,
   laid out any way (`Vertical`, `Horizontal`, `Wrap`, `Accordion` — single-expand coordination and connected borders across visible `ExpanderComponent` rows); `SetTemplate`, `AnchorToEnd`, `SetLoadingLook`, `SetShowEmptyTemplate(false)` (collapses the host root when empty so nested tag or attachment lists leave no parent gap).
 - `TableComponent` - rows under a header, a template per column (`AddTextColumn<TRow>(caption, r => r.Prop)` or custom template), filters and sorts by rule, selection (`SelectionMode = Many` adds a leading checkbox column with `Shift+Click` range selection and a three-state select-all header box); each row named by its
   header cell, the first captioned column or `SetRowHeaderColumn(key)`.
@@ -97,7 +97,7 @@ Built-in item models: `TextItem`, `TextBaseItem`, `ButtonItem`, `MenuItem`, `Tab
 
 - `MenuComponent` with `MenuItemComponent` - navigation entries and nested submenus (`SetSubmenuDepth(1..4)`, auto-sized for static items), folding to icons or standing as a rail (`UIMenuDisplay.Rail`);
   its switch raises `OnExpand`/`OnCollapse`, a section of entries opening neither.
-- `TabsComponent` with `TabItemComponent` and `TabCaptionComponent` - fixed pages under captions; `TabCaptionRegion` draws a caption, and `SetAddressKey("tab")` syncs the active tab with a URL query parameter without requiring a controller property.
+- `TabsComponent` with `TabItemComponent` and `TabCaptionComponent` - fixed pages under captions; `TabCaptionRegion` draws a caption, `AddAction(IVisualComponent)` / `AddTabAction(key, IVisualComponent)` place trailing controls (buttons, flyouts, or a `ButtonGroupComponent` mode switch) at the strip's end globally or per active tab, and `SetAddressKey("tab")` syncs the active tab with a URL query parameter without requiring a controller property.
 - `TabsViewComponent` - document tabs over a collection, renamed in place (`RenameItemEffect`), with `SetAddressKey("tab")` for URL query synchronization.
 - `BreadcrumbsComponent` with `BreadcrumbItemComponent` - the trail back. `StepsComponent` - numbered wizard steps over `TextItem`s, one current by `SelectedKey` and the ones before it completed, auto-switching from horizontal to vertical when container width runs short.
 - `ButtonGroupComponent` - segments pressed flush, one current: a view's mode.

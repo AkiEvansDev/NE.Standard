@@ -1205,9 +1205,11 @@ export const TabsNoOverflowClass = "ui-tabs--no-overflow";
 export const TabsStripClass = "ui-tabs__strip";
 // The band a strip with actions at its end stands in (TabsComponentRenderer), the strip still the tablist.
 export const TabsBandClass = "ui-tabs__band";
-/** Client-only: a tab strip's mark while its captions overflow, and on each caption folded into its overflow menu. */
+export const TabsActionsClass = "ui-tabs__actions";
+/** Client-only: a tab strip's mark while its captions overflow or wrap trailing actions onto their own row, and on each caption folded into its overflow menu. */
 export const TabCaptionOverflowedClass = "ui-tab-caption--overflowed";
 export const TabsOverflowingClass = "ui-tabs--overflowing";
+export const TabsActionsWrappedClass = "ui-tabs--actions-wrapped";
 
 export const TabsViewClass = "ui-tabs-view";
 export const TabItemLabelClass = "ui-tab-item__label";

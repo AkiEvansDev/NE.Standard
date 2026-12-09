@@ -124,6 +124,8 @@ internal sealed partial class UIRuntime : IUIRuntime, IUIRuntimeConnectionUpdate
 
         if (controller is UIControllerBase controllerBase)
             controllerBase.SetPendingWorkNotifier(NotifyPendingWork);
+
+        ApplyConfiguredSourceLimitsNoLock();
     }
 
     internal bool UsesPushDirtyTracking => Controller is UIControllerBase;

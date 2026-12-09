@@ -105,7 +105,7 @@ internal sealed class TabsView : DemoComponentView, IUIViewDefinition
 
     protected override IVisualComponent[] CreateExamples()
         // The comparison across the page, its two strips side by side, where at half the page it stood alone in its row.
-        => [.. DemoUI.CreateColumns([CreateSettingsGroup(), CreateActionsGroup()], [CreateCountGroup()]), CreateAgainstViewGroup()];
+        => [.. DemoUI.CreateColumns([CreateSettingsGroup(), CreateActionsGroup()], [CreateCountGroup(), CreateModeSwitchGroup()]), CreateAgainstViewGroup()];
 
     /// <summary>
     /// A settings page too long for a column, cut into the three questions it asks.
@@ -239,6 +239,66 @@ internal sealed class TabsView : DemoComponentView, IUIViewDefinition
                         )
                     )
                 )
+        );
+    }
+
+    /// <summary>
+    /// A segmented mode switch (<c>ButtonGroupComponent</c>) scoped to one tab via <c>AddTabAction</c>, aligned flush with the
+    /// <c>UILayout.Ends</c> header switcher above it and hidden cleanly on tabs that do not use it.
+    /// </summary>
+    private static ContainerComponent CreateModeSwitchGroup()
+    {
+        return DemoUI.CreateExample("Per-tab segmented mode switch",
+            new SurfaceComponent()
+                .SetMaxWidth(UILayoutLength.Absolute(460))
+                .SetContent(UILayout.Stack(10)
+                    .AddChild(UILayout.Ends(
+                        UIText.Label("Run statistics"),
+                        new ButtonGroupComponent("demo-tabs-scope-switch")
+                            .SetSize(UISize.Small)
+                            .SetSelectedKey("overview")
+                            .SetItems(
+                            [
+                                new ButtonItem { Id = "overview", Title = "Overview" },
+                                new ButtonItem { Id = "turn", Title = "Per turn" }
+                            ])
+                    ))
+                    .AddChild(new TabsComponent("demo-tabs-stats")
+                        .AddTab("tokens", "Context and tokens", UILayout.Stack(10)
+                            .AddChild(new TextComponent()
+                                .SetTitle("14 280 / 128 000 tokens")
+                                .SetDescription("11.2 % of context window")
+                                .SetDescriptionType(UITextAppearance.Caption)
+                                .SetDescriptionColor(UIThemeColor.Muted)
+                            )
+                            .AddChild(new TextComponent()
+                                .SetTitle("System 1 840 · History 11 920 · Output 520")
+                                .SetDescription("Prompt and completion split")
+                                .SetDescriptionType(UITextAppearance.Caption)
+                                .SetDescriptionColor(UIThemeColor.Muted)
+                                .ShownWhen("demo-tabs-detail-switch", ISelectedKeyComponent.SelectedKeyProperty, UIComparisonOperator.Equal, "detailed")
+                            )
+                        )
+                        .AddTab("timing", "Speed and time", UILayout.Stack(10)
+                            .AddChild(new TextComponent()
+                                .SetTitle("84.6 tok/s · 310 ms to first token")
+                                .SetDescription("6.1 s total wall time")
+                                .SetDescriptionType(UITextAppearance.Caption)
+                                .SetDescriptionColor(UIThemeColor.Muted)
+                            )
+                        )
+                        .AddTabAction("tokens", new ButtonGroupComponent("demo-tabs-detail-switch")
+                            .SetSize(UISize.Small)
+                            .SetSelectedKey("compact")
+                            .SetItems(
+                            [
+                                new ButtonItem { Id = "compact", Title = "Compact" },
+                                new ButtonItem { Id = "detailed", Title = "Detailed" }
+                            ])
+                        )
+                    )
+                ),
+            note: "A segmented switch (`AddTabAction(key, ButtonGroupComponent)`) aligns with `UILayout.Ends` above it and hides with zero height shift when switching to a tab without actions."
         );
     }
 

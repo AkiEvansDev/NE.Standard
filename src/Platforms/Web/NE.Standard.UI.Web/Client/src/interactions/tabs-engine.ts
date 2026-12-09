@@ -1,6 +1,6 @@
 // Switching tabs: a click moves one attribute over strip and pages already in the DOM, and the new key goes back the two-way path.
 
-import { BindSelectedKeyAttribute, TabActionsAttribute, TabCaptionClass, TabCaptionOverflowedClass, TabCaptionSelectedClass, TabKeyAttribute, TabOverflowClass, TabPageAttribute, TabsBandClass, TabsClass, TabsNoOverflowClass, TabsOverflowingClass, TabsSelectedAttribute, TabsStripClass, VisibilityTierAttributes } from "../addressing/dom-attributes.ts";
+import { BindSelectedKeyAttribute, TabActionsAttribute, TabCaptionClass, TabCaptionOverflowedClass, TabCaptionSelectedClass, TabKeyAttribute, TabOverflowClass, TabPageAttribute, TabsActionsClass, TabsActionsWrappedClass, TabsBandClass, TabsClass, TabsNoOverflowClass, TabsOverflowingClass, TabsSelectedAttribute, TabsStripClass, VisibilityTierAttributes } from "../addressing/dom-attributes.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
 import { isFieldKey } from "./caret-fields.ts";
 import { happenedInside, observeComponents } from "./dom-mutations.ts";
@@ -34,6 +34,7 @@ export class TabsEngine {
         this.fitter = new StripFitter({
             rootClass: TabsClass,
             overflowingClass: TabsOverflowingClass,
+            actionsWrappedClass: TabsActionsWrappedClass,
             wraps: root => root.classList.contains(TabsNoOverflowClass),
             hiddenClass: TabCaptionOverflowedClass,
             refit: root => this.apply(root),
@@ -106,6 +107,10 @@ export class TabsEngine {
         for (const group of ownDescendants(root, `[${TabActionsAttribute}]`, `.${TabsClass}`))
             group.hidden = (group.getAttribute(TabActionsAttribute) ?? "") !== selected;
 
+        const actions = root.querySelector<HTMLElement>(`:scope > .${TabsBandClass} > .${TabsActionsClass}`);
+        if (actions !== null)
+            actions.hidden = !hasVisibleActions(actions);
+
         for (const header of headers) {
             const own = (header.getAttribute(TabKeyAttribute) ?? "") === selected;
 
@@ -117,7 +122,7 @@ export class TabsEngine {
                 current = header;
         }
 
-        this.fitHeaders(root, shownHeaders, current);
+        this.fitHeaders(root, shownHeaders, current, actions);
         slideCaptionMark(previous, current);
 
         // Only the captions left on the strip take part in arrow-key travel; a hidden one is reached through the list.
@@ -137,12 +142,12 @@ export class TabsEngine {
     }
 
     /** Hides the captions past the strip's room and shows the "…" control when any is hidden. */
-    private fitHeaders(root: HTMLElement, headers: readonly HTMLElement[], selected: HTMLElement | null): void {
+    private fitHeaders(root: HTMLElement, headers: readonly HTMLElement[], selected: HTMLElement | null, actions: HTMLElement | null): void {
         const strip = root.querySelector<HTMLElement>(`:scope > .${TabsStripClass}, :scope > .${TabsBandClass} > .${TabsStripClass}`);
         const button = strip?.querySelector<HTMLElement>(`:scope > .${TabOverflowClass}`) ?? null;
 
         if (strip !== null && button !== null)
-            this.fitter.fit(root, { room: strip, button, captions: headers, selected });
+            this.fitter.fit(root, { room: strip, button, captions: headers, selected, actions });
     }
 
     /** A tab picked from the list is the current one, fitted onto the strip first, and the keyboard carries on from its caption. */
@@ -235,4 +240,22 @@ export class TabsEngine {
 function isShown(header: HTMLElement): boolean {
     // By layout alone, a caption the fitter hid would drop out of the next fit and stay hidden with no "…" to reach it.
     return header.classList.contains(TabCaptionOverflowedClass) || isLaidOut(header);
+}
+
+/** Whether `.ui-tabs__actions` currently holds at least one laid-out strip or active-tab action. */
+function hasVisibleActions(actions: HTMLElement): boolean {
+    for (const child of actions.children) {
+        if (!(child instanceof HTMLElement) || child.hidden || !isLaidOut(child))
+            continue;
+
+        if (!child.hasAttribute(TabActionsAttribute))
+            return true;
+
+        for (const action of child.children) {
+            if (action instanceof HTMLElement && !action.hidden && isLaidOut(action))
+                return true;
+        }
+    }
+
+    return false;
 }

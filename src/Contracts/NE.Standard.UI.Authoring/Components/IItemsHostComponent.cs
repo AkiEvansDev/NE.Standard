@@ -33,6 +33,17 @@ public interface IItemsHostComponent : IItemsComponent
     int? WindowSize { get; }
 
     /// <summary>
+    /// Gets the registered property key for <see cref="MaxWindowSize"/>.
+    /// </summary>
+    static UIProperty MaxWindowSizeProperty { get; } = new(nameof(MaxWindowSize));
+
+    /// <summary>
+    /// Gets the most items a bound source's realized window holds before trimming its far end, or <see langword="null"/> to keep the source's own limit.
+    /// </summary>
+    [UIComponentProperty(DefaultValue = null, IsBindable = false)]
+    int? MaxWindowSize => null;
+
+    /// <summary>
     /// Gets the registered property key for <see cref="Paging"/>.
     /// </summary>
     static UIProperty PagingProperty { get; } = new(nameof(Paging));

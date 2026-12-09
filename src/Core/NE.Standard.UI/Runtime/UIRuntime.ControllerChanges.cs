@@ -109,7 +109,10 @@ internal sealed partial class UIRuntime
             if (!TryAddressPush(binding, baseParameters, out var dynamicParameters))
                 continue;
 
-            AppendWholeCollectionNoLock(binding, View.Bindings.MaterializePath(binding, baseParameters), dynamicParameters);
+            RecursivePath materializedPath = View.Bindings.MaterializePath(binding, baseParameters);
+
+            ApplyConfiguredSourceLimitNoLock(binding, materializedPath);
+            AppendWholeCollectionNoLock(binding, materializedPath, dynamicParameters);
         }
 
         return true;

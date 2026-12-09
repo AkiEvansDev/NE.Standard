@@ -2,13 +2,13 @@
 // table acting as a grid walks its cells as well (row-cursor.ts). How a gesture changes the chosen set is `row-selection.ts`'s.
 
 // `.ts` on the value imports: `node --test` runs this module directly.
-import { ItemsHostAttribute, ItemsViewWrapClass, NoRowOpenAttribute, NoRowSelectAttribute, OrientationHorizontalClass, RowFocusAttribute, RowPressEventName, RowsRemoveAttribute, SelectedKeyAttribute, SelectedKeysAttribute, SelectionAttribute, TableClass, TableScrollClass, TabOutAttribute, UnremovableAttribute, UnselectableAttribute, WindowMoreAfterAttribute, WindowMoreBeforeAttribute, WindowPagedAttribute, WindowPendingAttribute, WindowTotalAttribute } from "../addressing/dom-attributes.ts";
+import { ActionBarClass, ItemsHostAttribute, ItemsViewWrapClass, NoRowOpenAttribute, NoRowSelectAttribute, OrientationHorizontalClass, PopupRoleSelector, RowFocusAttribute, RowPressEventName, RowsRemoveAttribute, SelectedKeyAttribute, SelectedKeysAttribute, SelectionAttribute, TableClass, TableScrollClass, TabOutAttribute, UnremovableAttribute, UnselectableAttribute, WindowMoreAfterAttribute, WindowMoreBeforeAttribute, WindowPagedAttribute, WindowPendingAttribute, WindowSpacerAttribute, WindowTotalAttribute } from "../addressing/dom-attributes.ts";
 import { readWindowFlag, readWindowNumber, resolveHostMode, windowOffset } from "../addressing/items-host-mode.ts";
 import { readHostScroll, scrollHostTo } from "../addressing/items-viewport.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
 import { isFieldKey } from "./caret-fields.ts";
 import { observeComponents, observeMutations } from "./dom-mutations.ts";
-import { isOwnControlOf, ownControlOf, ownPressControlsOf, soleControlOf } from "./own-control.ts";
+import { ControlSelector, isOwnControlOf, ownControlOf, ownPressControlsOf, soleControlOf } from "./own-control.ts";
 import { bringBackToTabOrder, takeOutOfTabOrder } from "./tab-out.ts";
 import { FocusableSelector, firstFocusable, focusAsLastInput, isPointerLast, markPointerFocus } from "./popup-focus.ts";
 import { isInert, isItemDisabled, isItemRefused } from "./interactive-state.ts";
@@ -34,6 +34,9 @@ const CellKeys = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Ho
 
 // A host's own boxes: its rows' host and a table's scrolling box, either of which may be the element that scrolls.
 const HostBoxSelector = `:scope > [${ItemsHostAttribute}], :scope > .${TableScrollClass}, :scope > .${TableScrollClass} > [${ItemsHostAttribute}]`;
+
+// What `soleControlOf` and `stepRowControls` read inside a row; mutations touching none of these leave the row's stops as they stand.
+const RowStopCandidateSelector = `${ControlSelector}, ${FocusableSelector}, [${TabOutAttribute}]`;
 
 /** A virtualized host's rows past the drawn ones: the keys its rules show, in order, a Shift range over them, and one drawn on demand. */
 export type HeldRows = {
@@ -65,6 +68,9 @@ export class ItemsSelectionEngine {
     // The row whose selection checkbox was just Shift-clicked, consumed on the checkbox's immediate `change` event.
     private lastBoxShift: HTMLElement | null = null;
 
+    // Rows whose own controls and Tab stops have already been settled, so appending rows does not re-measure untouched ones.
+    private readonly preparedRows = new WeakSet<HTMLElement>();
+
     public constructor(options: ItemsSelectionEngineOptions = {}) {
         this.root = options.root ?? document;
         this.rows = options.rows;
@@ -85,8 +91,8 @@ export class ItemsSelectionEngine {
         listen(this.root, "pointercancel", () => this.restoreBoxes(), true);
         listen(this.root, "contextmenu", () => this.restoreBoxes(), true);
 
-        // Rows put in, taken out or re-rendered: the whole pass, the Tab order's with it.
-        observeComponents(this.root, RootSelector, { childList: true }, roots => this.applyAll(roots));
+        // Rows put in, taken out or changed within: only added or control-mutated rows have their controls measured and Tab-stepped.
+        observeMutations(this.root, { childList: true }, records => this.handleChildMutations(records));
 
         // A pushed or chosen key and a switched mode change which rows are marked, never a Tab stop: an arrow in a long list re-marks its
         // rows alone, and asks nothing of their controls. A window read ending, for the end Home or End waits for.
@@ -143,13 +149,154 @@ export class ItemsSelectionEngine {
 
         keepRovingStop(root, rows);
 
+        if (root.matches(TableRootSelector))
+            applyHeaderStops(root);
+
+        this.prepareRowControls(root, rows);
+        this.settleWindowEnd(root, rows);
+    }
+
+    private handleChildMutations(records: readonly MutationRecord[]): void {
+        const fullRoots = new Set<HTMLElement>();
+        const rowListRoots = new Set<HTMLElement>();
+        const dirtyRowsByRoot = new Map<HTMLElement, Set<HTMLElement>>();
+
+        for (const mutation of records) {
+            const target = mutation.target instanceof Element ? mutation.target : mutation.target.parentElement;
+
+            if (target === null)
+                continue;
+
+            const added = mutation.addedNodes;
+            const removed = mutation.removedNodes;
+            const nodeCount = (added?.length ?? 0) + (removed?.length ?? 0);
+
+            if (added !== undefined && added.length > 0)
+                collectAddedRoots(added, fullRoots);
+
+            const ownerRoot = target.closest<HTMLElement>(RootSelector);
+
+            if (ownerRoot === null) {
+                if (nodeCount === 0) {
+                    for (const found of target.querySelectorAll<HTMLElement>(RootSelector))
+                        fullRoots.add(found);
+                }
+
+                continue;
+            }
+
+            if (fullRoots.has(ownerRoot))
+                continue;
+
+            if (target.hasAttribute(ItemsHostAttribute)) {
+                if (nodeCount > 0 && areOnlyHostSpacerOrTemplateNodes(added, removed))
+                    continue;
+
+                rowListRoots.add(ownerRoot);
+                continue;
+            }
+
+            const row = target.closest<HTMLElement>(ItemSelector);
+
+            if (row !== null && row.closest(RootSelector) === ownerRoot) {
+                if (nodeCount > 0 && containsOwnRowNodes(added, removed, ownerRoot)) {
+                    rowListRoots.add(ownerRoot);
+                    continue;
+                }
+
+                if (nodeCount > 0 && isIgnoredRowMutation(added, removed, target, row, ownerRoot))
+                    continue;
+
+                let dirty = dirtyRowsByRoot.get(ownerRoot);
+
+                if (dirty === undefined) {
+                    dirty = new Set();
+                    dirtyRowsByRoot.set(ownerRoot, dirty);
+                }
+
+                dirty.add(row);
+                continue;
+            }
+
+            fullRoots.add(ownerRoot);
+        }
+
+        for (const root of fullRoots) {
+            rowListRoots.delete(root);
+            dirtyRowsByRoot.delete(root);
+            this.apply(root);
+        }
+
+        for (const root of rowListRoots) {
+            const dirty = dirtyRowsByRoot.get(root);
+
+            dirtyRowsByRoot.delete(root);
+            this.applyRowListChange(root, dirty);
+        }
+
+        for (const [root, dirty] of dirtyRowsByRoot)
+            this.applyDirtyRows(root, dirty);
+    }
+
+    private applyRowListChange(root: HTMLElement, dirty: ReadonlySet<HTMLElement> | undefined): void {
+        syncSelectionModeMarks(root);
+
+        const rows = ownRows(root);
+
+        markSelectedRows(root, rows);
+
+        for (const box of root.querySelectorAll<HTMLElement>(HostBoxSelector))
+            leaveTabOrder(box);
+
+        if (!root.matches(KeyboardRootSelector))
+            return;
+
+        keepRovingStop(root, rows);
+
+        if (root.matches(TableRootSelector))
+            applyHeaderStops(root);
+
+        const toPrepare = rows.filter(row => !this.preparedRows.has(row) || row.hasAttribute(RowFocusAttribute) || dirty?.has(row) === true);
+
+        if (toPrepare.length > 0)
+            this.prepareRowControls(root, toPrepare);
+
+        this.settleWindowEnd(root, rows);
+    }
+
+    private applyDirtyRows(root: HTMLElement, dirty: ReadonlySet<HTMLElement>): void {
+        const connected = [...dirty].filter(row => row.isConnected && row.closest(RootSelector) === root);
+
+        if (connected.length === 0)
+            return;
+
+        if (root.matches(TableRootSelector)) {
+            const rows = ownRows(root);
+
+            markSelectedRows(root, rows);
+
+            if (root.matches(KeyboardRootSelector)) {
+                keepRovingStop(root, rows);
+                this.prepareRowControls(root, connected);
+            }
+
+            return;
+        }
+
+        if (!root.matches(KeyboardRootSelector))
+            return;
+
+        if (rovesFocus(root))
+            keepRovingStop(root, ownRows(root));
+
+        this.prepareRowControls(root, connected);
+    }
+
+    private prepareRowControls(root: HTMLElement, rows: readonly HTMLElement[]): void {
         const stop = cursorFocusTarget(root);
         // Every row's one control read before any row is written: whether a control is drawn reads the layout, which a tabindex
         // written in between would have the browser work out again once a row.
         const soleControls = rows.map(row => soleControlOf(row));
-
-        if (root.matches(TableRootSelector))
-            applyHeaderStops(root);
 
         for (const [index, row] of rows.entries()) {
             const control = soleControls[index];
@@ -161,9 +308,8 @@ export class ItemsSelectionEngine {
                 leaveTabOrder(own);
 
             stepRowControls(root, row, row.hasAttribute(RowFocusAttribute));
+            this.preparedRows.add(row);
         }
-
-        this.settleWindowEnd(root, rows);
     }
 
     /**
@@ -814,4 +960,105 @@ function syncSelectionModeMarks(root: HTMLElement): void {
 
     if (root.classList.contains(TableClass) && ownTableSelectAll(root) !== null && root.hasAttribute(NoRowSelectAttribute) !== many)
         root.toggleAttribute(NoRowSelectAttribute, many);
+}
+
+function collectAddedRoots(nodes: ArrayLike<Node>, roots: Set<HTMLElement>): void {
+    for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i];
+
+        if (!(node instanceof Element) || !node.isConnected)
+            continue;
+
+        if (node instanceof HTMLElement && node.matches(RootSelector))
+            roots.add(node);
+
+        for (const nested of node.querySelectorAll<HTMLElement>(RootSelector))
+            roots.add(nested);
+    }
+}
+
+function areOnlyHostSpacerOrTemplateNodes(added: ArrayLike<Node> | undefined, removed: ArrayLike<Node> | undefined): boolean {
+    return everyNode(added, isHostSpacerOrTemplate) && everyNode(removed, isHostSpacerOrTemplate);
+}
+
+function isHostSpacerOrTemplate(node: Node): boolean {
+    return node instanceof Element && (node.hasAttribute(WindowSpacerAttribute) || node.tagName === "TEMPLATE");
+}
+
+function containsOwnRowNodes(added: ArrayLike<Node> | undefined, removed: ArrayLike<Node> | undefined, ownerRoot: HTMLElement): boolean {
+    return someNode(added, node => hasRowForRoot(node, ownerRoot)) || someNode(removed, node => hasRowNode(node));
+}
+
+function hasRowForRoot(node: Node, ownerRoot: HTMLElement): boolean {
+    if (!(node instanceof Element))
+        return false;
+
+    if (node.matches(ItemSelector) && node.closest(RootSelector) === ownerRoot)
+        return true;
+
+    for (const candidate of node.querySelectorAll(ItemSelector)) {
+        if (candidate.closest(RootSelector) === ownerRoot)
+            return true;
+    }
+
+    return false;
+}
+
+function hasRowNode(node: Node): boolean {
+    return node instanceof Element && (node.matches(ItemSelector) || node.querySelector(ItemSelector) !== null);
+}
+
+function isIgnoredRowMutation(added: ArrayLike<Node> | undefined, removed: ArrayLike<Node> | undefined, target: Element, row: HTMLElement, ownerRoot: HTMLElement): boolean {
+    if (isInsideRowOverlay(target, row, ownerRoot))
+        return true;
+
+    if (everyNode(added, isOverlayOrTemplateNode) && everyNode(removed, isOverlayOrTemplateNode))
+        return true;
+
+    if (target === row || ownControlOf(target, row) !== null)
+        return false;
+
+    return everyNode(added, isPlainContentNode) && everyNode(removed, isPlainContentNode);
+}
+
+function isInsideRowOverlay(target: Element, row: HTMLElement, ownerRoot: HTMLElement): boolean {
+    if (target.closest(`.${ActionBarClass}`) !== null)
+        return true;
+
+    const popup = target.closest(PopupRoleSelector);
+
+    return popup !== null && row.contains(popup) && popup.closest(RootSelector) === ownerRoot;
+}
+
+function isOverlayOrTemplateNode(node: Node): boolean {
+    return node instanceof Element
+        && (node.tagName === "TEMPLATE" || node.classList.contains(ActionBarClass) || (node.matches(PopupRoleSelector) && !node.matches(RootSelector)));
+}
+
+function isPlainContentNode(node: Node): boolean {
+    return !(node instanceof Element) || (!node.matches(RowStopCandidateSelector) && node.querySelector(RowStopCandidateSelector) === null);
+}
+
+function everyNode(nodes: ArrayLike<Node> | undefined, predicate: (node: Node) => boolean): boolean {
+    if (nodes === undefined)
+        return true;
+
+    for (let i = 0; i < nodes.length; i++) {
+        if (!predicate(nodes[i]))
+            return false;
+    }
+
+    return true;
+}
+
+function someNode(nodes: ArrayLike<Node> | undefined, predicate: (node: Node) => boolean): boolean {
+    if (nodes === undefined)
+        return false;
+
+    for (let i = 0; i < nodes.length; i++) {
+        if (predicate(nodes[i]))
+            return true;
+    }
+
+    return false;
 }

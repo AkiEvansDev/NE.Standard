@@ -101,13 +101,30 @@ internal sealed partial class UIViewCompilationContext
     }
 
     /// <summary>
-    /// Refuses a window larger than one read may ask for: every host refuses such a read, so the view that would send it is the
-    /// author's to fix, not a page that fails at its first scroll.
+    /// Refuses a window larger than one read may ask for, or a host retention cap (<see cref="IItemsHostComponent.MaxWindowSize"/>) set
+    /// without a windowed source, below one row, or smaller than the host's own <see cref="IItemsHostComponent.WindowSize"/>.
     /// </summary>
     private static void EnsureWindowFitsARead(IVisualComponent component)
     {
-        if (component is IItemsHostComponent { WindowSize: > UIItemWindowClientRequest.MaxCount } host)
+        if (component is not IItemsHostComponent host)
+            return;
+
+        if (host.WindowSize > UIItemWindowClientRequest.MaxCount)
             throw new InvalidOperationException($"Component '{component.Id}' sets WindowSize {host.WindowSize}; one read takes at most {UIItemWindowClientRequest.MaxCount} rows.");
+
+        if (host.MaxWindowSize is not int maxWindowSize)
+            return;
+
+        if (host.HostMode != UIItemsHostMode.Windowed)
+            throw new InvalidOperationException($"Component '{component.Id}' sets MaxWindowSize {maxWindowSize}, which applies only to a windowed source (BindSource); a host holding its rows whole ({host.HostMode ?? UIItemsHostMode.Plain}) trims no window.");
+
+        if (maxWindowSize <= 0)
+            throw new InvalidOperationException($"Component '{component.Id}' sets MaxWindowSize {maxWindowSize}; a window holds at least one row.");
+
+        var windowSize = host.WindowSize is int configured && configured > 0 ? configured : 50;
+
+        if (maxWindowSize < windowSize)
+            throw new InvalidOperationException($"Component '{component.Id}' sets MaxWindowSize {maxWindowSize}, smaller than its WindowSize {windowSize}; a source's retained window must hold at least one read.");
     }
 
     /// <summary>

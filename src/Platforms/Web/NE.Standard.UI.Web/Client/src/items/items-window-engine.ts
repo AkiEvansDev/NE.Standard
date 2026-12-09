@@ -39,6 +39,7 @@ const PendingRows = 3;
 
 // What a paged host's component root says while it is read, in place of the edge: a page comes whole, over the one it replaces.
 const PageTurnPending = "page";
+const WindowedHostSelector = `[${ItemsHostAttribute}][${HostModeAttribute}="windowed"]`;
 
 export type ItemsWindowEngineOptions = {
     readonly root?: ParentNode;
@@ -114,7 +115,7 @@ export class ItemsWindowEngine {
         if (!this.started)
             return;
 
-        for (const host of scope.querySelectorAll(`[${ItemsHostAttribute}][${HostModeAttribute}="windowed"]`)) {
+        for (const host of scope.querySelectorAll(WindowedHostSelector)) {
             if (!this.held.has(host))
                 this.startHost(host, true);
         }
@@ -262,7 +263,7 @@ export class ItemsWindowEngine {
         if (changed.length === 0)
             return;
 
-        for (const host of this.hosts()) {
+        for (const host of this.syncCandidates(changed)) {
             if (!changed.some(element => element.contains(host) || host.contains(element)))
                 continue;
 
@@ -336,7 +337,41 @@ export class ItemsWindowEngine {
     }
 
     private hosts(): Element[] {
-        return [...this.root.querySelectorAll(`[${ItemsHostAttribute}][${HostModeAttribute}="windowed"]`)];
+        return [...this.root.querySelectorAll(WindowedHostSelector)];
+    }
+
+    private syncCandidates(changed: readonly Element[]): Iterable<Element> {
+        if (!this.started)
+            return this.hosts();
+
+        const candidates = new Set<Element>();
+
+        for (const host of this.held) {
+            if (host.isConnected)
+                candidates.add(host);
+            else
+                this.held.delete(host);
+        }
+
+        for (const element of changed) {
+            const enclosing = element.closest(WindowedHostSelector);
+
+            if (enclosing !== null && !candidates.has(enclosing) && this.containsHost(enclosing))
+                candidates.add(enclosing);
+
+            if (element.hasAttribute(ItemsHostAttribute)) {
+                for (const nested of element.querySelectorAll(WindowedHostSelector)) {
+                    if (this.containsHost(nested))
+                        candidates.add(nested);
+                }
+            }
+        }
+
+        return candidates;
+    }
+
+    private containsHost(host: Element): boolean {
+        return host.isConnected && (this.root === document || this.root.contains(host));
     }
 
     private handleScroll(domEvent: Event): void {
@@ -583,8 +618,11 @@ export class ItemsWindowEngine {
 
         seatSpacers(host);
 
+        // A cursor-only host without skeleton bars uses neither row-size estimates nor skeleton custom properties.
+        const measuresRows = offset !== null || drawsSkeleton(host);
+
         // A zero reading from an unlaid-out host is ignored.
-        if (items.length > 0) {
+        if (measuresRows && items.length > 0) {
             const measured = itemBox(items[items.length - 1]).bottom - itemBox(items[0]).top;
 
             if (measured > 0) {
@@ -613,7 +651,9 @@ export class ItemsWindowEngine {
 
         ensureSpacer(host, TopSpacer, before);
         ensureSpacer(host, BottomSpacer, after);
-        writeSkeletonSizes(host, state);
+
+        if (measuresRows)
+            writeSkeletonSizes(host, state);
 
         // At the source's top a row put in above is the newest, and stays in view as it lands; one a read upwards brought is not.
         if (state.readingBefore || !atSourceTop(host))

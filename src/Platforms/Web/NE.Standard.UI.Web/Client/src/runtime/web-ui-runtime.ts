@@ -806,6 +806,9 @@ export class WebUIRuntime {
     }
 
     private applyNow(changes: ServerChangeSet | undefined): void {
+        if ((changes?.updates?.length ?? 0) === 0)
+            return;
+
         this.windows.noteShownRows();
         this.windows.sync(this.updateProcessor.applyChangeSet(changes));
     }

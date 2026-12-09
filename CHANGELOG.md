@@ -2,13 +2,17 @@
 
 Each section below becomes the GitHub release body for that tag and is removed from this file after the release is cut; published history lives on the [Releases page](https://github.com/AkiEvansDev/NE.Standard/releases).
 
-## 2.17.3
+## 2.18.0
 
-### Changed
+### Added
 
-- **Tightened anchored popup gap, Extensions preset rhythm, and quiet expander spacing:** lowers the anchored popup gap (`PopupGap`) from `4 px` to `2 px`, tightens vertical preset spacing across `UILayout.Stack` and `UIPage.Fold` (`12 px → 10 px`), `UIPage.Section`, `UIForm.Row`, `UIDialogs` (`Create`, `Fill`, `Form`, `Confirm`) and `.ui-field-expand-dialog__surface` (`16 px → 12 px`), `UIForm.Field` hints and section/form heading notes (`4 px → 2 px`), and quiet `ExpanderComponent` content top padding (`8 px → 6 px`).
-- **Compact `16 × 16 px` field header actions, `2 px` quiet-glyph action rows, and `GlyphEdge` support for quiet `SelectComponent`:** aligns `.ui-input__header-action` onto a `16 × 16 px` box (`14 px` glyph, `--ui-glyph-inset: 0px`) flush with the field's right border and `2 px` clear above its top border, introduces a `2 px` gap across quiet-glyph action rows (`UILayout.Ends`, `UIPage.Drawer`, `UIPage.Header`, `UICard`, `UIDialogs.Header`, `UIButtons.Toolbar`, `.ui-tabs__actions`, `.ui-field-expand-dialog__actions`) so active toggle pills and hovered neighbors never touch edge-to-edge, and extends `GlyphEdge` (`.ui-stack-panel--glyph-start` / `--glyph-end` and `UIPage.IsQuietGlyph`) to uncaptioned and inside-captioned `SelectComponent` with `UISelectVariant.Quiet` (`6 / 8 / 12 px` across `Small / Medium / Large`).
+- **Host-declared `MaxWindowSize` for windowed item sources (`IItemsHostComponent.MaxWindowSize`):** adds `SetMaxWindowSize(int?)` across `ItemsViewComponent`, `TableComponent`, and `DataGridComponent` to cap how many items a bound `UIItemSourceBase<TItem>` keeps realized in memory and in the DOM as the reader scrolls, validated at compile time (`>= WindowSize`, windowed hosts only, no conflicting caps on one source) and applied automatically by `UIRuntime` before initialization and on source replacement.
+- **Visual controls in `TabsComponent` strip actions (`AddAction(IVisualComponent)`, `AddTabAction(string, IVisualComponent)`):** allows placing segmented mode switches (`ButtonGroupComponent`) and other visual controls at the trailing end of a tab strip globally or per active tab (preserving `IButtonComponent` and `FlyoutComponent` overloads and button-anchor validation), compacts `ButtonGroupComponent` in `.ui-tabs__actions` to `26 px` inside the `28 px` caption row, hides empty `.ui-tabs__actions` on tabs with no visible actions, and wraps trailing actions cleanly below the strip rule (`ui-tabs--actions-wrapped`) when a narrow container cannot fit the kept caption and `…` beside them.
+
+### Improved
+
+- **Windowed list and side-drawer layout performance:** eliminates `O(rows)` DOM scans in `ItemsSelectionEngine` via per-row preparation caching (`WeakSet<HTMLElement>`) and ignoring spacer, popup-menu, and plain-text mutations; skips `ScrollAnchorEngine` row re-indexing on internal popup mounts; skips empty `ServerChangeSet` window walks and `400`-rect `measureShares` passes on cursor-windowed indicator lists (`LoadingLook = Indicator`); adds `contain: style` on vertical `ItemsView` rows; and caches side-drawer switch geometry in `SideDrawerEngine`.
 
 ### Fixed
 
-- **Compound buttons, switchers, field action hosts, and hidden button state:** unifies `SplitButtonComponent`, button-mode `MultiSelectComponent`, `ThemeSwitcherComponent`, and `LanguageSwitcherComponent` onto the `24 / 32 / 40 px` (`Small / Medium / Large`) scale and fits them cleanly inside field leading/trailing action slots (`22 × 22 px` in `24 px` `Small` fields, `28 × 28 px` in `32 px` `Medium` fields), enforces `display: none` on `.ui-button[hidden]`, and aligns small icon close buttons (`.ui-field-expand-dialog__close`, `.ui-notification__close`) and `Large` quiet `SelectComponent` (`32 px`) with the control height scale.
+- **Per-tab visibility and unbound `ButtonGroupComponent` selection in `UIClientPage` / `UITestPage`, and `.ui-tab-overflow` height:** reports controls inside inactive `TabsComponent` pages and inactive `AddTabAction` regions as `IsVisible == false` in `UIClientPage` / `UITestPage`, supports `ChooseAsync` on unbound `ButtonGroupComponent` rows, and aligns `.ui-tab-overflow` (`…`) from `32 px` (`2rem`) to `28 px` (`@ui-list-row-height`) so overflow toggling never shifts strip height.

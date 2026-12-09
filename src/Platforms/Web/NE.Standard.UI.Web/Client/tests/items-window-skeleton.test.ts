@@ -517,3 +517,35 @@ test("rows appended after the bottom spacer are seated back before the spacer is
     assert.equal(host.children.at(-1), bottomSpacer(host));
     assert.equal(bottomSpacer(host)?.style.height, `${(10000 - 3006) * 30}px`);
 });
+
+test("a cursor-only host with the indicator look skips per-row bounding-box measurements on sync", () => {
+    const host = FakeElement.of("ui-items-view__host", {
+        "data-ui-items-host": "",
+        "data-ui-host-mode": "windowed",
+        "data-ui-window-more-before": "true",
+        "data-ui-window-more-after": "false"
+    });
+    let rectReads = 0;
+    const rows = Array.from({ length: 12 }, (_, index) => {
+        const item = FakeElement.of("ui-items-view__item", { "data-ui-key": `m-${index}` });
+
+        item.getBoundingClientRect = () => {
+            rectReads++;
+            return { left: 0, top: index * 40, right: 400, bottom: (index + 1) * 40, width: 400, height: 40, x: 0, y: index * 40, toJSON: () => undefined };
+        };
+
+        return item;
+    });
+
+    host.append(...rows);
+    host.rect = { left: 0, top: 0, width: 400, height: 300 };
+    Looks.set(host, "indicator");
+
+    const { engine } = mount(host);
+
+    // Only the one shown anchor row is checked to keep scroll position; per-row share sweeps across the 12 rows are skipped.
+    rectReads = 0;
+    engine.sync([real<Element>(rows[11])]);
+
+    assert.equal(rectReads, 1);
+});

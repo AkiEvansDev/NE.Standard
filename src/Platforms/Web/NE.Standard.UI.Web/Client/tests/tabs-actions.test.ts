@@ -81,3 +81,31 @@ test("a strip nested in a page keeps its own groups to itself", () => {
     headers[1].dispatchEvent(new FakeEvent("click"));
     assert.equal(hidden(inner), true);
 });
+
+test("an actions container with only tab-scoped controls hides itself on tabs that declare none", () => {
+    const tabHeaders = [header("tokens"), header("timing")];
+    const detailSwitch = FakeElement.of("ui-button-group").append(FakeElement.of("ui-button-group__host"));
+    const tokensActions = FakeElement.of("ui-tabs__tab-actions", { "data-ui-tab-actions": "tokens" }).append(detailSwitch);
+    const actionsBox = FakeElement.of("ui-tabs__actions").append(tokensActions);
+    const statsRoot = FakeElement.of("ui-tabs", { "data-ui-tabs-selected": "tokens" }).append(
+        FakeElement.of("ui-tabs__band").append(FakeElement.of("ui-tabs__strip").append(...tabHeaders), actionsBox),
+        FakeElement.of("ui-tabs__pages").append(
+            FakeElement.of("ui-tabs__page", { "data-ui-tab-page": "tokens" }),
+            FakeElement.of("ui-tabs__page", { "data-ui-tab-page": "timing" })
+        )
+    );
+
+    const scope = FakeElement.of("host").append(statsRoot);
+    new TabsEngine({ root: real<ParentNode>(scope) });
+
+    assert.equal(hidden(tokensActions), false);
+    assert.equal(hidden(actionsBox), false);
+
+    tabHeaders[1].dispatchEvent(new FakeEvent("click"));
+    assert.equal(hidden(tokensActions), true);
+    assert.equal(hidden(actionsBox), true);
+
+    tabHeaders[0].dispatchEvent(new FakeEvent("click"));
+    assert.equal(hidden(tokensActions), false);
+    assert.equal(hidden(actionsBox), false);
+});

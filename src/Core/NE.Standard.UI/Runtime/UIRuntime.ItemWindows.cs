@@ -43,8 +43,11 @@ internal sealed partial class UIRuntime
     /// </summary>
     private sealed record WindowedRuleHost(UIComponentId ComponentId, int WindowSize, RecursivePath[] RulePaths, RecursivePath? ItemsViewPath = null);
 
-    // Resolved once: the compiled view is immutable, so which hosts have rules cannot change under a running runtime.
+    private readonly record struct ConfiguredSourceLimit(RecursivePath SourcePath, int MaxWindowSize);
+
+    // Resolved once: the compiled view is immutable, so which hosts have rules or window caps cannot change under a running runtime.
     private List<WindowedRuleHost>? _windowedRuleHosts;
+    private ConfiguredSourceLimit[]? _configuredSourceLimits;
 
     private HashSet<UIComponentId>? _dirtyItemWindows;
 
@@ -153,9 +156,72 @@ internal sealed partial class UIRuntime
             throw new InvalidOperationException($"Component '{componentId}' binds '{resolution.Path}', which does not address a source window.");
 
         RecursivePath sourcePath = resolution.Path.Take(resolution.Path.Count - 1);
-
-        return TryGetControllerValue(sourcePath) as UIItemSourceBase
+        UIItemSourceBase source = TryGetControllerValue(sourcePath) as UIItemSourceBase
             ?? throw new InvalidOperationException($"Path '{sourcePath}' does not resolve to an item source.");
+
+        if (ReadMaxWindowSizeNoLock(componentId) is int maxWindowSize)
+            source.ApplyHostMaxWindowSize(maxWindowSize);
+
+        return source;
+    }
+
+    private int? ReadMaxWindowSizeNoLock(UIComponentId componentId)
+        => View.State.TryGetValue(componentId, IItemsHostComponent.MaxWindowSizeProperty, out CompiledUIPropertyValue? value) && value.Value is int size && size > 0
+            ? size
+            : null;
+
+    internal void ApplyConfiguredSourceLimitsNoLock()
+    {
+        ConfiguredSourceLimit[] limits = GetConfiguredSourceLimitsNoLock();
+
+        for (var i = 0; i < limits.Length; i++)
+        {
+            if (TryGetControllerValue(limits[i].SourcePath) is UIItemSourceBase source)
+                source.ApplyHostMaxWindowSize(limits[i].MaxWindowSize);
+        }
+    }
+
+    private ConfiguredSourceLimit[] GetConfiguredSourceLimitsNoLock()
+    {
+        if (_configuredSourceLimits is not null)
+            return _configuredSourceLimits;
+
+        IReadOnlyList<CompiledUIBinding> bindings = View.Bindings.All;
+        List<ConfiguredSourceLimit>? found = null;
+
+        for (var i = 0; i < bindings.Count; i++)
+        {
+            CompiledUIBinding binding = bindings[i];
+
+            if (binding.Kind != CompiledUIBindingKind.ComponentCollection || CompiledUIBindingParameterResolver.CountSlots(binding.Parameters) > 0)
+                continue;
+
+            if (ReadMaxWindowSizeNoLock(binding.Address.Component.Id) is not int maxWindowSize)
+                continue;
+
+            CompiledUIBindingResolution resolution = View.Bindings.Resolve(binding, []);
+
+            if (resolution.Source.Kind != CompiledUIBindingSourceKind.Controller || resolution.Path.Count == 0 || !IsWindowSegment(resolution.Path[^1]))
+                continue;
+
+            (found ??= []).Add(new ConfiguredSourceLimit(resolution.Path.Take(resolution.Path.Count - 1), maxWindowSize));
+        }
+
+        _configuredSourceLimits = found is null ? [] : [.. found];
+
+        return _configuredSourceLimits;
+    }
+
+    internal void ApplyConfiguredSourceLimitNoLock(CompiledUIBinding binding, RecursivePath windowPath)
+    {
+        if (windowPath.Count == 0 || !IsWindowSegment(windowPath[^1]))
+            return;
+
+        if (ReadMaxWindowSizeNoLock(binding.Address.Component.Id) is int maxWindowSize
+            && TryGetControllerValue(windowPath.Take(windowPath.Count - 1)) is UIItemSourceBase source)
+        {
+            source.ApplyHostMaxWindowSize(maxWindowSize);
+        }
     }
 
     /// <summary>Whether a path segment reads a source's window (<see cref="UIItemSourceBase.WindowProperty"/>), where a windowed host binds.</summary>

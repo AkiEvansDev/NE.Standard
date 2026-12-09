@@ -78,15 +78,18 @@ public abstract partial class TabsComponent<T>(string? id = null) : RegionContai
 
     /// <summary>Adds a flyout at the strip's end for every tab, opening from its button.</summary>
     public T AddAction(FlyoutComponent action)
-    {
-        _ = FlyoutComponent.ButtonAnchorOf(action, ActionsHost);
+        => AddStripAction(action);
 
-        return AddStripAction(action);
-    }
+    /// <summary>Adds a control at the strip's end for every tab, after the shown tab's own (for example a <see cref="ButtonGroupComponent"/> mode switch).</summary>
+    public T AddAction(IVisualComponent action)
+        => AddStripAction(action);
 
     private T AddStripAction(IVisualComponent action)
     {
         ArgumentNullException.ThrowIfNull(action);
+
+        if (action is FlyoutComponent flyout)
+            _ = FlyoutComponent.ButtonAnchorOf(flyout, ActionsHost);
 
         SetRegion(TabRegionNames.Action(_stripActions++), action);
 
@@ -99,16 +102,19 @@ public abstract partial class TabsComponent<T>(string? id = null) : RegionContai
 
     /// <summary>Adds a flyout at the strip's end shown only while the tab <paramref name="key"/> is in front.</summary>
     public T AddTabAction(string key, FlyoutComponent action)
-    {
-        _ = FlyoutComponent.ButtonAnchorOf(action, ActionsHost);
+        => AddTabActionCore(key, action);
 
-        return AddTabActionCore(key, action);
-    }
+    /// <summary>Adds a control at the strip's end shown only while the tab <paramref name="key"/> is in front (for example a <see cref="ButtonGroupComponent"/> mode switch).</summary>
+    public T AddTabAction(string key, IVisualComponent action)
+        => AddTabActionCore(key, action);
 
     private T AddTabActionCore(string key, IVisualComponent action)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
         ArgumentNullException.ThrowIfNull(action);
+
+        if (action is FlyoutComponent flyout)
+            _ = FlyoutComponent.ButtonAnchorOf(flyout, ActionsHost);
 
         if (!_keys.Contains(key))
             throw new InvalidOperationException($"Tab '{key}' is not added: add the tab before its actions.");

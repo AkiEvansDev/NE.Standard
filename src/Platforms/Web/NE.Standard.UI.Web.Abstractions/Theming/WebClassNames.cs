@@ -481,6 +481,8 @@ public static class WebClassNames
 
     public const string TabsNoOverflow = "ui-tabs--no-overflow";
 
+    public const string TabsActions = "ui-tabs__actions";
+
     public const string TabsBand = "ui-tabs__band";
 
     public const string TabsStrip = "ui-tabs__strip";

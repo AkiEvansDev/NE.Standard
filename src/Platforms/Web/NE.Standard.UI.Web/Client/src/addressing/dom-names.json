@@ -3148,6 +3148,10 @@
         "value":  "ui-tabs__band"
     },
     {
+        "constant":  "TabsActionsClass",
+        "value":  "ui-tabs__actions"
+    },
+    {
         "constant":  "TabCaptionOverflowedClass",
         "value":  "ui-tab-caption--overflowed",
         "clientOnly":  true
@@ -3155,6 +3159,11 @@
     {
         "constant":  "TabsOverflowingClass",
         "value":  "ui-tabs--overflowing",
+        "clientOnly":  true
+    },
+    {
+        "constant":  "TabsActionsWrappedClass",
+        "value":  "ui-tabs--actions-wrapped",
         "clientOnly":  true
     },
     {

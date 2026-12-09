@@ -58,6 +58,15 @@ export class SideDrawerEngine {
 
     // The name each open drawer's own switch had before it was called what it does there, given back as the drawer is put away.
     private readonly switchNames = new Map<HTMLElement, string | null>();
+    private switchPlaces = new WeakMap<HTMLElement, {
+        readonly left: number;
+        readonly top: number;
+        readonly width: number;
+        readonly height: number;
+        readonly drawerLeft: number;
+        readonly drawerWidth: number;
+        readonly drawerHeight: number;
+    }>();
     private readonly restored = new WeakSet<Element>();
 
     private readonly store = new ClientStore();
@@ -212,6 +221,8 @@ export class SideDrawerEngine {
      * its opener again, which the new width may have moved.
      */
     private refit(): void {
+        this.switchPlaces = new WeakMap();
+
         for (const shell of document.querySelectorAll<HTMLElement>(`${RootSelector}[${DrawerOpenAttribute}]`)) {
             const side = shell.getAttribute(DrawerOpenAttribute) ?? "";
             const drawer = drawerOf(shell, side);
@@ -248,6 +259,7 @@ export class SideDrawerEngine {
 
         const fold = candidateDrawerSwitch(drawer, side);
         const openerBox = fold === null ? undefined : opener.getBoundingClientRect();
+        const drawerBox = fold === null ? undefined : { offsetLeft: drawer.offsetLeft, clientWidth: drawer.clientWidth, clientHeight: drawer.clientHeight };
         const modal = isModal(shell, side);
         const active = document.activeElement;
         const pressed = isPointerLast();
@@ -260,7 +272,7 @@ export class SideDrawerEngine {
         syncLiftedPopups();
 
         if (fold !== null && isInSight(fold))
-            this.placeSwitch(drawer, opener, fold, openerBox);
+            this.placeSwitch(drawer, opener, fold, openerBox, drawerBox);
 
         // Into the drawer, not behind the backdrop; a single next-frame fallback covers a drawer whose visibility transitions in.
         // A press gives it to the drawer itself: a field of it focused at once would raise a phone's on-screen keyboard unasked.
@@ -303,7 +315,7 @@ export class SideDrawerEngine {
      * drawer opens and goes away under one button that stays put. The place is custom properties the drawer's rules read
      * (side-drawers.less), so the switch keeps it while the drawer slides away and a side standing in its column again leaves it unread.
      */
-    private placeSwitch(drawer: HTMLElement, opener: HTMLElement, fold: HTMLElement, openerBox?: DOMRect): void {
+    private placeSwitch(drawer: HTMLElement, opener: HTMLElement, fold: HTMLElement, openerBox?: DOMRect, drawerBox?: { readonly offsetLeft: number; readonly clientWidth: number; readonly clientHeight: number }): void {
         const target = openerBox ?? opener.getBoundingClientRect();
 
         if (!this.switchNames.has(fold))
@@ -315,12 +327,29 @@ export class SideDrawerEngine {
 
         // A button out of sight — a collapsed header's — leaves the switch where the side's own padding puts it.
         if (target.width === 0 || target.height === 0) {
+            this.switchPlaces.delete(fold);
             fold.removeAttribute(DrawerSwitchAttribute);
             row.removeAttribute(DrawerSwitchRowAttribute);
             return;
         }
 
-        // Measure once before writing offsets: avoids writing zeroed vars and forcing an extra layout pass when size is unchanged.
+        const drawerLeft = drawerBox?.offsetLeft ?? drawer.offsetLeft;
+        const drawerWidth = drawerBox?.clientWidth ?? drawer.clientWidth;
+        const drawerHeight = drawerBox?.clientHeight ?? drawer.clientHeight;
+        const previous = this.switchPlaces.get(fold);
+
+        if (previous !== undefined
+            && fold.hasAttribute(DrawerSwitchAttribute)
+            && row.hasAttribute(DrawerSwitchRowAttribute)
+            && previous.left === target.left
+            && previous.top === target.top
+            && previous.width === target.width
+            && previous.height === target.height
+            && previous.drawerLeft === drawerLeft
+            && previous.drawerWidth === drawerWidth
+            && previous.drawerHeight === drawerHeight)
+            return;
+
         const sameSize = fold.hasAttribute(DrawerSwitchAttribute)
             && fold.style.getPropertyValue("--ui-drawer-switch-width") === `${target.width}px`
             && fold.style.getPropertyValue("--ui-drawer-switch-height") === `${target.height}px`;
@@ -340,11 +369,20 @@ export class SideDrawerEngine {
         // the box's nearest edge rather than out of the drawer or its content pushed down after it.
         const box = fold.getBoundingClientRect();
         const frame = drawer.getBoundingClientRect();
-        const left = within(target.left - drawer.offsetLeft, drawer.clientWidth - box.width);
-        const top = within(target.top - frame.top, drawer.clientHeight - box.height);
+        const left = within(target.left - drawerLeft, drawerWidth - box.width);
+        const top = within(target.top - frame.top, drawerHeight - box.height);
 
         fold.style.setProperty("--ui-drawer-switch-x", `${left - (box.left - frame.left)}px`);
         row.style.setProperty("--ui-drawer-switch-y", `${top - (box.top - frame.top)}px`);
+        this.switchPlaces.set(fold, {
+            left: target.left,
+            top: target.top,
+            width: target.width,
+            height: target.height,
+            drawerLeft,
+            drawerWidth,
+            drawerHeight
+        });
     }
 
     private focusInto(shell: HTMLElement, side: string, drawer: HTMLElement, from: Element | null, pressed: boolean, retried = false): void {

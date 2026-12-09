@@ -461,3 +461,78 @@ test("the keyboard arriving shows the cursor on the chosen row, else the first, 
     enterRowCursor(real<HTMLElement>(root), real<HTMLElement[]>(rows));
     assert.equal(cursorKey(root), null);
 });
+
+test("appending a row or mutating non-control text and menus inside a row leaves untouched rows unqueried", () => {
+    const rows = Array.from({ length: 20 }, (_, index) => {
+        const body = FakeElement.of("ui-markdown__body");
+        const menuTrigger = FakeElement.of("ui-split-button", {}, "div").append(FakeElement.of("", {}, "button"));
+
+        return row(`m${index}`, index * 40, body, menuTrigger);
+    });
+    const { host, page } = list(rows);
+    const queries = new Map<FakeElement, number>();
+
+    observers.length = 0;
+    new ItemsSelectionEngine({ root: page });
+
+    for (const target of rows) {
+        const query = target.querySelectorAll.bind(target);
+
+        queries.set(target, 0);
+        target.querySelectorAll = (selector: string): FakeElement[] => {
+            queries.set(target, (queries.get(target) ?? 0) + 1);
+            return query(selector);
+        };
+    }
+
+    const totalQueries = (): number => [...queries.values()].reduce((sum, each) => sum + each, 0);
+
+    // 1. Streaming plain paragraphs into a row's markdown body queries no row controls at all.
+    const paragraph = FakeElement.of("", {}, "p");
+    const targetBody = rows[19].children[0];
+
+    targetBody.append(paragraph);
+    for (const observer of observers) {
+        if (observer.options?.childList === true)
+            observer.callback([{ type: "childList", target: targetBody, addedNodes: [paragraph], removedNodes: [] }]);
+    }
+
+    assert.equal(totalQueries(), 0);
+
+    // 2. Lazily mounting a split-button popup menu (`role="menu"`) inside a row queries no row controls at all.
+    const popupMenu = FakeElement.of("ui-split-button__menu", { role: "menu" });
+    const triggerHost = rows[10].children[1];
+
+    triggerHost.append(popupMenu);
+    for (const observer of observers) {
+        if (observer.options?.childList === true)
+            observer.callback([{ type: "childList", target: triggerHost, addedNodes: [popupMenu], removedNodes: [] }]);
+    }
+
+    assert.equal(totalQueries(), 0);
+
+    // 3. Appending a new row prepares the new row without re-querying any of the 20 untouched existing rows.
+    const appended = row("m20", 800, FakeElement.of("", {}, "button"));
+
+    host.append(appended);
+    for (const observer of observers) {
+        if (observer.options?.childList === true)
+            observer.callback([{ type: "childList", target: host, addedNodes: [appended], removedNodes: [] }]);
+    }
+
+    assert.equal(totalQueries(), 0);
+    assert.equal(appended.children[0].tabIndex, -1);
+
+    // 4. Streaming an anchor link into one non-cursor row steps only that one row's controls.
+    const link = FakeElement.of("", { href: "https://example.com" }, "a");
+
+    targetBody.append(link);
+    for (const observer of observers) {
+        if (observer.options?.childList === true)
+            observer.callback([{ type: "childList", target: targetBody, addedNodes: [link], removedNodes: [] }]);
+    }
+
+    assert.equal(link.tabIndex, -1);
+    assert.equal((queries.get(rows[19]) ?? 0) > 0, true);
+    assert.equal(rows.slice(0, 19).every(other => (queries.get(other) ?? 0) === 0), true);
+});

@@ -1,6 +1,6 @@
 // `.ts` on the value imports: `node --test` runs this module directly.
-import { HostModeAttribute, ScrollAnchorAttribute, VisibilityTierAttributes, WindowMoreAfterAttribute, WindowSpacerAttribute } from "../addressing/dom-attributes.ts";
-import { observeComponents } from "./dom-mutations.ts";
+import { ActionBarClass, HostModeAttribute, PopupRoleSelector, ScrollAnchorAttribute, VisibilityTierAttributes, WindowMoreAfterAttribute, WindowSpacerAttribute } from "../addressing/dom-attributes.ts";
+import { observeMutations } from "./dom-mutations.ts";
 import { letGoOfRowsUnder } from "../addressing/item-reveal.ts";
 import { readWindowFlag } from "../addressing/items-host-mode.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
@@ -66,11 +66,10 @@ export class ScrollAnchorEngine {
             listen(this.root, type, domEvent => letGo(domEvent), { capture: true, passive: true });
 
         // Visibility watched too: revealing a component inside an anchored pane is content arriving, and it touches no node or character.
-        observeComponents(
+        observeMutations(
             this.root,
-            `[${ScrollAnchorAttribute}="${EndAnchor}"]`,
             { childList: true, characterData: true, attributeFilter: VisibilityTierAttributes },
-            containers => this.followEach(containers)
+            records => this.handleMutations(records)
         );
 
         this.followContent();
@@ -90,12 +89,76 @@ export class ScrollAnchorEngine {
     }
 
     private followContent(): void {
-        this.followEach(this.root.querySelectorAll<HTMLElement>(`[${ScrollAnchorAttribute}="${EndAnchor}"]`));
+        this.followEach(this.root.querySelectorAll<HTMLElement>(EndAnchoredSelector));
     }
 
-    private followEach(containers: Iterable<Element>): void {
+    private handleMutations(records: readonly MutationRecord[]): void {
+        const containers = new Set<Element>();
+        const childrenChanged = new Set<Element>();
+
+        for (const mutation of records) {
+            const target = mutation.target instanceof Element ? mutation.target : mutation.target.parentElement;
+
+            if (target === null)
+                continue;
+
+            const owner = target.closest(EndAnchoredSelector);
+
+            if (owner !== null) {
+                if (mutation.type === "childList" && isAnchoredOverlayMutation(mutation, target, owner))
+                    continue;
+
+                containers.add(owner);
+
+                if (mutation.type === "childList" && target === owner)
+                    childrenChanged.add(owner);
+
+                continue;
+            }
+
+            if (mutation.type !== "childList")
+                continue;
+
+            const added = mutation.addedNodes;
+            const nodeCount = (added?.length ?? 0) + (mutation.removedNodes?.length ?? 0);
+
+            if (nodeCount === 0) {
+                for (const found of target.querySelectorAll(EndAnchoredSelector)) {
+                    containers.add(found);
+                    childrenChanged.add(found);
+                }
+
+                continue;
+            }
+
+            if (added !== undefined) {
+                for (let i = 0; i < added.length; i++) {
+                    const node = added[i];
+
+                    if (!(node instanceof Element) || !node.isConnected)
+                        continue;
+
+                    if (node.matches(EndAnchoredSelector)) {
+                        containers.add(node);
+                        childrenChanged.add(node);
+                    }
+
+                    for (const nested of node.querySelectorAll(EndAnchoredSelector)) {
+                        containers.add(nested);
+                        childrenChanged.add(nested);
+                    }
+                }
+            }
+        }
+
+        if (containers.size > 0)
+            this.followEach(containers, childrenChanged);
+    }
+
+    private followEach(containers: Iterable<Element>, childrenChanged?: ReadonlySet<Element>): void {
         for (const container of containers) {
-            this.watchRows(container);
+            if (childrenChanged === undefined || childrenChanged.has(container) || !this.watchedContainers.has(container))
+                this.watchRows(container);
 
             if (heldAtEnd.has(container)) {
                 this.pinned.set(container, true);
@@ -248,4 +311,37 @@ export function holdsOlderWindow(container: Element): boolean {
 
 export function isAtEnd(container: Element): boolean {
     return container.scrollHeight - container.scrollTop - container.clientHeight <= EndThreshold;
+}
+
+function isAnchoredOverlayMutation(mutation: MutationRecord, target: Element, container: Element): boolean {
+    if (target.closest(`.${ActionBarClass}`) !== null)
+        return true;
+
+    const popup = target.closest(PopupRoleSelector);
+
+    if (popup !== null && popup !== container && container.contains(popup) && popup.closest(EndAnchoredSelector) === container)
+        return true;
+
+    const added = mutation.addedNodes;
+    const removed = mutation.removedNodes;
+    const count = (added?.length ?? 0) + (removed?.length ?? 0);
+
+    return count > 0 && everyOverlayOrTemplate(added) && everyOverlayOrTemplate(removed);
+}
+
+function everyOverlayOrTemplate(nodes: ArrayLike<Node> | undefined): boolean {
+    if (nodes === undefined)
+        return true;
+
+    for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i];
+
+        if (!(node instanceof Element))
+            return false;
+
+        if (node.tagName !== "TEMPLATE" && !node.classList.contains(ActionBarClass) && !(node.matches(PopupRoleSelector) && !node.matches(EndAnchoredSelector)))
+            return false;
+    }
+
+    return true;
 }

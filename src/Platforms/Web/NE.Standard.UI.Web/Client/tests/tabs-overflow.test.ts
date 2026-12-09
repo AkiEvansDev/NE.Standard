@@ -112,3 +112,49 @@ test("Tab from the list closes it and gives the focus back to the \"…\", where
     assert.equal(fakeDocument.activeElement, button);
     assert.equal(tab.defaultPrevented, false);
 });
+
+test("when trailing actions leave too little room for even the selected caption and \"…\", actions wrap below and unwrap on tabs without actions", () => {
+    const tokensHeader = header("tokens", "Context and tokens");
+    const timingHeader = header("timing", "Speed and time");
+    tokensHeader.rect = { left: 0, top: 0, width: 140, height: 28 };
+    timingHeader.rect = { left: 0, top: 0, width: 120, height: 28 };
+
+    const overflowBtn = FakeElement.of("ui-tab-overflow", {}, "button");
+    overflowBtn.rect = { left: 0, top: 0, width: 28, height: 28 };
+
+    const detailGroup = FakeElement.of("ui-button-group");
+    detailGroup.rect = { left: 0, top: 0, width: 148, height: 26 };
+
+    const tabActions = FakeElement.of("ui-tabs__tab-actions", { "data-ui-tab-actions": "tokens" }).append(detailGroup);
+    const actionsBox = FakeElement.of("ui-tabs__actions").append(tabActions);
+    actionsBox.rect = { left: 152, top: 0, width: 148, height: 26 };
+
+    const room = FakeElement.of("ui-tabs__strip").append(tokensHeader, timingHeader, overflowBtn);
+    const statsRoot = FakeElement.of("ui-tabs", { "data-ui-tabs-selected": "tokens" }).append(
+        FakeElement.of("ui-tabs__band").append(room, actionsBox),
+        FakeElement.of("ui-tabs__pages").append(
+            FakeElement.of("ui-tabs__page", { "data-ui-tab-page": "tokens" }),
+            FakeElement.of("ui-tabs__page", { "data-ui-tab-page": "timing" })
+        )
+    );
+
+    // Simulate flex-basis: 100% (300px) when wrapped or actions are hidden vs 144px beside the 148px actions + 8px gap.
+    Object.defineProperty(room, "clientWidth", {
+        get: () => statsRoot.classes.has("ui-tabs--actions-wrapped") || actionsBox.hidden ? 300 : 144
+    });
+
+    const scope = FakeElement.of("host").append(statsRoot);
+    new TabsEngine({ root: real<ParentNode>(scope) });
+
+    // 140 + 28 = 168 > 144: actions wrap onto their own row so both captions (140 + 120 = 260 <= 300) fit cleanly on row 1.
+    assert.equal(statsRoot.classes.has("ui-tabs--actions-wrapped"), true);
+    assert.equal(statsRoot.classes.has("ui-tabs--overflowing"), false);
+    assert.equal(tokensHeader.classes.has(Overflowed), false);
+    assert.equal(timingHeader.classes.has(Overflowed), false);
+
+    // Switching to "timing" hides `actionsBox`, freeing the full 300px without needing `ui-tabs--actions-wrapped`.
+    timingHeader.dispatchEvent(new FakeEvent("click"));
+    assert.equal(actionsBox.hidden, true);
+    assert.equal(statsRoot.classes.has("ui-tabs--actions-wrapped"), false);
+    assert.equal(statsRoot.classes.has("ui-tabs--overflowing"), false);
+});

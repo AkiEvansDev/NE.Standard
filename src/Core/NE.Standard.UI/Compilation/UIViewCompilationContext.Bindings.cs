@@ -278,6 +278,8 @@ internal sealed partial class UIViewCompilationContext
     /// </summary>
     private void ValidateItemCollections(Dictionary<string, ResolvedComponentContext> componentContexts, CompiledPath rootPath)
     {
+        Dictionary<string, (string ComponentId, int? MaxWindowSize)>? sourceLimits = null;
+
         for (var i = 0; i < _componentOrder.Count; i++)
         {
             IVisualComponent component = _componentOrder[i];
@@ -292,9 +294,34 @@ internal sealed partial class UIViewCompilationContext
                 continue;
             }
 
+            CompiledPath sourcePath = BuildBindingPath(component, itemsBinding, componentContexts, rootPath);
+
             EnsureWindowedHostHasNoStaticItems(component, itemsComponent);
-            EnsureWindowedSourceIsAnItemSource(component, BuildBindingPath(component, itemsBinding, componentContexts, rootPath));
+            EnsureWindowedSourceIsAnItemSource(component, sourcePath);
+            EnsureConsistentSourceMaxWindowSize(component, sourcePath, ref sourceLimits);
             EnsureBoundItemsAreBindable(component, BuildItemsBindingPath(component, itemsBinding, componentContexts, rootPath));
+        }
+    }
+
+    private static void EnsureConsistentSourceMaxWindowSize(IVisualComponent component, CompiledPath sourcePath, ref Dictionary<string, (string ComponentId, int? MaxWindowSize)>? sourceLimits)
+    {
+        if (component is not IItemsHostComponent { HostMode: UIItemsHostMode.Windowed } host || sourcePath.Source.Kind != CompiledUIBindingSourceKind.Controller)
+            return;
+
+        var key = sourcePath.Template.Template;
+        sourceLimits ??= [with(StringComparer.Ordinal)];
+
+        if (!sourceLimits.TryGetValue(key, out (string ComponentId, int? MaxWindowSize) existing))
+        {
+            sourceLimits.Add(key, (component.Id, host.MaxWindowSize));
+            return;
+        }
+
+        if (existing.MaxWindowSize != host.MaxWindowSize)
+        {
+            var firstLimit = existing.MaxWindowSize?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unset";
+            var secondLimit = host.MaxWindowSize?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unset";
+            throw new InvalidOperationException($"Components '{existing.ComponentId}' and '{component.Id}' bind the same windowed source '{key}' with different MaxWindowSize values ({firstLimit} vs {secondLimit}); one source holds one realized window.");
         }
     }
 

@@ -41,8 +41,14 @@
     flex: 0 0 auto;
     align-items: center;
     gap: @ui-list-entry-gap;
+    min-width: 0;
+    max-width: 100%;
     margin-inline-start: @ui-space-2;
 }
+
+    .ui-tabs__actions[hidden] {
+        display: none;
+    }
 
     .ui-tabs__tab-actions {
         display: contents;
@@ -100,7 +106,25 @@
 
 .ui-tabs--no-overflow > .ui-tabs__band > .ui-tabs__actions {
     align-self: flex-start;
+    min-height: @ui-list-row-height;
 }
+
+// When a narrow container cannot fit even the kept caption and "…" beside trailing actions, the strip takes the full row with its own rule
+// and the actions drop flush-right below it rather than colliding with the captions.
+.ui-tabs--actions-wrapped > .ui-tabs__band {
+    flex-wrap: wrap;
+    border-bottom: 0;
+}
+
+    .ui-tabs--actions-wrapped > .ui-tabs__band > .ui-tabs__strip {
+        flex-basis: 100%;
+        border-bottom: @ui-tab-rule-width solid var(--ui-color-border);
+    }
+
+    .ui-tabs--actions-wrapped > .ui-tabs__band > .ui-tabs__actions {
+        margin-inline-start: auto;
+        margin-top: @ui-space-2;
+    }
 
 .ui-tabs__strip > .ui-tab-caption--overflowed {
     display: none;

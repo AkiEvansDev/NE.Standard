@@ -141,7 +141,10 @@ public sealed class TabsComponentRenderer : WebComponentRendererBase
     /// <summary>Each tab's own actions in a group of their own, hidden as its page is, in the tabs' order; then the strip's own.</summary>
     private static void RenderActions(WebRenderContext context, IHtmlElementBuilder actions, List<string> keys, string? selected)
     {
-        _ = actions.Class("ui-tabs__actions");
+        _ = actions.Class(WebClassNames.TabsActions);
+
+        if (selected is not null && !HasRegion(context, TabRegionNames.Action(0)) && !HasRegion(context, TabRegionNames.TabAction(selected, 0)))
+            _ = actions.Attribute("hidden");
 
         foreach (var key in keys)
         {

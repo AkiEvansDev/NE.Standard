@@ -255,6 +255,13 @@ public sealed partial class UIClientPage
                 {
                     return false;
                 }
+                else if (parentNode.TypeKey == TabsComponent.ComponentTypeKey
+                    && owningSlot is { Kind: UIComponentSlotKind.Region }
+                    && TabRegionNames.TryGetTabKey(owningSlot.Key, out var tabKey)
+                    && !string.Equals(ResolveActiveTabKeyNoLock(parentNode, parentKeys), tabKey, StringComparison.Ordinal))
+                {
+                    return false;
+                }
             }
             else if (TryGetRegionSide(node.ComponentId, out UISide regionSide) && IsSideDrawerNoLock(regionSide) && _openDrawer != regionSide)
             {
@@ -328,6 +335,39 @@ public sealed partial class UIClientPage
         }
 
         return ResolveAtTierNoLock<bool>(ReadNoLock(panelNode.ComponentId, panelKeys, ICollapsibleComponent.ExpandedProperty)) is not false;
+    }
+
+    private string? ResolveActiveTabKeyNoLock(UIComponentNode tabsNode, object?[] tabsKeys)
+    {
+        var selected = ReadNoLock(tabsNode.ComponentId, tabsKeys, ISelectedKeyComponent.SelectedKeyProperty) switch
+        {
+            string text => text,
+            IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
+            { } other => other.ToString(),
+            null => null
+        };
+        string? firstShown = null;
+        UIComponentSlot[] slots = tabsNode.Slots;
+
+        for (var i = 0; i < slots.Length; i++)
+        {
+            UIComponentSlot slot = slots[i];
+            if (slot.Kind != UIComponentSlotKind.Region
+                || slot.Key is not { } name
+                || !name.StartsWith(TabCaptionRegionPrefix, StringComparison.Ordinal)
+                || ResolveAtTierNoLock<UIVisibility>(ReadNoLock(slot.RootComponentId, tabsKeys, IVisualComponent.VisibilityProperty)) is UIVisibility.Collapsed or UIVisibility.Hidden)
+            {
+                continue;
+            }
+
+            var key = name[TabCaptionRegionPrefix.Length..];
+            if (!string.IsNullOrEmpty(selected) && string.Equals(key, selected, StringComparison.Ordinal))
+                return key;
+
+            firstShown ??= key;
+        }
+
+        return firstShown;
     }
 
     internal bool TryGetRegionSide(UIComponentId rootId, out UISide side)
@@ -663,7 +703,7 @@ public sealed partial class UIClientPage
             };
         }
 
-        if (host.TypeKey == TabsViewComponent.ComponentTypeKey || WritesBack(host.ComponentId, ISelectedKeyComponent.SelectedKeyProperty))
+        if (host.TypeKey == TabsViewComponent.ComponentTypeKey || host.TypeKey == ButtonGroupComponent.ComponentTypeKey || WritesBack(host.ComponentId, ISelectedKeyComponent.SelectedKeyProperty))
             return (ISelectedKeyComponent.SelectedKeyProperty, key);
 
         if (!View.State.TryGetValue(host.ComponentId, IInputComponent.IsReadOnlyProperty, out _) || !WritesBack(host.ComponentId, IInputComponent.ValueProperty))

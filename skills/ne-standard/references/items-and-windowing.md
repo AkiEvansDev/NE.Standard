@@ -61,7 +61,7 @@ public sealed class OrderSource : UIItemSourceBase<OrderItem>
 }
 ```
 
-- Bind on `ItemsViewComponent`: `.BindSource<OrdersController>(c => c.OrderSource)`.
+- Bind on `ItemsViewComponent` or `TableComponent`: `.BindSource<OrdersController>(c => c.OrderSource)`, optionally sizing each fetch batch with `.SetWindowSize(30)` (default `50`, max `1000`) and capping total retained rows in the DOM/source with `.SetMaxWindowSize(60)` (`>= WindowSize`; overrides `UIItemSourceBase<TItem>.MaxWindowSize`, which defaults to `200`).
 - Mutate the active window from the server using protected methods on `UIItemSourceBase<TItem>` — **never** mutate `Items` directly:
   - `Append(item)` / `Prepend(item)` / `Insert(item, sourceIndex)`
   - `Replace(item)` (updates an item in-place if currently in the window)

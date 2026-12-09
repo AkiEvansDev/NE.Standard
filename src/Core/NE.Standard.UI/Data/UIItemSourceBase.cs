@@ -66,6 +66,13 @@ public abstract partial class UIItemSourceBase : RecursiveObservable
     internal int? ReplacingCount { get; set; }
 
     /// <summary>
+    /// The window retention cap configured on the bound host (<see cref="Authoring.Components.IItemsHostComponent.MaxWindowSize"/>), when set.
+    /// </summary>
+    internal int? HostMaxWindowSize { get; private protected set; }
+
+    internal abstract void ApplyHostMaxWindowSize(int? maxWindowSize);
+
+    /// <summary>
     /// The sources whose read is under way on the current flow, innermost first: what that read awaits — a rule source the author's
     /// read writes through <c>InvokeAsync</c> — must not wait for the read itself to end. Set in an async method, it reverts as it returns.
     /// </summary>
@@ -138,7 +145,7 @@ public abstract partial class UIItemSourceBase<TItem> : UIItemSourceBase
         ArgumentNullException.ThrowIfNull(request);
 
         // The count comes from the client: a source is asked for no more than its window may hold, whatever a request carries.
-        var limit = Math.Max(1, MaxWindowSize);
+        var limit = EffectiveMaxWindowSize;
 
         if (request.Count > limit)
             request = new UIItemWindowRequest(request.Anchor, limit, request.Mode, request.Query);
@@ -249,6 +256,20 @@ public abstract partial class UIItemSourceBase<TItem> : UIItemSourceBase
     /// </summary>
     protected virtual int MaxWindowSize => 200;
 
+    private int EffectiveMaxWindowSize => Math.Max(1, HostMaxWindowSize ?? MaxWindowSize);
+
+    internal sealed override void ApplyHostMaxWindowSize(int? maxWindowSize)
+    {
+        lock (_window)
+        {
+            if (HostMaxWindowSize == maxWindowSize)
+                return;
+
+            HostMaxWindowSize = maxWindowSize;
+            TrimWindow(fromTheEnd: !HasMoreBefore && HasMoreAfter);
+        }
+    }
+
     /// <summary>
     /// Joins a read to the window it extends and trims the other end, keeping what the viewer is looking at
     /// exactly where it is.
@@ -304,7 +325,7 @@ public abstract partial class UIItemSourceBase<TItem> : UIItemSourceBase
     /// </summary>
     private void TrimWindow(bool fromTheEnd)
     {
-        var excess = Items.Count - Math.Max(1, MaxWindowSize);
+        var excess = Items.Count - EffectiveMaxWindowSize;
 
         if (excess <= 0)
             return;
