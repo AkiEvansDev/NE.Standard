@@ -1,5 +1,5 @@
 // A colour input's closed row carries its swatch button on the left (`.ui-color-input__swatch`) and its formatted value beside it,
-// while the popup's mode switcher (`.ui-color-input__tabs`) is a right-aligned segmented ButtonGroup capsule.
+// while the popup's mode switcher (`.ui-color-input__tabs`) is a full-width segmented ButtonGroup capsule.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -29,14 +29,18 @@ test("the swatch is a clickable square button inside the field row, with a check
     assert.match(own, /box-shadow: inset 0 0 0 1px var\(--ui-color-mark\);/);
 });
 
-test("the popup's mode switcher is a right-aligned recessed segmented track with a raised neutral pill", () => {
+test("the popup's mode switcher is a full-width recessed segmented track with equal centred segments and a raised neutral pill", () => {
     const tabs = declarations(".ui-color-input__tabs") ?? "";
+    const tab = declarations(".ui-color-input__tab") ?? "";
     const selectedTab = declarations(".ui-color-input__tab[data-ui-color-tab-selected]") ?? "";
 
-    assert.match(tabs, /align-self: flex-end;/);
+    assert.match(tabs, /align-self: stretch;/);
     assert.match(tabs, /border: 0;/);
     assert.match(tabs, /padding: 2px;/);
     assert.match(tabs, /background-color: var\(--ui-field-rest\);/);
+    assert.match(tabs, /--ui-selected-background: initial;/);
+    assert.match(tab, /flex: 1 1 0;/);
+    assert.match(tab, /justify-content: center;/);
     assert.match(selectedTab, /background: var\(--ui-selected-background, light-dark\(#ffffff, color-mix\(in srgb, var\(--ui-color-on-surface\) 14%, var\(--ui-field-rest\)\)\)\);/);
     assert.match(selectedTab, /color: var\(--ui-selected-foreground, var\(--ui-text-selected\)\);/);
 });

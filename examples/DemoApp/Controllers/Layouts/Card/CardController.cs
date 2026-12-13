@@ -18,6 +18,9 @@ internal sealed partial class CardSurfaceGroupContext : DemoGroupContext
     public partial bool Clickable { get; set; }
 
     [RecursiveMember]
+    public partial bool ShowHeaderSeparator { get; set; }
+
+    [RecursiveMember]
     public partial UIResponsive<UIThickness>? Padding { get; set; }
 
     [RecursiveMember]
@@ -33,6 +36,7 @@ internal sealed partial class CardSurfaceGroupContext : DemoGroupContext
     {
         AddOption(nameof(Surface), CycleSurface, () => Surface);
         AddOption(nameof(Clickable), ToggleClickable, () => Clickable);
+        AddOption(nameof(ShowHeaderSeparator), ToggleHeaderSeparator, () => ShowHeaderSeparator);
         AddOption(nameof(Padding), CyclePadding, () => Padding);
         AddOption(nameof(Background), CycleBackground, () => Background);
         AddOption(nameof(Overflow), CycleOverflow, () => Overflow);
@@ -44,6 +48,9 @@ internal sealed partial class CardSurfaceGroupContext : DemoGroupContext
 
     public void ToggleClickable()
         => SetLastChange(nameof(Clickable), Clickable = !Clickable);
+
+    public void ToggleHeaderSeparator()
+        => SetLastChange(nameof(ShowHeaderSeparator), ShowHeaderSeparator = !ShowHeaderSeparator);
 
     public void CyclePadding()
         => SetLastChange(nameof(Padding), Padding = CycleValue(Padding, UIThickness.Uniform(4), UIThickness.Uniform(24), null));

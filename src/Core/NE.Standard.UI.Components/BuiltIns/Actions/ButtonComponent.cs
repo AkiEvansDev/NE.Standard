@@ -43,7 +43,7 @@ public abstract partial class ButtonComponent<T>(string? id = null) : VisualComp
     private const UITextAlignment DefaultTextAlignment = UITextAlignment.Center;
 
     /// <inheritdoc/>
-    [UIComponentProperty(Contract = typeof(IButtonComponent), DefaultValue = UIButtonVariant.Primary)]
+    [UIComponentProperty(Contract = typeof(IButtonComponent), DefaultValue = UIButtonVariant.Surface)]
     public UIButtonVariant? Variant { get; set; }
 
     /// <inheritdoc/>

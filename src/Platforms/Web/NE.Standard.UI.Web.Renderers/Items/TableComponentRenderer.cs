@@ -46,7 +46,7 @@ public class TableComponentRenderer : ItemsCollectionRendererBase
 
     protected const string HeaderClassName = WebClassNames.TableHeader;
     protected const string HeaderCellClassName = WebClassNames.TableHeaderCell;
-    protected const string CaptionClassName = "ui-table__caption";
+    protected const string CaptionClassName = WebClassNames.TableCaption;
     protected const string CaptionIconClassName = "ui-table__caption-icon";
     protected const string ResizerClassName = WebClassNames.TableResizer;
     protected const string HostClassName = WebClassNames.TableHost;

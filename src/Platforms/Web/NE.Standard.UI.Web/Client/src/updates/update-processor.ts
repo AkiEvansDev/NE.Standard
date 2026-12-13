@@ -123,52 +123,65 @@ export class UpdateProcessor {
         if (!this.projections.isEmpty)
             onNotCarried((record, propertyName) => this.projections.check(record, propertyName));
 
-        this.scanWaitingSurfaces(this.dom.root);
+        this.scanWaitingSurfaces(this.dom.root, false);
     }
 
-    /** Records components and collection sinks inside closed dialog and flyout templates (including nested ones) so updates arriving before first open are held. */
-    private scanWaitingSurfaces(subtree: ParentNode): void {
+    private refreshWaitingSurfaces(): void {
+        this.waitingDialogComponents.clear();
+        this.waitingDialogSinks.clear();
+        this.scanWaitingSurfaces(this.dom.root, false);
+    }
+
+    /** Records components and collection sinks inside closed dialog and flyout templates (including nested item templates) so updates arriving before first open are held. */
+    private scanWaitingSurfaces(subtree: ParentNode, insideDeferred = false): void {
+        if (insideDeferred) {
+            for (const element of subtree.querySelectorAll(ComponentSelector)) {
+                const componentId = readComponentId(element);
+
+                if (componentId <= 0)
+                    continue;
+
+                this.waitingDialogComponents.add(componentId);
+
+                if (element.hasAttribute(CollectionSinkAttribute))
+                    this.waitingDialogSinks.add(componentId);
+            }
+        }
+
         for (const template of subtree.querySelectorAll<HTMLTemplateElement>("template")) {
             if (template.content === undefined || !("querySelectorAll" in template.content))
                 continue;
 
-            if (isDeferredSurfaceTemplate(template)) {
-                for (const element of template.content.querySelectorAll(ComponentSelector)) {
-                    const componentId = readComponentId(element);
-
-                    if (componentId <= 0)
-                        continue;
-
-                    this.waitingDialogComponents.add(componentId);
-
-                    if (element.hasAttribute(CollectionSinkAttribute))
-                        this.waitingDialogSinks.add(componentId);
-                }
-            }
-
-            this.scanWaitingSurfaces(template.content);
+            this.scanWaitingSurfaces(template.content, insideDeferred || isDeferredSurfaceTemplate(template));
         }
     }
 
-    /** Gives a row just built the collections its hosts share, as the server last sent them rather than as the template was rendered. */
+    /** Gives a row just built the collections its hosts share (or held for a deferred surface's row), as the server last sent them rather than as the template was rendered. */
     private fillHeldCollections(row: Element): void {
         const waiting: [Element, number][] = [];
+        const rowWaiting: [Element, number][] = [];
 
         for (const host of row.querySelectorAll<Element>(`[${ItemsHostAttribute}]`)) {
             const componentId = findOwningComponentId(host);
 
-            if (componentId === null || this.held.get(componentId) === undefined)
+            if (componentId === null)
                 continue;
 
-            // Emptied, its empty state's mark too, before the row's bindings are read: a stale copy's rows are not read against a stack they are not on.
-            host.replaceChildren();
-            host.removeAttribute(ItemsEmptyAttribute);
-            host.closest(ComponentSelector)?.removeAttribute(ItemsEmptyAttribute);
-            this.held.markWaiting(host, componentId);
-            waiting.push([host, componentId]);
+            if (this.held.get(componentId) !== undefined) {
+                // Emptied, its empty state's mark too, before the row's bindings are read: a stale copy's rows are not read against a stack they are not on.
+                host.replaceChildren();
+                host.removeAttribute(ItemsEmptyAttribute);
+                host.closest(ComponentSelector)?.removeAttribute(ItemsEmptyAttribute);
+                this.held.markWaiting(host, componentId);
+                waiting.push([host, componentId]);
+            }
+            else if (this.held.hasRows(componentId)) {
+                this.held.markRowWaiting(host);
+                rowWaiting.push([host, componentId]);
+            }
         }
 
-        if (waiting.length === 0)
+        if (waiting.length === 0 && rowWaiting.length === 0)
             return;
 
         // Drawn once the row is on the page, where the host's own templates are found, from the held rows as they stand then: a change
@@ -179,6 +192,26 @@ export class UpdateProcessor {
 
                 if (host.isConnected && items !== undefined)
                     this.refillHost(host, { componentId, dynamicParameters: [], items });
+            }
+
+            for (const [host, componentId] of rowWaiting) {
+                if (!host.isConnected || !this.held.takeRowWaiting(host))
+                    continue;
+
+                const owner = findOwningComponentAddress(host);
+
+                if (owner === null || owner.componentId !== componentId || owner.dynamicParameters.length === 0)
+                    continue;
+
+                const items = this.held.getRow(componentId, owner.dynamicParameters);
+
+                if (items === undefined)
+                    continue;
+
+                this.refillHost(host, { componentId, dynamicParameters: owner.dynamicParameters, items });
+
+                if (!this.waitingDialogComponents.has(componentId) && !this.rowMenus.holds(componentId))
+                    this.held.forgetRow(componentId, owner.dynamicParameters);
             }
         });
     }
@@ -233,20 +266,15 @@ export class UpdateProcessor {
      * initializes untouched item hosts, replays pushed property values and flushes buffered collection-sink updates.
      */
     public mountDialogSurface(surface: Element): void {
+        this.refreshWaitingSurfaces();
+
         const mountedIds = new Set<number>();
 
         for (const element of surface.querySelectorAll(ComponentSelector)) {
             const componentId = readComponentId(element);
 
-            if (componentId <= 0)
-                continue;
-
-            mountedIds.add(componentId);
-
-            if (!this.itemsTemplates.isTemplateComponent(componentId)) {
-                this.waitingDialogComponents.delete(componentId);
-                this.waitingDialogSinks.delete(componentId);
-            }
+            if (componentId > 0)
+                mountedIds.add(componentId);
         }
 
         this.dom.invalidate(surface);
@@ -287,14 +315,14 @@ export class UpdateProcessor {
                         this.sinks.dispatch(sinkKind, toCollectionChange(update, component, componentId, dynamicParameters));
                 }
 
-                if ((sharedInRows && dynamicParameters.length === 0) || candidates.length === 0)
+                if ((sharedInRows && dynamicParameters.length === 0) || (candidates.length === 0 && this.waitingDialogSinks.has(componentId)))
                     remaining.push(update);
             }
 
             if (remaining.length > 0)
                 this.heldSinkUpdates.set(componentId, remaining);
             else
-            this.heldSinkUpdates.delete(componentId);
+                this.heldSinkUpdates.delete(componentId);
         }
     }
 
@@ -303,21 +331,27 @@ export class UpdateProcessor {
 
         for (let host = nextHost(container, done); host !== null; host = nextHost(container, done)) {
             done.add(host);
+            this.held.clearRowWaiting(host);
 
             const owner = findOwningComponentAddress(host);
 
             if (owner === null)
                 continue;
 
+            const waitingShared = this.held.takeWaiting(host);
             const items = owner.dynamicParameters.length > 0
-                ? this.held.getRow(owner.componentId, owner.dynamicParameters)
-                : this.held.takeWaiting(host) ?? this.held.get(owner.componentId);
+                ? this.held.getRow(owner.componentId, owner.dynamicParameters) ?? waitingShared ?? this.held.get(owner.componentId)
+                : waitingShared ?? this.held.get(owner.componentId);
 
             if (items !== undefined) {
                 this.refillHost(host, { componentId: owner.componentId, dynamicParameters: owner.dynamicParameters, items });
 
-                if (syncUntouched && !this.itemsTemplates.isTemplateComponent(owner.componentId) && !this.rowMenus.holds(owner.componentId))
-                    this.held.forget(owner.componentId);
+                if (syncUntouched && !this.waitingDialogComponents.has(owner.componentId) && !this.rowMenus.holds(owner.componentId)) {
+                    if (owner.dynamicParameters.length > 0)
+                        this.held.forgetRow(owner.componentId, owner.dynamicParameters);
+                    else if (!this.itemsTemplates.isTemplateComponent(owner.componentId))
+                        this.held.forget(owner.componentId);
+                }
             }
             else if (syncUntouched) {
                 this.syncItemsHost(host, owner.componentId);

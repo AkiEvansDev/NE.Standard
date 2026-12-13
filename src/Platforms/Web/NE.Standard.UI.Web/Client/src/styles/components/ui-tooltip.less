@@ -1,9 +1,16 @@
 @import "../core/tokens.less";
 @import "../mixins/popup.less";
 
+// Non-inheriting `<color>` so an anchor (a typed pin, a coloured node) resolves its own semantic accent in its local cascade without leaking onto child controls.
+@property --ui-tooltip-accent {
+    syntax: "<color>";
+    inherits: false;
+    initial-value: transparent;
+}
+
 // One element for the whole page, built and positioned by TooltipEngine in place of the browser's `title`.
 .ui-tooltip {
-    // Above everything, including an open popup. No scroll cap — the tail below is drawn outside the box.
+    // Above everything, including an open popup. No tail — clean 6 px gap and all four rounded corners, matching every other popup.
     .ui-popup-surface(@ui-z-tooltip);
     .ui-popup-closed();
     max-width: 20rem;
@@ -15,7 +22,7 @@
     line-height: var(--ui-text-caption-line-height);
     // Reachable with the pointer: its text is allowed to carry a link, and TooltipEngine keeps it open while the pointer is inside it.
     overflow-wrap: anywhere;
-    // A composed tooltip may be several lines (a chart naming every series at one x).
+    // A composed tooltip may be several lines (a chart naming every series at one x, a pin with its description).
     white-space: pre-line;
 }
 
@@ -29,24 +36,15 @@
     pointer-events: none;
 }
 
-// A validation mark's words carry its severity down their leading edge in the severity's ink, as a notification carries its own, on
-// square corners, or the corner's curve bent the line into a brace. The words keep their distance from the bar, less the border it covers.
-.ui-tooltip[data-ui-tooltip-severity] {
-    --ui-tooltip-accent: var(--ui-color-danger-ink);
-    padding-left: calc(@ui-space-2 + @ui-accent-stroke - var(--ui-border-width, 1px));
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
+// An accented tooltip — a validation mark's severity (`data-ui-tooltip-severity`) or an anchor's own semantic colour (`data-ui-tooltip-accent`) —
+// draws a straight 2 px inset vertical capsule inside its rounded box (`6 px + 2 px + 6 px = 14 px` start inset), keeping all four rounded corners
+// intact without bending the bar around a corner arc.
+.ui-tooltip:is([data-ui-tooltip-severity], [data-ui-tooltip-accent]) {
+    padding-left: 0.875rem;
 }
 
-// The bar lies over the edge from the box's top to its bottom, cut square: as the edge itself it met the top and bottom on a mitre,
-// which slanted its ends. A border, not a filled bar, so forced colours keep it.
-.ui-tooltip[data-ui-tooltip-severity]::before {
-    content: "";
-    position: absolute;
-    top: calc(-1 * var(--ui-border-width, 1px));
-    bottom: calc(-1 * var(--ui-border-width, 1px));
-    left: calc(-1 * var(--ui-border-width, 1px));
-    border-left: @ui-accent-stroke solid var(--ui-tooltip-accent);
+.ui-tooltip[data-ui-tooltip-severity] {
+    --ui-tooltip-accent: var(--ui-color-danger-ink);
 }
 
 .ui-tooltip[data-ui-tooltip-severity="warning"] {
@@ -57,26 +55,15 @@
     --ui-tooltip-accent: var(--ui-color-info-ink);
 }
 
-// The tail aims at the control from the tooltip's edge facing it (`.ui-popup-arrow()`).
-.ui-tooltip::after {
-    .ui-popup-arrow(bottom);
+// A border on a zero-width box rather than a filled strip, so both vertical edges stay straight and forced colours keep the mark.
+// Explicit `inherit` pulls the non-inheriting `--ui-tooltip-accent` property from `.ui-tooltip` onto its `::before` pseudo-element.
+.ui-tooltip:is([data-ui-tooltip-severity], [data-ui-tooltip-accent])::before {
+    --ui-tooltip-accent: inherit;
+    content: "";
+    position: absolute;
+    top: @ui-space-1;
+    bottom: @ui-space-1;
+    left: 0.375rem;
+    border-left: 2px solid var(--ui-tooltip-accent);
+    border-radius: 999px;
 }
-
-    // Above the control — the ordinary case, and where a tooltip with no room below ends up as well.
-    .ui-tooltip[data-ui-placement^="top"]::after {
-        .ui-popup-arrow-edge(top);
-    }
-
-    // Beside the control: the tail moves to the leading or trailing edge.
-    .ui-tooltip[data-ui-placement^="left"]::after {
-        .ui-popup-arrow-edge(left);
-    }
-
-    .ui-tooltip[data-ui-placement^="right"]::after {
-        .ui-popup-arrow-edge(right);
-    }
-
-    // Beside the control on its leading side the bar faces the control and is the pointer: a tail there cut a notch into the bar.
-    .ui-tooltip[data-ui-tooltip-severity][data-ui-placement^="right"]::after {
-        content: none;
-    }

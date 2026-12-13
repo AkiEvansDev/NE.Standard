@@ -1,7 +1,7 @@
-// Read back from the compiled stylesheet: every labelled toggle hugs its `[indicator + label]` content width and answers pointer hover
-// and keyboard focus with an outer `::before` contour wash (`--ui-wash-hover`, `inset: -0.125rem -0.375rem`, `z-index: -1`), a stepped
-// indicator fill (`--ui-wash-hover-share + 4%`) and a `40%` indicator ring (or `88%` primary lean toward `on-primary` when checked),
-// while bare unlabeled checkboxes and switches (a table's select column, a trailing row toggle) draw no outer wash.
+// Read back from the compiled stylesheet: every toggle hugs its `[indicator + label]` content width and answers pointer hover
+// and keyboard focus on its indicator alone (no outer `::before` row wash contour), with a soft indicator wash (`--ui-wash-hover-share`),
+// a `20%` indicator ring (`40%` on pointer press), and an `88%` primary lean toward `on-primary` when checked (`80%` on press) while
+// keeping a checked radio's inner ring gap unfilled.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -79,16 +79,15 @@ function bodiesOf(selector: string): string {
 
 const labelled = ":is([data-ui-text-title], [data-ui-text-description], [data-ui-text-icon], [data-ui-text-badge-icon], [data-ui-text-badge-title])";
 const live = ":not(.ui-disabled, .ui-readonly, .ui-loading)";
-const itemLive = ":not([data-ui-row-idle], [aria-disabled='true'], [data-ui-pending])";
 
-test("checkboxes, switches and toggle-group items hug their content width and isolate their row stacking", () => {
+test("checkboxes, switches and toggle-group items hug their content width without row stacking isolation", () => {
     for (const root of [".ui-checkbox", ".ui-switch"]) {
         const body = bodiesOf(root);
 
         assert.match(body, /grid-template-columns: auto minmax\(0, auto\) minmax\(0, 1fr\);/, root);
         assert.match(body, /width: var\(--ui-width-xxl, [^;]*var\(--ui-width, fit-content\)\)\)\)\);/, root);
         assert.match(body, /max-width: var\(--ui-max-width-xxl, [^;]*var\(--ui-max-width, var\(--ui-fill-width, 100%\)\)\)\)\)\);/, root);
-        assert.match(body, /isolation: isolate;/, root);
+        assert.doesNotMatch(body, /isolation:\s*isolate;/, root);
         assert.match(body, /column-gap: 0;/, root);
     }
 
@@ -97,7 +96,7 @@ test("checkboxes, switches and toggle-group items hug their content width and is
 
         assert.match(body, /width: fit-content;/, item);
         assert.match(body, /max-width: 100%;/, item);
-        assert.match(body, /isolation: isolate;/, item);
+        assert.doesNotMatch(body, /isolation:\s*isolate;/, item);
     }
 
     const nonRootCheckbox = bodiesOf(".ui-checkbox:not([data-ui-id])");
@@ -107,46 +106,31 @@ test("checkboxes, switches and toggle-group items hug their content width and is
     assert.match(nonRootCheckbox, /--ui-height: initial;/);
 });
 
-test("labelled checkboxes, switches and toggle-group items draw an outer row-1 contour wash on hover and keyboard focus; bare toggles do not", () => {
-    const wash = "background-color: var(--ui-wash-hover);";
-
+test("toggles keep label spacing and row-2 validation span while drawing no outer row wash contour", () => {
     for (const root of [".ui-checkbox", ".ui-switch"]) {
-        const contour = bodiesOf(`${root}${labelled}${live}:not([data-ui-pending])::before`);
-
-        assert.match(contour, /inset: -0\.125rem -0\.375rem;/, root);
-        assert.match(contour, /border-radius: var\(--ui-radius-button\);/, root);
-        assert.match(contour, /z-index: -1;/, root);
-        assert.match(contour, /grid-row: 1 \/ 2;/, root);
-        assert.match(contour, /grid-column: 1 \/ 3;/, root);
-
         assert.match(bodiesOf(`${root}${labelled} > :is(.ui-text, .ui-validation-message)`), /margin-inline-start: 0\.5rem;/, root);
         assert.match(bodiesOf(`${root} > .ui-validation-message`), /grid-column: 2 \/ -1;/, root);
-
-        assert.ok(bodiesOf(`${root}${labelled}${live}:not([data-ui-pending]):hover::before`).includes(wash), `${root} hover wash`);
-        assert.ok(bodiesOf(`${root}${labelled}${live}:not([data-ui-pending])[data-ui-focus-within='keyboard']::before`).includes(wash), `${root} keyboard wash`);
-        assert.equal(bodiesOf(`${root}:hover::before`), "", `${root} bare toggle must not draw an outer wash`);
     }
 
-    for (const [group, item] of [[".ui-radio-group", ".ui-radio-group__item"], [".ui-multi-select--checkboxes", ".ui-multi-select__check"]] as const) {
-        const prefix = `${group}${live}:not([data-ui-pending]) ${item}${itemLive}`;
-        const contour = bodiesOf(`${prefix}::before`);
-
-        assert.match(contour, /inset: -0\.125rem -0\.375rem;/, group);
-        assert.match(contour, /border-radius: var\(--ui-radius-button\);/, group);
-        assert.match(contour, /z-index: -1;/, group);
-
-        assert.ok(bodiesOf(`${prefix}:hover::before`).includes(wash), `${group} hover wash`);
-        assert.ok(bodiesOf(`${prefix}[data-ui-focus-within='keyboard']::before`).includes(wash), `${group} keyboard wash`);
-    }
+    assert.equal(
+        rules.some(rule => /\.(?:ui-checkbox|ui-switch|ui-radio-group__item|ui-multi-select__check)[^{]*::before/.test(rule.selector)),
+        false,
+        "toggles must not draw an outer ::before row contour"
+    );
 });
 
 test("toggle indicators step their fill, ring, switch mark and checked primary lean cleanly on hover, keyboard focus and press", () => {
-    assert.ok(css.includes("background: color-mix(in srgb, var(--ui-color-on-surface) calc(var(--ui-wash-hover-share) + 4%), var(--ui-color-surface));"));
+    assert.ok(css.includes("background: color-mix(in srgb, var(--ui-color-on-surface) var(--ui-wash-hover-share), var(--ui-color-surface));"));
+    assert.ok(css.includes("border-color: color-mix(in srgb, var(--ui-color-on-surface) 20%, var(--ui-color-mark));"));
     assert.ok(css.includes("border-color: color-mix(in srgb, var(--ui-color-on-surface) 40%, var(--ui-color-mark));"));
-    assert.ok(css.includes("border-color: color-mix(in srgb, var(--ui-color-on-surface) 60%, var(--ui-color-mark));"));
     assert.ok(css.includes("background: color-mix(in srgb, var(--ui-color-primary) var(--ui-toggle-lean, 88%), var(--ui-color-on-primary));"));
     assert.ok(css.includes("--ui-toggle-lean: 80%;"));
-    assert.ok(bodiesOf(`.ui-switch${live}:hover > .ui-switch__input:not(:disabled):not(:checked) ~ .ui-switch__box::after`).includes("background: color-mix(in srgb, var(--ui-color-on-surface) 40%, var(--ui-color-mark));"));
-    assert.ok(bodiesOf(`.ui-switch${live}:active > .ui-switch__input:not(:disabled):not(:checked) ~ .ui-switch__box::after`).includes("background: color-mix(in srgb, var(--ui-color-on-surface) 60%, var(--ui-color-mark));"));
+    assert.ok(bodiesOf(`.ui-switch${live}:hover > .ui-switch__input:not(:disabled):not(:checked) ~ .ui-switch__box::after`).includes("background: color-mix(in srgb, var(--ui-color-on-surface) 20%, var(--ui-color-mark));"));
+    assert.ok(bodiesOf(`.ui-switch${live}:active > .ui-switch__input:not(:disabled):not(:checked) ~ .ui-switch__box::after`).includes("background: color-mix(in srgb, var(--ui-color-on-surface) 40%, var(--ui-color-mark));"));
+
+    const checkedRadioHover = bodiesOf(`.ui-radio-group${live} .ui-radio-group__item${live}:hover > .ui-radio-group__input:not(:disabled):checked ~ .ui-radio-group__dot`);
+
+    assert.match(checkedRadioHover, /border-color: color-mix\(in srgb, var\(--ui-color-primary\) var\(--ui-toggle-lean, 88%\), var\(--ui-color-on-primary\)\);/);
+    assert.doesNotMatch(checkedRadioHover, /background:/);
     assert.match(css, /@media \(hover: hover\) \{[\s\S]*?--ui-toggle-lean: 80%;\s*\}\s*\}/);
 });

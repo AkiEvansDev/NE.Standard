@@ -23,6 +23,44 @@ const KeptAttributes = new Set([
     "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "fill", "stroke", "stroke-width", "transform"
 ]);
 
+// Visual, layout and SVG properties that define a frozen snapshot's appearance: omits transitions, animations, scroll timelines and
+// hundreds of irrelevant defaults/custom properties so dragstart stays under a few milliseconds and the snapshot stays small.
+const FrozenProperties: readonly string[] = [
+    "display", "box-sizing", "position", "top", "right", "bottom", "left", "z-index", "float", "clear", "isolation",
+    "width", "height", "min-width", "max-width", "min-height", "max-height", "aspect-ratio",
+    "margin-top", "margin-right", "margin-bottom", "margin-left",
+    "padding-top", "padding-right", "padding-bottom", "padding-left",
+    "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "order",
+    "grid-template-columns", "grid-template-rows", "grid-auto-columns", "grid-auto-rows", "grid-auto-flow",
+    "grid-column-start", "grid-column-end", "grid-row-start", "grid-row-end", "column-gap", "row-gap",
+    "align-items", "justify-items", "align-content", "justify-content", "align-self", "justify-self",
+    "overflow-x", "overflow-y", "overflow-clip-margin", "text-overflow", "white-space", "word-break", "overflow-wrap", "vertical-align", "direction",
+    "line-clamp", "-webkit-line-clamp", "-webkit-box-orient",
+    "color", "opacity", "visibility", "mix-blend-mode",
+    "background-color", "background-image", "background-size", "background-position", "background-repeat", "background-clip", "background-origin",
+    "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
+    "border-top-style", "border-right-style", "border-bottom-style", "border-left-style",
+    "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
+    "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "corner-shape",
+    "box-shadow", "outline-width", "outline-style", "outline-color", "outline-offset",
+    "font-family", "font-size", "font-weight", "font-style", "font-variant", "font-feature-settings", "font-variation-settings",
+    "line-height", "letter-spacing", "text-align", "text-decoration-line", "text-decoration-color", "text-decoration-style", "text-decoration-thickness", "text-underline-offset", "text-transform",
+    "font-kerning", "text-rendering", "-webkit-font-smoothing",
+    "transform", "transform-origin", "translate", "scale", "rotate", "filter", "backdrop-filter", "-webkit-backdrop-filter", "clip-path",
+    "object-fit", "object-position", "image-rendering",
+    "mask-image", "mask-size", "mask-position", "mask-repeat", "mask-mode", "mask-composite",
+    "-webkit-mask-image", "-webkit-mask-size", "-webkit-mask-position", "-webkit-mask-repeat",
+    "fill", "fill-opacity", "fill-rule", "stroke", "stroke-opacity", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-dasharray",
+    "list-style-type", "appearance"
+];
+
+// Properties whose browser default on every element is `none`; skipping them when `none` keeps frozen styles compact with no visual drift.
+const NoneDefaultProperties = new Set([
+    "background-image", "box-shadow", "filter", "backdrop-filter", "-webkit-backdrop-filter", "clip-path",
+    "mask-image", "-webkit-mask-image", "transform", "translate", "scale", "rotate",
+    "text-decoration-line", "text-transform", "list-style-type", "float", "clear", "outline-style", "line-clamp"
+]);
+
 let blank: HTMLImageElement | null = null;
 let finishShown: (() => void) | null = null;
 
@@ -30,61 +68,27 @@ if (typeof Image === "function")
     blankPixel();
 
 /**
- * Gives a starting drag the page's own picture of the element (or a compact part inside it, such as a tree node's label), held where
- * the press took it. Where the page cannot lift one into the top layer, the browser's, offset from the picture's own box: its default
- * measures all it paints, a press's wave included, and lifted the picture off the pointer.
+ * Gives a starting drag the page's own picture of the element (or a compact part inside it, such as a tree node's label or a table
+ * row's primary cell), held where the press took it. Where the page cannot lift one into the top layer, the browser's, offset from the
+ * picture's own box: its default measures all it paints, a press's wave included, and lifted the picture off the pointer.
  */
 export function giveDragPicture(domEvent: DragEvent, dataTransfer: DataTransfer, element: HTMLElement, pictureSource: HTMLElement = element): void {
     const pixel = blankPixel();
 
     finishShown?.();
 
-    if (pictureSource === element) {
-        const bounds = element.getBoundingClientRect();
-        const offsetX = domEvent.clientX - bounds.left;
-        const offsetY = domEvent.clientY - bounds.top;
-
+    withMeasuredSource(element, pictureSource, domEvent.clientX, domEvent.clientY, (measured, bounds) => {
         if (pixel === null || typeof element.showPopover !== "function") {
-            dataTransfer.setDragImage(element, offsetX, offsetY);
+            const x = measured.compact ? clamp(domEvent.clientX - bounds.left, 0, bounds.width) : measured.offsetX;
+            const y = measured.compact ? clamp(domEvent.clientY - bounds.top, 0, bounds.height) : measured.offsetY;
+
+            dataTransfer.setDragImage(pictureSource, x, y);
             return;
         }
 
         dataTransfer.setDragImage(pixel, 0, 0);
-        show(element, element, bounds.left, bounds.top, bounds.width, bounds.height, false, offsetX, offsetY);
-    }
-    else {
-        const previousFlex = pictureSource.style.flex;
-        const previousWidth = pictureSource.style.width;
-        const previousMaxWidth = pictureSource.style.maxWidth;
-
-        // A stretched row part (`flex: 1`) is measured and frozen at its own content width so the pill carries only the label, not the row's tail.
-        try {
-            pictureSource.style.flex = "0 0 auto";
-            pictureSource.style.width = "max-content";
-            pictureSource.style.maxWidth = CompactMaxWidth;
-
-            const bounds = pictureSource.getBoundingClientRect();
-            const width = bounds.width + CompactPadX * 2;
-            const height = bounds.height + CompactPadY * 2;
-            const naturalLeft = bounds.left - CompactPadX;
-            const naturalTop = bounds.top - CompactPadY;
-            const offsetX = clamp(domEvent.clientX - naturalLeft, CompactPadX, Math.max(CompactPadX, width - CompactPadX));
-            const offsetY = clamp(domEvent.clientY - naturalTop, CompactPadY, Math.max(CompactPadY, height - CompactPadY));
-
-            if (pixel === null || typeof element.showPopover !== "function") {
-                dataTransfer.setDragImage(pictureSource, clamp(domEvent.clientX - bounds.left, 0, bounds.width), clamp(domEvent.clientY - bounds.top, 0, bounds.height));
-                return;
-            }
-
-            dataTransfer.setDragImage(pixel, 0, 0);
-            show(element, pictureSource, domEvent.clientX - offsetX, domEvent.clientY - offsetY, width, height, true, offsetX, offsetY);
-        }
-        finally {
-            pictureSource.style.flex = previousFlex;
-            pictureSource.style.width = previousWidth;
-            pictureSource.style.maxWidth = previousMaxWidth;
-        }
-    }
+        show(element, pictureSource, measured.left, measured.top, measured.width, measured.height, measured.compact, measured.offsetX, measured.offsetY);
+    });
 
     // A listener after this one may still refuse the drag, which then neither drops nor ends.
     setTimeout(() => {
@@ -94,18 +98,19 @@ export function giveDragPicture(domEvent: DragEvent, dataTransfer: DataTransfer,
 }
 
 /** Shows the dragged element's frozen copy in the top layer for a pointer/touch drag, returning callbacks to move and remove it. */
-export function showPointerDragPicture(element: HTMLElement, clientX: number, clientY: number): { move(x: number, y: number): void; finish(): void } | null {
+export function showPointerDragPicture(element: HTMLElement, clientX: number, clientY: number, pictureSource: HTMLElement = element): { move(x: number, y: number): void; finish(): void } | null {
     if (typeof element.showPopover !== "function")
         return null;
 
     finishShown?.();
 
-    const bounds = element.getBoundingClientRect();
-    const offsetX = clientX - bounds.left;
-    const offsetY = clientY - bounds.top;
-    const picture = mountPicture(element, bounds.left, bounds.top, bounds.width, bounds.height, false);
+    const mounted = withMeasuredSource(element, pictureSource, clientX, clientY, measured => ({
+        picture: mountPicture(pictureSource, measured.left, measured.top, measured.width, measured.height, measured.compact),
+        offsetX: measured.offsetX,
+        offsetY: measured.offsetY
+    }));
     const finish = (): void => {
-        picture.remove();
+        mounted.picture.remove();
 
         if (finishShown === finish)
             finishShown = null;
@@ -114,9 +119,73 @@ export function showPointerDragPicture(element: HTMLElement, clientX: number, cl
     finishShown = finish;
 
     return {
-        move: (x, y) => place(picture, x - offsetX, y - offsetY),
+        move: (x, y) => place(mounted.picture, x - mounted.offsetX, y - mounted.offsetY),
         finish
     };
+}
+
+type MeasuredPicture = {
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+    readonly offsetX: number;
+    readonly offsetY: number;
+    readonly compact: boolean;
+};
+
+/**
+ * Measures `pictureSource` — temporarily un-stretching a sub-part into a compact pill when it is narrower than `element` — and runs
+ * `use` while those compact dimensions are still in effect so `freeze()` reads the pill's own layout.
+ */
+function withMeasuredSource<T>(element: HTMLElement, pictureSource: HTMLElement, clientX: number, clientY: number, use: (measured: MeasuredPicture, bounds: DOMRect) => T): T {
+    if (pictureSource === element) {
+        const bounds = element.getBoundingClientRect();
+
+        return use({
+            left: bounds.left,
+            top: bounds.top,
+            width: bounds.width,
+            height: bounds.height,
+            offsetX: clientX - bounds.left,
+            offsetY: clientY - bounds.top,
+            compact: false
+        }, bounds);
+    }
+
+    const previousFlex = pictureSource.style.flex;
+    const previousWidth = pictureSource.style.width;
+    const previousMaxWidth = pictureSource.style.maxWidth;
+
+    // A stretched row part (`flex: 1`) is measured and frozen at its own content width so the pill carries only the label, not the row's tail.
+    try {
+        pictureSource.style.flex = "0 0 auto";
+        pictureSource.style.width = "max-content";
+        pictureSource.style.maxWidth = CompactMaxWidth;
+
+        const bounds = pictureSource.getBoundingClientRect();
+        const width = bounds.width + CompactPadX * 2;
+        const height = bounds.height + CompactPadY * 2;
+        const naturalLeft = bounds.left - CompactPadX;
+        const naturalTop = bounds.top - CompactPadY;
+        const offsetX = clamp(clientX - naturalLeft, CompactPadX, Math.max(CompactPadX, width - CompactPadX));
+        const offsetY = clamp(clientY - naturalTop, CompactPadY, Math.max(CompactPadY, height - CompactPadY));
+
+        return use({
+            left: clientX - offsetX,
+            top: clientY - offsetY,
+            width,
+            height,
+            offsetX,
+            offsetY,
+            compact: true
+        }, bounds);
+    }
+    finally {
+        pictureSource.style.flex = previousFlex;
+        pictureSource.style.width = previousWidth;
+        pictureSource.style.maxWidth = previousMaxWidth;
+    }
 }
 
 function blankPixel(): HTMLImageElement | null {
@@ -170,6 +239,7 @@ function show(element: HTMLElement, source: HTMLElement, left: number, top: numb
 function mountPicture(source: HTMLElement, left: number, top: number, width: number, height: number, compact: boolean): HTMLElement {
     const picture = document.createElement("div");
     const copy = source.cloneNode(true) as HTMLElement;
+    const shadow = typeof picture.attachShadow === "function" ? picture.attachShadow({ mode: "open" }) : null;
     const rules: string[] = [];
 
     picture.className = DragPictureClass;
@@ -182,20 +252,26 @@ function mountPicture(source: HTMLElement, left: number, top: number, width: num
     if (compact)
         picture.style.padding = `${CompactPadY}px ${CompactPadX}px`;
 
-    freeze(source, copy, rules);
+    freeze(source, copy, rules, shadow !== null);
 
     // In the frame rather than where the element stood among its siblings, and at full strength: it is what is carried.
     for (const [name, value] of [["position", "relative"], ["inset", "auto"], ["margin", "0"], ["transform", "none"], ["translate", "none"], ["opacity", "1"]])
         copy.style.setProperty(name, value);
 
+    // Shadow DOM isolates the cloned subtree and its pseudo rules from document ancestor selectors (such as `[style*=...]`) and engines.
+    const host: ParentNode = shadow ?? picture;
+
+    if (shadow !== null)
+        rules.unshift("*, ::before, ::after { box-sizing: border-box; }");
+
     if (rules.length > 0) {
         const sheet = document.createElement("style");
 
         sheet.textContent = rules.join("\n");
-        picture.append(sheet);
+        host.append(sheet);
     }
 
-    picture.append(copy);
+    host.append(copy);
     place(picture, left, top);
     document.body.append(picture);
     picture.showPopover();
@@ -211,11 +287,11 @@ function place(picture: HTMLElement, left: number, top: number): void {
  * Writes the element's computed look onto its copy inline, part by part, and takes off every mark a rule or an engine reads; what a
  * part draws before or after itself goes into `rules`, aimed at the part by a number of its own.
  */
-function freeze(source: Element, copy: Element, rules: string[]): void {
+function freeze(source: Element, copy: Element, rules: string[], inShadow: boolean): void {
     const target = (copy as Partial<ElementCSSInlineStyle>).style;
 
     if (target !== undefined && typeof getComputedStyle === "function") {
-        copyStyle(getComputedStyle(source), (name, value) => target.setProperty(name, value));
+        applyFrozenStyle(getComputedStyle(source), target);
         unSubgrid(source, target, "columns");
         unSubgrid(source, target, "rows");
     }
@@ -226,7 +302,7 @@ function freeze(source: Element, copy: Element, rules: string[]): void {
     }
 
     if (typeof getComputedStyle === "function")
-        freezePseudos(source, copy, rules);
+        freezePseudos(source, copy, rules, inShadow);
 
     if (source instanceof HTMLInputElement && copy instanceof HTMLInputElement) {
         copy.value = source.value;
@@ -241,7 +317,7 @@ function freeze(source: Element, copy: Element, rules: string[]): void {
         if (sourceChild.classList.contains(PressWaveClass))
             copyChild.remove();
         else
-            freeze(sourceChild, copyChild, rules);
+            freeze(sourceChild, copyChild, rules, inShadow);
     }
 }
 
@@ -301,7 +377,9 @@ function resolvedGap(element: Element | null, axis: "columns" | "rows", gapPrope
     return null;
 }
 
-function freezePseudos(source: Element, copy: Element, rules: string[]): void {
+function freezePseudos(source: Element, copy: Element, rules: string[], inShadow: boolean): void {
+    const scope = inShadow ? "" : `.${DragPictureClass} `;
+
     for (const pseudo of Pseudos) {
         const style = getComputedStyle(source, pseudo);
 
@@ -311,21 +389,35 @@ function freezePseudos(source: Element, copy: Element, rules: string[]): void {
         if (!copy.hasAttribute(DragPartAttribute))
             copy.setAttribute(DragPartAttribute, String(rules.length));
 
-        const declarations: string[] = [];
+        const declarations: string[] = [`content: ${style.content};`];
 
         copyStyle(style, (name, value) => declarations.push(`${name}: ${value};`));
-        rules.push(`.${DragPictureClass} [${DragPartAttribute}="${copy.getAttribute(DragPartAttribute)}"]${pseudo} { ${declarations.join(" ")} }`);
+        rules.push(`${scope}[${DragPartAttribute}="${copy.getAttribute(DragPartAttribute)}"]${pseudo} { ${declarations.join(" ")} }`);
     }
 }
 
-/** Each property the style computes, its custom properties left out: their values are already folded into the ones they set. */
+/** Writes the frozen visual declarations in one `cssText` assignment in real DOMs, or per property in lightweight test stubs. */
+function applyFrozenStyle(style: CSSStyleDeclaration, target: CSSStyleDeclaration): void {
+    if (typeof target.cssText === "string") {
+        const declarations: string[] = [];
+
+        copyStyle(style, (name, value) => declarations.push(`${name}:${value}`));
+        target.cssText = declarations.join(";");
+        return;
+    }
+
+    copyStyle(style, (name, value) => target.setProperty(name, value));
+}
+
+/** Copies the curated visual and layout properties, skipping unset values and redundant `none` defaults. */
 function copyStyle(style: CSSStyleDeclaration, write: (name: string, value: string) => void): void {
-    const length = typeof style.length === "number" ? style.length : 0;
+    for (let index = 0; index < FrozenProperties.length; index++) {
+        const name = FrozenProperties[index];
+        const value = style.getPropertyValue(name);
 
-    for (let index = 0; index < length; index++) {
-        const name = style[index];
+        if (value.length === 0 || (value === "none" && NoneDefaultProperties.has(name)))
+            continue;
 
-        if (!name.startsWith("--"))
-            write(name, style.getPropertyValue(name));
+        write(name, value);
     }
 }

@@ -4,7 +4,7 @@
 
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
 import {
-    CommitInPlaceEventName, ensureElementId, FieldExpandableAttribute, FieldExpandActionsClass, FieldExpandAppearanceAttribute,
+    CommitInPlaceEventName, ensureElementId, FieldBoxClass, FieldExpandableAttribute, FieldExpandActionsClass, FieldExpandAppearanceAttribute,
     FieldExpandAttribute, FieldExpandAttrsAttribute, FieldExpandBodyClass, FieldExpandCloseClass, FieldExpandDialogClass,
     FieldExpandedAttribute, FieldExpandHeaderClass, FieldExpandPlaceholderClass, FieldExpandSurfaceClass, FieldExpandTitleClass,
     FieldExpandWidthAttribute, InputFilledClass, InputGhostClass, InputHeaderActionClass, InputHeaderClass, InputHeaderRowClass,
@@ -298,7 +298,7 @@ function ensureDialog(): DialogParts {
 }
 
 function writeDialogTitle(title: HTMLElement, fieldRoot: HTMLElement, textarea: HTMLTextAreaElement | null): void {
-    const captionSelector = `:scope > .${InputHeaderClass} .${TextTitleClass}, :scope > .${InputHeaderRowClass} > .${InputHeaderClass} .${TextTitleClass}`;
+    const captionSelector = `:scope > .${InputHeaderClass} .${TextTitleClass}, :scope > .${InputHeaderRowClass} > .${InputHeaderClass} .${TextTitleClass}, :scope > .${FieldBoxClass} > .${InputHeaderClass} .${TextTitleClass}, :scope > .${FieldBoxClass} > .${InputHeaderRowClass} > .${InputHeaderClass} .${TextTitleClass}`;
     const captionText = fieldRoot.querySelector<HTMLElement>(captionSelector)?.textContent?.trim() ?? "";
 
     if (captionText.length > 0) {
@@ -319,7 +319,7 @@ function writeDialogTitle(title: HTMLElement, fieldRoot: HTMLElement, textarea: 
 }
 
 function moveHeaderActionsIntoDialog(fieldRoot: HTMLElement, actionsHost: HTMLElement, closeButton: HTMLElement): MovedAction[] {
-    const headerActionBox = fieldRoot.querySelector<HTMLElement>(`:scope > .${InputHeaderRowClass} > .${InputHeaderActionClass}`);
+    const headerActionBox = fieldRoot.querySelector<HTMLElement>(`:scope > .${InputHeaderRowClass} > .${InputHeaderActionClass}, :scope > .${FieldBoxClass} > .${InputHeaderRowClass} > .${InputHeaderActionClass}`);
 
     if (headerActionBox === null)
         return [];

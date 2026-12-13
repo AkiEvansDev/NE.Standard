@@ -167,6 +167,10 @@ public sealed class DesktopShellControl : Border, IDisposable
 
     internal Action<Uri>? NotificationNavigationHandler { get; set; }
 
+    internal Action<Uri>? ExternalUriLauncher { get; set; }
+
+    internal bool SuppressToastPopups { get; set; }
+
     /// <summary>Gets the backing <see cref="DesktopWebHost"/>.</summary>
     public DesktopWebHost Host { get; }
 
@@ -1167,12 +1171,18 @@ public sealed class DesktopShellControl : Border, IDisposable
             OpenExternalUri(targetUri);
     }
 
-    private static void OpenExternalUri(Uri uri)
+    private void OpenExternalUri(Uri uri)
     {
         if (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
             && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
             && !string.Equals(uri.Scheme, "mailto", StringComparison.OrdinalIgnoreCase))
         {
+            return;
+        }
+
+        if (ExternalUriLauncher is { } launcher)
+        {
+            launcher(uri);
             return;
         }
 
@@ -1222,7 +1232,7 @@ public sealed class DesktopShellControl : Border, IDisposable
             SeedLoopbackAuthCookie(core);
             core.Navigate(targetUri.AbsoluteUri);
         }
-        else
+        else if (e.IsUserInitiated)
         {
             OpenExternalUri(targetUri);
         }
@@ -1403,7 +1413,7 @@ public sealed class DesktopShellControl : Border, IDisposable
             });
         }
 
-        var shown = _toastNotifier.TryShow(title, body, tag, silent, requireInteraction, NotifyActivated, NotifyDismissed, out Action toastDismiss);
+        var shown = _toastNotifier.TryShow(title, body, tag, silent, requireInteraction, SuppressToastPopups, NotifyActivated, NotifyDismissed, out Action toastDismiss);
         PostBridgeReply(new BridgeReply(requestId, Handled: shown, NotificationId: shown ? hostNotificationId : null));
 
         if (!shown)
@@ -1685,7 +1695,7 @@ public sealed class DesktopShellControl : Border, IDisposable
             });
         }
 
-        var shown = _toastNotifier.TryShow(title, body, tag, silent, requireInteraction, NotifyActivated, NotifyDismissed, out Action toastDismiss);
+        var shown = _toastNotifier.TryShow(title, body, tag, silent, requireInteraction, SuppressToastPopups, NotifyActivated, NotifyDismissed, out Action toastDismiss);
         if (!shown)
         {
             webNotification.ReportClosed();

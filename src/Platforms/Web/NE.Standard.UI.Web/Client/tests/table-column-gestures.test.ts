@@ -46,7 +46,7 @@ installFakeDom({
         }
     },
     // The three columns as laid out, whatever the widths written: a drag measures from the press, not from the last move.
-    getComputedStyle: () => ({ gridTemplateColumns: "100px 100px 100px", overflowY: "visible" })
+    getComputedStyle: () => ({ gridTemplateColumns: "100px 100px 100px", overflowY: "visible", getPropertyValue: () => "" })
 });
 
 const { TableColumnsEngine } = await import("../src/interactions/table-columns-engine.ts");
@@ -56,7 +56,16 @@ const SizedVariable = "--ui-table-sized-columns";
 /** A table of three 100-pixel columns on the page, the first caption's edge to drag. */
 function table(): { root: FakeElement; edge: FakeElement } {
     const edge = FakeElement.of("ui-table__resizer", { "data-ui-table-column": "0" });
-    const captions = [0, 1, 2].map(index => FakeElement.of("ui-table__header-cell", { "data-ui-table-column": String(index) }));
+    const captions = [0, 1, 2].map(index => {
+        const cell = FakeElement.of("ui-table__header-cell", { "data-ui-table-column": String(index), "data-ui-table-column-key": `c${index}` });
+        const label = FakeElement.of("ui-table__caption", {}, "span");
+
+        label.textContent = `Col ${index}`;
+        label.rect = { left: index * 100 + 8, top: 8, width: 48, height: 18 };
+        cell.rect = { left: index * 100, top: 0, width: 100, height: 36 };
+        cell.append(label);
+        return cell;
+    });
 
     captions[0].append(edge);
 
@@ -115,4 +124,36 @@ test("Alt with an arrow on a caption moves its column a place, and a screen read
     assert.equal(moved.defaultPrevented, true);
     assert.equal((root.style.getPropertyValue as (name: string) => string)("--ui-table-order-0"), "1");
     assert.match(fakeDocument.body.querySelector(".ui-announcer[aria-live=\"polite\"]")?.children.at(-1)?.getAttribute("data-ui-words") ?? "", /"ui\.move\.done",\{"index":2,"count":3\}/);
+});
+
+test("pointer reorder waits for SwipeSlop before lifting a compact column caption pill, follows the pointer, and removes it on release", () => {
+    const { root } = table();
+    const captions = root.querySelectorAll(".ui-table__header-cell");
+
+    root.classList.add("ui-table--reorderable");
+    Object.assign(root.style, {
+        *[Symbol.iterator]() {
+            yield* Object.keys(root.style).filter(name => name.startsWith("--"));
+        }
+    });
+    new TableColumnsEngine({ root: real<ParentNode>(root) });
+
+    // A plain press (before SwipeSlop) neither dims the cell nor mounts a floating drag pill.
+    captions[0].dispatchEvent(new FakePointerEvent("pointerdown", 30));
+    captions[0].dispatchEvent(new FakePointerEvent("pointermove", 32));
+    assert.equal(captions[0].hasAttribute("data-ui-table-dragging"), false);
+    assert.equal(fakeDocument.body.querySelector(".ui-drag-picture"), null);
+
+    // Crossing SwipeSlop lifts a compact `.ui-drag-picture` pill carrying the column caption and marks the drop edge.
+    captions[0].dispatchEvent(new FakePointerEvent("pointermove", 180));
+    assert.equal(captions[0].hasAttribute("data-ui-table-dragging"), true);
+
+    const picture = fakeDocument.body.querySelector(".ui-drag-picture");
+    assert.ok(picture !== null);
+    assert.equal(picture.style.padding, "4px 8px");
+
+    captions[0].dispatchEvent(new FakePointerEvent("pointerup", 180));
+    assert.equal(captions[0].hasAttribute("data-ui-table-dragging"), false);
+    assert.equal(fakeDocument.body.querySelector(".ui-drag-picture"), null);
+    assert.equal((root.style.getPropertyValue as (name: string) => string)("--ui-table-order-0"), "1");
 });

@@ -18,6 +18,6 @@ test("a surface split button's root keeps its fill under the pointer and the pre
         const takeBack = rules.find(rule => rule.selector.startsWith(surface) && rule.selector.endsWith(state));
 
         assert.ok(takeBack !== undefined, `no take-back for ${state}`);
-        assert.match(takeBack.body, /background-color: var\(--ui-surface-color, var\(--ui-popup-ground, var\(--ui-popup-base, var\(--ui-color-surface\)\)\)\);/);
+        assert.match(takeBack.body, /background-color: var\(--ui-surface-color, color-mix\(in srgb, var\(--ui-color-on-surface\) var\(--ui-button-surface-share, 12%\), var\(--ui-surface-fill, var\(--ui-color-background\)\)\)\);/);
     }
 });

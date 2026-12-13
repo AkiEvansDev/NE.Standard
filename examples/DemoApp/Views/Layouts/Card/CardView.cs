@@ -40,6 +40,7 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
             .BindStandard()
             .BindSurface<CardController>(static x => x.CardGroup.Surface)
             .BindClickable<CardController>(static x => x.CardGroup.Clickable)
+            .BindShowHeaderSeparator<CardController>(static x => x.CardGroup.ShowHeaderSeparator)
             .BindPadding<CardController>(static x => x.CardGroup.Padding)
             .BindBackground<CardController>(static x => x.CardGroup.Background)
             .BindBackgroundImage<CardController>(static x => x.BackgroundImageGroup.BackgroundImage)

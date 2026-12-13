@@ -1,5 +1,5 @@
 // `node --test` loads this module as it is (the validation engine's test): `.ts` on the value imports.
-import { ActionBarClass, ContextMenuOwnerAttribute, PointerFocusAttribute, TooltipAttribute, TooltipClass, TooltipLinkedClass, TooltipMarkAttribute as MarkAttribute, TooltipPlacementAttribute as PlacementAttribute, TooltipPlainAttribute as PlainAttribute, TooltipPressAttribute as PressAttribute, TooltipSeverityAttribute as SeverityAttribute, TooltipTextAttribute, TooltipVisibleClass } from "../addressing/dom-attributes.ts";
+import { ActionBarClass, ContextMenuOwnerAttribute, PointerFocusAttribute, TooltipAccentAttribute, TooltipAttribute, TooltipClass, TooltipLinkedClass, TooltipMarkAttribute as MarkAttribute, TooltipPlacementAttribute as PlacementAttribute, TooltipPlainAttribute as PlainAttribute, TooltipPressAttribute as PressAttribute, TooltipSeverityAttribute as SeverityAttribute, TooltipTextAttribute, TooltipVisibleClass, ValidationMarkClass } from "../addressing/dom-attributes.ts";
 import { applyInlineMarkup, escapeInlineMarkup, inlineMarkupToPlainText } from "../rendering/inline-markup.ts";
 import type { AnchoredPopupPlacement } from "./anchored-popup.ts";
 import { carryPopupGround, isAnchoredPopupPlacement, placeAnchoredPopup, releaseAnchoredPopup } from "./anchored-popup.ts";
@@ -30,8 +30,9 @@ const HideDelayMs = 200;
 // How long after a tooltip was shown the next one opens with no wait, so a row of buttons is not a row of waits.
 const RepeatWindowMs = 300;
 
-// The distance the tooltip's own arrow spans, so it bridges the gap to the control instead of floating over it.
-const AnchorGap = 7;
+// Clean air between the tooltip's rounded box and the control's real border.
+const AnchorGap = 6;
+const TooltipAccentProperty = "--ui-tooltip-accent";
 
 let tooltip: HTMLElement | null = null;
 // Also the record of whether a tooltip is on screen; any element works, an SVG shape too, since only its box and attributes are read.
@@ -150,8 +151,21 @@ function onScroll(event: Event): void {
     if (scrolled instanceof Node && !(scrolled instanceof Document) && !scrolled.contains(anchor))
         return;
 
-    if (isClippedOut(anchor))
+    if (isClippedOut(placementAnchor(anchor)))
         dismiss();
+}
+
+/**
+ * The visible box the tooltip stands against: a dot in a row's text (`ui-validation-mark`) is its own anchor, while an unpainted inner
+ * mark speaking for an enclosing `[data-ui-tooltip-mark]` host (a field's validation box, a folded panel's switch) places against that host.
+ */
+function placementAnchor(target: Element): Element {
+    if (target.classList.contains(ValidationMarkClass))
+        return target;
+
+    const host = target.parentElement?.closest(`[${MarkAttribute}]`) ?? null;
+
+    return host !== null && findOwnAnchor(host) === target ? host : target;
 }
 
 function onPointerOut(event: Event): void {
@@ -408,10 +422,11 @@ function schedule(target: Element, words?: string): void {
 
 function show(target: Element, words?: string): void {
     const text = (words ?? anchorWords(target)).trim();
+    const box = placementAnchor(target);
 
     // A control scrolled out of its box (a field at the top of a dialog scrolled down) would have its words float outside the box, and
     // one not laid out (a mark its host shows only now and then) would have them float at the page's corner.
-    if (text.length === 0 || !target.isConnected || !isLaidOut(target) || isOpen(target) || isClippedOut(target))
+    if (text.length === 0 || !target.isConnected || !isLaidOut(target) || isOpen(box) || isClippedOut(box))
         return;
 
     window.clearTimeout(showTimer);
@@ -430,12 +445,12 @@ function show(target: Element, words?: string): void {
     // The control names its tooltip; the element is aria-hidden, so the text is announced once, from the control.
     describe(describedElement(target));
     element.setAttribute(TooltipTextAttribute, inlineMarkupToPlainText(text));
-    wearSeverity(element, target.getAttribute(SeverityAttribute));
+    wearAccent(target, element);
 
-    carryPopupGround(target, element);
+    carryPopupGround(box, element);
 
-    // Against the control and centred on it, not at the pointer, so the same control always shows it in the same place.
-    placeAnchoredPopup(target, element, { placement: readPlacement(target), gap: AnchorGap, arrow: true });
+    // Against the control's real box with a clean 6 px gap and no arrow beak, so start/end edges align to 0 px.
+    placeAnchoredPopup(box, element, { placement: readPlacement(target), gap: AnchorGap });
     watchOrphan();
 }
 
@@ -511,12 +526,46 @@ function describedBy(element: Element): string[] {
     return (element.getAttribute("aria-describedby") ?? "").split(" ").filter(id => id.length > 0);
 }
 
-/** A validation mark's words wear its severity, down the tooltip's leading edge; anything else's take it off. */
-function wearSeverity(element: HTMLElement, severity: string | null): void {
-    if (severity === null)
-        element.removeAttribute(SeverityAttribute);
-    else
+/** A validation mark's words wear its severity, and an anchor naming `--ui-tooltip-accent` or `data-ui-tooltip-accent` wears its own colour; anything else takes both off. */
+function wearAccent(target: Element, element: HTMLElement): void {
+    const severity = target.getAttribute(SeverityAttribute);
+
+    if (severity !== null) {
         element.setAttribute(SeverityAttribute, severity);
+        element.removeAttribute(TooltipAccentAttribute);
+        element.style.removeProperty(TooltipAccentProperty);
+        return;
+    }
+
+    element.removeAttribute(SeverityAttribute);
+
+    const accent = readTooltipAccent(target);
+
+    if (accent.length > 0) {
+        element.setAttribute(TooltipAccentAttribute, "");
+        element.style.setProperty(TooltipAccentProperty, accent);
+    }
+    else {
+        element.removeAttribute(TooltipAccentAttribute);
+        element.style.removeProperty(TooltipAccentProperty);
+    }
+}
+
+function readTooltipAccent(target: Element): string {
+    const written = (target.getAttribute(TooltipAccentAttribute) ?? "").trim();
+
+    if (written.length > 0)
+        return written;
+
+    const computed = getComputedStyle(target).getPropertyValue(TooltipAccentProperty).trim();
+
+    if (computed.length > 0 && computed !== "transparent" && computed !== "rgba(0, 0, 0, 0)")
+        return computed;
+
+    const style = (target as HTMLElement).style;
+    const inline = typeof style?.getPropertyValue === "function" ? style.getPropertyValue(TooltipAccentProperty).trim() : "";
+
+    return inline === "transparent" || inline === "rgba(0, 0, 0, 0)" ? "" : inline;
 }
 
 /** How a package's tooltip opens. */

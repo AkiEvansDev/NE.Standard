@@ -361,7 +361,7 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
 
     /// <summary>
     /// The label row every input draws above its field. A single-row field passes <paramref name="titleCanGoInside"/> true, and
-    /// an inside caption is then <see cref="RenderInputHeaderInside"/>'s job.
+    /// an inside caption is then <see cref="RenderInputHeaderInside(WebRenderContext, IHtmlElementBuilder, IHtmlElementBuilder, string?)"/>'s job.
     /// </summary>
     public static void RenderInputHeader(WebRenderContext context, IHtmlElementBuilder root, bool titleCanGoInside = false, string? labelForId = null)
         => RenderInputHeader(context, root, titleCanGoInside, labelForId, trailingHeaderAction: null);
@@ -370,7 +370,7 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
     /// <see cref="RenderInputHeader(WebRenderContext, IHtmlElementBuilder, bool, string?)"/> with an optional built-in control placed
     /// at the far edge of the caption row after any authored <see cref="RegionNames.HeaderAction"/>.
     /// </summary>
-    public static void RenderInputHeader(WebRenderContext context, IHtmlElementBuilder root, bool titleCanGoInside, string? labelForId, Action<IHtmlElementBuilder>? trailingHeaderAction)
+    public static void RenderInputHeader(WebRenderContext context, IHtmlElementBuilder root, bool titleCanGoInside, string? labelForId, Action<IHtmlElementBuilder>? trailingHeaderAction, bool actionsCanGoInside = false)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(root);
@@ -378,7 +378,12 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
         var insideCaption = titleCanGoInside && IsTitleInside(context);
 
         if (insideCaption)
+        {
             _ = root.Class(TitleInsideClassName);
+
+            if (actionsCanGoInside)
+                return;
+        }
 
         var hasHeaderAction = HasRegion(context, RegionNames.HeaderAction);
 
@@ -612,13 +617,50 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
     /// is <see cref="UIInputTitlePlacement.Inside"/>; called first thing in the box, and nothing for a caption on top.
     /// </summary>
     public static void RenderInputHeaderInside(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder field, string? labelForId = null)
+        => RenderInputHeaderInside(context, root, field, labelForId, trailingHeaderAction: null, includeHeaderActions: false);
+
+    /// <summary>
+    /// Renders an integrated header band inside <paramref name="field"/> (carrying both the caption and any authored
+    /// <see cref="RegionNames.HeaderAction"/> or <paramref name="trailingHeaderAction"/>) when <see cref="IFieldInputComponent.TitlePlacement"/>
+    /// is <see cref="UIInputTitlePlacement.Inside"/>.
+    /// </summary>
+    public static void RenderInputHeaderInside(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder field, string? labelForId, Action<IHtmlElementBuilder>? trailingHeaderAction)
+        => RenderInputHeaderInside(context, root, field, labelForId, trailingHeaderAction, includeHeaderActions: true);
+
+    private static void RenderInputHeaderInside(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder field, string? labelForId, Action<IHtmlElementBuilder>? trailingHeaderAction, bool includeHeaderActions)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(field);
 
-        if (IsTitleInside(context))
-            RenderInputHeaderElement(context, root, field, inside: true, labelForId);
+        if (!IsTitleInside(context))
+            return;
+
+        var hasHeaderAction = includeHeaderActions && HasRegion(context, RegionNames.HeaderAction);
+
+        if (hasHeaderAction || (includeHeaderActions && trailingHeaderAction is not null))
+        {
+            _ = field.Element("div", headerRow =>
+            {
+                _ = headerRow.Class(WebClassNames.InputHeaderRow);
+
+                RenderInputHeaderElement(context, root, headerRow, inside: false, labelForId);
+
+                _ = headerRow.Element("div", action =>
+                {
+                    _ = action.Class(WebClassNames.InputHeaderAction);
+
+                    if (hasHeaderAction)
+                        RenderRegion(context, action, RegionNames.HeaderAction);
+
+                    trailingHeaderAction?.Invoke(action);
+                });
+            });
+
+            return;
+        }
+
+        RenderInputHeaderElement(context, root, field, inside: !includeHeaderActions, labelForId);
     }
 
     /// <summary>The word at either end of a value — a currency sign, a unit — for an <see cref="IAffixTextInputComponent"/>.</summary>

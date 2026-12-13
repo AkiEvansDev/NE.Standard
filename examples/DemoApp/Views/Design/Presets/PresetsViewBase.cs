@@ -700,10 +700,11 @@ internal abstract class PresetsViewBase : DemoView
         );
 
     protected static ContainerComponent CreateButtonVariantsGroup()
-        => DemoUI.CreateExample("Primary … Link: the six variants",
+        => DemoUI.CreateExample("Primary … Link: the seven variants",
             UILayout.Stack(12,
                 UILayout.Row(8,
                     UIButtons.Primary("Deploy"),
+                    UIButtons.Surface("Edit cap"),
                     UIButtons.Accent("Upgrade", DemoIcons.Outline(DemoIcons.Bolt)),
                     UIButtons.Outline("Export", DemoIcons.Outline(DemoIcons.Download)),
                     UIButtons.Ghost("Not now"),
@@ -712,6 +713,7 @@ internal abstract class PresetsViewBase : DemoView
                 ),
                 UILayout.Row(8,
                     UIButtons.Primary(UIStandardAction.Save),
+                    UIButtons.Surface(UIStandardAction.Edit, glyph: true),
                     UIButtons.Outline(UIStandardAction.Download, glyph: true),
                     UIButtons.Ghost(UIStandardAction.Cancel),
                     UIButtons.Ghost(UIStandardAction.Delete, glyph: true)

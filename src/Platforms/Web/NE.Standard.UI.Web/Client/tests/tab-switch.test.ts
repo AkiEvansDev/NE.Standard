@@ -139,4 +139,16 @@ test("the reserve is the title's words set bold and unseen beneath it, taking no
     const mark = css.slice(css.indexOf(".ui-tab-caption::after {"), css.indexOf("}", css.indexOf(".ui-tab-caption::after {")));
 
     assert.match(mark, /transform-origin: left;/);
+
+    // Selected tab marks in both Tabs and TabsView snap straight to the selected mark colour (`transition: none`) and are excluded from
+    // pointer `:hover` mark overrides so hovering or clicking a chosen tab never flashes the neutral hover underline.
+    for (const selected of [".ui-tab-caption--selected::after {", ".ui-tab-item--selected .ui-tab-item__caption::after {"]) {
+        const at = css.indexOf(selected);
+        assert.ok(at >= 0, `no selected mark rule for ${selected}`);
+        const body = css.slice(at, css.indexOf("}", at));
+        assert.match(body, /background: var\(--ui-selected-mark-color, var\(--ui-mark-selected\)\);/);
+        assert.match(body, /transition: none;/);
+    }
+
+    assert.equal(css.includes(".ui-tab-item:not(.ui-disabled):not(.ui-loading):not(.ui-tab-item--selected) > .ui-tab-item__caption:not([data-ui-inner-pointer~=\"hover\"]):hover::after"), true);
 });

@@ -1,7 +1,7 @@
 // A table's columns sized, hidden and ordered by the viewer: client-only state, laid over the authored order as a permutation.
 
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
-import { ColumnLimitsAttribute, ScrollXAlwaysClass, ScrollXAutoClass, SelectionAttribute, TableCellHiddenAttribute, TableCellLastAttribute, TableClass, TableColumnAttribute, TableDraggingAttribute, TableDropAttribute, TableFixedAttribute, TableHeaderCellClass, TableHeaderCellPinnedClass, TableHiddenAttribute, TableHostClass, TableLastAttribute, TableReorderableClass, TableReorderingAttribute, TableResizerClass, TableScrollbarAttribute, TableScrollClass as ScrollClass, TableScrolledAttribute, TableSelectAllAttribute, writeAttribute } from "../addressing/dom-attributes.ts";
+import { ColumnLimitsAttribute, ScrollXAlwaysClass, ScrollXAutoClass, SelectionAttribute, TableCaptionClass, TableCellHiddenAttribute, TableCellLastAttribute, TableClass, TableColumnAttribute, TableDraggingAttribute, TableDropAttribute, TableFixedAttribute, TableHeaderCellClass, TableHeaderCellPinnedClass, TableHiddenAttribute, TableHostClass, TableLastAttribute, TableReorderableClass, TableReorderingAttribute, TableResizerClass, TableScrollbarAttribute, TableScrollClass as ScrollClass, TableScrolledAttribute, TableSelectAllAttribute, writeAttribute } from "../addressing/dom-attributes.ts";
 import { onTierChange } from "../rendering/responsive-tier.ts";
 import { OnceWarner } from "../metadata/logger.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
@@ -13,7 +13,9 @@ import { isPlainKey } from "./keyboard-shortcut.ts";
 import { announceMoved } from "./live-announcer.ts";
 import { applyGridTrackLimits, bigStep, formatGridTracks, moveSplit, parseGridTrackLimits, parseGridTracks, zeroTracks } from "./grid-tracks.ts";
 import type { GridTrack } from "./grid-tracks.ts";
+import { showPointerDragPicture } from "./drag-picture.ts";
 import { PointerDrag, swallowReleaseClick } from "./pointer-drag.ts";
+import { SwipeSlop } from "./swipe-follow.ts";
 import { trackInnerPointer } from "./surface-press-engine.ts";
 import { addsTableParts, captionHandle, changesHostRows, clearDropMarks, columnSizes, columnsInOrder, columnsOf, hiddenByAuthor, isArrangementOf, keepColumnFloors, leadsWithGrip, markStickyRows, middleOf, OrderVariablePrefix, pinTableColumns, placesOf, stampColumnIndices } from "./table-column-layout.ts";
 import type { Column, ColumnState } from "./table-column-layout.ts";
@@ -47,14 +49,17 @@ type HiddenChoices = Record<string, boolean>;
 /** What a dragged column knows: where the press began, the places along the row a drop may take, and the one it would take now. */
 type ReorderContext = {
     readonly table: HTMLElement;
+    readonly cell: HTMLElement;
     readonly index: number;
-    readonly origin: number;
+    readonly origin: { readonly x: number; readonly y: number };
     readonly places: readonly Column[];
     /** The middle of each place's caption as the press found it, and the box scrolling the captions with how far it stood then. */
     readonly middles: readonly number[];
     readonly scroll: HTMLElement | null;
     readonly scrolledAt: number;
     readonly from: number;
+    lifted: boolean;
+    picture: { move(x: number, y: number): void; finish(): void } | null;
     target: number;
 };
 
@@ -118,9 +123,9 @@ export class TableColumnsEngine {
         this.reorder = new PointerDrag<ReorderContext>({
             root: this.root,
             resolveHandle: target => this.resolveCaption(target),
-            begin: (handle, point) => this.beginReorder(handle, point.x),
+            begin: (handle, point) => this.beginReorder(handle, point),
             coordinate: () => "clientX",
-            move: (context, delta) => this.aimDrop(context, delta),
+            move: (context, delta, point) => this.aimDrop(context, delta, point),
             end: (handle, context) => this.endReorder(handle, context),
             cancel: (handle, context) => this.cancelReorder(handle, context),
             takenBack: (handle, context) => this.cancelReorder(handle, context)
@@ -162,20 +167,17 @@ export class TableColumnsEngine {
                     continue;
 
                 this.layout(table);
+                this.markScrollbar(table);
 
                 if (this.hasStoredLayout(table))
                     this.rememberBoot(table);
             }
         });
 
-        // A host holding a gutter keeps its box when the scrollbar goes, so rows leaving or filtered out say it may have.
+        // Rows arriving or leaving can start or end vertical overflow without resizing a fixed-height table under overlay scrollbars.
         observeComponents(this.root, `.${TableClass}`, { childList: true, attributeFilter: ["class", "hidden"], relevant: changesHostRows }, tables => {
-            for (const table of tables) {
-                const host = table.querySelector<HTMLElement>(HostSelector);
-
-                if (host !== null && table.hasAttribute(TableScrollbarAttribute))
-                    this.markScrollbar(table, host);
-            }
+            for (const table of tables)
+                this.markScrollbar(table);
         });
     }
 
@@ -194,16 +196,20 @@ export class TableColumnsEngine {
             const scroll = table.querySelector<HTMLElement>(ScrollSelector);
 
             // The rows that stick over the others in a box scrolling both ways, measured whenever the box changes.
-            if (scroll !== null)
-                observeSize(scroll, () => markStickyRows(table, scroll));
+            if (scroll !== null) {
+                observeSize(scroll, () => {
+                    markStickyRows(table, scroll);
+                    this.markScrollbar(table);
+                });
+            }
 
             const host = table.querySelector<HTMLElement>(HostSelector);
 
             // A scrollbar coming changes the host's content box, whether rows arrived or the table was resized.
-            if (host !== null) {
-                this.markScrollbar(table, host);
-                observeSize(host, () => this.markScrollbar(table, host));
-            }
+            if (host !== null)
+                observeSize(host, () => this.markScrollbar(table));
+
+            this.markScrollbar(table);
         }
     }
 
@@ -233,12 +239,18 @@ export class TableColumnsEngine {
         this.orders.set(table, order);
     }
 
-    /** Names on the root whether the rows' host scrolls vertically, so the stylesheet keeps the last caption over its values. */
-    private markScrollbar(table: HTMLElement, host: HTMLElement): void {
-        // Overflow, not the host's box: once marked, the host keeps the gutter whether a scrollbar stands in it or not.
-        const overflowY = getComputedStyle(host).overflowY;
+    /** Names on the root whether the table's vertical scroller overflows, so the stylesheet keeps the scrollbar's gutter clear of the cells. */
+    private markScrollbar(table: HTMLElement): void {
+        const sideways = table.classList.contains(ScrollXAutoClass) || table.classList.contains(ScrollXAlwaysClass);
+        const scroller = table.querySelector<HTMLElement>(sideways ? ScrollSelector : HostSelector);
 
-        table.toggleAttribute(TableScrollbarAttribute, overflowY === "scroll" || (overflowY === "auto" && host.scrollHeight > host.clientHeight));
+        if (scroller === null)
+            return;
+
+        // Overflow, not the host's box: once marked, the host keeps the gutter whether a scrollbar stands in it or not.
+        const overflowY = getComputedStyle(scroller).overflowY;
+
+        table.toggleAttribute(TableScrollbarAttribute, overflowY === "scroll" || (overflowY === "auto" && scroller.scrollHeight > scroller.clientHeight));
     }
 
     private layoutAll(): void {
@@ -671,7 +683,7 @@ export class TableColumnsEngine {
     }
 
     /** The places a drop may take and where the dragged column starts from. */
-    private beginReorder(cell: HTMLElement, origin: number): ReorderContext | null {
+    private beginReorder(cell: HTMLElement, origin: { readonly x: number; readonly y: number }): ReorderContext | null {
         const table = cell.closest<HTMLElement>(`.${TableClass}`);
         const index = Number(cell.getAttribute(TableColumnAttribute));
 
@@ -689,10 +701,7 @@ export class TableColumnsEngine {
         const middles = places.map(middleOf);
         const scroll = table.querySelector<HTMLElement>(ScrollSelector);
 
-        table.setAttribute(TableReorderingAttribute, "");
-        cell.setAttribute(TableDraggingAttribute, "");
-
-        return { table, index, origin, places, middles, scroll, scrolledAt: scroll?.scrollLeft ?? 0, from, target: from };
+        return { table, cell, index, origin, places, middles, scroll, scrolledAt: scroll?.scrollLeft ?? 0, from, lifted: false, picture: null, target: from };
     }
 
     /** The columns the viewer may drag, in view and in the order they stand. */
@@ -713,9 +722,21 @@ export class TableColumnsEngine {
     }
 
     /** Aims the drop by how many column middles the pointer has passed along the row, and marks the edge it would take. */
-    private aimDrop(context: ReorderContext, delta: number): void {
+    private aimDrop(context: ReorderContext, delta: number, point: { readonly x: number; readonly y: number }): void {
+        if (!context.lifted) {
+            if (Math.abs(delta) < SwipeSlop)
+                return;
+
+            context.lifted = true;
+            context.picture = showColumnPicture(context.cell, context.origin.x, context.origin.y);
+            context.table.setAttribute(TableReorderingAttribute, "");
+            context.cell.setAttribute(TableDraggingAttribute, "");
+        }
+
+        context.picture?.move(point.x, point.y);
+
         // The captions scrolled sideways since the press stand that much further back.
-        const at = context.origin + delta + ((context.scroll?.scrollLeft ?? 0) - context.scrolledAt);
+        const at = context.origin.x + delta + ((context.scroll?.scrollLeft ?? 0) - context.scrolledAt);
         let passed = 0;
 
         while (passed < context.middles.length && at > context.middles[passed])
@@ -742,19 +763,25 @@ export class TableColumnsEngine {
     }
 
     private endReorder(cell: HTMLElement, context: ReorderContext): void {
+        const lifted = context.lifted;
+
         this.cancelReorder(cell, context);
 
-        if (context.target === context.from)
+        // A drag that lifted a column is no press of the caption it ended over, which a grid would sort by — even when brought back home.
+        if (lifted)
+            swallowReleaseClick();
+
+        if (!lifted || context.target === context.from)
             return;
 
         const rest = context.places.filter((_, place) => place !== context.from);
 
-        // A drag that moved a column is no press of the caption it was dropped on, which a grid would sort by.
-        swallowReleaseClick();
         this.moveColumn(context.table, context.index, rest[context.target]?.index ?? null);
     }
 
     private cancelReorder(cell: HTMLElement, context: ReorderContext): void {
+        context.picture?.finish();
+        context.picture = null;
         cell.removeAttribute(TableDraggingAttribute);
         context.table.removeAttribute(TableReorderingAttribute);
         clearDropMarks(context.table);
@@ -792,5 +819,20 @@ export class TableColumnsEngine {
         this.store.write(table, OrderSlot, authored ? null : JSON.stringify(arranged));
         this.layout(table);
         this.rememberBoot(table);
+    }
+}
+
+/** Lifts a compact floating pill carrying the column's caption words (or the header cell when untitled) in 2nd-degree surface ink. */
+function showColumnPicture(cell: HTMLElement, clientX: number, clientY: number): { move(x: number, y: number): void; finish(): void } | null {
+    const caption = cell.querySelector<HTMLElement>(`.${TableCaptionClass}`);
+    const source = caption !== null && (caption.textContent?.trim().length ?? 0) > 0 ? caption : cell;
+    const previousColor = source.style.color;
+
+    try {
+        source.style.color = "var(--ui-color-on-surface)";
+        return showPointerDragPicture(cell, clientX, clientY, source);
+    }
+    finally {
+        source.style.color = previousColor;
     }
 }

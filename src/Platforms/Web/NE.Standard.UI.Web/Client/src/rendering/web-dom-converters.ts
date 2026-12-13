@@ -122,7 +122,7 @@ export function toButtonVariantClass(value: unknown): string {
     return `ui-button--${buttonTokens.includes(token) ? token : "surface"}`;
 }
 const badgeVariantTokens = ["primary", "accent", "info", "warning", "success", "danger", "surface", "plain"];
-const badgeFillTokens = ["filled", "tinted", "outline"];
+const badgeFillTokens = ["filled", "tinted", "outline", "dot"];
 const themeTokens = ["light", "dark"];
 const loadingStyleTokens = ["ring", "dots"];
 const alignmentTokens = ["start", "center", "end", "stretch"];

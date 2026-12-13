@@ -6,7 +6,7 @@ import { FakeElement, installFakeDom, real } from "./fake-dom.ts";
 
 installFakeDom();
 
-const { dropFolderOf, keyMovePlace, keyMoveTarget, placeMoves, takesDrop } = await import("../src/interactions/tree-drop.ts");
+const { dropFolderOf, keyMovePlace, keyMoveTarget, markTreeDrop, placeMoves, takesDrop } = await import("../src/interactions/tree-drop.ts");
 
 /** A tree row and its node, the row folding (`aria-expanded`, as the walk writes it) where it holds children. */
 function row(holdsChildren: boolean, folder: string | null = null): { readonly row: FakeElement; readonly node: FakeElement } {
@@ -129,4 +129,31 @@ test("each moved node's index is where it lands among its new folder's nodes, th
     assert.deepEqual(placeMoves(nodes, ["pictures", "c"], { parent: "", before: "pictures" }), [2, 2]);
     // Onto a folder: after its last node.
     assert.deepEqual(placeMoves(nodes, ["c"], { parent: "pictures", before: null }), [0]);
+});
+
+test("markTreeDrop skips redundant attribute and depth writes when the same target, side and depth are marked again", () => {
+    const first = row(false).row;
+    const second = row(false).row;
+    const tree = FakeElement.of("ui-tree").append(first, second);
+    let attributeWrites = 0;
+    const setAttribute = first.setAttribute.bind(first);
+
+    first.setAttribute = (name: string, value: string): void => {
+        if (name === "data-ui-tree-drop")
+            attributeWrites++;
+
+        setAttribute(name, value);
+    };
+
+    markTreeDrop(real(tree), real(first), "after", 2);
+    assert.equal(attributeWrites, 1);
+    assert.equal(first.getAttribute("data-ui-tree-drop"), "after");
+    assert.equal(real<{ style: { getPropertyValue(name: string): string } }>(first).style.getPropertyValue("--ui-tree-drop-depth"), "2");
+
+    markTreeDrop(real(tree), real(first), "after", 2);
+    assert.equal(attributeWrites, 1);
+
+    markTreeDrop(real(tree), real(second), "before", 0);
+    assert.equal(first.hasAttribute("data-ui-tree-drop"), false);
+    assert.equal(second.getAttribute("data-ui-tree-drop"), "before");
 });

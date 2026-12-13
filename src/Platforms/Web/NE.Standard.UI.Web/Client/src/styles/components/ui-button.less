@@ -336,8 +336,12 @@
 
 // The only variant that paints without tinting; the ground a row of destinations stands on.
 .ui-button--surface {
-    background-color: var(--ui-surface-color, @ui-popup-ground);
+    background-color: var(--ui-surface-color, @ui-button-surface-ground);
     color: var(--ui-color-on-surface);
+}
+
+.ui-button--surface:is(.ui-disabled, :disabled) {
+    --ui-button-surface-share: 20%;
 }
 
 :is(.ui-button--ghost, .ui-button--outline, .ui-button--surface)[data-ui-text-icon]:not([data-ui-text-title]) {
@@ -411,13 +415,13 @@
 .ui-button--surface@{ui-button-live} {
     @media @{ui-can-hover} {
         &:hover {
-            background-color: color-mix(in srgb, var(--ui-color-on-surface) var(--ui-wash-hover-share), var(--ui-surface-color, @ui-popup-ground));
+            background-color: color-mix(in srgb, var(--ui-color-on-surface) var(--ui-wash-hover-share), var(--ui-surface-color, @ui-button-surface-ground));
             color: @ui-text-ink;
         }
     }
 
     &:active {
-        background-color: color-mix(in srgb, var(--ui-color-on-surface) var(--ui-wash-active-share), var(--ui-surface-color, @ui-popup-ground));
+        background-color: color-mix(in srgb, var(--ui-color-on-surface) var(--ui-wash-active-share), var(--ui-surface-color, @ui-button-surface-ground));
         color: @ui-text-ink;
     }
 }

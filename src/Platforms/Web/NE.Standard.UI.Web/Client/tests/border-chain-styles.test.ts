@@ -206,3 +206,11 @@ test("an accordion's sections share the edge between them, through the chain so 
 
     assert.match(width, /^var\(--ui-border-thickness.*, 0 var\(--ui-border-width, 1px\) var\(--ui-border-width, 1px\)\)+$/);
 });
+
+test("a table's scrolling box is borderless by default on Background and framed by 1px when given a filled surface", () => {
+    const bare = all.find(rule => rule.selector === ".ui-table__scroll")?.declarations.find(([property]) => property === "border-width")?.[1] ?? "";
+    const surfaced = all.find(rule => rule.selector === ".ui-table__scroll:is(.ui-surface--surface, .ui-surface--tinted, [style*=\"--ui-surface-color\"])")?.declarations.find(([property]) => property === "border-width")?.[1] ?? "";
+
+    assert.match(bare, /^var\(--ui-border-thickness.*, 0\)+$/);
+    assert.match(surfaced, /^var\(--ui-border-thickness.*, var\(--ui-border-width, 1px\)\)+$/);
+});

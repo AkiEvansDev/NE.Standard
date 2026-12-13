@@ -60,6 +60,7 @@ test("a colour's own tint is one share — a tinted badge, an icon's circle, a m
     assert.ok(rule(".ui-multi-select__chip:not(.ui-badge)").includes("background: var(--ui-wash-selected);"));
 
     assert.ok(rule(".ui-badge-variant--surface:not(.ui-badge--colored).ui-badge-fill--tinted").includes(`background: ${token("ui-neutral-tint")};`));
+    assert.ok(rule(".ui-badge-fill--dot:not(.ui-badge-variant--plain)").includes(`background: ${token("ui-neutral-tint")};`));
     assert.ok(rule(".ui-icon--circle[data-ui-icon-failed]::before").includes(`background: ${token("ui-neutral-tint")};`));
 });
 
@@ -75,16 +76,14 @@ test("the plate over a picture is one: a replaceable picture's glass and the lig
         assert.ok(rule(selector).includes(plate), `${selector} is not on the picture plate`);
 });
 
-test("a toast's tone and a validation tooltip's severity draw one accent bar", () => {
-    const bar = `border-left: ${token("ui-accent-stroke")} solid`;
-
-    for (const selector of [".ui-notification::before", ".ui-tooltip[data-ui-tooltip-severity]::before"])
-        assert.ok(rule(selector).includes(bar), `${selector} draws no accent bar`);
+test("a toast's tone and an accented tooltip's severity draw a forced-colours-safe border-left accent bar", () => {
+    assert.ok(rule(".ui-notification::before").includes(`border-left: ${token("ui-accent-stroke")} solid`), ".ui-notification::before draws no accent bar");
+    assert.ok(rule(".ui-tooltip:is([data-ui-tooltip-severity], [data-ui-tooltip-accent])::before").includes("border-left: 2px solid var(--ui-tooltip-accent);"), ".ui-tooltip::before draws no inset capsule bar");
 });
 
 test("a control with a fill of its own mixes the theme's wash shares into it; a Link button's own hue takes them too", () => {
     const live = ":not(.ui-disabled):not(.ui-loading):not(:disabled):where(:not([data-ui-popup-hover]))";
-    const surfaceButton = "var(--ui-surface-color, var(--ui-popup-ground, var(--ui-popup-base, var(--ui-color-surface))))";
+    const surfaceButton = "var(--ui-surface-color, color-mix(in srgb, var(--ui-color-on-surface) var(--ui-button-surface-share, 12%), var(--ui-surface-fill, var(--ui-color-background))))";
 
     assert.ok(rule(`.ui-button--surface${live}:hover`).includes(`background-color: color-mix(in srgb, var(--ui-color-on-surface) var(--ui-wash-hover-share), ${surfaceButton});`));
     assert.ok(rule(`.ui-button--surface${live}:active`).includes(`background-color: color-mix(in srgb, var(--ui-color-on-surface) var(--ui-wash-active-share), ${surfaceButton});`));

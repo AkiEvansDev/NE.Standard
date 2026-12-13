@@ -3,7 +3,8 @@
 
 // The selected mark is drawn on the element, not as a border, so it lies over the strip's rule rather than stacking a second line.
 
-@ui-tab-rule-width: 2px;
+@ui-tab-rule-width: 1px;
+@ui-tab-mark-width: 2px;
 
 .ui-tab-strip() {
     display: flex;
@@ -25,7 +26,7 @@
     right: 0;
     bottom: -@ui-tab-rule-width;
     left: 0;
-    height: @ui-tab-rule-width;
+    height: @ui-tab-mark-width;
     background: transparent;
     // From its start, as tab-switch.ts slides it over from the caption chosen before.
     transform-origin: left;
@@ -62,4 +63,5 @@
 
 .ui-tab-caption-selected-mark() {
     background: @ui-selected-mark-color;
+    transition: none;
 }

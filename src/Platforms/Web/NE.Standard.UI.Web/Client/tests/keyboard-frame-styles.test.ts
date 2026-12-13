@@ -100,7 +100,7 @@ test("a component that clips its children leaves an outside focus ring its reach
 });
 
 test("a tab's caption and a panel's pin answer keyboard focus with the same wash and ink as pointer hover", () => {
-    assert.match(rules(".ui-tab-caption::after"), /bottom: -2px;\s*left: 0;\s*height: 2px;/);
+    assert.match(rules(".ui-tab-caption::after"), /bottom: -1px;\s*left: 0;\s*height: 2px;/);
     assert.doesNotMatch(css, /\.ui-tab-item__caption:(?:hover|active)(?::not\([^)]*\))? \{\s*background:/);
     assert.match(css, /:is\(\.ui-collapsible__toggle, \.ui-collapsible__pin\):hover \{\s*color: var\(--ui-faint-base, var\(--ui-color-on-surface\)\);/);
     assert.doesNotMatch(css, /\.ui-notification__close[^{}]*\{[^{}]*opacity/);

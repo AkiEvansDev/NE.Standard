@@ -119,7 +119,7 @@
     background-color: transparent;
 }
 
-// Surface's ground: the palette's surface colour (`#222222` on dark, `#E4E4E4` on light), with no artificial text mix.
+// Surface's ground: the palette's surface colour (`#1E1E1E` on dark, `#E8E8E8` on light), with no artificial text mix.
 .ui-surface--surface {
     --ui-surface-fill: var(--ui-surface-color, var(--ui-color-surface));
     background-color: var(--ui-surface-fill);
@@ -133,6 +133,7 @@
 .ui-surface--tinted {
     @ui-tint-color: var(--ui-surface-color, var(--ui-color-primary));
     --ui-surface-fill: @ui-tinted-fill;
+    .ui-responsive-property(border-color, --ui-border-color, @ui-tinted-border);
     background-color: var(--ui-surface-fill);
     // The tint reads in the mode's own ink, so the Background's on-colour written inline must not apply, nor its colour as the
     // ground: the ground is the mix.
@@ -141,4 +142,11 @@
     // Mostly the page's ground, so a popup opened here is the page's.
     --ui-popup-ground: initial;
     --ui-field-ground-share: initial;
+}
+
+.ui-card.ui-surface--tinted > :is(.ui-card__header, .ui-card__footer),
+.ui-expander.ui-surface--tinted:not(.ui-expander--quiet) > .ui-expander__content,
+.ui-key-value-action.ui-surface--tinted > .ui-key-value-action__host > .ui-key-value-action__row {
+    @ui-tint-color: var(--ui-surface-color, var(--ui-color-primary));
+    border-color: @ui-tinted-border;
 }

@@ -8,7 +8,7 @@
 // Segmented strip on a recessed field track (24 / 32 / 40 px), 2px inner padding and gap, 6px outer squircle, and 4px inner segments.
 .ui-button-group {
     --ui-field-ground: var(--ui-surface-fill, var(--ui-color-background));
-    --ui-field-rest: color-mix(in srgb, var(--ui-color-on-surface) var(--ui-field-ground-share, var(--ui-field-rest-share, 6%)), var(--ui-field-ground));
+    --ui-field-rest: color-mix(in srgb, var(--ui-color-on-surface) var(--ui-field-ground-share, var(--ui-field-rest-share, 8%)), var(--ui-field-ground));
     display: inline-flex;
     align-self: var(--ui-align-v, center);
     .ui-responsive-property(min-height, --ui-min-height, @ui-control-height);
@@ -76,6 +76,10 @@
     to {
         mask-position: 0px 0px, @ui-strip-fade 0px;
     }
+}
+
+.ui-button-group.ui-disabled {
+    --ui-field-ground-share: 14%;
 }
 
 .ui-button-group--large {

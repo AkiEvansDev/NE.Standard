@@ -63,7 +63,7 @@ test("a quote paragraph's line is its own box, out of the reach of a tile's wash
 });
 
 test("a chosen row with pinned cells draws its mark once, above them, and keeps its bottom row separator", () => {
-    assert.match(declarations(".ui-table:not(.ui-table--no-separators, .ui-table--pinned) > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-selected]:not(:last-child)") ?? "", /box-shadow: var\(--ui-selected-mark, inset 0 -1px 0 var\(--ui-color-border\)\);/);
+    assert.match(declarations(".ui-table:not(.ui-table--no-separators, .ui-table--pinned) > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-selected]:not(:last-child)") ?? "", /box-shadow: var\(--ui-selected-mark, inset 0 -1px 0 color-mix\(in srgb, var\(--ui-color-border\) 75%, transparent\)\);/);
     assert.match(declarations(".ui-table.ui-table--pinned > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-selected]::after") ?? "", /z-index: 1;\s*box-shadow: var\(--ui-selected-mark, none\);/);
     assert.doesNotMatch(css, /\.ui-table \[data-ui-items-host\] > \.ui-table__row/, "a table row rule reaches a nested table's rows");
 });

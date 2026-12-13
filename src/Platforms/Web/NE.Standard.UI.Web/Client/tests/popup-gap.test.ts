@@ -1,5 +1,5 @@
 // Every popup that opens from something stands the one popup gap off it (`PopupGap`, anchored-popup.ts): no engine keeps a number
-// of its own, save the popups with an arrow and the bar over its host, which are not opened from a control.
+// of its own, save tooltips (6 px air gap), a slider's arrowed bubble, and an action bar over its host.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../src");
 
-// A tooltip's and a slider's bubble's gap holds their arrow; an action bar stands over its host, as a host may set it.
+// A tooltip keeps 6 px of clean air, a slider's bubble holds its arrow, and an action bar stands over its host.
 const OwnGap = new Set(["interactions/tooltip-engine.ts", "interactions/range-value-engine.ts", "interactions/action-bar-engine.ts"]);
 
 function sources(directory: string): string[] {

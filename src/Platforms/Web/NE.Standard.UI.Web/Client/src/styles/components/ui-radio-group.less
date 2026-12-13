@@ -50,9 +50,8 @@
     border-color: var(--ui-validation-color, var(--ui-color-danger-ink));
 }
 
-// The group carries the states; an option off of its own answers nothing. On, the ring and the dot lean and the ground takes the hover wash.
+// The group carries the states; an option off of its own answers nothing. On, the ring and the dot lean while the inner gap stays clean.
 .ui-toggle-answers(~".ui-radio-group@{ui-toggle-live} .ui-radio-group__item", ~".ui-radio-group__input:not(:disabled)", ~".ui-radio-group__dot", {
-    background: @ui-toggle-box-hover;
     border-color: @ui-toggle-leaned;
 
     &::after {

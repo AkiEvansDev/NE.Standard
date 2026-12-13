@@ -27,6 +27,8 @@ export class HeldCollections {
     private readonly rowCollections = new Map<string, HeldRowCollection>();
     // A row's host emptied for the collection it shares and not drawn from it yet, by that collection's component.
     private readonly waiting = new WeakMap<object, number>();
+    // A row's host waiting for its own row-scoped collection to be drawn once attached to the page, unless hydrated synchronously first.
+    private readonly rowWaiting = new WeakSet<object>();
 
     /** The collection as it now stands, in order: a refill replaces what was held. */
     public hold(componentId: number, items: readonly ServerCollectionItemChange[]): void {
@@ -84,6 +86,21 @@ export class HeldCollections {
     /** The rows a row's own collection holds, or none where nothing was. */
     public getRow(componentId: number, dynamicParameters: readonly unknown[]): readonly HeldRow[] | undefined {
         return this.rowCollections.get(rowCollectionKey(componentId, dynamicParameters))?.rows;
+    }
+
+    /** Whether any row's own collection is currently held for `componentId`. */
+    public hasRows(componentId: number): boolean {
+        for (const held of this.rowCollections.values()) {
+            if (held.componentId === componentId)
+                return true;
+        }
+
+        return false;
+    }
+
+    /** Lets go of one row's own held collection once its host has been mounted and populated. */
+    public forgetRow(componentId: number, dynamicParameters: readonly unknown[]): void {
+        this.rowCollections.delete(rowCollectionKey(componentId, dynamicParameters));
     }
 
     /**
@@ -146,6 +163,25 @@ export class HeldCollections {
         this.waiting.delete(host);
 
         return this.collections.get(componentId);
+    }
+
+    /** Marks a newly cloned row host to check for a held row-scoped collection once attached, unless hydrated synchronously first. */
+    public markRowWaiting(host: object): void {
+        this.rowWaiting.add(host);
+    }
+
+    /** Clears a pending row-scoped waiting mark when `hydrateMountedHosts` populates the host synchronously. */
+    public clearRowWaiting(host: object): void {
+        this.rowWaiting.delete(host);
+    }
+
+    /** Consumes a pending row-scoped waiting mark, returning true when the host still needs microtask hydration. */
+    public takeRowWaiting(host: object): boolean {
+        if (!this.rowWaiting.has(host))
+            return false;
+
+        this.rowWaiting.delete(host);
+        return true;
     }
 }
 

@@ -191,7 +191,7 @@ public static class UIPage
     internal static bool IsQuietGlyph(IVisualComponent component)
         => component switch
         {
-            IButtonComponent button => (button.Variant ?? UIButtonVariant.Primary) is UIButtonVariant.Ghost or UIButtonVariant.Link
+            IButtonComponent button => (button.Variant ?? UIButtonVariant.Surface) is UIButtonVariant.Ghost or UIButtonVariant.Link
                 && !ShowsWords(button)
                 && (button.Icon is not null || PresetBindings.Binds(button, ITextBaseComponent.IconProperty)),
             ISwitcherComponent switcher => switcher.Variant != UISwitcherVariant.Field

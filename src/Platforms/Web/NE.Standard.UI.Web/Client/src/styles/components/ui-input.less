@@ -114,7 +114,9 @@
 // the subject element first, so an outer `>` would still demand `[data-ui-text-*]` on `.ui-input__header`'s direct parent.
 :is([data-ui-text-title], [data-ui-text-icon], [data-ui-text-badge-icon], [data-ui-text-badge-title]) {
     > .ui-input__header,
-    > .ui-input__header-row > .ui-input__header {
+    > .ui-input__header-row > .ui-input__header,
+    > .ui-field-box > .ui-input__header,
+    > .ui-field-box > .ui-input__header-row > .ui-input__header {
         display: grid;
     }
 }
@@ -167,7 +169,9 @@
 [data-ui-text-title] {
     > .ui-input__header .ui-input__required,
     > .ui-input__header-row > .ui-input__header .ui-input__required,
-    > :is(@{ui-input-field}) > .ui-input__header .ui-input__required {
+    > :is(@{ui-input-field}) > .ui-input__header .ui-input__required,
+    > .ui-field-box > .ui-input__header .ui-input__required,
+    > .ui-field-box > .ui-input__header-row > .ui-input__header .ui-input__required {
         display: block;
     }
 }
@@ -281,6 +285,16 @@
 }
 
 // Filled is the elevated ground alone, rounded all round; Outline has no fill and a border all the way round in the mark.
+// Under `.ui-disabled`'s 0.4 root opacity, 8% field rest collapsed to 3.2% and vanished into the ground; 14% composites to ~5.6%
+// with a faint 1 px contour so the disabled box silhouette stays legible while its text, placeholder and icons dim as one group.
+.ui-input--filled.ui-disabled {
+    --ui-field-ground-share: 14%;
+}
+
+.ui-input--filled.ui-disabled:not(.ui-select--quiet, @{ui-validation-marked}) > :is(@{ui-input-field-state}) {
+    border-color: color-mix(in srgb, var(--ui-color-on-surface) 22%, var(--ui-field-ground));
+}
+
 .ui-input--outline > :is(@{ui-input-field}),
 .ui-input--outline > .ui-field-box {
     --ui-field-fill: var(--ui-field-ground);
@@ -416,6 +430,18 @@
 // as a box round the words. When hovered while focused, its text steps up to the selected ink. A text area's box, not every box:
 // a package's editor is read, not filled in, and keeps its rest.
 @media @{ui-can-hover} {
+    :where(.ui-input--filled:not(.ui-select--quiet)@{ui-field-live}@{ui-field-edged}) > :is(@{ui-input-field}, .ui-field-box):hover {
+        border-color: var(--ui-color-mark);
+    }
+
+    :where(.ui-input--outline:not(.ui-select--quiet)@{ui-field-live}@{ui-field-edged}) > :is(@{ui-input-field}, .ui-field-box):hover {
+        border-color: color-mix(in srgb, var(--ui-color-on-surface) 10%, var(--ui-color-mark));
+    }
+
+    :where(.ui-input--underline:not(.ui-select--quiet)@{ui-field-live}@{ui-field-edged}) > :is(@{ui-input-field}, .ui-field-box):hover {
+        border-bottom-color: color-mix(in srgb, var(--ui-color-on-surface) 10%, var(--ui-color-mark));
+    }
+
     :where(.ui-input--ghost@{ui-field-live}@{ui-field-edged}) > :is(@{ui-input-field}):hover,
     :where(.ui-text-area.ui-input--ghost@{ui-field-live}@{ui-field-edged}) > .ui-field-box:hover {
         background: var(--ui-wash-hover);

@@ -276,18 +276,19 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
     }
 
     /// <summary>
-    /// The three fills across the styles: the colour as the ground, a tint of it, or its edge alone.
+    /// The four fills across the styles: the colour as the ground, a tint of it, its edge alone, or a leading dot in a neutral frame.
     /// </summary>
     private static ContainerComponent CreateFillGroup()
     {
-        return DemoUI.CreateExample("Fill styles (Filled, Tinted, Outline)",
-            // Unset, a Type fills and a Color tints; Fill names one for either, so a tag can be outlined and a status tinted.
+        return DemoUI.CreateExample("Fill styles (Filled, Tinted, Outline, Dot)",
+            // Unset, a Type fills and a Color tints; Fill names one for either, so a tag can be outlined and a status tinted or dotted.
             new SurfaceComponent()
                 .SetHorizontalAlignment(UIAlignment.Start)
                 .SetContent(UILayout.Stack(10)
                     .AddChild(CreateFillRow(UIBadgeFill.Filled))
                     .AddChild(CreateFillRow(UIBadgeFill.Tinted))
                     .AddChild(CreateFillRow(UIBadgeFill.Outline))
+                    .AddChild(CreateFillRow(UIBadgeFill.Dot))
                 )
         );
     }

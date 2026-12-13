@@ -468,11 +468,11 @@ test("a drag over a long list reads its rows once, and again only after they cha
     count.reads = 0;
     count.searches = 0;
 
-    // The same place again, then another: the rows the pointer is over and beside alone are read, the root searched once, for the move.
+    // The same place again, then another: cached boxes answer both with zero layout reads, the root searched once for the move.
     drag("dragover", rows[50], 508);
     drag("dragover", rows[80], 807);
 
-    assert.ok(count.reads <= 20, `${count.reads} boxes read`);
+    assert.equal(count.reads, 0, `${count.reads} boxes read`);
     assert.equal(count.searches, 1);
     assert.equal(rows[80].getAttribute("data-ui-row-drop"), "after");
 
@@ -763,4 +763,152 @@ test("a tab's move, which its strip already shows, takes the strip back to the o
 
     registration.completed?.({ ...context, dispatched: true, success: false });
     assert.deepEqual(resorted, [strip]);
+});
+
+test("dragging a table row lifts its rowheader cell content as a compact pictureSource, falling back to the first visible data cell", () => {
+    const host = FakeElement.of("ui-table__host", { "data-ui-items-host": "" });
+    const scroll = FakeElement.of("ui-table__scroll").append(host);
+    const root = FakeElement.of("ui-table", { "data-ui-id": "5", "data-ui-rows-draggable": "" }).append(scroll);
+
+    const headerTitle = FakeElement.of("ui-text", { "data-ui-id": "10" });
+    const rowHeaderCell = FakeElement.of("ui-table__cell", { "data-ui-table-column": "0", role: "rowheader" }).append(headerTitle);
+    const otherCell = FakeElement.of("ui-table__cell", { "data-ui-table-column": "1" }).append(FakeElement.of("ui-text"));
+    const headerRow = FakeElement.of("ui-table__row", { "data-ui-key": "a" }).append(rowHeaderCell, otherCell);
+
+    headerRow.rect = { left: 0, top: 40, width: 800, height: 32 };
+    rowHeaderCell.rect = { left: 0, top: 40, width: 200, height: 32 };
+    headerTitle.rect = { left: 12, top: 46, width: 90, height: 20 };
+
+    const selectCell = FakeElement.of("ui-table__cell", { "data-ui-table-column": "0", "data-ui-table-select": "" }).append(FakeElement.of("ui-checkbox"));
+    const hiddenCell = FakeElement.of("ui-table__cell", { "data-ui-table-column": "1", "data-ui-table-cell-hidden": "" }).append(FakeElement.of("ui-text"));
+    const visibleTitle = FakeElement.of("ui-text", { "data-ui-id": "11" });
+    const visibleCell = FakeElement.of("ui-table__cell", { "data-ui-table-column": "2" }).append(visibleTitle);
+    const fallbackRow = FakeElement.of("ui-table__row", { "data-ui-key": "b" }).append(selectCell, hiddenCell, visibleCell);
+
+    fallbackRow.rect = { left: 0, top: 72, width: 800, height: 32 };
+    selectCell.rect = { left: 0, top: 72, width: 32, height: 32 };
+    hiddenCell.rect = { left: 32, top: 72, width: 100, height: 32 };
+    visibleCell.rect = { left: 32, top: 72, width: 200, height: 32 };
+    visibleTitle.rect = { left: 44, top: 78, width: 80, height: 20 };
+
+    host.append(headerRow, fallbackRow);
+    fakeDocument.body.replaceChildren(root);
+    new ItemsReorderEngine({ root: real(root) });
+
+    headerRow.dispatchEvent(new FakePointerEvent("pointerdown"));
+    const startHeader = Object.assign(new FakeDragEvent("dragstart"), { clientX: 700, clientY: 56 });
+
+    headerRow.dispatchEvent(startHeader);
+    assert.equal(startHeader.dataTransfer.image?.element, headerTitle);
+    headerRow.dispatchEvent(new FakeDragEvent("dragend"));
+
+    fallbackRow.dispatchEvent(new FakePointerEvent("pointerdown"));
+    const startFallback = Object.assign(new FakeDragEvent("dragstart"), { clientX: 700, clientY: 88 });
+
+    fallbackRow.dispatchEvent(startFallback);
+    assert.equal(startFallback.dataTransfer.image?.element, visibleTitle);
+    fallbackRow.dispatchEvent(new FakeDragEvent("dragend"));
+});
+
+test("table row pictureSource honours visual column order, skips no-row-drag cells, finds a second visible rowheader, and ignores verdict overlays", () => {
+    const host = FakeElement.of("ui-table__host", { "data-ui-items-host": "" });
+    const scroll = FakeElement.of("ui-table__scroll").append(host);
+    const root = FakeElement.of("ui-table", { "data-ui-id": "5", "data-ui-rows-draggable": "", "data-ui-table-hidden": "1" }).append(scroll);
+
+    real<{ style: { setProperty(name: string, value: string): void } }>(root).style.setProperty("--ui-table-order-2", "1");
+    real<{ style: { setProperty(name: string, value: string): void } }>(root).style.setProperty("--ui-table-order-3", "0");
+
+    const detailChevron = FakeElement.of("ui-table__cell ui-data-grid__cell--detail", { "data-ui-table-column": "0", "data-ui-no-row-drag": "" }).append(FakeElement.of("ui-button"));
+    const hiddenHeader = FakeElement.of("ui-table__cell", { "data-ui-table-column": "1", role: "rowheader" }).append(FakeElement.of("ui-text"));
+    const secondHeaderTitle = FakeElement.of("ui-data-grid-cell", {}, "span");
+    const verdictOverlay = FakeElement.of("ui-data-grid__verdict", {}, "span").append(FakeElement.of("", { "data-ui-validation-message": "" }, "span"));
+    const secondHeader = FakeElement.of("ui-table__cell", { "data-ui-table-column": "2", role: "rowheader" }).append(secondHeaderTitle, verdictOverlay);
+    const reorderedLeading = FakeElement.of("ui-table__cell", { "data-ui-table-column": "3" }).append(FakeElement.of("ui-text"));
+    const rowWithSecondHeader = FakeElement.of("ui-table__row", { "data-ui-key": "a" }).append(detailChevron, hiddenHeader, secondHeader, reorderedLeading);
+
+    for (const part of [rowWithSecondHeader, detailChevron, hiddenHeader, secondHeader, secondHeaderTitle, reorderedLeading])
+        part.rect = { left: 0, top: 40, width: 120, height: 32 };
+
+    const plainDetail = FakeElement.of("ui-table__cell ui-data-grid__cell--detail", { "data-ui-table-column": "0", "data-ui-no-row-drag": "" }).append(FakeElement.of("ui-button"));
+    const authoredFirst = FakeElement.of("ui-table__cell", { "data-ui-table-column": "2" }).append(FakeElement.of("ui-text", { "data-ui-id": "20" }));
+    const visuallyFirstTitle = FakeElement.of("ui-data-grid-cell", {}, "span");
+    const visuallyFirstVerdict = FakeElement.of("ui-data-grid__verdict", {}, "span").append(FakeElement.of("", { "data-ui-validation-message": "" }, "span"));
+    const visuallyFirst = FakeElement.of("ui-table__cell", { "data-ui-table-column": "3" }).append(visuallyFirstTitle, visuallyFirstVerdict);
+    const reorderedRow = FakeElement.of("ui-table__row", { "data-ui-key": "b" }).append(plainDetail, authoredFirst, visuallyFirst);
+
+    for (const part of [reorderedRow, plainDetail, authoredFirst, visuallyFirst, visuallyFirstTitle, authoredFirst.children[0]])
+        part.rect = { left: 0, top: 72, width: 120, height: 32 };
+
+    host.append(rowWithSecondHeader, reorderedRow);
+    fakeDocument.body.replaceChildren(root);
+    new ItemsReorderEngine({ root: real(root) });
+
+    rowWithSecondHeader.dispatchEvent(new FakePointerEvent("pointerdown"));
+    const startSecondHeader = Object.assign(new FakeDragEvent("dragstart"), { clientX: 400, clientY: 56 });
+
+    rowWithSecondHeader.dispatchEvent(startSecondHeader);
+    assert.equal(startSecondHeader.dataTransfer.image?.element, secondHeaderTitle);
+    rowWithSecondHeader.dispatchEvent(new FakeDragEvent("dragend"));
+
+    reorderedRow.dispatchEvent(new FakePointerEvent("pointerdown"));
+    const startReordered = Object.assign(new FakeDragEvent("dragstart"), { clientX: 400, clientY: 88 });
+
+    reorderedRow.dispatchEvent(startReordered);
+    assert.equal(startReordered.dataTransfer.image?.element, visuallyFirstTitle);
+    reorderedRow.dispatchEvent(new FakeDragEvent("dragend"));
+});
+
+test("vertical stack ItemsView lifts a compact template pill when wide or gripped, and keeps narrow cards whole", () => {
+    function stack(width: number, withGrip: boolean): { readonly root: FakeElement; readonly row: FakeElement; readonly content: FakeElement; readonly grip: FakeElement | null } {
+        const content = FakeElement.of("ui-text", { "data-ui-id": "10" });
+        const grip = withGrip ? FakeElement.of("ui-row__grip", {}, "span") : null;
+        const row = FakeElement.of("ui-items-view__item", { "data-ui-key": "a" }).append(content);
+
+        if (grip !== null) {
+            grip.rect = { left: width - 24, top: 40, width: 20, height: 28 };
+            row.append(grip);
+        }
+
+        content.rect = { left: 8, top: 44, width: 120, height: 20 };
+        row.rect = { left: 0, top: 40, width, height: 28 };
+
+        const host = FakeElement.of("ui-items-view__host", { "data-ui-items-host": "" }).append(row);
+        const attributes: Record<string, string> = { "data-ui-id": "5", "data-ui-rows-draggable": "" };
+
+        if (withGrip)
+            attributes["data-ui-rows-drag-handle"] = "";
+
+        const root = FakeElement.of("ui-items-view ui-items-view--stack ui-orientation--vertical", attributes).append(host);
+
+        return { root, row, content, grip };
+    }
+
+    const wide = stack(640, false);
+    const gripped = stack(220, true);
+    const narrow = stack(220, false);
+    const scope = FakeElement.of("page").append(wide.root, gripped.root, narrow.root);
+
+    fakeDocument.body.replaceChildren(scope);
+    new ItemsReorderEngine({ root: real(scope) });
+
+    wide.row.dispatchEvent(new FakePointerEvent("pointerdown"));
+    const startWide = Object.assign(new FakeDragEvent("dragstart"), { clientX: 500, clientY: 54 });
+
+    wide.row.dispatchEvent(startWide);
+    assert.equal(startWide.dataTransfer.image?.element, wide.content);
+    wide.row.dispatchEvent(new FakeDragEvent("dragend"));
+
+    gripped.grip!.dispatchEvent(new FakePointerEvent("pointerdown"));
+    const startGripped = Object.assign(new FakeDragEvent("dragstart"), { clientX: 204, clientY: 54 });
+
+    gripped.row.dispatchEvent(startGripped);
+    assert.equal(startGripped.dataTransfer.image?.element, gripped.content);
+    gripped.row.dispatchEvent(new FakeDragEvent("dragend"));
+
+    narrow.row.dispatchEvent(new FakePointerEvent("pointerdown"));
+    const startNarrow = Object.assign(new FakeDragEvent("dragstart"), { clientX: 80, clientY: 54 });
+
+    narrow.row.dispatchEvent(startNarrow);
+    assert.equal(startNarrow.dataTransfer.image?.element, narrow.row);
+    narrow.row.dispatchEvent(new FakeDragEvent("dragend"));
 });

@@ -2,6 +2,7 @@ using System;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.BuiltIns.Regions;
 using NE.Standard.UI.Components.Foundation;
+using NE.Standard.UI.Primitives.Annotations;
 using NE.Standard.UI.Primitives.Constants;
 
 namespace NE.Standard.UI.Components.BuiltIns.Layouts;
@@ -16,6 +17,11 @@ namespace NE.Standard.UI.Components.BuiltIns.Layouts;
 public abstract partial class CardComponent<T>(string? id = null) : SurfaceComponent<T>(id)
     where T : CardComponent<T>, IUIComponentDefinition
 {
+    /// <summary>
+    /// Gets or sets whether a horizontal divider line is drawn below the card's header band.
+    /// </summary>
+    [UIComponentProperty(DefaultValue = false)]
+    public bool? ShowHeaderSeparator { get; set; }
     /// <summary>
     /// Gets the header region.
     /// </summary>

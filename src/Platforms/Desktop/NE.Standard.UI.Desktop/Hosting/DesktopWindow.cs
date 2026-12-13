@@ -12,6 +12,7 @@ namespace NE.Standard.UI.Desktop.Hosting;
 public sealed class DesktopWindow : Window
 {
     private WindowState _restoreWindowState = WindowState.Normal;
+    private bool _backgroundMode;
     private bool _hasActivatedOnce;
     private bool _restoredByNotification;
     private bool _closeConfirmed;
@@ -61,6 +62,19 @@ public sealed class DesktopWindow : Window
 
     internal bool AllowForegroundActivation { get; set; } = true;
 
+    internal void ConfigureBackgroundMode()
+    {
+        _backgroundMode = true;
+        AllowForegroundActivation = false;
+        ShowActivated = false;
+        ShowInTaskbar = false;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = -3200;
+        Top = -3200;
+        ShellControl.SuppressToastPopups = true;
+        ShellControl.ExternalUriLauncher ??= static _ => { };
+    }
+
     private void ApplyWindowChrome()
     {
         UITheme theme = Host.ActiveTheme;
@@ -75,6 +89,9 @@ public sealed class DesktopWindow : Window
 
     private void OnWindowSourceInitialized(object? sender, EventArgs e)
     {
+        if (_backgroundMode)
+            DesktopDwmWindowHelper.ApplyBackgroundCloak(this);
+
         ApplyWindowChrome();
         SyncShellSurfaceVisibility();
     }
@@ -175,7 +192,8 @@ public sealed class DesktopWindow : Window
         }
 
         SyncShellSurfaceVisibility();
-        _ = ShellControl.WebView.Focus();
+        if (AllowForegroundActivation)
+            _ = ShellControl.WebView.Focus();
     }
 
     private void OnWindowClosed(object? sender, EventArgs e)

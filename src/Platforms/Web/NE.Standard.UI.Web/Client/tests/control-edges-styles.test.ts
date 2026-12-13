@@ -1,6 +1,6 @@
 // Read back from the compiled stylesheet: what says a control is there is drawn in the palette's mark, which reads 3:1 on its ground
 // (WCAG 1.4.11) — Outline's and Underline's edges, an unchecked box's, radio's and switch's ring and a switch's knob — Filled is the
-// elevated ground alone, rounded all round and quiet under the pointer, and a reader who asks the system for more contrast gets every
+// elevated ground alone at rest, rounded all round and answering pointer hover with the mark edge, and a reader who asks the system for more contrast gets every
 // border in the mark.
 
 import assert from "node:assert/strict";
@@ -21,11 +21,11 @@ function declarations(selector: string): string | null {
     return start < 0 ? null : css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
 }
 
-test("a Filled field is the elevated ground alone, rounded all round, and keeps its rest under the pointer", () => {
+test("a Filled field is the elevated ground alone at rest, rounded all round, and reveals a soft mark contour under the pointer", () => {
     assert.equal(declarations(`.ui-input--filled > :is(${fields}),\n.ui-input--filled > .ui-field-box`), null);
     assert.equal(declarations(".ui-input--filled.ui-image-input--inline > .ui-image-input__surface"), null);
     assert.doesNotMatch(css, /\.ui-input--tonal/);
-    assert.doesNotMatch(css, /:where\(\.ui-input--filled[^{]*:hover/);
+    assert.match(css, /:where\(\.ui-input--filled:not\(\.ui-select--quiet\)[^{]*:hover \{\s*border-color: var\(--ui-color-mark\);/);
 });
 
 test("an Outline field's border and an Underline field's rule are the mark, not a divider's border", () => {
@@ -71,9 +71,10 @@ test("a Ghost field shows its focus's wash under the pointer and no edge, steps 
     assert.match(underRow, /background: none;/);
 });
 
-test("a range's track and a picture's drop edge read in the mark, while a button group sits borderless on a field's recessed ground", () => {
+test("a range's track reads in the mark, a picture's drop edge rests in the border and steps up to the mark on hover, while a button group sits borderless on a field's recessed ground", () => {
     assert.match(declarations(".ui-slider__input::-webkit-slider-runnable-track") ?? "", /background-color: var\(--ui-color-mark\);/);
-    assert.match(declarations(".ui-image-input__surface") ?? "", /border-color: var\(--ui-color-mark\);/);
+    assert.match(declarations(".ui-image-input__surface") ?? "", /border-color: var\(--ui-color-border\);/);
+    assert.match(css, /\.ui-image-input:not\([^{]*:hover \{\s*border-color: var\(--ui-color-mark\);/);
     const buttonGroup = declarations(".ui-button-group") ?? "";
     assert.match(buttonGroup, /background-color: var\(--ui-surface-color, var\(--ui-field-rest\)\);/);
     assert.match(buttonGroup, /var\(--ui-border-thickness, 0\)/);
@@ -104,4 +105,12 @@ test("a field told to leave out its focus edge draws no brand edge under a focus
 
     assert.match(declarations(`:not(.ui-disabled):where(:not(.ui-input--no-focus-edge)) > :is(${state})${focus}`) ?? "", /border-color: var\(--ui-mark-field\);/, "the shared focus border is missing");
     assert.match(declarations(`  :not(.ui-disabled) > :is(${state})${focus}`) ?? "", /outline: 2px solid Highlight;/, "the forced palette drops the field's focus");
+});
+
+test("disabled Filled controls compensate their ground share under 0.4 root opacity and sideways tables keep max-content header tracks", () => {
+    assert.match(declarations(".ui-input--filled.ui-disabled") ?? "", /--ui-field-ground-share: 14%;/);
+    assert.match(declarations(".ui-button-group.ui-disabled") ?? "", /--ui-field-ground-share: 14%;/);
+    assert.match(declarations(".ui-button--surface:is(.ui-disabled, :disabled)") ?? "", /--ui-button-surface-share: 20%;/);
+    assert.match(declarations(".ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll") ?? "", /grid-auto-rows: max-content;/);
+    assert.doesNotMatch(css, /\.ui-table\[data-ui-table-scrollbar\] > \.ui-table__scroll > :not\(\.ui-table__host\)/);
 });

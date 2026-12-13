@@ -7,9 +7,8 @@
 @import "../mixins/responsive.less";
 @import "../mixins/text.less";
 
-// The mark, not the field's edge: under Filled the edge is the fill, so a dashed edge in that colour would vanish; the dashed edge is
-// all that says a picture may be dropped here, so it reads 3:1 as a control's edge does.
-@ui-image-input-drop-edge: var(--ui-color-mark);
+// The border, stepping up to the mark under the pointer: calm at rest so an empty drop area does not glare, firmer once pointed at.
+@ui-image-input-drop-edge: var(--ui-color-border);
 
 // A root whose picture shows: the controller's (its source, which the render writes and the patch keeps) or the file the viewer chose
 // (the engine's preview) — exactly when ImageInputEngine gives the picture a `src`.
@@ -314,6 +313,10 @@
 @ui-image-edge-hover: ~":not(@{ui-validation-marked}) > .ui-image-input__surface@{ui-image-surface-live}:not(@{ui-field-focus}):hover";
 
 @media @{ui-can-hover} {
+    .ui-image-input:not(@{ui-image-shown}, .ui-input--ghost, .ui-image-input--multiple, .ui-image-input--shelf, [data-ui-image-dragging])@{ui-field-live}@{ui-image-edge-hover} {
+        border-color: var(--ui-color-mark);
+    }
+
     // Ghost's surface: the hover wash of the field it is, as a text field's ghost row shows (ui-input.less).
     .ui-input--ghost.ui-image-input:not(.ui-image-input--multiple)@{ui-field-live}:not([data-ui-image-dragging])@{ui-image-edge-hover} {
         background: var(--ui-wash-hover);
@@ -569,6 +572,7 @@
 
     @media @{ui-can-hover} {
         .ui-image-input@{ui-field-live} .ui-image-input__add:hover {
+            border-color: var(--ui-color-mark);
             background: var(--ui-wash-hover);
             color: var(--ui-color-on-surface);
         }

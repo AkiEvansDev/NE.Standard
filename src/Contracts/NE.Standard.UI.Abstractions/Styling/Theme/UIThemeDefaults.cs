@@ -27,7 +27,7 @@ public static class UIThemeDefaults
         Accent = new(ColorName.NovaPurple),
 
         Background = new(ColorName.IronFog, ColorAdjustment.Tint, 9),
-        Surface = new(ColorName.IronFog, ColorAdjustment.Tint, 8),
+        Surface = ColorVariant.FromRgb(232, 232, 232),
 
         OnPrimary = new(ColorName.IronFog, ColorAdjustment.Tint, 10),
         OnAccent = new(ColorName.IronFog, ColorAdjustment.Tint, 10),
@@ -57,8 +57,8 @@ public static class UIThemeDefaults
         Selected = new(ColorName.NovaPurple, ColorAdjustment.Tint, 7, 35),
         FocusRing = new(ColorName.NovaPurple),
 
-        Border = new(ColorName.IronFog, ColorAdjustment.Shade, 10, 30),
-        Mark = ColorVariant.FromRgb(200, 200, 196),
+        Border = new(ColorName.IronFog, ColorAdjustment.Shade, 10, 26),
+        Mark = ColorVariant.FromRgb(204, 204, 200),
         Shadow = new(ColorName.IronFog, ColorAdjustment.Shade, 10, 65),
         Overlay = new(ColorName.IronFog, ColorAdjustment.Shade, 10, 95),
 

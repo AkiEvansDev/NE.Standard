@@ -107,6 +107,8 @@ export const TooltipPlainAttribute = "data-ui-tooltip-plain";
 export const TooltipMarkAttribute = "data-ui-tooltip-mark";
 /** Client-only: on a validation mark speaking through the tooltip, its severity (`error`, `warning`, `info`), which the tooltip wears while it speaks. */
 export const TooltipSeverityAttribute = "data-ui-tooltip-severity";
+/** Client-only: an accent colour on an anchor or carried onto `.ui-tooltip` for its leading capsule bar (`--ui-tooltip-accent`). */
+export const TooltipAccentAttribute = "data-ui-tooltip-accent";
 /** On a control whose tooltip is all it has to say (a caption's badge): a press shows the tooltip, and the next press hides it. */
 export const TooltipPressAttribute = "data-ui-tooltip-press";
 /** On a badge: its text shown, "compact" while it fits a circle; and its text given at all, blank included (a menu corner's dot). */
@@ -449,6 +451,7 @@ export const TableHiddenAttribute = "data-ui-table-hidden";
 export const TableRowClass = "ui-table__row";
 export const TableScrollClass = "ui-table__scroll";
 export const TableHeaderClass = "ui-table__header";
+export const TableCaptionClass = "ui-table__caption";
 export const TableResizerClass = "ui-table__resizer";
 export const TablePinnedClass = "ui-table--pinned";
 /** A tree's root and its row, and a row its rules leave out. */

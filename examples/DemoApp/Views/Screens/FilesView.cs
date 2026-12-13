@@ -86,9 +86,11 @@ internal sealed class FilesView : DemoScreenView, IUIViewDefinition
                     .OnItemRenameWithItemKey(nameof(FilesController.RenameDocument))
                     // The text is the document's own: an edit stays with its tab, as an editor's buffer does until it is saved.
                     .SetPageTemplate(new CodeInputComponent()
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Code))
+                        .BindTitle<DemoFileDocument>(static x => x.Title, UIBindingScope.Relative)
+                        .SetExpandable()
                         .BindValue<DemoFileDocument>(static x => x.Body, UIBindingScope.Relative)
                         .BindLanguage<DemoFileDocument>(static x => x.Language, UIBindingScope.Relative)
-                        .BindAccessibleName<DemoFileDocument>(static x => x.Title, UIBindingScope.Relative)
                         .SetWrapLines()
                         .SetStatusBar(false)
                         .SetRows(18)

@@ -106,6 +106,9 @@ public static class WebClassNames
     /// <summary>A table's header row.</summary>
     public const string TableHeader = "ui-table__header";
 
+    /// <summary>A column header's caption span.</summary>
+    public const string TableCaption = "ui-table__caption";
+
     /// <summary>The handle on a column's edge a resizable table's column is widened by.</summary>
     public const string TableResizer = "ui-table__resizer";
 
@@ -686,6 +689,7 @@ public static class WebClassNames
             UIBadgeFill.Filled => "ui-badge-fill--filled",
             UIBadgeFill.Tinted => "ui-badge-fill--tinted",
             UIBadgeFill.Outline => "ui-badge-fill--outline",
+            UIBadgeFill.Dot => "ui-badge-fill--dot",
             _ => string.Empty
         };
 

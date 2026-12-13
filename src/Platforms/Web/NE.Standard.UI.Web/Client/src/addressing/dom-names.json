@@ -262,6 +262,11 @@
         "clientOnly":  true
     },
     {
+        "constant":  "TooltipAccentAttribute",
+        "value":  "data-ui-tooltip-accent",
+        "clientOnly":  true
+    },
+    {
         "constant":  "TooltipPressAttribute",
         "value":  "data-ui-tooltip-press"
     },
@@ -1042,6 +1047,10 @@
         "constant":  "TableHeaderClass",
         "value":  "ui-table__header",
         "plugin":  "tableHeaderClass"
+    },
+    {
+        "constant":  "TableCaptionClass",
+        "value":  "ui-table__caption"
     },
     {
         "constant":  "TableResizerClass",

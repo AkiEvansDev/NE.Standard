@@ -69,6 +69,18 @@ export type TreeEngineOptions = {
     readonly rules?: TreeRuleServices;
 };
 
+type TreeDragSnapshot = {
+    readonly tree: HTMLElement;
+    readonly rows: readonly HTMLElement[];
+    readonly dragging: readonly HTMLElement[];
+    readonly draggingSet: ReadonlySet<HTMLElement>;
+    readonly skipKeys: ReadonlySet<string>;
+    readonly parents: ReadonlyMap<string, string>;
+    readonly nodes: readonly TreeNodePlace[];
+    readonly rowsByKey: ReadonlyMap<string, HTMLElement>;
+    readonly sorted: boolean;
+};
+
 export class TreeEngine {
     private readonly root: ParentNode;
     private readonly store = new ClientStore();
@@ -94,8 +106,10 @@ export class TreeEngine {
     private springTarget: HTMLElement | null = null;
     private springTimer = 0;
 
-    // Where the drag would drop now, as its last dragover found it.
+    // Where the drag would drop now, as its last dragover found it, and the tree snapshot cached across motionless dragovers.
     private dropPlace: TreeMovePlace | null = null;
+    private dragSnapshot: TreeDragSnapshot | null = null;
+    private markedDrop: { readonly tree: Element; readonly target: HTMLElement | null; readonly mark: string; readonly depth: number | undefined } | null = null;
 
     public constructor(options: TreeEngineOptions = {}) {
         this.root = options.root ?? document;
@@ -160,6 +174,12 @@ export class TreeEngine {
 
     /** Derives every row's depth and fold — the viewer's over the authored — after the sorts and the filter. */
     private layout(tree: HTMLElement): void {
+        if (this.dragSnapshot?.tree === tree)
+            this.dragSnapshot = null;
+
+        if (this.markedDrop?.tree === tree)
+            this.markedDrop = null;
+
         const stored = this.foldOf(tree);
         const host = this.hostOf(tree);
         const rules = resolveTreeRules(tree, host, this.rules);
@@ -440,6 +460,9 @@ export class TreeEngine {
         const items = offeredItems(tree, host, carried);
         const picture = nodeOf(row)?.querySelector<HTMLElement>(`.${TreeNodeTextClass}`) ?? undefined;
 
+        this.dragSnapshot = null;
+        this.markedDrop = null;
+
         // Marked as this tree's own drag only where its nodes move among themselves; a tree that only offers them drops nothing on itself.
         if (moves)
             markDragStart(domEvent, tree, row, TreeRowDraggingClass, rowKey(row), carried.filter(other => other !== row), allowedEffect(items, true), picture);
@@ -449,27 +472,22 @@ export class TreeEngine {
         beginItemsDrag(domEvent, items);
     }
 
-    /** The rows in the air, in walking order. */
-    private draggingRows(tree: HTMLElement): HTMLElement[] {
-        return this.rowsOf(tree).filter(row => row.classList.contains(TreeRowDraggingClass));
-    }
-
     /** Over a row that is not the dragged one or under it, or over the tree's own ground: the drop is taken and the place marked. */
     private handleDragOver(domEvent: Event): void {
         if (!(domEvent instanceof DragEvent) || !(domEvent.target instanceof Element))
             return;
 
         const tree = domEvent.target.closest<HTMLElement>(`.${TreeRootClass}`);
-        const dragging = tree === null ? [] : this.draggingRows(tree);
+        const snapshot = tree === null ? null : this.readDragSnapshot(tree);
         const host = tree === null ? null : this.hostOf(tree);
 
-        if (tree === null || dragging.length === 0 || host === null)
+        if (tree === null || snapshot === null || snapshot.dragging.length === 0 || host === null)
             return;
 
         const over = domEvent.target.closest<HTMLElement>(`.${TreeRowClass}`);
         const target = over !== null && over.closest(`.${TreeRootClass}`) === tree ? over : null;
         // The tree's own ground takes a node to the end of the top level.
-        const drop = target === null ? { mark: "", place: { parent: "", before: null } } : this.dropAt(tree, target, dragging, domEvent.clientY);
+        const drop = target === null ? { mark: "", place: { parent: "", before: null } } : this.dropAt(snapshot, target, domEvent.clientY);
 
         // Left untaken, the drop shows as impossible and a release sends nothing; the mark of the place before it goes, so nothing
         // stays lit.
@@ -489,39 +507,72 @@ export class TreeEngine {
         this.springOpen(tree, target !== null && drop.mark === "" ? target : null);
     }
 
+    /** Reads the tree's rows, parents and places once while the tree stands still during a drag. */
+    private readDragSnapshot(tree: HTMLElement): TreeDragSnapshot {
+        const cached = this.dragSnapshot;
+
+        if (cached !== null && cached.tree === tree && cached.dragging.every(row => row.isConnected && row.classList.contains(TreeRowDraggingClass)))
+            return cached;
+
+        const rows = this.rowsOf(tree);
+        const dragging = rows.filter(row => row.classList.contains(TreeRowDraggingClass));
+        const parents = new Map<string, string>();
+        const rowsByKey = new Map<string, HTMLElement>();
+
+        for (const row of rows) {
+            const key = rowKey(row);
+
+            rowsByKey.set(key, row);
+            parents.set(key, nodeOf(row)?.getAttribute(TreeParentAttribute) ?? "");
+        }
+
+        const snapshot: TreeDragSnapshot = {
+            tree,
+            rows,
+            dragging,
+            draggingSet: new Set(dragging),
+            skipKeys: new Set(dragging.map(rowKey)),
+            parents,
+            nodes: nodePlaces(rows),
+            rowsByKey,
+            sorted: this.isSorted(tree)
+        };
+
+        this.dragSnapshot = snapshot;
+
+        return snapshot;
+    }
+
     /**
      * Where a drag over a row would drop: into it, the middle of a folder; or on the line before or after it, the edges of a folder
      * and either half of any other node — after a folder whose nodes show below it, its first node's place. Into a folder only where
      * it takes a drop (`takesDrop`; a disabled folder does not) and is not the dragged node or under it; on a line only into a folder
      * that takes nodes the same way, and while no sort orders the siblings. Null where the drop is refused.
      */
-    private dropAt(tree: HTMLElement, target: HTMLElement, dragging: readonly HTMLElement[], clientY: number): { readonly mark: string; readonly place: TreeMovePlace; readonly depth?: number } | null {
-        const parents = this.parentKeysOf(tree);
+    private dropAt(snapshot: TreeDragSnapshot, target: HTMLElement, clientY: number): { readonly mark: string; readonly place: TreeMovePlace; readonly depth?: number } | null {
+        const { dragging, draggingSet, skipKeys, parents, nodes, rowsByKey, sorted } = snapshot;
         const key = rowKey(target);
         const inside = (folder: string): boolean => dragging.some(row => rowKey(row) === folder || isUnder(parents, folder, rowKey(row)));
         const folder = takesDrop(target, nodeOf(target));
         const box = target.getBoundingClientRect();
         const share = box.height > 0 ? (clientY - box.top) / box.height : 0.5;
         const edge = folder ? FolderEdgeShare : 0.5;
-        const side = this.isSorted(tree) ? null : share < edge ? "before" : share >= 1 - edge ? "after" : null;
+        const side = sorted ? null : share < edge ? "before" : share >= 1 - edge ? "after" : null;
 
         if (side === null)
             return folder && !inside(key) ? { mark: "", place: { parent: key, before: null } } : null;
 
-        if (dragging.includes(target))
+        if (draggingSet.has(target))
             return null;
 
-        const rows = this.rowsOf(tree);
-        const nodes = nodePlaces(rows);
         const depth = Number(target.style.getPropertyValue(DepthVariable)) || 0;
-        const skip = new Set(dragging.map(rowKey));
-        const firstChild = side === "after" && target.getAttribute("aria-expanded") === "true" ? nodes.find(node => node.parent === key && node.shown !== false && !skip.has(node.key)) : undefined;
+        const firstChild = side === "after" && target.getAttribute("aria-expanded") === "true" ? nodes.find(node => node.parent === key && node.shown !== false && !skipKeys.has(node.key)) : undefined;
         const parent = parents.get(key) ?? "";
         const place = firstChild !== undefined
             ? { parent: key, before: firstChild.key }
-            : { parent, before: side === "before" ? key : siblingAfter(nodes, parent, key, false, skip) };
+            : { parent, before: side === "before" ? key : siblingAfter(nodes, parent, key, false, skipKeys) };
 
-        if (!folderTakesDrop(place.parent, folder => rows.find(row => rowKey(row) === folder) ?? null) || inside(place.parent))
+        if (!folderTakesDrop(place.parent, candidate => rowsByKey.get(candidate) ?? null) || inside(place.parent))
             return null;
 
         return { mark: side, place, depth: firstChild !== undefined ? depth + 1 : depth };
@@ -559,20 +610,23 @@ export class TreeEngine {
         if (!(domEvent instanceof DragEvent) || !(domEvent.target instanceof Element))
             return;
 
+        this.dragSnapshot = null;
+
         const tree = domEvent.target.closest<HTMLElement>(`.${TreeRootClass}`);
-        const dragging = tree === null ? [] : this.draggingRows(tree);
+        const snapshot = tree === null ? null : this.readDragSnapshot(tree);
         const marked = tree?.querySelector<HTMLElement>(`[${DropAttribute}]`) ?? null;
         const place = this.dropPlace;
 
-        if (tree === null || dragging.length === 0 || marked === null || place === null)
+        if (tree === null || snapshot === null || snapshot.dragging.length === 0 || marked === null || place === null)
             return;
 
         domEvent.preventDefault();
 
-        const parents = this.parentKeysOf(tree);
+        const { dragging, parents } = snapshot;
         const moved = dragging.filter(row => !dragging.some(other => other !== row && isUnder(parents, rowKey(row), rowKey(other))));
         const into = marked.getAttribute(DropAttribute) === "" && marked.classList.contains(TreeRowClass) ? marked : null;
 
+        this.dragSnapshot = null;
         this.markDrop(tree, null);
         this.springOpen(tree, null);
         clearDragMarks(tree, TreeRowDraggingClass);
@@ -611,6 +665,7 @@ export class TreeEngine {
         if (tree === null)
             return;
 
+        this.dragSnapshot = null;
         clearDragMarks(tree, TreeRowDraggingClass);
         this.markDrop(tree, null);
         this.springOpen(tree, null);
@@ -618,20 +673,14 @@ export class TreeEngine {
 
     /** Marks the place a drag would drop at, or with none takes every mark and the place it stood for away. */
     private markDrop(tree: HTMLElement, target: HTMLElement | null, mark = "", depth?: number): void {
-        markTreeDrop(tree, target, mark, depth);
-
         if (target === null)
             this.dropPlace = null;
-    }
 
-    /** Each row's parent key by its own, read once per drag event rather than once per ancestor of every dragged row. */
-    private parentKeysOf(tree: HTMLElement): Map<string, string> {
-        const parents = new Map<string, string>();
+        if (this.markedDrop !== null && this.markedDrop.tree === tree && this.markedDrop.target === target && (target?.isConnected ?? true) && this.markedDrop.mark === mark && this.markedDrop.depth === depth)
+            return;
 
-        for (const row of this.rowsOf(tree))
-            parents.set(rowKey(row), nodeOf(row)?.getAttribute(TreeParentAttribute) ?? "");
-
-        return parents;
+        markTreeDrop(tree, target, mark, depth);
+        this.markedDrop = { tree, target, mark, depth };
     }
 
     /** Folds or unfolds a node, remembers the viewer's choice and lays the tree out again from it. */

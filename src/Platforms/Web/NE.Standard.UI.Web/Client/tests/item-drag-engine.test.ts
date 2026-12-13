@@ -263,7 +263,13 @@ test("a drag from another list reads the rows of a long list it stands over once
     const source = list("1", ["a"], Cards);
     const target = list("2", Array.from({ length: 200 }, (_, index) => `k${index}`), Cards);
     const dataTransfer = new FakeDataTransfer();
-    const count = { reads: 0 };
+    const count = { reads: 0, searches: 0 };
+    const queryAll = target.root.querySelectorAll.bind(target.root);
+
+    target.root.querySelectorAll = (selector: string): FakeElement[] => {
+        count.searches += selector.includes("data-ui-row-drop") ? 1 : 0;
+        return queryAll(selector);
+    };
 
     for (const row of target.rows) {
         const box = row.getBoundingClientRect.bind(row);
@@ -279,12 +285,17 @@ test("a drag from another list reads the rows of a long list it stands over once
     drag("dragstart", source.rows[0], dataTransfer);
     drag("dragover", target.host, dataTransfer, 507);
     count.reads = 0;
+    count.searches = 0;
 
-    // In the room between rows, the nearest row is found among the boxes as read: only the rows marked beside are read again.
+    // Staying on the same row and side touches neither boxes nor drop marks; moving to another row updates once from cached boxes.
     drag("dragover", target.host, dataTransfer, 508);
+    assert.equal(count.reads, 0);
+    assert.equal(count.searches, 0);
+
     drag("dragover", target.host, dataTransfer, 807);
 
-    assert.ok(count.reads <= 20, `${count.reads} boxes read`);
+    assert.equal(count.reads, 0);
+    assert.equal(count.searches, 1);
     assert.equal(target.rows[80].getAttribute("data-ui-row-drop"), "after");
 
     count.reads = 0;

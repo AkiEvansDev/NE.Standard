@@ -181,10 +181,12 @@ public static class WebThemeCssBuilder
         Append(builder, "wash-selected", dark ? "color-mix(in srgb, var(--ui-color-on-surface) 12%, transparent)" : "color-mix(in srgb, var(--ui-mark-selected) 16%, transparent)");
         // Fainter than a selection: the entry a chosen descendant is folded under, which points at the selection rather than being it.
         Append(builder, "wash-descendant", dark ? "color-mix(in srgb, var(--ui-color-on-surface) 12%, transparent)" : "color-mix(in srgb, var(--ui-mark-selected) 8%, transparent)");
-        Append(builder, "text-selected", dark ? "#F6F6F6" : "var(--ui-color-on-surface)");
-        Append(builder, "text-muted-share", dark ? "64%" : "70%");
-        Append(builder, "text-placeholder-share", dark ? "48%" : "54%");
-        Append(builder, "field-rest-share", dark ? "6%" : "10%");
+        Append(builder, "text-selected", dark ? "#F4F4F4" : "var(--ui-color-on-surface)");
+        Append(builder, "text-muted-share", dark ? "60%" : "66%");
+        Append(builder, "text-placeholder-share", dark ? "46%" : "50%");
+        Append(builder, "field-rest-share", "8%");
+        Append(builder, "button-surface-share", dark ? "12%" : "10%");
+        Append(builder, "track-share", dark ? "6%" : "8%");
         Append(builder, "popup-base", "var(--ui-color-surface)");
         Append(builder, "tint-ground", dark ? "var(--ui-color-surface)" : "var(--ui-color-background)");
         Append(builder, "tint-share", dark ? "28%" : "20%");
@@ -277,9 +279,9 @@ public static class WebThemeCssBuilder
         Append(builder, "wash-active", "color-mix(in srgb, var(--ui-color-on-surface) var(--ui-wash-active-share), transparent)");
         // The other half of a selectable strip: the mark under a tab; stronger than a wash since a thin line needs more than 10% to read.
         Append(builder, "mark-hover", "color-mix(in srgb, var(--ui-color-on-surface) 24%, transparent)");
-        Append(builder, "text-muted", "color-mix(in srgb, var(--ui-color-on-surface) var(--ui-text-muted-share, 64%), transparent)");
+        Append(builder, "text-muted", "color-mix(in srgb, var(--ui-color-on-surface) var(--ui-text-muted-share, 60%), transparent)");
         // An empty field's placeholder, a step under the muted ink so it is not read as a value: 5.6:1 on the dark theme's field.
-        Append(builder, "text-placeholder", "color-mix(in srgb, var(--ui-color-on-surface) var(--ui-text-placeholder-share, 48%), transparent)");
+        Append(builder, "text-placeholder", "color-mix(in srgb, var(--ui-color-on-surface) var(--ui-text-placeholder-share, 46%), transparent)");
         // An ink on a ground tinted with its own colour (a tinted badge), pulled toward the text colour until it reads 4.5:1 there
         // over the page and a card; the page's inks themselves are left as they are. Resolved here, so a badge may
         // put it in the ink's place. A brand ink is its raw fill, lighter in the dark theme, so it moves further than a status ink,
@@ -308,7 +310,7 @@ public static class WebThemeCssBuilder
     // Neutral steps the control border (`--ui-color-mark`) toward the surface ink by 40% (~#828282 on dark): a full-white line read as
     // louder than the brand's it stood in for.
     private static string MarkTone(UIMarkTone tone, string brand)
-        => tone == UIMarkTone.Neutral ? "color-mix(in srgb, var(--ui-color-on-surface) 40%, var(--ui-color-mark))" : brand;
+        => tone == UIMarkTone.Neutral ? "color-mix(in srgb, var(--ui-color-on-surface) 20%, var(--ui-color-mark))" : brand;
 
     private static void AppendInkOnTint(StringBuilder builder, string role, string share)
         => Append(builder, $"color-{role}-ink-on-tint", $"color-mix(in srgb, var(--ui-color-{role}-ink) {share}, var(--ui-color-on-surface))");

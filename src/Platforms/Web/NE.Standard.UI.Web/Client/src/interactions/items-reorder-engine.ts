@@ -8,7 +8,7 @@
 // A host offering its rows as a kind (`DragKind`) lifts them too, sorted or not, for another host to take (item-drag-engine.ts).
 
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
-import { ComponentIdAttribute, ContextMenuAttribute, ContextMenuLaterAttribute, ContextMenuUseAttribute, DragKindAttribute, GroupAttribute, GroupHeaderAttribute, ItemsHostAttribute, ItemsViewItemClass, ItemsViewWrapClass, NoContextMenuAttribute, NoRowDragAttribute, OrientationHorizontalClass, RowDraggingClass, RowDropAttribute, RowGripClass, RowsDraggableAttribute, RowsDragHandleAttribute, TableRowClass, WindowSpacerAttribute, WindowTotalAttribute } from "../addressing/dom-attributes.ts";
+import { ComponentIdAttribute, ContextMenuAttribute, ContextMenuLaterAttribute, ContextMenuUseAttribute, DragKindAttribute, GroupAttribute, GroupHeaderAttribute, ItemsHostAttribute, ItemsViewItemClass, ItemsViewWrapClass, NoContextMenuAttribute, NoRowDragAttribute, OrientationHorizontalClass, RowDraggingClass, RowDropAttribute, RowGripClass, RowsDraggableAttribute, RowsDragHandleAttribute, TableCellHiddenAttribute, TableColumnAttribute, TableRowClass, TableSelectAttribute, ValidationMessageAttribute, WindowSpacerAttribute, WindowTotalAttribute } from "../addressing/dom-attributes.ts";
 import { findOwningComponentId } from "../addressing/dom-registry.ts";
 import { aheadOfAnswer } from "../events/ahead-of-answer.ts";
 import type { EventRegistration } from "../events/event-descriptor.ts";
@@ -32,6 +32,7 @@ import { dispatchRowEvent, focusedRow, hostKeyTarget, lineNeighbour, setRowFocus
 import { hostOf, KeyboardRowsRootSelector, rowBox, rowKey, SelectionRootSelector, SelectionRowSelector } from "./row-selection.ts";
 import { SwipeSlop } from "./swipe-follow.ts";
 import { stripHostOf } from "./tab-rows.ts";
+import { readColumnLayout } from "./table-column-layout.ts";
 import { readHostScroll, scrollHostTo, viewportTop } from "../addressing/items-viewport.ts";
 
 const RowSelector = `.${ItemsViewItemClass}, .${TableRowClass}`;
@@ -45,6 +46,7 @@ const KeyMoves = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const TouchHoldMs = 260;
 const AutoScrollBand = 40;
 const AutoScrollStep = 12;
+const CompactStackRowWidth = 280;
 
 /** Where a row lands beside another: before it or after it, along the way the rows run. */
 export type DropSide = "before" | "after";
@@ -293,7 +295,7 @@ export class ItemsReorderEngine {
 
         state.active = true;
         clearDragMarks(state.root, RowDraggingClass);
-        state.picture = showPointerDragPicture(state.box, state.lastX, state.lastY);
+        state.picture = showPointerDragPicture(state.box, state.lastX, state.lastY, rowPictureSource(state.root, state.row, state.box));
         state.box.classList.add(RowDraggingClass);
         this.dropView();
 
@@ -341,12 +343,12 @@ export class ItemsReorderEngine {
             ? placeAmong(state.host, target, domEvent, view.flow, view.rows, view.boxes)
             : null;
         const place = found === null || this.indexOf(state, found.anchor, found.side, view.order) === null ? null : found;
-        const offset = place === null ? 0 : lineOffset(view.rows, place, view.flow);
+        const offset = place === null ? 0 : lineOffset(view.rows, place, view.flow, view.boxes);
 
         if (this.marked !== null && this.marked.view === view && samePlace(this.marked.place, place) && this.marked.offset === offset)
             return;
 
-        markRowDrop(state.root, place, offset);
+        markRowDrop(state.root, place, offset, place === null ? null : view.targets[view.rows.indexOf(place.anchor)]);
         this.marked = { view, place, offset };
     }
 
@@ -481,7 +483,8 @@ export class ItemsReorderEngine {
         const companions = (items?.rows ?? []).filter(row => row !== found.row).map(row => rowBox(row) ?? row);
 
         // On the box: a wrap's row has none of its own for the ghost's fade to show on.
-        markDragStart(domEvent, found.root, box, RowDraggingClass, rowKey(found.row), companions, allowedEffect(items, found.moves));
+        // Table rows and wide or gripped vertical stack rows lift a compact pill so the full-width drop line stays uncovered.
+        markDragStart(domEvent, found.root, box, RowDraggingClass, rowKey(found.row), companions, allowedEffect(items, found.moves), rowPictureSource(found.root, found.row, box));
         beginItemsDrag(domEvent, items, () => this.endDrag());
         this.dropView();
     }
@@ -496,7 +499,7 @@ export class ItemsReorderEngine {
         const view = this.views.read(drag.root, drag.host);
         const found = placeAmong(drag.host, domEvent.target, domEvent, view.flow, view.rows, view.boxes);
         const place = found === null || this.indexOf(drag, found.anchor, found.side, view.order) === null ? null : found;
-        const offset = place === null ? 0 : lineOffset(view.rows, place, view.flow);
+        const offset = place === null ? 0 : lineOffset(view.rows, place, view.flow, view.boxes);
 
         domEvent.preventDefault();
 
@@ -507,7 +510,7 @@ export class ItemsReorderEngine {
         if (this.marked !== null && this.marked.view === view && samePlace(this.marked.place, place) && this.marked.offset === offset)
             return;
 
-        markRowDrop(drag.root, place, offset);
+        markRowDrop(drag.root, place, offset, place === null ? null : view.targets[view.rows.indexOf(place.anchor)]);
         this.marked = { view, place, offset };
     }
 
@@ -631,6 +634,7 @@ type RowsView = {
     readonly host: Element;
     readonly flow: Flow;
     readonly rows: readonly HTMLElement[];
+    readonly targets: readonly HTMLElement[];
     readonly boxes: readonly DOMRect[];
     readonly order: readonly string[];
 };
@@ -663,8 +667,9 @@ export class RowsViewCache {
         this.drop();
 
         const rows = shownRows(host);
+        const targets = rows.map(row => rowBox(row) ?? row);
 
-        this.view = { host, flow: flowOf(root), rows, boxes: rows.map(row => (rowBox(row) ?? row).getBoundingClientRect()), order: rowOrder(host, this.keysOf) };
+        this.view = { host, flow: flowOf(root), rows, targets, boxes: targets.map(target => target.getBoundingClientRect()), order: rowOrder(host, this.keysOf) };
         this.changes?.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden", GroupAttribute, "style"] });
 
         return this.view;
@@ -731,16 +736,18 @@ export function placeAmong(host: Element, target: Element, point: { readonly cli
     if (over === null)
         return null;
 
-    const rect = (rowBox(over) ?? over).getBoundingClientRect();
+    const overIndex = rows.indexOf(over);
+    const rect = (overIndex >= 0 ? boxes?.[overIndex] : undefined) ?? (rowBox(over) ?? over).getBoundingClientRect();
     const beforeMiddle = flow.across ? point.clientX < rect.left + rect.width / 2 : point.clientY < rect.top + rect.height / 2;
 
     if (!beforeMiddle)
         return { anchor: over, side: "after" };
 
     // Before a row is after the one drawn ahead of it, where that one stands in its group and on its line: one place, one line.
-    const previous = rows[rows.indexOf(over) - 1];
+    const previousIndex = overIndex - 1;
+    const previous = previousIndex >= 0 ? rows[previousIndex] : undefined;
 
-    return previous !== undefined && sameRun(previous, over, flow) ? { anchor: previous, side: "after" } : { anchor: over, side: "before" };
+    return previous !== undefined && sameRun(previous, over, flow, boxes?.[previousIndex], rect) ? { anchor: previous, side: "after" } : { anchor: over, side: "before" };
 }
 
 /** Every item's key in the collection's order: the values a virtualized host holds, the source order of a host holding its rows. */
@@ -784,15 +791,15 @@ function samePlace(first: Place | null, second: Place | null): boolean {
 }
 
 /** Whether two rows drawn one after the other share a place between them: in one group and, across, on one line. */
-function sameRun(first: HTMLElement, second: HTMLElement, flow: Flow): boolean {
+function sameRun(first: HTMLElement, second: HTMLElement, flow: Flow, firstBox?: DOMRect, secondBox?: DOMRect): boolean {
     if (groupOf(first) !== groupOf(second))
         return false;
 
     if (!flow.across)
         return true;
 
-    const a = (rowBox(first) ?? first).getBoundingClientRect();
-    const b = (rowBox(second) ?? second).getBoundingClientRect();
+    const a = firstBox ?? (rowBox(first) ?? first).getBoundingClientRect();
+    const b = secondBox ?? (rowBox(second) ?? second).getBoundingClientRect();
 
     return a.top < b.bottom && b.top < a.bottom;
 }
@@ -801,17 +808,115 @@ function sameRun(first: HTMLElement, second: HTMLElement, flow: Flow): boolean {
  * How far out from the marked edge the line's middle stands: half the gap to the row beyond it, so the line sits in the middle of a
  * spacing and on the edge with none; with no row beyond (the list's ends, a group's), a pixel in, so the line stays inside the row.
  */
-export function lineOffset(rows: readonly HTMLElement[], place: Place, flow: Flow): number {
-    const next = place.side === "after" ? rows[rows.indexOf(place.anchor) + 1] : undefined;
+export function lineOffset(rows: readonly HTMLElement[], place: Place, flow: Flow, boxes?: readonly DOMRect[]): number {
+    const index = place.side === "after" ? rows.indexOf(place.anchor) : -1;
+    const next = index >= 0 ? rows[index + 1] : undefined;
 
-    if (next === undefined || !sameRun(place.anchor, next, flow))
+    if (next === undefined)
         return -1;
 
-    const box = (rowBox(place.anchor) ?? place.anchor).getBoundingClientRect();
-    const beyond = (rowBox(next) ?? next).getBoundingClientRect();
+    const box = boxes?.[index] ?? (rowBox(place.anchor) ?? place.anchor).getBoundingClientRect();
+    const beyond = boxes?.[index + 1] ?? (rowBox(next) ?? next).getBoundingClientRect();
+
+    if (!sameRun(place.anchor, next, flow, box, beyond))
+        return -1;
+
     const gap = flow.across ? beyond.left - box.right : beyond.top - box.bottom;
 
     return Math.max(gap, 0) / 2;
+}
+
+/**
+ * The sub-part lifted as a compact drag pill so an opaque full-width row copy never hides the drop line: a table row's leading
+ * `[role="rowheader"]` or visible data cell (in visual column order), or a vertical stack row's template root when dragged by a grip or
+ * wider than a card column (`CompactStackRowWidth`). Narrow cards, wrapped tiles and horizontal rows carry their whole box.
+ */
+function rowPictureSource(root: HTMLElement, row: HTMLElement, box: HTMLElement): HTMLElement | undefined {
+    if (row.classList.contains(TableRowClass))
+        return tableRowPictureSource(root, row);
+
+    if (!row.classList.contains(ItemsViewItemClass) || flowOf(root).across)
+        return undefined;
+
+    if (!root.hasAttribute(RowsDragHandleAttribute) && box.getBoundingClientRect().width <= CompactStackRowWidth)
+        return undefined;
+
+    const content = row.querySelector<HTMLElement>(`:scope > [${ComponentIdAttribute}]`);
+
+    return content !== null && content !== box && hasNonEmptyBox(content) ? content : undefined;
+}
+
+function tableRowPictureSource(root: Element, row: HTMLElement): HTMLElement | undefined {
+    const layout = readColumnLayout(root);
+    let header: HTMLElement | null = null;
+    let headerPlace = Number.POSITIVE_INFINITY;
+    let data: HTMLElement | null = null;
+    let dataPlace = Number.POSITIVE_INFINITY;
+
+    for (const child of row.children) {
+        if (!(child instanceof HTMLElement) || !child.hasAttribute(TableColumnAttribute))
+            continue;
+
+        if (child.hasAttribute(NoRowDragAttribute) || child.hasAttribute(TableSelectAttribute) || child.hasAttribute(TableCellHiddenAttribute))
+            continue;
+
+        const index = Number(child.getAttribute(TableColumnAttribute));
+
+        if (Number.isInteger(index) && layout.isHidden(index))
+            continue;
+
+        if (!isShownCell(child))
+            continue;
+
+        const place = Number.isInteger(index) ? layout.place(index) : Number.POSITIVE_INFINITY;
+
+        if (child.getAttribute("role") === "rowheader") {
+            if (header === null || place < headerPlace) {
+                header = child;
+                headerPlace = place;
+            }
+        }
+        else if (data === null || place < dataPlace) {
+            data = child;
+            dataPlace = place;
+        }
+    }
+
+    const cell = header ?? data;
+
+    return cell === null ? undefined : primaryCellContent(cell);
+}
+
+function isShownCell(cell: HTMLElement): boolean {
+    if (cell.getClientRects().length === 0)
+        return false;
+
+    return typeof getComputedStyle !== "function" || getComputedStyle(cell).visibility !== "hidden";
+}
+
+function primaryCellContent(cell: HTMLElement): HTMLElement {
+    let sole: HTMLElement | null = null;
+
+    for (const child of cell.children) {
+        if (!(child instanceof HTMLElement) || child.querySelector(`[${ValidationMessageAttribute}]`) !== null)
+            continue;
+
+        if (sole !== null)
+            return cell;
+
+        sole = child;
+    }
+
+    return sole !== null && hasNonEmptyBox(sole) ? sole : cell;
+}
+
+function hasNonEmptyBox(element: HTMLElement): boolean {
+    if (element.getClientRects().length === 0)
+        return false;
+
+    const rect = element.getBoundingClientRect();
+
+    return rect.width > 0 && rect.height > 0;
 }
 
 /** The row whose box stands nearest the point, the first of two as near; null with none. `boxes`, where given, are the rows' as read. */
@@ -841,8 +946,8 @@ export function shownRows(host: Element): HTMLElement[] {
 }
 
 /** Marks the side of the row the dragged one lands on, on the row's box, and takes the mark off every other row of the root. */
-export function markRowDrop(root: HTMLElement, place: Place | null, offset = 0): void {
-    const box = place === null ? null : rowBox(place.anchor);
+export function markRowDrop(root: HTMLElement, place: Place | null, offset = 0, targetBox?: HTMLElement | null): void {
+    const box = place === null ? null : (targetBox ?? rowBox(place.anchor));
 
     for (const marked of root.querySelectorAll<HTMLElement>(`[${RowDropAttribute}]`)) {
         if (marked !== box) {

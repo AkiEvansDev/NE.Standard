@@ -61,14 +61,14 @@ test("muted words are the page's ink at --ui-text-muted-share (60% default), and
     // Where a base is set, the veil is the base too, so the two shares add up; unset, the veil is transparent and adds nothing.
     const filled = page + ((1 - page) * Number(muted[2]) / 100);
 
-    assert.equal(page, 0.64, "the page's own muted words changed their look");
+    assert.equal(page, 0.6, "the page's own muted words changed their look");
 
     for (const [name, [fill, onColor]] of Object.entries(Fills))
         assert.ok(contrast(onColor, filled, fill) >= 4.5, `muted words on ${name} read ${contrast(onColor, filled, fill).toFixed(2)}:1`);
 });
 
 test("a themed element's muted words lift on a filled ground as every other part's do", () => {
-    assert.match(declarations("[data-ui-theme].ui-color--muted") ?? "", /color-mix\(in srgb, var\(--ui-faint-base, var\(--ui-color-on-background\)\) var\(--ui-text-muted-share, 64%\), color-mix\(in srgb, var\(--ui-faint-base, transparent\) /);
+    assert.match(declarations("[data-ui-theme].ui-color--muted") ?? "", /color-mix\(in srgb, var\(--ui-faint-base, var\(--ui-color-on-background\)\) var\(--ui-text-muted-share, 60%\), color-mix\(in srgb, var\(--ui-faint-base, transparent\) /);
 });
 
 test("a key-value list with no edge drops its rows' inset on its default Surface, and keeps it on a fill of its own", () => {
@@ -99,10 +99,12 @@ test("every rule that sets the ground's ink names the ground too, so a part cut 
         assert.match(body, /--ui-ground: /, `${selector.trim()} sets --ui-faint-base and not --ui-ground`);
 });
 
-test("a surface's own opaque fill is its ground, and a Tinted one's mix outranks the Background colour written inline", () => {
+test("a surface's own opaque fill is its ground, and a Tinted one's mix outranks the Background colour written inline and tints its border", () => {
     assert.match(declarations(".ui-surface--background") ?? "", /--ui-ground: var\(--ui-surface-fill\);/);
     assert.match(declarations(".ui-surface--surface") ?? "", /--ui-ground: var\(--ui-surface-fill\);/);
     assert.match(declarations(".ui-surface--tinted") ?? "", /--ui-ground: var\(--ui-surface-fill\) !important;/);
+    assert.match(declarations(".ui-surface--tinted") ?? "", /border-color: .*color-mix\(in srgb, var\(--ui-surface-color, var\(--ui-color-primary\)\) 24%, var\(--ui-surface-fill\)\)\)+;/);
+    assert.match(declarations(".ui-dialog__surface[data-ui-dialog-surface=\"tinted\"]") ?? "", /border: var\(--ui-border-width, 1px\) solid color-mix\(in srgb, var\(--ui-color-primary\) 24%, var\(--ui-surface-fill\)\);/);
     assert.match(declarations(".ui-button--primary") ?? "", /--ui-ground: var\(--ui-surface-color, var\(--ui-color-primary\)\);/);
 });
 

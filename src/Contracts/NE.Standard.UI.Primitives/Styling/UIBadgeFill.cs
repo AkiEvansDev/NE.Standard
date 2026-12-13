@@ -1,7 +1,7 @@
 namespace NE.Standard.UI.Primitives.Styling;
 
 /// <summary>
-/// Defines how a badge spends its colour: on its ground, on a light tint of it, or on its edge alone.
+/// Defines how a badge spends its colour: on its ground, on a light tint of it, on its edge alone, or on a leading dot in a neutral frame.
 /// </summary>
 public enum UIBadgeFill
 {
@@ -19,4 +19,9 @@ public enum UIBadgeFill
     /// No ground, a thin edge in the colour, and the words in the colour's ink.
     /// </summary>
     Outline = 2,
+
+    /// <summary>
+    /// A neutral surface frame with a leading dot in the badge's colour before the words.
+    /// </summary>
+    Dot = 3,
 }

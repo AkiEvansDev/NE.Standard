@@ -8,17 +8,19 @@ import { escapeInlineMarkup } from "../rendering/inline-markup.ts";
 import { clientStrings, forgetWords } from "../rendering/client-strings.ts";
 import type { AuthorText, Phrase } from "../rendering/words.ts";
 import { isAuthorText, isPhrase } from "../rendering/words.ts";
+import { isAnchoredPopupPlacement } from "./anchored-popup.ts";
 import { evaluateOperator } from "./interaction-evaluator.ts";
 import { isInert, isReadOnly } from "./interactive-state.ts";
 import { numberBoundRefusal, NumberRootSelector, refusesNumber } from "./number-input-engine.ts";
 import { temporalBoundRefusal, refusesTemporal, TemporalRootSelector } from "./temporal-dom.ts";
 import { pinTooltip, updateTooltip } from "./tooltip-engine.ts";
 
-// Right edge on the mark: it sits at a field's corner at the end of a cell, where a centred tooltip would hang off the page.
-const MarkerPlacement = "top-end";
+// Aligned to the field box's leading edge by default (matching the tooltip's leading accent bar), or to a centred/end table cell's alignment.
+const MarkerPlacement = "top-start";
 // The copy's words stand beside its dot, after the value they speak of: above, they covered the row over it.
 const MirrorPlacement = "right";
 const MarkerHostProperty = "--ui-validation-marker-host";
+const MarkerPlacementProperty = "--ui-validation-marker-placement";
 const PresentationProperty = "--ui-validation-presentation";
 const SeverityColorProperty = "--ui-validation-color";
 
@@ -201,10 +203,12 @@ export function applyPresentation(mirrors: WeakMap<HTMLElement, HTMLElement>, ro
     applyMarkerMirror(mirrors, root, presentation === "elsewhere" ? undefined : display, message.textContent ?? "", style.getPropertyValue(MarkerHostProperty).trim());
 
     if (display !== undefined && marker) {
+        const placement = style.getPropertyValue(MarkerPlacementProperty).trim();
+
         // The line's own words, which the page wrote in its language — as text: the tooltip reads markup, and a message may quote
         // the reader's value or a pattern.
         message.setAttribute(TooltipAttribute, escapeInlineMarkup(message.textContent ?? ""));
-        message.setAttribute(PlacementAttribute, MarkerPlacement);
+        message.setAttribute(PlacementAttribute, isAnchoredPopupPlacement(placement) ? placement : MarkerPlacement);
         message.setAttribute(TooltipSeverityAttribute, TooltipSeverity[display.severity]);
         root.setAttribute(TooltipMarkAttribute, "");
 

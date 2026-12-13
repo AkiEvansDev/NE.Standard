@@ -12,10 +12,11 @@ import type { PropertyPatchEngine, PropertyValueChange } from "../src/updates/pr
 
 let presentation = "";
 let markerHost = "";
+let markerPlacement = "";
 
 installFakeDom({
     window: { addEventListener: () => undefined, setTimeout, clearTimeout },
-    getComputedStyle: () => ({ getPropertyValue: (name: string) => name === "--ui-validation-presentation" ? presentation : name === "--ui-validation-marker-host" ? markerHost : "" }),
+    getComputedStyle: () => ({ getPropertyValue: (name: string) => name === "--ui-validation-presentation" ? presentation : name === "--ui-validation-marker-host" ? markerHost : name === "--ui-validation-marker-placement" ? markerPlacement : "" }),
     MutationObserver: class {
         public observe(): void {
         }
@@ -138,8 +139,17 @@ test("a field standing in a cell speaks its words in its mark's tooltip", () => 
 
     assert.ok(line.classes.has("ui-validation-message--marker"));
     assert.equal(line.getAttribute("data-ui-tooltip"), "Bad");
+    assert.equal(line.getAttribute("data-ui-tooltip-placement"), "top-start");
     assert.equal(line.getAttribute("data-ui-tooltip-severity"), "error");
     assert.ok(root.hasAttribute("data-ui-tooltip-mark"));
+
+    presentation = "marker";
+    markerPlacement = "top-end";
+    engine.mark(real(root), "warning", { text: "End cell" });
+    presentation = "";
+    markerPlacement = "";
+
+    assert.equal(line.getAttribute("data-ui-tooltip-placement"), "top-end");
 
     engine.mark(real(root), null);
 
@@ -171,7 +181,7 @@ test("a closed row's copy of the mark speaks beside its dot, wearing the severit
     assert.equal(mirror.getAttribute("data-ui-tooltip"), "Name a person");
     assert.equal(mirror.getAttribute("data-ui-tooltip-placement"), "right");
     assert.equal(mirror.getAttribute("data-ui-tooltip-severity"), "warning");
-    assert.equal(line.getAttribute("data-ui-tooltip-placement"), "top-end");
+    assert.equal(line.getAttribute("data-ui-tooltip-placement"), "top-start");
     // A hover anywhere on the value, and a press (a touch's one way to ask), show the dot's words.
     assert.ok(value.hasAttribute("data-ui-tooltip-mark"));
     assert.ok(mirror.hasAttribute("data-ui-tooltip-press"));

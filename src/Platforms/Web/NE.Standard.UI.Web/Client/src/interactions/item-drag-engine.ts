@@ -56,9 +56,17 @@ export type TransfersAhead = Pick<PendingTransfers, "ahead" | "settle">;
 type Landing = {
     readonly index: number | null;
     readonly folder: string | null;
+    readonly anchor: Element | null;
+    readonly markKey: string;
     readonly mark: () => void;
     /** The list the rows would stand in at `index`, where they can be moved there ahead of the answer. */
     readonly list: HTMLElement | null;
+};
+
+type MarkedLanding = {
+    readonly target: HTMLElement;
+    readonly anchor: Element | null;
+    readonly key: string;
 };
 
 /** A drag over a component that takes it: the items, the component, what the drop does and where it lands. */
@@ -114,8 +122,8 @@ export type ItemDragEngineOptions = {
 export class ItemDragEngine {
     private readonly root: ParentNode;
     private readonly options: ItemDragEngineOptions;
-    // The target a drag stands over now, marked; the one to unmark when it moves on.
-    private marked: HTMLElement | null = null;
+    // The target and place a drag stands over now, marked; cleared or moved only when the landing changes.
+    private marked: MarkedLanding | null = null;
     private clipboard: Clipboard | null = null;
     // The rows of the list a drag stands over, read once while it stands still.
     private readonly views: RowsViewCache;
@@ -140,18 +148,24 @@ export class ItemDragEngine {
 
         const drop = this.dropOf(domEvent);
 
-        this.unmark();
-
-        if (drop === null)
+        if (drop === null) {
+            this.unmark();
             return;
+        }
 
         domEvent.preventDefault();
 
         if (domEvent.dataTransfer !== null)
             domEvent.dataTransfer.dropEffect = drop.effect;
 
+        if (this.marked !== null && this.marked.target === drop.target && this.marked.anchor === drop.landing.anchor && (drop.landing.anchor?.isConnected ?? true) && this.marked.key === drop.landing.markKey)
+            return;
+
+        if (this.marked !== null && this.marked.target !== drop.target)
+            this.unmark();
+
         drop.landing.mark();
-        this.marked = drop.target;
+        this.marked = { target: drop.target, anchor: drop.landing.anchor, key: drop.landing.markKey };
     }
 
     /** What a drag event would drop where it stands; null where nothing there takes the items in the air, or none are. */
@@ -194,12 +208,27 @@ export class ItemDragEngine {
             const view = this.views.read(target, host);
             const place = over !== null && point !== null ? placeAmong(host, over, point, view.flow, view.rows, view.boxes) : afterCursor(view.rows);
             const at = place === null ? null : insertIndex(view.order, rowKey(place.anchor), place.side);
+            const offset = place === null ? 0 : lineOffset(view.rows, place, view.flow, view.boxes);
+            const targetBox = place === null ? null : view.targets[view.rows.indexOf(place.anchor)];
 
             return {
                 index: (at ?? view.order.length) + windowOffset(host),
                 folder: null,
                 list: host,
-                mark: () => place === null ? target.setAttribute(ItemDropOverAttribute, "") : markRowDrop(target, place, lineOffset(view.rows, place, view.flow))
+                anchor: place?.anchor ?? null,
+                markKey: place === null ? "list" : `row:${place.side}:${offset}`,
+                mark: () => {
+                    if (place === null) {
+                        markRowDrop(target, null);
+                        target.setAttribute(ItemDropOverAttribute, "");
+                    }
+                    else {
+                        if (target.hasAttribute(ItemDropOverAttribute))
+                            target.removeAttribute(ItemDropOverAttribute);
+
+                        markRowDrop(target, place, offset, targetBox);
+                    }
+                }
             };
         }
 
@@ -212,7 +241,7 @@ export class ItemDragEngine {
             // The tree's ground for its top level, as the tree marks its own drop there.
             const marked = folder.length === 0 ? hostOf(target) : treeRowOf(target, folder);
 
-            return { index: null, folder, list: null, mark: () => markTreeDrop(target, marked) };
+            return { index: null, folder, list: null, anchor: marked, markKey: "tree", mark: () => markTreeDrop(target, marked) };
         }
 
         const mark = (): void => {
@@ -220,12 +249,12 @@ export class ItemDragEngine {
             markDropBoxed(target, true);
         };
 
-        return { index: null, folder: null, list: null, mark };
+        return { index: null, folder: null, list: null, anchor: target, markKey: "whole", mark };
     }
 
     /** Takes the mark off the target marked last, and off every place marked in it. */
     private unmark(): void {
-        const marked = this.marked;
+        const marked = this.marked?.target ?? null;
 
         this.marked = null;
 
@@ -243,7 +272,7 @@ export class ItemDragEngine {
 
     /** Leaving the marked target altogether takes its mark off; a move inside it is followed by a dragover that marks again. */
     private handleDragLeave(domEvent: Event): void {
-        if (this.marked !== null && domEvent instanceof DragEvent && leftAltogether(domEvent, this.marked))
+        if (this.marked !== null && domEvent instanceof DragEvent && leftAltogether(domEvent, this.marked.target))
             this.unmark();
     }
 

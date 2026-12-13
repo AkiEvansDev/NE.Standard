@@ -60,7 +60,7 @@ internal sealed unsafe partial class DesktopToastNotifier : IDisposable
 
     internal string? LastFailureReason { get; private set; }
 
-    public bool TryShow(string title, string? body, string? tag, bool silent, bool requireInteraction, Action onActivated, Action onDismissed, out Action dismiss)
+    public bool TryShow(string title, string? body, string? tag, bool silent, bool requireInteraction, bool suppressPopup, Action onActivated, Action onDismissed, out Action dismiss)
     {
         ArgumentNullException.ThrowIfNull(onActivated);
         ArgumentNullException.ThrowIfNull(onDismissed);
@@ -97,7 +97,7 @@ internal sealed unsafe partial class DesktopToastNotifier : IDisposable
                 var toastId = Interlocked.Increment(ref _nextToastId);
                 var explicitTag = NormalizeTag(tag);
                 var effectiveTag = explicitTag ?? $"ne-{toastId}";
-                SetToastTag(toastPtr, effectiveTag);
+                ConfigureToastNotification2(toastPtr, effectiveTag, suppressPopup);
 
                 if (explicitTag is not null)
                     RetireExistingByTag(explicitTag);
@@ -442,7 +442,7 @@ internal sealed unsafe partial class DesktopToastNotifier : IDisposable
         return "t-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(trimmed)))[..24];
     }
 
-    private static void SetToastTag(nint toastPtr, string tag)
+    private static void ConfigureToastNotification2(nint toastPtr, string tag, bool suppressPopup)
     {
         if (!TryQueryInterface(toastPtr, IidToastNotification2, out var toast2))
             return;
@@ -453,6 +453,12 @@ internal sealed unsafe partial class DesktopToastNotifier : IDisposable
             var vtbl = *(nint**)toast2;
             delegate* unmanaged[Stdcall]<nint, nint, int> putTag = (delegate* unmanaged[Stdcall]<nint, nint, int>)vtbl[6];
             _ = putTag(toast2, tagHString);
+
+            if (suppressPopup)
+            {
+                delegate* unmanaged[Stdcall]<nint, byte, int> putSuppressPopup = (delegate* unmanaged[Stdcall]<nint, byte, int>)vtbl[10];
+                _ = putSuppressPopup(toast2, 1);
+            }
         }
         finally
         {

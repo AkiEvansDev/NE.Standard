@@ -18,6 +18,18 @@ class FakeCustomEvent extends FakeEvent {
     }
 }
 
+class FakeDragEvent extends FakeEvent {
+    public readonly dataTransfer = {
+        effectAllowed: "",
+        dropEffect: "",
+        setData: (): void => undefined,
+        setDragImage: (): void => undefined
+    };
+    public relatedTarget: FakeElement | null = null;
+    public clientX = 0;
+    public clientY = 0;
+}
+
 // A spoken line is taken away on the test's clock, which never runs: nothing waits on it.
 mock.timers.enable({ apis: ["setTimeout"] });
 
@@ -38,6 +50,7 @@ installFakeDom({
         }
     },
     CustomEvent: FakeCustomEvent,
+    DragEvent: FakeDragEvent,
     Event: FakeCustomEvent
 });
 
@@ -238,4 +251,46 @@ test("a named tree's fold keeps every folder on the page and at most 200 others,
     assert.deepEqual(fold[0], ["gone1", true]);
     assert.deepEqual(fold.at(-1), ["docs", false]);
     assert.deepEqual(JSON.parse(stored.get("ne.ui:archive:boot") ?? "{}"), { fold: { fold: { version: 1, open: absent.slice(1), closed: ["docs"] } } });
+});
+
+test("repeated dragover events on the same tree drop target reuse the cached snapshot without re-scanning or re-writing marks", () => {
+    const first = FakeElement.of("ui-tree__row", { "data-ui-key": "a" }).append(FakeElement.of("ui-tree-node").append(FakeElement.of("ui-tree-node__text")));
+    const second = FakeElement.of("ui-tree__row", { "data-ui-key": "b" }).append(FakeElement.of("ui-tree-node").append(FakeElement.of("ui-tree-node__text")));
+    const third = FakeElement.of("ui-tree__row", { "data-ui-key": "c" }).append(FakeElement.of("ui-tree-node").append(FakeElement.of("ui-tree-node__text")));
+    const host = FakeElement.of("ui-tree__host", { "data-ui-items-host": "" }).append(first, second, third);
+    const root = FakeElement.of("ui-tree", { "data-ui-id": "11", "data-ui-tree-draggable": "" }).append(host);
+    const page = FakeElement.of("page").append(root);
+
+    first.rect = { left: 0, top: 0, width: 240, height: 28 };
+    second.rect = { left: 0, top: 28, width: 240, height: 28 };
+    third.rect = { left: 0, top: 56, width: 240, height: 28 };
+
+    fakeDocument.body.replaceChildren(page);
+    new TreeEngine({ root: real<ParentNode>(page) });
+
+    let dropSearches = 0;
+    const queryAll = root.querySelectorAll.bind(root);
+
+    root.querySelectorAll = (selector: string): FakeElement[] => {
+        if (selector.includes("data-ui-tree-drop"))
+            dropSearches++;
+
+        return queryAll(selector);
+    };
+
+    first.dispatchEvent(Object.assign(new FakeDragEvent("dragstart"), { clientX: 40, clientY: 14 }));
+    second.dispatchEvent(Object.assign(new FakeDragEvent("dragover"), { clientX: 40, clientY: 50 }));
+    assert.equal(second.getAttribute("data-ui-tree-drop"), "after");
+
+    dropSearches = 0;
+    second.dispatchEvent(Object.assign(new FakeDragEvent("dragover"), { clientX: 42, clientY: 52 }));
+    assert.equal(dropSearches, 0);
+
+    third.dispatchEvent(Object.assign(new FakeDragEvent("dragover"), { clientX: 42, clientY: 80 }));
+    assert.equal(dropSearches, 1);
+    assert.equal(second.hasAttribute("data-ui-tree-drop"), false);
+    assert.equal(third.getAttribute("data-ui-tree-drop"), "after");
+
+    first.dispatchEvent(new FakeDragEvent("dragend"));
+    assert.equal(third.hasAttribute("data-ui-tree-drop"), false);
 });

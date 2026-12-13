@@ -7,33 +7,18 @@
 // Whether a checkbox or switch carries words, a glyph or a badge of its own; bare boxes (a table's select column, a trailing row toggle) do not.
 @ui-toggle-labelled: ~":is([data-ui-text-title], [data-ui-text-description], [data-ui-text-icon], [data-ui-text-badge-icon], [data-ui-text-badge-title])";
 
-// A toggle answers pointer hover and keyboard focus with an outer wash round its box and label, a stepped box fill and ring, and a stronger lean on pointer press (`:active`).
+// A toggle answers pointer hover and keyboard focus on its indicator alone: a soft box wash and a 20% ring step when unchecked,
+// a primary lean when checked, and a stronger lean (40% ring / 80% primary) on pointer press (`:active`).
 @ui-toggle-live: ~":not(.ui-disabled, .ui-readonly, .ui-loading)";
-@ui-toggle-item-live: ~":not([data-ui-row-idle], [aria-disabled='true'], [data-ui-pending])";
-@ui-toggle-row-hover: var(--ui-wash-hover);
-@ui-toggle-box-hover: ~"color-mix(in srgb, var(--ui-color-on-surface) calc(var(--ui-wash-hover-share) + 4%), var(--ui-color-surface))";
-@ui-toggle-ring-hover: ~"color-mix(in srgb, var(--ui-color-on-surface) 40%, var(--ui-color-mark))";
-@ui-toggle-ring-press: ~"color-mix(in srgb, var(--ui-color-on-surface) 60%, var(--ui-color-mark))";
-
-// The soft contour behind a labelled toggle's row: protrudes outward without shifting the box's left edge, and sits under the opaque box and text ink.
-.ui-toggle-contour() {
-    content: "";
-    position: absolute;
-    inset: -0.125rem -0.375rem;
-    border-radius: @ui-list-entry-radius;
-    corner-shape: @ui-corner-shape;
-    background-color: transparent;
-    pointer-events: none;
-    z-index: -1;
-    transition: background-color @ui-motion-fast @ui-motion-ease;
-}
+@ui-toggle-box-hover: ~"color-mix(in srgb, var(--ui-color-on-surface) var(--ui-wash-hover-share), var(--ui-color-surface))";
+@ui-toggle-ring-hover: ~"color-mix(in srgb, var(--ui-color-on-surface) 20%, var(--ui-color-mark))";
+@ui-toggle-ring-press: ~"color-mix(in srgb, var(--ui-color-on-surface) 40%, var(--ui-color-mark))";
 
 // The row shape shared by checkbox, switch and radio: centred on the whole label, not its first line, so it does not hang off the top.
 // Positioned, as the box its hidden input stands in: placed by a far ancestor, the input sits off the page, and the focus a press
-// gives it scrolls even the shell's unscrolled root to bring it into view. Isolated, so the contour at `z-index: -1` stays over a card's ground.
+// gives it scrolls even the shell's unscrolled root to bring it into view.
 .ui-toggle-row() {
     position: relative;
-    isolation: isolate;
     align-items: center;
     gap: @ui-space-1 @ui-space-2;
     min-width: 0;
@@ -43,7 +28,7 @@
 .ui-toggle-root() {
     display: inline-grid;
     // Three columns (`[box] [label] [spill]`): a wider validation line on row 2 (`grid-column: 2 / -1`) or an authored width grows track 3
-    // instead of track 2, so the row-1 `::before` contour (`grid-column: 1 / 3`) hugs `[box + label]` alone.
+    // instead of stretching the label track.
     grid-template-columns: auto minmax(0, auto) minmax(0, 1fr);
     align-self: var(--ui-align-v, var(--ui-center, center));
     .ui-responsive-property(width, --ui-width, fit-content);
@@ -58,25 +43,6 @@
     // shown alone keeps the gap, as a word would.
     &@{ui-toggle-labelled} > :is(.ui-text, .ui-validation-message) {
         margin-inline-start: @ui-space-2;
-    }
-
-    // Anchored strictly to `[box + label]` (`row 1`, `columns 1..2`) so a validation message on row 2 stands outside the hover pill.
-    &@{ui-toggle-labelled}@{ui-toggle-live}:not([data-ui-pending])::before {
-        .ui-toggle-contour();
-        grid-row: 1 / 2;
-        grid-column: 1 / 3;
-    }
-
-    @media (forced-colors: none) {
-        @media @{ui-can-hover} {
-            &@{ui-toggle-labelled}@{ui-toggle-live}:not([data-ui-pending]):hover::before {
-                background-color: @ui-toggle-row-hover;
-            }
-        }
-
-        &@{ui-toggle-labelled}@{ui-toggle-live}:not([data-ui-pending])@{ui-keyboard-within}::before {
-            background-color: @ui-toggle-row-hover;
-        }
     }
 
     // Under the label rather than under the box, which is the column the text is in, and starting where its words do: a toggle has
@@ -226,22 +192,6 @@
         .ui-toggle-row();
         cursor: pointer;
         .ui-toggle-keyboard-frame();
-    }
-
-    &@{ui-toggle-live}:not([data-ui-pending]) @{item}@{ui-toggle-item-live}::before {
-        .ui-toggle-contour();
-    }
-
-    @media (forced-colors: none) {
-        @media @{ui-can-hover} {
-            &@{ui-toggle-live}:not([data-ui-pending]) @{item}@{ui-toggle-item-live}:hover::before {
-                background-color: @ui-toggle-row-hover;
-            }
-        }
-
-        &@{ui-toggle-live}:not([data-ui-pending]) @{item}@{ui-toggle-item-live}@{ui-keyboard-within}::before {
-            background-color: @ui-toggle-row-hover;
-        }
     }
 
     @{item}[data-ui-row-idle],

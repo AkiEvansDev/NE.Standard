@@ -60,7 +60,7 @@ test("the pager's current page takes no hover of its own: the ghost's wash answe
 
 test("a file and a picture dragged over a field wear every drop target's edge: two pixels, dashed, in the ink", () => {
     for (const part of ["[data-ui-file-dragging] > .ui-file-input__row", "[data-ui-image-dragging]"]) {
-        assert.match(bodiesOf(part), /outline: 2px dashed var\(--ui-mark-selected\);/, part);
+        assert.match(bodiesOf(part), /outline: 2px dashed color-mix\(in srgb, var\(--ui-color-on-surface\) 22%, var\(--ui-color-mark\)\);/, part);
         assert.match(bodiesOf(part.replace("]", "=\"refused\"]")), /outline: 2px dashed var\(--ui-color-danger-ink\);/, part);
     }
 });

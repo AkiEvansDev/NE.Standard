@@ -16,7 +16,7 @@ public sealed record UIColorPalette
     // WCAG's floor for graphics: a series' line, bar or sector clears it on the page and on a card.
     private const double GraphicRatio = 3;
 
-    // Soft graphic floor for a dark-mode selection or focus mark: AstralTeal (#006E64) clears 2.4:1 on #222222 and stays raw,
+    // Soft graphic floor for a dark-mode selection or focus mark: AstralTeal (#006E64) clears 2.4:1 on #1E1E1E and stays raw,
     // while very dark custom primaries lift by the fewest tenths to read on both dark grounds.
     private const double DarkMarkRatio = 2.4;
 
@@ -70,7 +70,7 @@ public sealed record UIColorPalette
     /// <summary>
     /// A surface's background color (e.g. a card, popup, or dialog).
     /// </summary>
-    public ColorVariant Surface { get; init; } = ColorVariant.FromRgb(34, 34, 34);
+    public ColorVariant Surface { get; init; } = ColorVariant.FromRgb(30, 30, 30);
 
     /// <summary>
     /// The color intended to sit on top of <see cref="Primary"/>.
@@ -87,12 +87,12 @@ public sealed record UIColorPalette
     /// <summary>
     /// The color intended to sit on top of <see cref="Background"/>.
     /// </summary>
-    public ColorVariant OnBackground { get; init; } = ColorVariant.FromRgb(230, 230, 230);
+    public ColorVariant OnBackground { get; init; } = ColorVariant.FromRgb(216, 216, 216);
 
     /// <summary>
     /// The color intended to sit on top of <see cref="Surface"/>.
     /// </summary>
-    public ColorVariant OnSurface { get; init; } = ColorVariant.FromRgb(230, 230, 230);
+    public ColorVariant OnSurface { get; init; } = ColorVariant.FromRgb(216, 216, 216);
 
     /// <summary>
     /// The informational status color.
@@ -178,13 +178,13 @@ public sealed record UIColorPalette
     /// <summary>
     /// The default border color (subtle structural divider / Border1).
     /// </summary>
-    public ColorVariant Border { get; init; } = ColorVariant.FromRgb(50, 50, 50);
+    public ColorVariant Border { get; init; } = ColorVariant.FromRgb(44, 44, 44);
 
     /// <summary>
     /// The stronger control/frame border color (Border2): a field's resting border, an unchecked box's or switch's ring, or a
     /// button group's frame, where <see cref="Border"/> parts structural regions and frames popups.
     /// </summary>
-    public ColorVariant Mark { get; init; } = ColorVariant.FromRgb(64, 64, 64);
+    public ColorVariant Mark { get; init; } = ColorVariant.FromRgb(56, 56, 56);
 
     /// <summary>
     /// The color used for drop shadows.

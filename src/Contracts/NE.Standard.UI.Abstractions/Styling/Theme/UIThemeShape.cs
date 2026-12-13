@@ -8,7 +8,7 @@ public sealed record UIThemeShape
     /// <summary>
     /// The corner radius applied to cards.
     /// </summary>
-    public UICornerRadius CardRadius { get; init; } = UICornerRadius.Uniform(8d);
+    public UICornerRadius CardRadius { get; init; } = UICornerRadius.Uniform(12d);
 
     /// <summary>
     /// The corner radius applied to buttons.

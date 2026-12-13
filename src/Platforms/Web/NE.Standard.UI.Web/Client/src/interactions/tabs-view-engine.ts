@@ -678,7 +678,9 @@ export class TabsViewEngine {
             return;
         }
 
-        markDragStart(domEvent, item.closest(`.${TabsViewClass}`) ?? item, item, TabItemDraggingClass, tabKey(item));
+        const picture = item.querySelector<HTMLElement>(`.${TabItemLabelClass}`) ?? undefined;
+
+        markDragStart(domEvent, item.closest(`.${TabsViewClass}`) ?? item, item, TabItemDraggingClass, tabKey(item), [], "move", picture);
 
         const row = rowOf(item);
 

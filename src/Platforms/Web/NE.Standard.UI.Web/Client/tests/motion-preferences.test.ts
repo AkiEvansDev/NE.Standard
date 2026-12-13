@@ -114,6 +114,7 @@ test("a drop line, a marked day's dot and an upload's bar are redrawn in system 
         ":is(.ui-items-view > [data-ui-items-host] > [data-ui-row-drop], .ui-items-view > [data-ui-items-host] > .ui-items-view__item > [data-ui-row-drop])::after",
         `${host}[data-ui-row-drop] > .ui-row__grip::after`,
         `${host}[data-ui-row-drop] > .ui-table__cell::before`,
+        ".ui-table[data-ui-table-reordering] .ui-table__header-cell[data-ui-table-drop]::before",
         ".ui-image-input__tile.ui-loading > .ui-image-input__progress"
     ])
         assert.ok(drawn(selector, "Highlight"), `${selector} vanishes in forced colours`);

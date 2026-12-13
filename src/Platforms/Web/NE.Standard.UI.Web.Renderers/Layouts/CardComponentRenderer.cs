@@ -24,6 +24,7 @@ public sealed class CardComponentRenderer : SurfaceRendererBase
         ArgumentNullException.ThrowIfNull(root);
 
         RenderSurface(context, root);
+        RenderFlagClass(context, root, CardComponent.ShowHeaderSeparatorProperty, "ui-card--header-separator");
 
         RenderHeader(context, root);
 

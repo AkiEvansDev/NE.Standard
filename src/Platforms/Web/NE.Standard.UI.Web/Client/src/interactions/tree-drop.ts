@@ -59,12 +59,19 @@ export function markTreeDrop(tree: Element, target: HTMLElement | null, mark = "
     if (target === null)
         return;
 
-    target.setAttribute(TreeDropMarkAttribute, mark);
+    if (target.getAttribute(TreeDropMarkAttribute) !== mark)
+        target.setAttribute(TreeDropMarkAttribute, mark);
 
-    if (depth === undefined)
-        target.style.removeProperty(DropDepthVariable);
-    else
-        target.style.setProperty(DropDepthVariable, String(depth));
+    if (depth === undefined) {
+        if (target.style.getPropertyValue(DropDepthVariable) !== "")
+            target.style.removeProperty(DropDepthVariable);
+    }
+    else {
+        const value = String(depth);
+
+        if (target.style.getPropertyValue(DropDepthVariable) !== value)
+            target.style.setProperty(DropDepthVariable, value);
+    }
 }
 
 /** A node as a move reads it: its key, its folder's (empty at the top level), whether it takes a drop, and whether it is shown. */

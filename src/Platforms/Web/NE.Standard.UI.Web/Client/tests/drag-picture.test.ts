@@ -23,7 +23,20 @@ function computed(element: FakeElement, pseudo?: string): Record<string, unknown
             ? { "grid-template-columns": "subgrid", "column-gap": "normal", "grid-column-start": "1", "grid-column-end": "-1" }
             : {};
     const values: Record<string, string> = pseudo === undefined
-        ? { color: element.classes.has("ui-icon") ? "red" : "white", opacity: "0.45", "--ui-wash": "x", ...gridProps }
+        ? {
+            color: element.classes.has("ui-icon") ? "red" : "white",
+            opacity: "0.45",
+            "box-shadow": "none",
+            transform: "none",
+            "line-clamp": "none",
+            "overflow-clip-margin": "4px",
+            "text-decoration-thickness": "1px",
+            "text-underline-offset": "2px",
+            "transition-duration": "150ms",
+            "animation-name": "pulse",
+            "--ui-wash": "x",
+            ...gridProps
+        }
         : { content: element.classes.has("ui-icon") && pseudo === "::before" ? "\"\"" : "none", "mask-image": "url(\"a.svg\")" };
     const names = Object.keys(values);
 
@@ -32,7 +45,7 @@ function computed(element: FakeElement, pseudo?: string): Record<string, unknown
 
 installFakeDom({ Image: FakeImage, DragEvent: FakeDragEvent, getComputedStyle: computed });
 
-const { giveDragPicture } = await import("../src/interactions/drag-picture.ts");
+const { giveDragPicture, showPointerDragPicture } = await import("../src/interactions/drag-picture.ts");
 
 type Picture = { readonly row: FakeElement; readonly picture: FakeElement; readonly image: { element: unknown; x: number; y: number } };
 
@@ -76,6 +89,13 @@ test("the copy wears its look inline and none of the row's marks, at full streng
     assert.equal(copy.style.color, "white");
     assert.equal(copy.style.opacity, "1");
     assert.equal(copy.style["--ui-wash"], undefined);
+    assert.equal(copy.style["transition-duration"], undefined);
+    assert.equal(copy.style["animation-name"], undefined);
+    assert.equal(copy.style["box-shadow"], undefined);
+    assert.equal(copy.style["line-clamp"], undefined);
+    assert.equal(copy.style["overflow-clip-margin"], "4px");
+    assert.equal(copy.style["text-decoration-thickness"], "1px");
+    assert.equal(copy.style["text-underline-offset"], "2px");
     assert.equal(copy.children.length, 2);
     assert.equal(text.getAttribute("data-ui-id"), null);
     assert.equal(icon.style.color, "red");
@@ -144,4 +164,77 @@ test("a compact pictureSource lifts a padded label pill instead of the full-widt
     row.dispatchEvent(new FakeDragEvent("dragend"));
     assert.equal(fakeDocument.body.querySelector(".ui-drag-picture"), null);
     row.remove();
+});
+
+test("showPointerDragPicture supports a compact pictureSource and moves and removes the pill", () => {
+    const label = FakeElement.of("ui-text").append(FakeElement.of("ui-icon"));
+    const row = FakeElement.of("ui-table__row", { "data-ui-key": "a" }).append(label);
+
+    row.rect = { left: 20, top: 100, width: 600, height: 32 };
+    label.rect = { left: 32, top: 106, width: 96, height: 20 };
+    fakeDocument.body.append(row);
+
+    const handle = showPointerDragPicture(real(row), 500, 116, real(label));
+
+    assert.ok(handle !== null);
+
+    const picture = fakeDocument.body.querySelector(".ui-drag-picture")!;
+
+    assert.equal(picture.style.width, "112px");
+    assert.equal(picture.style.height, "28px");
+    assert.equal(picture.style.padding, "4px 8px");
+    // Pressed far to the right of the pill: clamped to offsetX = 112 - 8 = 104 -> left = 396.
+    assert.equal(picture.style.transform, "translate(396px, 102px)");
+
+    handle.move(520, 216);
+    assert.equal(picture.style.transform, "translate(416px, 202px)");
+
+    handle.finish();
+    assert.equal(fakeDocument.body.querySelector(".ui-drag-picture"), null);
+    row.remove();
+});
+
+test("when Shadow DOM exists, the copy and its pseudo rules mount inside an open shadow root without light-DOM children", () => {
+    const previousAttach = (FakeElement.prototype as unknown as Record<string, unknown>).attachShadow;
+
+    (FakeElement.prototype as unknown as Record<string, unknown>).attachShadow = function (this: FakeElement): FakeElement {
+        const root = new FakeElement("shadow-root");
+
+        (this as unknown as Record<string, unknown>).shadowRoot = root;
+
+        return root;
+    };
+
+    try {
+        const row = FakeElement.of("ui-tree__row", { "data-ui-key": "a" }).append(FakeElement.of("ui-icon"));
+        const start = Object.assign(new FakeDragEvent("dragstart"), { clientX: 50, clientY: 110 });
+        const transfer = { setDragImage: () => undefined };
+
+        row.rect = { left: 20, top: 100, width: 300, height: 28 };
+        fakeDocument.body.append(row);
+
+        giveDragPicture(real<DragEvent>(start), real<DataTransfer>(transfer), real(row));
+
+        const picture = fakeDocument.body.querySelector(".ui-drag-picture")!;
+        const shadowRoot = (picture as unknown as { shadowRoot?: FakeElement }).shadowRoot;
+
+        assert.ok(shadowRoot !== undefined, "copy should mount inside an open shadow root");
+        assert.equal(picture.children.length, 0, "light DOM of picture stays empty when shadow root is used");
+        assert.equal(picture.style.transform, "translate(20px, 100px)");
+
+        const sheetText = shadowRoot.children.find(child => child.tagName === "style")!.textContent;
+
+        assert.match(sheetText, /\*, ::before, ::after \{ box-sizing: border-box; \}/);
+        assert.match(sheetText, /^\[data-ui-drag-part="0"\]::before \{/m);
+        assert.doesNotMatch(sheetText, /\.ui-drag-picture \[data-ui-drag-part=/);
+
+        fakeDocument.documentElement.dispatchEvent(Object.assign(new FakeDragEvent("dragover"), { clientX: 200, clientY: 300 }));
+        assert.equal(picture.style.transform, "translate(170px, 290px)");
+
+        row.dispatchEvent(new FakeDragEvent("dragend"));
+        row.remove();
+    }
+    finally {
+        (FakeElement.prototype as unknown as Record<string, unknown>).attachShadow = previousAttach;
+    }
 });

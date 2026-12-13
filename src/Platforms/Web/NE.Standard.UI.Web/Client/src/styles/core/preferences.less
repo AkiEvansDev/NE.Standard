@@ -197,7 +197,8 @@
     // Where a dragged row would land among its own: a line that is a pseudo-element's ground, and a table's an inset edge on its
     // cells, which the mode drops — drawn there as a line of each cell's own, a pinned cell keeping its sticky place.
     :is(@{ui-row-drop})::after,
-    .ui-table > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-row-drop] > .ui-row__grip::after {
+    .ui-table > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-row-drop] > .ui-row__grip::after,
+    .ui-table[data-ui-table-reordering] .ui-table__header-cell[data-ui-table-drop]::before {
         forced-color-adjust: none;
         background: Highlight;
     }
@@ -485,8 +486,9 @@
         outline-offset: -1px;
     }
 
-    // An empty badge, a menu's dot among them, has no words to keep: the text's colour fills it.
+    // An empty badge, a menu's dot among them, or a dot-fill badge's leading indicator: the text's colour fills it.
     .ui-badge:not([data-ui-badge-icon], [data-ui-badge-title], .ui-badge-variant--plain),
+    .ui-badge-fill--dot:is([data-ui-badge-title], [data-ui-badge-icon]):not(.ui-badge-variant--plain)::before,
     @{ui-menu-icon-entry} > .ui-button__content > .ui-text__body > .ui-text__header > .ui-text__badge[data-ui-badge-set]:not([data-ui-badge-title], [data-ui-badge-icon]) {
         forced-color-adjust: none;
         background: CanvasText;

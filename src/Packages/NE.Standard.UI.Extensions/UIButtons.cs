@@ -33,6 +33,14 @@ public static class UIButtons
     public static ButtonComponent Accent(UIStandardAction action, bool glyph = false)
         => Create(UIButtonVariant.Accent, action, glyph);
 
+    /// <summary>A neutral elevated surface button: the standard everyday action inside a card, toolbar or header.</summary>
+    public static ButtonComponent Surface(UIPhrase title, string? icon = null)
+        => Create(UIButtonVariant.Surface, title, icon);
+
+    /// <summary>The neutral elevated surface button naming a standard action; a destructive one's words and glyph in the danger colour.</summary>
+    public static ButtonComponent Surface(UIStandardAction action, bool glyph = false)
+        => Create(UIButtonVariant.Surface, action, glyph);
+
     /// <summary>
     /// An outlined button, where a bare one would not read as a button: an action on a message's colour, an alternative stretched under
     /// a stretched primary, a choice drawn as a card. Beside a filled button the other way is a <see cref="Ghost(UIPhrase, string?)"/>.

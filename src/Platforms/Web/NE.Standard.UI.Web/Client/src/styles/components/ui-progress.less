@@ -20,9 +20,14 @@
     gap: @ui-space-2;
 }
 
+:where(.ui-progress) {
+    color: @ui-text-muted;
+}
+
 .ui-progress__title,
 .ui-progress__value {
     flex: 0 0 auto;
+    color: @ui-text-ink;
     font-size: var(--ui-text-caption-font-size);
     line-height: var(--ui-text-caption-line-height);
 }
@@ -47,7 +52,7 @@
 
 .ui-progress--linear > .ui-progress__track {
     flex: 1 1 auto;
-    height: 0.4rem;
+    height: 0.5rem;
     border-radius: 999px;
     overflow: hidden;
     background: @ui-track-ink;

@@ -5,13 +5,15 @@
 
 // A floating panel's look alone — edge, corners, ground, elevation — for a panel not placed as a popup (a find panel in its field).
 .ui-popup-look() {
+    --ui-color-border: color-mix(in srgb, @ui-popup-ground 92%, var(--ui-color-on-surface) 8%);
+    --ui-color-mark: color-mix(in srgb, @ui-popup-ground 86%, var(--ui-color-on-surface) 14%);
     border: var(--ui-border-width, 1px) solid var(--ui-color-border);
     border-radius: @ui-popup-radius;
     corner-shape: @ui-corner-shape;
     background: @ui-popup-ground;
     // A field inside mixes its fill into the popup's colour, not the page's.
     --ui-surface-fill: @ui-popup-ground;
-    --ui-field-ground-share: 8%;
+    --ui-field-ground-share: 6%;
     // Muted text inside fades the popup's own ink, not a filled ground the popup's anchor stands on.
     --ui-faint-base: initial;
     --ui-ground: @ui-popup-ground;
@@ -20,7 +22,7 @@
 
 // A popup's tail: its own corner rotated onto the edge facing its anchor, drawn on an `::after` of the popup. `@placement` is where the
 // popup stands from the anchor (data-ui-placement's side); --ui-popup-arrow is the anchor's centre along that edge, so a shifted popup
-// still aims at it. A tooltip's and a slider's bubble.
+// still aims at it. Used by a slider's value bubble.
 .ui-popup-arrow(@placement) {
     content: "";
     position: absolute;
