@@ -11,9 +11,12 @@
     border-radius: @ui-popup-radius;
     corner-shape: @ui-corner-shape;
     background: @ui-popup-ground;
-    // A field inside mixes its fill into the popup's colour, not the page's.
+    // A field or nested Surface panel inside mixes its fill into the popup's colour, not the page's.
+    @popup-surface-step: color-mix(in srgb, @ui-popup-ground 94%, var(--ui-color-on-surface) 6%);
     --ui-surface-fill: @ui-popup-ground;
     --ui-field-ground-share: 6%;
+    --ui-surface-step: @popup-surface-step;
+    --ui-surface-step-edge: color-mix(in srgb, @popup-surface-step 92%, var(--ui-color-on-surface) 8%);
     // Muted text inside fades the popup's own ink, not a filled ground the popup's anchor stands on.
     --ui-faint-base: initial;
     --ui-ground: @ui-popup-ground;

@@ -1,8 +1,32 @@
-// A popup opened on a surface ground — a surface panel, a dialog, a node — stands one step off it: 8 % more of the text, and
-// direct children's borders and control marks step off that ground while the outer panel/drawer border itself stays the page's structural border.
-.ui-popup-ground-lifted(@ground) {
+// Steps nested `.ui-surface--surface` panels and their outer 1px contour 8 % off an enclosing surface ground.
+.ui-surface-step-lifted(@ground) {
+    @step: color-mix(in srgb, @ground 92%, var(--ui-color-on-surface) 8%);
+    --ui-surface-step: @step;
+    --ui-surface-step-edge: color-mix(in srgb, @step 92%, var(--ui-color-on-surface) 8%);
+}
+
+// Restores page-level Surface ground and border inside a Background, Tinted or bottom-sheet container.
+.ui-surface-step-reset() {
+    --ui-surface-step: initial;
+    --ui-surface-step-edge: initial;
+}
+
+// A popup or nested Surface panel on a surface ground — a surface panel, a dialog, a drawer, a node — stands one step off it:
+// 8 % more of the text, and direct children's borders and control marks step off that ground while the outer panel/drawer border
+// itself stays on its enclosing border. `@step-self` is false on `.ui-surface--surface` itself so reading `--ui-surface-step` does not cycle.
+.ui-popup-ground-lifted(@ground; @step-self: true) {
     --ui-popup-ground: color-mix(in srgb, @ground 92%, var(--ui-color-on-surface) 8%);
     --ui-field-ground-share: 8%;
+
+    & when (@step-self = true) {
+        .ui-surface-step-lifted(@ground);
+    }
+
+    & when (@step-self = false) {
+        :where(&) > :where(*) {
+            .ui-surface-step-lifted(var(--ui-color-surface));
+        }
+    }
 
     > * {
         --ui-color-border: color-mix(in srgb, var(--ui-surface-fill, @ground) 92%, var(--ui-color-on-surface) 8%);

@@ -1,4 +1,4 @@
-import { ComponentIdAttribute, cssAttributeValue, NavigationAttribute, RegionAttribute, RootAttribute } from "../addressing/dom-attributes";
+import { ComponentIdAttribute, cssAttributeValue, NavigationAttribute, RegionAttribute, RootAttribute, ScrollAnchorAttribute } from "../addressing/dom-attributes";
 import { DomRegistry } from "../addressing/dom-registry";
 import { endsWithDynamicParameters } from "../addressing/dynamic-parameters";
 import { resolveHostMode } from "../addressing/items-host-mode";
@@ -280,23 +280,51 @@ export function contentRegion(): HTMLElement | null {
  * anchored there, held at it as a page's first look holds it — a windowed host whose window stops short of the source's end placed
  * after by its engine. A side keeps where its reader left it.
  */
-export function showFromStart(content: HTMLElement | null): void {
-    document.scrollingElement?.scrollTo({ top: 0, left: 0, behavior: "instant" });
+export function showFromStart(content: HTMLElement | null, freshContent = false): void {
+    const docScroller = document.scrollingElement;
+
+    if (docScroller !== null && (docScroller.scrollTop !== 0 || docScroller.scrollLeft !== 0))
+        docScroller.scrollTo({ top: 0, left: 0, behavior: "instant" });
 
     if (content === null)
         return;
 
-    for (const scroller of [content, ...content.querySelectorAll<HTMLElement>("*")]) {
-        // A windowed feed at the source's end is held there too: left at its top, its engine places only a window that starts past
-        // the source's first row, and a padding or a row drawn after the switch would leave it wherever the race put it.
-        if (isEndAnchored(scroller) && !(resolveHostMode(scroller) === "windowed" && holdsOlderWindow(scroller))) {
-            holdAtEnd(scroller);
-            scroller.scrollTo({ top: scroller.scrollHeight, left: 0, behavior: "instant" });
+    if (freshContent) {
+        if (isEndAnchored(content))
+            anchorToEnd(content);
+
+        for (const scroller of content.querySelectorAll<HTMLElement>(`[${ScrollAnchorAttribute}]`)) {
+            if (isEndAnchored(scroller))
+                anchorToEnd(scroller);
         }
-        else if (scroller.scrollTop !== 0 || scroller.scrollLeft !== 0) {
-            scroller.scrollTo({ top: 0, left: 0, behavior: "instant" });
-        }
+
+        return;
     }
+
+    resetScroller(content);
+
+    for (const scroller of content.querySelectorAll<HTMLElement>("*"))
+        resetScroller(scroller);
+}
+
+function resetScroller(scroller: HTMLElement): void {
+    // A windowed feed at the source's end is held there too: left at its top, its engine places only a window that starts past
+    // the source's first row, and a padding or a row drawn after the switch would leave it wherever the race put it.
+    if (isEndAnchored(scroller)) {
+        anchorToEnd(scroller);
+        return;
+    }
+
+    if (scroller.scrollTop !== 0 || scroller.scrollLeft !== 0)
+        scroller.scrollTo({ top: 0, left: 0, behavior: "instant" });
+}
+
+function anchorToEnd(scroller: HTMLElement): void {
+    if (resolveHostMode(scroller) === "windowed" && holdsOlderWindow(scroller))
+        return;
+
+    holdAtEnd(scroller);
+    scroller.scrollTo({ top: scroller.scrollHeight, left: 0, behavior: "instant" });
 }
 
 /** Waits out one of `AttachRetryDelaysMilliseconds` between two retries of a failed attach. */

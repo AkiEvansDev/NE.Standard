@@ -109,9 +109,6 @@ export class OverlayScrollbarEngine {
         this.active = this.media.matches;
         listen(this.media, "change", () => this.follow());
 
-        if (this.active)
-            this.raise();
-
         listen(doc, "pointermove", domEvent => this.handlePointerMove(domEvent as PointerEvent), { capture: true, passive: true });
         listen(doc.documentElement, "pointerleave", () => this.leave());
         listen(doc, "scroll", domEvent => this.handleScroll(domEvent), { capture: true, passive: true });
@@ -213,7 +210,7 @@ export class OverlayScrollbarEngine {
             return;
         }
 
-        if (scroller.closest(":popover-open") !== null)
+        if (!this.layer.matches(":popover-open") || scroller.closest(":popover-open") !== null)
             this.raise();
     }
 

@@ -102,9 +102,10 @@
     // An opaque ground of its own; a Background's on-colour and colour, written inline, still win.
     --ui-faint-base: initial;
     --ui-ground: var(--ui-surface-fill);
-    // The page's own level again, inside a surface panel too: a popup opened here is the page's.
+    // The page's own level again, inside a surface panel too: a popup or Surface panel opened here is the page's.
     --ui-popup-ground: initial;
     --ui-field-ground-share: initial;
+    .ui-surface-step-reset();
 }
 
 // A list drawn on Background (a key-value list, a table's box, a tree; every one by default) is the ground of what holds it, not a block
@@ -116,16 +117,20 @@
     --ui-ground: inherit;
     --ui-popup-ground: inherit;
     --ui-field-ground-share: inherit;
+    --ui-surface-step: inherit;
+    --ui-surface-step-edge: inherit;
     background-color: transparent;
 }
 
-// Surface's ground: the palette's surface colour (`#1E1E1E` on dark, `#E8E8E8` on light), with no artificial text mix.
+// Surface's ground: the palette's surface colour (`#1E1E1E` on dark, `#E8E8E8` on light) on the page, stepping 8 % up when nested
+// inside an already-lifted Surface ground (a dialog, an outer Surface card, a drawer or a flyout), with its 1px contour stepped to match.
 .ui-surface--surface {
-    --ui-surface-fill: var(--ui-surface-color, var(--ui-color-surface));
+    --ui-surface-fill: var(--ui-surface-color, var(--ui-surface-step, var(--ui-color-surface)));
+    .ui-responsive-property(border-color, --ui-border-color, var(--ui-surface-step-edge, var(--ui-color-border)));
     background-color: var(--ui-surface-fill);
     --ui-faint-base: initial;
     --ui-ground: var(--ui-surface-fill);
-    .ui-popup-ground-lifted(var(--ui-color-surface));
+    .ui-popup-ground-lifted(var(--ui-surface-step, var(--ui-color-surface)); false);
 }
 
 // The mode's share keeps the hue visible and the contrast intact in both themes; mixed into the mode's ground, read on the element,
@@ -139,9 +144,10 @@
     // ground: the ground is the mix.
     --ui-faint-base: initial !important;
     --ui-ground: var(--ui-surface-fill) !important;
-    // Mostly the page's ground, so a popup opened here is the page's.
+    // Mostly the page's ground, so a popup or nested Surface panel opened here is the page's.
     --ui-popup-ground: initial;
     --ui-field-ground-share: initial;
+    .ui-surface-step-reset();
 }
 
 .ui-card.ui-surface--tinted > :is(.ui-card__header, .ui-card__footer),

@@ -402,6 +402,11 @@ function syncBodySlot(currentDoc: Document, nextDoc: Document, selector: string)
 }
 
 function replaceElement(current: Element, replacement: Node): void {
+    if (typeof current.replaceWith === "function") {
+        current.replaceWith(replacement);
+        return;
+    }
+
     const parent = current.parentElement;
 
     if (parent !== null)

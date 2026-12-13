@@ -344,7 +344,7 @@ export class NotificationEngine {
         // A manual popover, so it stands in the top layer: over a package's native modal `<dialog>` too, which the z-index cannot reach.
         host.setAttribute("popover", "manual");
         this.host = host;
-        this.raiseHost();
+        this.raiseHost(false);
 
         return host;
     }
@@ -353,7 +353,7 @@ export class NotificationEngine {
      * Shows the host in the top layer again, above all that stands there: inside the open native modal `<dialog>`, where it is neither
      * inert nor painted under it (the overlay scrollbar's layer does the same), else under the page's own container.
      */
-    private raiseHost(): void {
+    private raiseHost(reopen = true): void {
         const host = this.host;
 
         if (host === null || !host.isConnected || typeof host.showPopover !== "function")
@@ -364,8 +364,12 @@ export class NotificationEngine {
         if (host.parentElement !== parent)
             parent.append(host);
 
-        if (host.matches(":popover-open"))
+        if (host.matches(":popover-open")) {
+            if (!reopen)
+                return;
+
             host.hidePopover();
+        }
 
         host.showPopover();
     }

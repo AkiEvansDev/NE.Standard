@@ -50,18 +50,25 @@ test("a field in a dialog mixes its ground from the dialog's own fill, whatever 
     assert.ok(declarations(".ui-dialog__surface[data-ui-dialog-surface=\"tinted\"]")?.includes("background: var(--ui-surface-fill);"), "the tinted dialog paints another mix than its fill");
 });
 
-test("a surface panel lifts the popups opened from it one step above the surface ground, and the page's grounds take the step back", () => {
+test("a surface panel lifts the popups and nested Surface panels opened from it one step above the surface ground, and the page's grounds take the step back", () => {
     // Not its own fill: a colour of the panel's own would be the ground of entries written in the page's ink.
-    assert.ok(declarations(".ui-surface--surface")?.includes(Step("var(--ui-color-surface)")), "a surface panel leaves its popups at the page's level");
+    assert.ok(declarations(".ui-surface--surface")?.includes("--ui-surface-fill: var(--ui-surface-color, var(--ui-surface-step, var(--ui-color-surface)));"), "a nested surface panel does not step off an enclosing surface ground");
+    assert.match(declarations(".ui-surface--surface") ?? "", /border-color: var\(--ui-border-color-xxl,[\s\S]*var\(--ui-surface-step-edge, var\(--ui-color-border\)\)\)+;/, "a nested surface panel does not step its 1px contour off its lifted fill");
+    assert.ok(declarations(".ui-surface--surface")?.includes(Step("var(--ui-surface-step, var(--ui-color-surface))")), "a surface panel leaves its popups at the page's level");
     assert.ok(declarations(".ui-surface--surface")?.includes("--ui-field-ground-share: 8%;"), "a surface panel sets its fields' lift share");
-    assert.equal(declarations(".ui-surface--surface")?.includes("--ui-color-border"), false, "a surface panel keeps its outer edge on the page border");
+    assert.equal(/--ui-color-border\s*:/.test(declarations(".ui-surface--surface") ?? ""), false, "a surface panel keeps its outer edge on the page border at rest");
+    assert.ok(declarations(":where(.ui-surface--surface) > :where(*)")?.includes("--ui-surface-step: color-mix(in srgb, var(--ui-color-surface) 92%, var(--ui-color-on-surface) 8%);"), "an outer surface panel does not lift nested surface panels");
+    assert.ok(declarations(":where(.ui-surface--surface) > :where(*)")?.includes("--ui-surface-step-edge: color-mix(in srgb, color-mix(in srgb, var(--ui-color-surface) 92%, var(--ui-color-on-surface) 8%) 92%, var(--ui-color-on-surface) 8%);"), "an outer surface panel does not lift nested surface borders");
     assert.ok(declarations(".ui-surface--surface > *")?.includes("--ui-color-border"), "surface children step their inner borders up");
     assert.ok(declarations(".ui-dialog__surface")?.includes(Step("var(--ui-color-surface)")), "the dialog leaves its popups at the page's level");
+    assert.ok(declarations(".ui-dialog__surface")?.includes("--ui-surface-step: color-mix(in srgb, var(--ui-color-surface) 92%, var(--ui-color-on-surface) 8%);"), "the dialog leaves nested surface panels unstepped");
+    assert.ok(declarations(".ui-dialog__surface")?.includes("--ui-surface-step-edge: color-mix(in srgb, color-mix(in srgb, var(--ui-color-surface) 92%, var(--ui-color-on-surface) 8%) 92%, var(--ui-color-on-surface) 8%);"), "the dialog leaves nested surface borders unstepped");
+    assert.ok(declarations(".ui-flyout__content")?.includes("--ui-surface-step: color-mix(in srgb, var(--ui-popup-ground, var(--ui-popup-base, var(--ui-color-surface))) 94%, var(--ui-color-on-surface) 6%);"), "a flyout leaves nested surface panels unstepped");
     assert.ok(declarations(".ui-notification")?.includes("--ui-surface-fill: var(--ui-color-surface);"), "a notification gives a surface button its own surface base");
     assert.ok(declarations(".ui-button--surface")?.includes("background-color: var(--ui-surface-color, color-mix(in srgb, var(--ui-color-on-surface) var(--ui-button-surface-share, 12%), var(--ui-surface-fill, var(--ui-color-background))));"), "a surface button does not step off its enclosing surface fill");
 
-    for (const ground of [".ui-surface--background", ".ui-surface--tinted", ".ui-dialog__surface[data-ui-dialog-surface=\"background\"]", ".ui-dialog__surface[data-ui-dialog-surface=\"tinted\"]"])
-        assert.ok(declarations(ground)?.includes("--ui-popup-ground: initial;") && declarations(ground)?.includes("--ui-field-ground-share: initial;"), `${ground} keeps a surface ancestor's step`);
+    for (const ground of [".ui-surface--background", ".ui-surface--tinted", ".ui-dialog__surface[data-ui-dialog-surface=\"background\"]", ".ui-dialog__surface[data-ui-dialog-surface=\"tinted\"]", ".ui-dialog[data-ui-dialog-placement=\"bottom\"] > .ui-dialog__surface:not([data-ui-dialog-surface])", "[data-ui-sheet][popover]"])
+        assert.ok(declarations(ground)?.includes("--ui-popup-ground: initial;") && declarations(ground)?.includes("--ui-field-ground-share: initial;") && declarations(ground)?.includes("--ui-surface-step: initial;") && declarations(ground)?.includes("--ui-surface-step-edge: initial;"), `${ground} keeps a surface ancestor's step`);
 });
 
 let computedGround = "";

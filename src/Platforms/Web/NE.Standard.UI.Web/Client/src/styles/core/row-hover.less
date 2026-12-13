@@ -6,7 +6,7 @@
 @media @{ui-can-hover} {
     :is(
         .ui-items-view--row-hover > [data-ui-items-host] > .ui-items-view__item@{ui-row-live}:hover,
-        .ui-table--row-hover > .ui-table__scroll > [data-ui-items-host] > .ui-table__row@{ui-row-live}:hover,
+        .ui-table--row-hover > .ui-table__scroll > [data-ui-items-host] > .ui-table__row@{ui-row-live}:where(:not([data-ui-inner-pointer~="hover"])):hover,
         .ui-tree--row-hover > [data-ui-items-host] > .ui-tree__row@{ui-row-live}:hover,
         .ui-key-value-action--row-hover > .ui-key-value-action__host > .ui-key-value-action__row@{ui-row-live}:hover
     ) {

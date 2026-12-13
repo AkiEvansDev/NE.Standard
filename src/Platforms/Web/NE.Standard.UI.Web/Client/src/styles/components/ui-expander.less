@@ -122,11 +122,20 @@
     --ui-ground: inherit !important;
     --ui-popup-ground: inherit;
     --ui-field-ground-share: inherit;
+    --ui-surface-step: inherit;
+    --ui-surface-step-edge: inherit;
     .ui-responsive-property(border-width, --ui-border-thickness, 0);
     .ui-responsive-property(border-radius, --ui-border-radius, 0);
     background-color: transparent;
     box-shadow: none;
 }
+
+    .ui-expander.ui-expander--quiet > * {
+        --ui-surface-step: inherit;
+        --ui-surface-step-edge: inherit;
+        --ui-color-border: inherit;
+        --ui-color-mark: inherit;
+    }
 
     .ui-expander--quiet[data-ui-id] {
         overflow-clip-margin: @ui-space-2;

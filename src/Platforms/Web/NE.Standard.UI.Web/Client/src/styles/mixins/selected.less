@@ -70,9 +70,9 @@
     transition: @ui-root-transition, background-color @ui-motion-fast @ui-motion-ease, --ui-row-wash @ui-motion-fast @ui-motion-ease, --ui-row-cursor-wash @ui-motion-fast @ui-motion-ease;
 }
 
-// The floating layers a row may hold — its action bar, a right-click menu, a control's popup in its template. They stand on their own
-// ground, so the row's quiet-button rules stop at them: reaching in, they took every hover off a chosen row's bar and menu.
-@ui-row-floating: ~".ui-action-bar, .ui-context-menu, .ui-split-button__menu, .ui-menu__submenu, .ui-flyout__content, .ui-select__popup, .ui-temporal-input__popup, .ui-color-input__popup";
+// The floating layers and spanning detail sub-panels a row may hold — its action bar, a right-click menu, a control's popup in its
+// template, or a grid's row detail. They stand on their own ground, so the row's quiet-button rules stop at them.
+@ui-row-floating: ~".ui-action-bar, .ui-context-menu, .ui-split-button__menu, .ui-menu__submenu, .ui-flyout__content, .ui-select__popup, .ui-temporal-input__popup, .ui-color-input__popup, [role='gridcell'][aria-colspan]:not([data-ui-table-column])";
 @ui-row-own: ~":not(:is(@{ui-row-floating}) *)";
 
 // A row under the pointer: a wash, since the host may have no surface of its own. `@buttons` defaults to true for external/add-on

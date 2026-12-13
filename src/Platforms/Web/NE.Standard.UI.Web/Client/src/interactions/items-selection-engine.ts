@@ -123,8 +123,23 @@ export class ItemsSelectionEngine {
     }
 
     private applyAll(roots: Iterable<HTMLElement>): void {
-        for (const root of roots)
-            this.apply(root);
+        const keyboardRoots: { readonly root: HTMLElement; readonly rows: readonly HTMLElement[] }[] = [];
+
+        for (const root of roots) {
+            const rows = this.writeSelectionAndStops(root);
+
+            if (rows !== null)
+                keyboardRoots.push({ root, rows });
+        }
+
+        const controlsByRoot = keyboardRoots.map(({ rows }) => rows.map(row => soleControlOf(row)));
+
+        for (let i = 0; i < keyboardRoots.length; i++) {
+            const { root, rows } = keyboardRoots[i];
+
+            this.writePreparedRowControls(root, rows, controlsByRoot[i]);
+            this.settleWindowEnd(root, rows);
+        }
     }
 
     /**
@@ -134,6 +149,16 @@ export class ItemsSelectionEngine {
      * tile that is the host's stop, its cursor row's focus; a table's header is reached from its rows.
      */
     private apply(root: HTMLElement): void {
+        const rows = this.writeSelectionAndStops(root);
+
+        if (rows === null)
+            return;
+
+        this.prepareRowControls(root, rows);
+        this.settleWindowEnd(root, rows);
+    }
+
+    private writeSelectionAndStops(root: HTMLElement): HTMLElement[] | null {
         syncSelectionModeMarks(root);
 
         const rows = ownRows(root);
@@ -145,15 +170,14 @@ export class ItemsSelectionEngine {
             leaveTabOrder(box);
 
         if (!root.matches(KeyboardRootSelector))
-            return;
+            return null;
 
         keepRovingStop(root, rows);
 
         if (root.matches(TableRootSelector))
             applyHeaderStops(root);
 
-        this.prepareRowControls(root, rows);
-        this.settleWindowEnd(root, rows);
+        return rows;
     }
 
     private handleChildMutations(records: readonly MutationRecord[]): void {
@@ -293,10 +317,15 @@ export class ItemsSelectionEngine {
     }
 
     private prepareRowControls(root: HTMLElement, rows: readonly HTMLElement[]): void {
-        const stop = cursorFocusTarget(root);
         // Every row's one control read before any row is written: whether a control is drawn reads the layout, which a tabindex
         // written in between would have the browser work out again once a row.
         const soleControls = rows.map(row => soleControlOf(row));
+
+        this.writePreparedRowControls(root, rows, soleControls);
+    }
+
+    private writePreparedRowControls(root: HTMLElement, rows: readonly HTMLElement[], soleControls: readonly (HTMLElement | null)[]): void {
+        const stop = cursorFocusTarget(root);
 
         for (const [index, row] of rows.entries()) {
             const control = soleControls[index];

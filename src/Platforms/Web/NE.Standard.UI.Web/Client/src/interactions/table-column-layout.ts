@@ -150,7 +150,9 @@ export function pinTableColumns(table: HTMLElement): void {
     const pinned = table.querySelectorAll(PinnedHeaderSelector).length;
 
     if (pinned === 0) {
-        table.removeAttribute(TableUnpinnedAttribute);
+        if (table.hasAttribute(TableUnpinnedAttribute))
+            table.removeAttribute(TableUnpinnedAttribute);
+
         return;
     }
 
@@ -180,7 +182,22 @@ export function pinTableColumns(table: HTMLElement): void {
     const offsets = pinOffsets(sizes, pinned);
 
     for (let i = 1; i < offsets.length; i++)
-        table.style.setProperty(`${PinVariablePrefix}${i}`, `${offsets[i]}px`);
+        setStyleProperty(table, `${PinVariablePrefix}${i}`, `${offsets[i]}px`);
+}
+
+/** Writes or clears an inline CSS property only when its value changes, avoiding redundant subtree style invalidation. */
+export function setStyleProperty(element: HTMLElement, name: string, value: string | null): void {
+    const current = element.style.getPropertyValue(name);
+
+    if (value === null || value.length === 0) {
+        if (current.length > 0)
+            element.style.removeProperty(name);
+
+        return;
+    }
+
+    if (current !== value)
+        element.style.setProperty(name, value);
 }
 
 /**
@@ -202,10 +219,10 @@ export function columnSizes(table: HTMLElement, places: readonly number[]): numb
 }
 
 /**
- * The height of the table's own rows above its rows' host (the header) and below it (a package's footer), which stick over the rows in
- * a box scrolling both ways: the box keeps a row the keyboard brings into view clear of them (`scroll-padding`, ui-table.less).
+ * Reads the height of the table's own rows above its rows' host (the header) and below it (a package's footer), which stick over the
+ * rows in a box scrolling both ways.
  */
-export function markStickyRows(table: HTMLElement, scroll: HTMLElement): void {
+export function readStickyRowHeights(scroll: HTMLElement): { readonly top: number; readonly bottom: number } {
     let top = 0;
     let bottom = 0;
     let passed = false;
@@ -221,8 +238,13 @@ export function markStickyRows(table: HTMLElement, scroll: HTMLElement): void {
             top += child.offsetHeight;
     }
 
-    table.style.setProperty(StickyTopVariable, `${top}px`);
-    table.style.setProperty(StickyBottomVariable, `${bottom}px`);
+    return { top, bottom };
+}
+
+/** Writes the measured sticky header/footer padding onto `.ui-table__scroll` (`inherits: false` in `properties.less`). */
+export function writeStickyRowHeights(scroll: HTMLElement, heights: { readonly top: number; readonly bottom: number }): void {
+    setStyleProperty(scroll, StickyTopVariable, `${heights.top}px`);
+    setStyleProperty(scroll, StickyBottomVariable, `${heights.bottom}px`);
 }
 
 /** The resize handle of the caption a key landed on, where it shows; null for a key elsewhere or a column that does not size. */

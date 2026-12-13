@@ -22,13 +22,15 @@ const PressableSelector = "button, a, summary, [role='button']";
  */
 export function soleControlOf(row: Element): HTMLElement | null {
     const controls: Element[] = [];
-    // A control the row hides (an action with ShowActions off, a closed row's editor) is not what it is; a row not laid out at all (a
-    // list in a closed tab) counts every control, so its one control still leaves the Tab order.
-    const drawn = row.getClientRects().length > 0;
+    // Evaluated lazily only when an eligible control exists: rows with no own pressable control (plain text/badge cells or controls
+    // already claimed via `data-ui-no-row-open`) never force a layout pass via `getClientRects()`.
+    let drawn: boolean | undefined;
 
     for (const control of row.querySelectorAll(ControlSelector)) {
         if (control.classList.contains(RowGripClass) || !isOwnControlOf(row, control) || isOwnPress(row, control) || controls.some(outer => outer.contains(control)))
             continue;
+
+        drawn ??= row.getClientRects().length > 0;
 
         if (drawn && control.getClientRects().length === 0)
             continue;

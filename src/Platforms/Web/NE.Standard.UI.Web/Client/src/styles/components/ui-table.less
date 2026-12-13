@@ -35,6 +35,8 @@
 .ui-table {
     .ui-selected-scope();
 
+    --ui-table-outer-wash: var(--ui-row-wash, transparent);
+    --ui-table-outer-cursor-wash: var(--ui-row-cursor-wash, transparent);
     --ui-table-sized-columns: initial;
     .ui-table-column-variables(0);
 
@@ -64,7 +66,16 @@
 }
 
     .ui-table__scroll:is(.ui-surface--surface, .ui-surface--tinted, [style*="--ui-surface-color"]) {
+        --ui-table-outer-wash: transparent;
+        --ui-table-outer-cursor-wash: transparent;
         .ui-responsive-property(border-width, --ui-border-thickness, ~"var(--ui-border-width, 1px)");
+    }
+
+    // Track definitions belong to `.ui-table__scroll` alone; fencing them on its direct children stops a resize or visibility pass on
+    // `.ui-table` from cascading style recalculation through thousands of descendant rows and cells.
+    .ui-table__scroll > * {
+        --ui-table-columns: initial;
+        --ui-table-sized-columns: initial;
     }
 
     .ui-table__scroll > .ui-table__header {
@@ -108,12 +119,14 @@
         min-height: auto;
     }
 
-    // Sticky over rows, the header's ground is made opaque in the ground the table stands on so scrolled rows never show through.
+    // Sticky over rows, the header's ground is made opaque in the ground the table stands on (plus any ambient row wash around a
+    // transparent nested table) so scrolled rows never show through without punching a flat hole in a washed parent row.
     .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll > .ui-table__header {
         position: sticky;
         top: 0;
         z-index: 2;
         background-color: var(--ui-ground, var(--ui-color-background));
+        background-image: linear-gradient(var(--ui-table-outer-cursor-wash, transparent), var(--ui-table-outer-cursor-wash, transparent)), linear-gradient(var(--ui-table-outer-wash, transparent), var(--ui-table-outer-wash, transparent));
     }
 
 // A box that scrolls sideways shades each edge it can still scroll toward, while it can: the overlay bar stands hidden where nothing
@@ -317,7 +330,7 @@
 }
 
 @media @{ui-can-hover} {
-    .ui-table--row-hover > .ui-table__scroll > [data-ui-items-host] > .ui-table__row@{ui-row-live}:hover {
+    .ui-table--row-hover > .ui-table__scroll > [data-ui-items-host] > .ui-table__row@{ui-row-live}:where(:not([data-ui-inner-pointer~="hover"])):hover {
         .ui-row-hover(false);
     }
 }

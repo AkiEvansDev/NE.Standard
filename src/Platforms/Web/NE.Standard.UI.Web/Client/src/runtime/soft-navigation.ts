@@ -191,5 +191,5 @@ function scrollTargetIntoView(hash: string): void {
         }
     }
 
-    showFromStart(contentRegion());
+    showFromStart(contentRegion(), true);
 }

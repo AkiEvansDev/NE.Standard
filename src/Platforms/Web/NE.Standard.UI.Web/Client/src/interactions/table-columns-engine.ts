@@ -1,7 +1,7 @@
 // A table's columns sized, hidden and ordered by the viewer: client-only state, laid over the authored order as a permutation.
 
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
-import { ColumnLimitsAttribute, ScrollXAlwaysClass, ScrollXAutoClass, SelectionAttribute, TableCaptionClass, TableCellHiddenAttribute, TableCellLastAttribute, TableClass, TableColumnAttribute, TableDraggingAttribute, TableDropAttribute, TableFixedAttribute, TableHeaderCellClass, TableHeaderCellPinnedClass, TableHiddenAttribute, TableHostClass, TableLastAttribute, TableReorderableClass, TableReorderingAttribute, TableResizerClass, TableScrollbarAttribute, TableScrollClass as ScrollClass, TableScrolledAttribute, TableSelectAllAttribute, writeAttribute } from "../addressing/dom-attributes.ts";
+import { ColumnLimitsAttribute, ScrollXAlwaysClass, ScrollXAutoClass, SelectionAttribute, TableCaptionClass, TableCellHiddenAttribute, TableCellLastAttribute, TableClass, TableColumnAttribute, TableDraggingAttribute, TableDropAttribute, TableFixedAttribute, TableHeaderCellClass, TableHeaderCellPinnedClass, TableHiddenAttribute, TableHostClass, TableLastAttribute, TableReorderableClass, TableReorderingAttribute, TableResizerClass, TableRowClass, TableScrollbarAttribute, TableScrollClass as ScrollClass, TableScrolledAttribute, TableSelectAllAttribute, writeAttribute } from "../addressing/dom-attributes.ts";
 import { onTierChange } from "../rendering/responsive-tier.ts";
 import { OnceWarner } from "../metadata/logger.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
@@ -17,13 +17,14 @@ import { showPointerDragPicture } from "./drag-picture.ts";
 import { PointerDrag, swallowReleaseClick } from "./pointer-drag.ts";
 import { SwipeSlop } from "./swipe-follow.ts";
 import { trackInnerPointer } from "./surface-press-engine.ts";
-import { addsTableParts, captionHandle, changesHostRows, clearDropMarks, columnSizes, columnsInOrder, columnsOf, hiddenByAuthor, isArrangementOf, keepColumnFloors, leadsWithGrip, markStickyRows, middleOf, OrderVariablePrefix, pinTableColumns, placesOf, stampColumnIndices } from "./table-column-layout.ts";
+import { addsTableParts, captionHandle, changesHostRows, clearDropMarks, columnSizes, columnsInOrder, columnsOf, hiddenByAuthor, isArrangementOf, keepColumnFloors, leadsWithGrip, middleOf, OrderVariablePrefix, pinTableColumns, placesOf, readStickyRowHeights, setStyleProperty, stampColumnIndices, writeStickyRowHeights } from "./table-column-layout.ts";
 import type { Column, ColumnState } from "./table-column-layout.ts";
 
 export { hiddenByAuthor, leadsWithGrip };
 
 const ScrollSelector = `:scope > .${ScrollClass}`;
 const ResizerSelector = `.${TableResizerClass}`;
+const SpanningDetailSelector = `[role="gridcell"][aria-colspan]:not([${TableColumnAttribute}])`;
 const HostSelector = `${ScrollSelector} > .${TableHostClass}`;
 
 /** The authored track list (the renderer's variable) and the viewer's, which the stylesheet reads over it. */
@@ -136,10 +137,22 @@ export class TableColumnsEngine {
         listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
 
         // The edge overhangs the next caption and is its own caption's child: a package's caption wash stays off under it by this mark.
+        // A spanning row detail stands on its own ground inside its row, so the row's hover wash stays off while the pointer is inside it.
         trackInnerPointer(this.root, ["hover", "press"], target => {
+            const marked: Element[] = [];
             const caption = target.closest(ResizerSelector)?.parentElement ?? null;
 
-            return caption === null ? [] : [caption];
+            if (caption !== null)
+                marked.push(caption);
+
+            for (let detail = target.closest(SpanningDetailSelector); detail !== null; detail = detail.parentElement?.closest(SpanningDetailSelector) ?? null) {
+                const row = detail.parentElement;
+
+                if (row !== null && row.classList.contains(TableRowClass))
+                    marked.push(row);
+            }
+
+            return marked;
         });
 
         // A column hidden below a tier comes and goes with the viewport; the stylesheet's own queries judge the same edges.
@@ -162,44 +175,56 @@ export class TableColumnsEngine {
 
         // The sideways-scroll mode decides how a content column is written; only the table's own class says it, not a cell's.
         observeComponents(this.root, `.${TableClass}`, { attributeFilter: ["class", SelectionAttribute], relevant: mutation => mutation.target instanceof Element && mutation.target.classList.contains(TableClass) }, tables => {
+            const changed: HTMLElement[] = [];
+
             for (const table of tables) {
                 if (!this.restored.has(table))
                     continue;
 
-                this.layout(table);
-                this.markScrollbar(table);
+                changed.push(table);
+                this.layoutTracks(table);
 
                 if (this.hasStoredLayout(table))
                     this.rememberBoot(table);
             }
+
+            for (const table of changed)
+                this.pin(table);
+
+            this.markScrollbars(changed);
         });
 
         // Rows arriving or leaving can start or end vertical overflow without resizing a fixed-height table under overlay scrollbars.
         observeComponents(this.root, `.${TableClass}`, { childList: true, attributeFilter: ["class", "hidden"], relevant: changesHostRows }, tables => {
-            for (const table of tables)
-                this.markScrollbar(table);
+            this.markScrollbars(tables);
         });
     }
 
     private restoreEach(tables: Iterable<HTMLElement>): void {
+        const added: HTMLElement[] = [];
+
         for (const table of tables) {
             if (this.restored.has(table))
                 continue;
 
             this.restored.add(table);
+            added.push(table);
             this.restore(table);
-            this.layout(table);
+            this.layoutTracks(table);
 
             // A content or star track changes with the table's width, and the pinned columns after it move with it.
             observeSize(table, () => this.pin(table));
 
             const scroll = table.querySelector<HTMLElement>(ScrollSelector);
 
-            // The rows that stick over the others in a box scrolling both ways, measured whenever the box changes.
+            // Read sticky heights and scrollbar overflow before mutating styles or attributes so ResizeObserver never forces a reflow.
             if (scroll !== null) {
                 observeSize(scroll, () => {
-                    markStickyRows(table, scroll);
-                    this.markScrollbar(table);
+                    const heights = readStickyRowHeights(scroll);
+                    const overflows = this.readsScrollbarOverflow(table);
+
+                    writeStickyRowHeights(scroll, heights);
+                    this.writeScrollbarMark(table, overflows);
                 });
             }
 
@@ -208,9 +233,12 @@ export class TableColumnsEngine {
             // A scrollbar coming changes the host's content box, whether rows arrived or the table was resized.
             if (host !== null)
                 observeSize(host, () => this.markScrollbar(table));
-
-            this.markScrollbar(table);
         }
+
+        for (const table of added)
+            this.pin(table);
+
+        this.markScrollbars(added);
     }
 
     /** Reads the viewer's widths and order, if the table still has the columns they were kept for; anything else forgets them. */
@@ -239,27 +267,60 @@ export class TableColumnsEngine {
         this.orders.set(table, order);
     }
 
+    /** Names on each root whether its vertical scroller overflows, reading all scrollers before toggling attributes. */
+    private markScrollbars(tables: Iterable<HTMLElement>): void {
+        const list = [...tables];
+
+        if (list.length === 0)
+            return;
+
+        const overflows = list.map(table => this.readsScrollbarOverflow(table));
+
+        for (let i = 0; i < list.length; i++)
+            this.writeScrollbarMark(list[i], overflows[i]);
+    }
+
     /** Names on the root whether the table's vertical scroller overflows, so the stylesheet keeps the scrollbar's gutter clear of the cells. */
     private markScrollbar(table: HTMLElement): void {
+        this.writeScrollbarMark(table, this.readsScrollbarOverflow(table));
+    }
+
+    private readsScrollbarOverflow(table: HTMLElement): boolean | null {
         const sideways = table.classList.contains(ScrollXAutoClass) || table.classList.contains(ScrollXAlwaysClass);
         const scroller = table.querySelector<HTMLElement>(sideways ? ScrollSelector : HostSelector);
 
         if (scroller === null)
-            return;
+            return null;
 
         // Overflow, not the host's box: once marked, the host keeps the gutter whether a scrollbar stands in it or not.
         const overflowY = getComputedStyle(scroller).overflowY;
 
-        table.toggleAttribute(TableScrollbarAttribute, overflowY === "scroll" || (overflowY === "auto" && scroller.scrollHeight > scroller.clientHeight));
+        return overflowY === "scroll" || (overflowY === "auto" && scroller.scrollHeight > scroller.clientHeight);
+    }
+
+    private writeScrollbarMark(table: HTMLElement, overflows: boolean | null): void {
+        if (overflows !== null && table.hasAttribute(TableScrollbarAttribute) !== overflows)
+            table.toggleAttribute(TableScrollbarAttribute, overflows);
     }
 
     private layoutAll(): void {
-        for (const table of this.root.querySelectorAll<HTMLElement>(`.${TableClass}`))
-            this.layout(table);
+        const tables = [...this.root.querySelectorAll<HTMLElement>(`.${TableClass}`)];
+
+        for (const table of tables)
+            this.layoutTracks(table);
+
+        for (const table of tables)
+            this.pin(table);
+    }
+
+    /** Writes the tracks in force, names hidden/last columns, and updates sticky pin offsets. */
+    private layout(table: HTMLElement): void {
+        this.layoutTracks(table);
+        this.pin(table);
     }
 
     /** Writes the tracks in force and names on the root which columns are hidden, where each stands and which ends the row. */
-    private layout(table: HTMLElement): void {
+    private layoutTracks(table: HTMLElement): void {
         const columns = this.columnsOf(table);
         const hidden = this.hiddenOf(table, columns);
         const places = this.placesOf(table, columns);
@@ -270,23 +331,19 @@ export class TableColumnsEngine {
         const wide = table.classList.contains(ScrollXAutoClass) || table.classList.contains(ScrollXAlwaysClass);
 
         if (widths === null && hidden.size === 0 && !arranged && !wide)
-            table.style.removeProperty(SizedVariable);
+            setStyleProperty(table, SizedVariable, null);
         else {
             const tracks = widths ?? this.authoredTracks(table);
 
             if (tracks !== null) {
                 const sized = zeroTracks(tracks, hidden);
 
-                table.style.setProperty(SizedVariable, formatGridTracks(order.map(index => sized[index]), wide ? "max-content" : "auto"));
+                setStyleProperty(table, SizedVariable, formatGridTracks(order.map(index => sized[index]), wide ? "max-content" : "auto"));
             }
         }
 
-        for (let index = 0; index < places.length; index++) {
-            if (arranged)
-                table.style.setProperty(`${OrderVariablePrefix}${index}`, String(places[index]));
-            else
-                table.style.removeProperty(`${OrderVariablePrefix}${index}`);
-        }
+        for (let index = 0; index < places.length; index++)
+            setStyleProperty(table, `${OrderVariablePrefix}${index}`, arranged ? String(places[index]) : null);
 
         const names = [...hidden].sort((a, b) => a - b).join(" ");
 
@@ -312,8 +369,6 @@ export class TableColumnsEngine {
                     column.cell.setAttribute("tabindex", "-1");
             }
         }
-
-        this.pin(table);
     }
 
     /** Writes onto every cell of a column past the styled ones its place, and whether it is hidden or ends the row. */
