@@ -33,6 +33,11 @@
         --ui-surface-image-veil: radial-gradient(closest-side, transparent 45%, @ui-surface-image-veil);
     }
 
+    // Chromium clips a backdrop-filter pseudo-element under overflow: clip + @ui-corner-shape to the child content's bounds.
+    &[data-ui-surface-image][data-ui-surface-image-blur] {
+        corner-shape: round;
+    }
+
     // Not while loading or under a dragged row: the loading veil and ring, and the drop line, take the pseudo-elements; the picture
     // shows as it is meanwhile.
     &[data-ui-surface-image][data-ui-surface-image-blur]:not(.ui-loading, [data-ui-row-drop]) {

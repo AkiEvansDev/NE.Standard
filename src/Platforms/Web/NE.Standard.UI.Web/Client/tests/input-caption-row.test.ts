@@ -76,6 +76,39 @@ test("an input's caption opens and marks required whether direct or wrapped in .
 
     FakeElement.of("ui-text-input ui-input--title-inside", { "data-ui-id": "3", "data-ui-text-title": "" }).append(FakeElement.of("ui-text-input__row").append(insideHeader));
     assert.equal(insideRequired.matches(requiredShownSelectors), true);
+
+    // Depth-3 inside caption (`CodeInput` / `.ui-field-box` with `.ui-input__header-row`): title, icon and badge layout open without crossing `[data-ui-id]`.
+    const titleShownSelectors = selectorListWith("> .ui-text__body > .ui-text__header > .ui-text__title", /display:\s*block;/);
+    const iconShownSelectors = selectorListWith("> .ui-text__icon", /display:\s*inline-flex;/);
+    const badgeHeaderSelectors = selectorListWith("> .ui-text__body > .ui-text__header", /flex-wrap:\s*nowrap;\s*min-height:\s*1lh;/);
+
+    const codeTitle = FakeElement.of("ui-text__title");
+    const codeIcon = FakeElement.of("ui-text__icon ui-icon");
+    const codeTextHeader = FakeElement.of("ui-text__header").append(codeTitle, FakeElement.of("ui-text__badge"));
+    const codeHeader = FakeElement.of("ui-input__header ui-text").append(codeIcon, FakeElement.of("ui-text__body").append(codeTextHeader));
+
+    FakeElement.of("ui-code-input ui-input--title-inside", {
+        "data-ui-id": "4",
+        "data-ui-text-title": "",
+        "data-ui-text-icon": "",
+        "data-ui-text-badge-title": ""
+    }).append(FakeElement.of("ui-code-input__field ui-field-box").append(FakeElement.of("ui-input__header-row").append(codeHeader)));
+
+    assert.equal(codeHeader.matches(headerGridSelectors), true);
+    assert.equal(codeTitle.matches(titleShownSelectors), true);
+    assert.equal(codeIcon.matches(iconShownSelectors), true);
+    assert.equal(codeTextHeader.matches(badgeHeaderSelectors), true);
+
+    // A nested component root (`[data-ui-id]`) inside a titled outer component never inherits the outer root's text marks.
+    const nestedTitle = FakeElement.of("ui-text__title");
+    const nestedIcon = FakeElement.of("ui-text__icon ui-icon");
+    const nestedHeader = FakeElement.of("ui-input__header ui-text").append(nestedIcon, FakeElement.of("ui-text__body").append(FakeElement.of("ui-text__header").append(nestedTitle)));
+
+    FakeElement.of("ui-card", { "data-ui-id": "outer", "data-ui-text-title": "", "data-ui-text-icon": "" }).append(
+        FakeElement.of("ui-code-input", { "data-ui-id": "inner" }).append(FakeElement.of("ui-input__header-row").append(nestedHeader))
+    );
+    assert.equal(nestedTitle.matches(titleShownSelectors), false);
+    assert.equal(nestedIcon.matches(iconShownSelectors), false);
 });
 
 test("a caption's badge with words asks for help under the pointer and suppresses the browser focus ring", () => {

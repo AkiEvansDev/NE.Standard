@@ -12,7 +12,7 @@ import less from "less";
 const source = resolve(dirname(fileURLToPath(import.meta.url)), "../src/ui.less");
 const css = (await less.render(readFileSync(source, "utf8"), { filename: source })).css;
 
-const withWords = ":is([data-ui-text-badge-title] > .ui-text, [data-ui-text-badge-title] > :not([data-ui-id]) > .ui-text, [data-ui-text-badge-title].ui-text) > .ui-text__body > .ui-text__header";
+const withWords = ":is([data-ui-text-badge-title] > .ui-text, [data-ui-text-badge-title] > :not([data-ui-id]) > .ui-text, [data-ui-text-badge-title] > :not([data-ui-id]) > :where(.ui-input__header-row:not([data-ui-id])) > :where(.ui-input__header:not([data-ui-id])).ui-text, [data-ui-text-badge-title].ui-text) > .ui-text__body > .ui-text__header";
 
 /** The `@supports (flex-basis: calc-size(…))` block's own text. */
 function intrinsicBlock(): string {

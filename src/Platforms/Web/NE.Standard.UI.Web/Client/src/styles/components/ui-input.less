@@ -129,8 +129,11 @@
 }
 
 // A caption inside the field's box (UIInputTitlePlacement.Inside) opens the same way, one level further down.
-:is([data-ui-text-title], [data-ui-text-icon]) > :is(@{ui-input-field}) > .ui-input__header {
-    display: grid;
+:is([data-ui-text-title], [data-ui-text-icon], [data-ui-text-badge-icon], [data-ui-text-badge-title]) {
+    > :is(@{ui-input-field}) > .ui-input__header,
+    > :is(@{ui-input-field}) > .ui-input__header-row > .ui-input__header {
+        display: grid;
+    }
 }
 
 // The caption does not shrink (it would lose its letters first) and is inert, so a press reaches the field beneath it.
@@ -170,6 +173,7 @@
     > .ui-input__header .ui-input__required,
     > .ui-input__header-row > .ui-input__header .ui-input__required,
     > :is(@{ui-input-field}) > .ui-input__header .ui-input__required,
+    > :is(@{ui-input-field}) > .ui-input__header-row > .ui-input__header .ui-input__required,
     > .ui-field-box > .ui-input__header .ui-input__required,
     > .ui-field-box > .ui-input__header-row > .ui-input__header .ui-input__required {
         display: block;

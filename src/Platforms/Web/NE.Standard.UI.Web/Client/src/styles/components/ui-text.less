@@ -15,16 +15,17 @@
     .ui-responsive-property(max-width, --ui-max-width, 100%);
 }
 
-// data-ui-text-* sits on the component root: `.ui-text` itself or its parent part, never past another component's root. A tree node that
-// says whether it is a folder draws an icon whatever it names: the file dress's when none (ui-tree.less).
-@ui-text-with-icon: ~":is([data-ui-text-icon] > .ui-text, [data-ui-text-icon] > :not([data-ui-id]) > .ui-text, [data-ui-text-icon].ui-text, [data-ui-tree-folder] > .ui-text)";
-@ui-text-with-title: ~":is([data-ui-text-title] > .ui-text, [data-ui-text-title] > :not([data-ui-id]) > .ui-text, [data-ui-text-title].ui-text)";
-@ui-text-with-description: ~":is([data-ui-text-description] > .ui-text, [data-ui-text-description] > :not([data-ui-id]) > .ui-text, [data-ui-text-description].ui-text)";
-@ui-text-with-both: ~":is([data-ui-text-title][data-ui-text-description] > .ui-text, [data-ui-text-title][data-ui-text-description] > :not([data-ui-id]) > .ui-text, [data-ui-text-title][data-ui-text-description].ui-text)";
+// data-ui-text-* sits on the component root: `.ui-text` itself, its parent part, or an inside-captioned field's `.ui-input__header-row`,
+// never past another component's root (`:where(...)` keeps the 0-3-0 specificity). A tree node with `[data-ui-tree-folder]` always draws an icon (ui-tree.less).
+@ui-text-inside-header: ~":where(.ui-input__header-row:not([data-ui-id])) > :where(.ui-input__header:not([data-ui-id])).ui-text";
+@ui-text-with-icon: ~":is([data-ui-text-icon] > .ui-text, [data-ui-text-icon] > :not([data-ui-id]) > .ui-text, [data-ui-text-icon] > :not([data-ui-id]) > @{ui-text-inside-header}, [data-ui-text-icon].ui-text, [data-ui-tree-folder] > .ui-text)";
+@ui-text-with-title: ~":is([data-ui-text-title] > .ui-text, [data-ui-text-title] > :not([data-ui-id]) > .ui-text, [data-ui-text-title] > :not([data-ui-id]) > @{ui-text-inside-header}, [data-ui-text-title].ui-text)";
+@ui-text-with-description: ~":is([data-ui-text-description] > .ui-text, [data-ui-text-description] > :not([data-ui-id]) > .ui-text, [data-ui-text-description] > :not([data-ui-id]) > @{ui-text-inside-header}, [data-ui-text-description].ui-text)";
+@ui-text-with-both: ~":is([data-ui-text-title][data-ui-text-description] > .ui-text, [data-ui-text-title][data-ui-text-description] > :not([data-ui-id]) > .ui-text, [data-ui-text-title][data-ui-text-description] > :not([data-ui-id]) > @{ui-text-inside-header}, [data-ui-text-title][data-ui-text-description].ui-text)";
 // Whether the badge shows sits on the component root beside the marks above (BadgeRenderer), so a host lays out by one element; where
 // it stands (ui-text--badge-trailing) and the description's role (ui-text--description-<role>) are written on the body itself. No
 // rule reads a part below the body.
-@ui-text-with-badge: ~":is([data-ui-text-badge-icon] > .ui-text, [data-ui-text-badge-icon] > :not([data-ui-id]) > .ui-text, [data-ui-text-badge-icon].ui-text, [data-ui-text-badge-title] > .ui-text, [data-ui-text-badge-title] > :not([data-ui-id]) > .ui-text, [data-ui-text-badge-title].ui-text)";
+@ui-text-with-badge: ~":is([data-ui-text-badge-icon] > .ui-text, [data-ui-text-badge-icon] > :not([data-ui-id]) > .ui-text, [data-ui-text-badge-icon] > :not([data-ui-id]) > @{ui-text-inside-header}, [data-ui-text-badge-icon].ui-text, [data-ui-text-badge-title] > .ui-text, [data-ui-text-badge-title] > :not([data-ui-id]) > .ui-text, [data-ui-text-badge-title] > :not([data-ui-id]) > @{ui-text-inside-header}, [data-ui-text-badge-title].ui-text)";
 
 .ui-text:is(.ui-content-text, .ui-expander__header-region, .ui-card__header-text, .ui-tab__caption, [data-ui-text-renamable]) {
     position: relative;
@@ -252,7 +253,7 @@
 
 // Short of room on the title's line, the title gives way first, down to its own width or half the line, whichever is less; only then
 // do a badge's words ellipsise.
-@ui-text-with-badge-words: ~":is([data-ui-text-badge-title] > .ui-text, [data-ui-text-badge-title] > :not([data-ui-id]) > .ui-text, [data-ui-text-badge-title].ui-text)";
+@ui-text-with-badge-words: ~":is([data-ui-text-badge-title] > .ui-text, [data-ui-text-badge-title] > :not([data-ui-id]) > .ui-text, [data-ui-text-badge-title] > :not([data-ui-id]) > @{ui-text-inside-header}, [data-ui-text-badge-title].ui-text)";
 
 @supports (flex-basis: calc-size(max-content, size)) {
     @{ui-text-with-badge-words} > .ui-text__body > .ui-text__header > .ui-text__title {

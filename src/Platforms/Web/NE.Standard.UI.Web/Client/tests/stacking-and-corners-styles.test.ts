@@ -80,7 +80,8 @@ test("rounded corners follow @ui-corner-shape, nested 2px channels step to @ui-n
         ".ui-image-input--avatar > .ui-image-input__surface",
         ".ui-icon--image.ui-icon--circle::before",
         ".ui-icon--circle[data-ui-icon-failed]::before",
-        ".ui-text--icon-content > .ui-text__icon:is(.ui-icon--image, [data-ui-icon-failed]).ui-icon--circle"
+        ".ui-text--icon-content > .ui-text__icon:is(.ui-icon--image, [data-ui-icon-failed]).ui-icon--circle",
+        ":is(.ui-surface, .ui-card, .ui-expander)[data-ui-surface-image][data-ui-surface-image-blur]"
     ])
         assert.match(ruleBody(circleSelector), /corner-shape: round;/, circleSelector);
 
