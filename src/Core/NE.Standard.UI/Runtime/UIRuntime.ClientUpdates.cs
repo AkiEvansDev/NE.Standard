@@ -35,6 +35,12 @@ internal sealed partial class UIRuntime
     private readonly OrderedDictionary<UIPropertyAddress, bool> _rejectedValueAddresses = [];
 
     /// <summary>
+    /// Per-instance addresses whose latest client write was refused or rejected, so a pipelined <c>SettlesValue</c> command sent in the
+    /// same round trip skips running against a value the server turned down. Guarded by <c>_stateLock</c>.
+    /// </summary>
+    private readonly OrderedDictionary<(string InstanceId, UIPropertyAddress Address), bool> _refusedWriteAddresses = [];
+
+    /// <summary>
     /// The values clients wrote that no controller change has been turned into updates for yet. Guarded by <c>_stateLock</c>.
     /// </summary>
     private readonly List<HeldValue> _heldValues = [];
@@ -157,6 +163,7 @@ internal sealed partial class UIRuntime
 
                 // Trimmed once, so the gates, the write, its answer and its hold all read the one row it names.
                 ClientValueUIUpdate valueUpdate = TrimToComponentKeys(sent);
+                ForgetRefusedWriteNoLock(invoker.Instance.Id, valueUpdate.Address);
 
                 // Resolved once, and its text read by the input's format at most once, for the gates and the write alike.
                 CompiledUIBindingResolution resolution = ResolveClientWrite(valueUpdate.Address);
@@ -165,6 +172,7 @@ internal sealed partial class UIRuntime
                 // Ahead of both ways a write goes: one the reader may not make is answered with the value it would replace.
                 if (IsWriteRefusedNoLock(valueUpdate, resolution, ref read, changeSet, i, refusedIndices))
                 {
+                    NoteRefusedWriteNoLock(invoker.Instance.Id, valueUpdate.Address);
                     _ = (refusedIndices ??= []).Add(i);
                     _host.Metrics.ValueRefused("refused");
                     (refusals ??= []).Add(AnswerRefusedWriteNoLock(valueUpdate, resolution));
@@ -188,6 +196,7 @@ internal sealed partial class UIRuntime
                     }
                     else
                     {
+                        NoteRefusedWriteNoLock(invoker.Instance.Id, valueUpdate.Address);
                         _ = (refusedIndices ??= []).Add(i);
 
                         if (IsWriteRowHeldNoLock(resolution))
@@ -212,9 +221,14 @@ internal sealed partial class UIRuntime
                     (refusals ??= []).Add(validation);
 
                 if (applied is not null)
+                {
                     HoldWrittenValueNoLock(applied, resolution.Binding, invoker.Instance.Id);
+                }
                 else
+                {
+                    NoteRefusedWriteNoLock(invoker.Instance.Id, valueUpdate.Address);
                     _ = (refusedIndices ??= []).Add(i);
+                }
             }
 
             DrainControllerChangesNoLock();
@@ -255,6 +269,24 @@ internal sealed partial class UIRuntime
         };
     }
 
+    private void ForgetRefusedWriteNoLock(string instanceId, UIPropertyAddress address)
+    {
+        if (_refusedWriteAddresses.Count > 0)
+            _ = _refusedWriteAddresses.Remove((instanceId, address));
+    }
+
+    private void ForgetRefusedWritesAtAddressNoLock(UIPropertyAddress address)
+    {
+        if (_refusedWriteAddresses.Count == 0)
+            return;
+
+        for (var i = _refusedWriteAddresses.Count - 1; i >= 0; i--)
+        {
+            if (_refusedWriteAddresses.GetAt(i).Key.Address.Equals(address))
+                _refusedWriteAddresses.RemoveAt(i);
+        }
+    }
+
     /// <summary>
     /// The binding a client's write lands on, read by the outer row keys it is bound under. An address no page of this compile could
     /// send — no binding there, or fewer row keys than it reads — is a forged call, refused as one rather than failed with a stack.
@@ -267,6 +299,16 @@ internal sealed partial class UIRuntime
         _host.Metrics.ValueRefused("forged");
 
         throw new UnauthorizedAccessException($"No value of this page is written at '{address}', or not under the row keys it names.");
+    }
+
+    private void NoteRefusedWriteNoLock(string instanceId, UIPropertyAddress address)
+    {
+        (string InstanceId, UIPropertyAddress Address) key = (instanceId, address);
+
+        if (_refusedWriteAddresses.Count >= MaxRejectedValueAddresses && !_refusedWriteAddresses.ContainsKey(key))
+            _refusedWriteAddresses.RemoveAt(0);
+
+        _refusedWriteAddresses[key] = true;
     }
 
     /// <summary>

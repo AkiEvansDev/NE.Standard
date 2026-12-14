@@ -258,8 +258,9 @@ export class SideDrawerEngine {
             this.close(shell);
 
         const fold = candidateDrawerSwitch(drawer, side);
-        const openerBox = fold === null ? undefined : opener.getBoundingClientRect();
-        const drawerBox = fold === null ? undefined : { offsetLeft: drawer.offsetLeft, clientWidth: drawer.clientWidth, clientHeight: drawer.clientHeight };
+        const foldVisible = fold !== null && isFoldInSightBeforeOpen(fold, drawer);
+        const openerBox = !foldVisible ? undefined : opener.getBoundingClientRect();
+        const drawerBox = !foldVisible ? undefined : { offsetLeft: drawer.offsetLeft, clientWidth: drawer.clientWidth, clientHeight: drawer.clientHeight };
         const modal = isModal(shell, side);
         const active = document.activeElement;
         const pressed = isPointerLast();
@@ -271,7 +272,7 @@ export class SideDrawerEngine {
         this.armDrawerGestures(shell, drawer, side);
         syncLiftedPopups();
 
-        if (fold !== null && isInSight(fold))
+        if (fold !== null && foldVisible)
             this.placeSwitch(drawer, opener, fold, openerBox, drawerBox);
 
         // Into the drawer, not behind the backdrop; a single next-frame fallback covers a drawer whose visibility transitions in.
@@ -594,6 +595,34 @@ function candidateDrawerSwitch(drawer: HTMLElement, side: string): HTMLElement |
     }
 
     return null;
+}
+
+/**
+ * Checks whether a drawer's candidate fold switch is laid out and visible before setting `data-ui-drawer-open`, reading clean styles while
+ * ignoring the closed drawer's own inherited `visibility: hidden` (`Visibility = Hidden` tiers also set `opacity: 0`, caught by `opacityProperty`).
+ */
+function isFoldInSightBeforeOpen(fold: HTMLElement, drawer: HTMLElement): boolean {
+    let laidOut = false;
+
+    for (let current: Element | null = fold; current !== null; current = current.parentElement) {
+        if (current.checkVisibility({ opacityProperty: true })) {
+            laidOut = true;
+            break;
+        }
+
+        if (typeof getComputedStyle !== "function" || getComputedStyle(current).display !== "contents")
+            return false;
+    }
+
+    if (!laidOut)
+        return false;
+
+    for (let current: Element | null = fold; current !== null && current !== drawer; current = current.parentElement) {
+        if (current instanceof HTMLElement && current.style.visibility === "hidden")
+            return false;
+    }
+
+    return true;
 }
 
 /** Whether a panel is what a drawer starts with: the first element at every step down from the drawer to it. */

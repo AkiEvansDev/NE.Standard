@@ -201,7 +201,7 @@ function liftOutOfTransform(anchor: Element, popup: HTMLElement): void {
 
     // Still lifted from the last opening, its fade out not over yet, it is shown again where it stands (`liftIntoTopLayer`). A manual
     // popover rather than a move in the document: its engine still finds its options under it.
-    if (popup.hasAttribute(PopupLiftedAttribute) || hasConfiningAncestor(popup) || anchor.closest(`[${PopupLiftedAttribute}]`) !== null || isOutsideAnchorsModal(anchor, popup))
+    if (popup.hasAttribute(PopupLiftedAttribute) || anchor.closest(`[${PopupLiftedAttribute}]`) !== null || isOutsideAnchorsModal(anchor, popup) || hasConfiningAncestor(popup))
         liftIntoTopLayer(popup);
 }
 
@@ -246,32 +246,68 @@ function showInTopLayerAtOnce(popup: HTMLElement): void {
     keepNotificationsAbove(popup);
 }
 
-function hasConfiningAncestor(element: Element): boolean {
-    for (let current = element.parentElement; current !== null; current = current.parentElement) {
-        const style = getComputedStyle(current);
+// Microtask-scoped memoization so opening popups or syncing lifted popups in one turn reads each shared ancestor's computed style once.
+let turnConfiningCache: WeakMap<Element, boolean> | null = null;
 
-        if (isSet(style.transform) || isSet(style.filter) || isSet(style.perspective))
-            return true;
-
-        // The individual transforms confine as `transform` does, which still reads none under them alone: a thing standing level with
-        // field boxes is set onto them by `translate` (core/runtime.less), even at 0.
-        if (isSet(style.translate) || isSet(style.scale) || isSet(style.rotate))
-            return true;
-
-        // A mask or clip-path on an ancestor (a faded scroll box in a dialog, a button group) cuts its fixed descendants to its box;
-        // a backdrop filter or layout/paint containment makes the ancestor their fixed containing block.
-        if (isSet(style.maskImage) || isSet(style.clipPath) || isSet(style.backdropFilter))
-            return true;
-
-        if (confinesFixed(style.contain) || isContentContained(style.contentVisibility))
-            return true;
-
-        // Only while its blur layer is drawn (mixins/surface-image.less), which a loading surface does not.
-        if (current.hasAttribute(SurfaceImageBlurAttribute) && style.isolation === "isolate")
-            return true;
+function confiningCacheForTurn(): WeakMap<Element, boolean> {
+    if (turnConfiningCache === null) {
+        turnConfiningCache = new WeakMap<Element, boolean>();
+        queueMicrotask(() => {
+            turnConfiningCache = null;
+        });
     }
 
-    return false;
+    return turnConfiningCache;
+}
+
+function hasConfiningAncestor(element: Element): boolean {
+    const cache = confiningCacheForTurn();
+    const visited: Element[] = [];
+    let confined = false;
+
+    for (let current = element.parentElement; current !== null; current = current.parentElement) {
+        const cached = cache.get(current);
+
+        if (cached !== undefined) {
+            confined = cached;
+            break;
+        }
+
+        visited.push(current);
+
+        if (confinesElement(current)) {
+            confined = true;
+            break;
+        }
+    }
+
+    for (let index = visited.length - 1; index >= 0; index--)
+        cache.set(visited[index], confined);
+
+    return confined;
+}
+
+function confinesElement(current: Element): boolean {
+    const style = getComputedStyle(current);
+
+    if (isSet(style.transform) || isSet(style.filter) || isSet(style.perspective))
+        return true;
+
+    // The individual transforms confine as `transform` does, which still reads none under them alone: a thing standing level with
+    // field boxes is set onto them by `translate` (core/runtime.less), even at 0.
+    if (isSet(style.translate) || isSet(style.scale) || isSet(style.rotate))
+        return true;
+
+    // A mask or clip-path on an ancestor (a faded scroll box in a dialog, a button group) cuts its fixed descendants to its box;
+    // a backdrop filter or layout/paint containment makes the ancestor their fixed containing block.
+    if (isSet(style.maskImage) || isSet(style.clipPath) || isSet(style.backdropFilter))
+        return true;
+
+    if (confinesFixed(style.contain) || isContentContained(style.contentVisibility))
+        return true;
+
+    // Only while its blur layer is drawn (mixins/surface-image.less), which a loading surface does not.
+    return current.hasAttribute(SurfaceImageBlurAttribute) && style.isolation === "isolate";
 }
 
 function isSet(value: string | undefined): boolean {

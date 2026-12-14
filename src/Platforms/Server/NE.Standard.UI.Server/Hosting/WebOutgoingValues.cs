@@ -17,8 +17,8 @@ namespace NE.Standard.UI.Web.Hosting;
 /// <remarks>A value serialized to measure and found small is reused as-is (<see cref="WebRawJsonValue"/>), so it's serialized only once.</remarks>
 internal sealed class WebOutgoingValues
 {
-    /// <summary>The size past which a value is staged, in bytes of its JSON; the client's own threshold for the other direction.</summary>
-    public const int LargeValueBytes = 8 * 1024;
+    /// <summary>The size past which an outgoing value is staged, in bytes of its JSON; larger than the client's 8 KB threshold because SignalR's 32 KB receive cap applies only to incoming hub messages.</summary>
+    public const int LargeValueBytes = 64 * 1024;
 
     private readonly WebValueStagingStore _store;
     private readonly JsonSerializerOptions _options;

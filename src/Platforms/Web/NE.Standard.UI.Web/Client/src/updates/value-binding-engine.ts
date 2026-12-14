@@ -74,6 +74,9 @@ export class ValueBindingEngine {
     // Fields holding a value that waited out a drop and was not sent over another writer's, by their component, which wears the mark.
     private readonly conflicted = new Map<Element, Element>();
 
+    // Components whose latest TwoWay value send was dropped (staged POST failure or reconnect conflict), so a pipelined `settlesValue` command stops.
+    private readonly droppedSendComponents = new WeakSet<Element>();
+
     // Elements held explicitly by a package's own editor (`hold`/`release`), which decides when its field commits.
     private readonly packageHeld = new WeakSet<Element>();
 
@@ -621,6 +624,7 @@ export class ValueBindingEngine {
 
         // Sent now by the reader's next edit, over another writer's value deliberately: the conflict is said no longer.
         this.endConflict(element);
+        this.droppedSendComponents.delete(resolved.element);
 
         // Published before it is awaited, so a command raised by the same edit can wait on it.
         const sync = this.dispatchAndApplyAsync(element, propertyName, resolved, binding, value);
@@ -653,6 +657,8 @@ export class ValueBindingEngine {
             }, this.unchangedSince(binding, resolved.dynamicParameters));
         }
         catch (error) {
+            this.droppedSendComponents.add(resolved.element);
+
             if (!(error instanceof ValueConflict))
                 throw error;
 
@@ -750,6 +756,11 @@ export class ValueBindingEngine {
     /** Resolves once every value sent so far, any component's, has been handed to the hub — a large one after its staging. */
     public whenSent(): Promise<void> {
         return this.options.dispatcher.whenSent();
+    }
+
+    /** Whether `component`'s latest value commit failed to reach the hub (staging failure or reconnect conflict). */
+    public isSendDropped(component: Element): boolean {
+        return this.droppedSendComponents.has(component);
     }
 
     /**

@@ -812,11 +812,13 @@ internal sealed partial class UIRuntime
             {
                 if (!accepted)
                 {
+                    NoteRefusedWriteNoLock(writerInstanceId, write.Update.Address);
                     _host.Metrics.ValueRefused("refused");
                     (refusals ??= []).Add(BuildServerValueNoLock(write.Binding, write.Path, BindingKeys(write.Update, write.Binding)));
                     continue;
                 }
 
+                ForgetRefusedWriteNoLock(writerInstanceId, write.Update.Address);
                 HoldWrittenValueNoLock(write.Update, write.Binding, writerInstanceId);
 
                 if (ClearRejectionNoLock(write.Update) is { } cleared)

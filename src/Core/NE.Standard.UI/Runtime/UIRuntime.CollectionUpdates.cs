@@ -423,6 +423,14 @@ internal sealed partial class UIRuntime
     {
         ForgetOpenedRenamesInRowsNoLock(hostId, hostKeys, rowKey);
 
+        for (var i = _refusedWriteAddresses.Count - 1; i >= 0; i--)
+        {
+            UIComponentAddress component = _refusedWriteAddresses.GetAt(i).Key.Address.Component;
+
+            if (StandsInRowsOf(View.Graph, component.Id, hostId, hostKeys.Length) && IsUnder(component.DynamicParameters, hostKeys, rowKey))
+                _refusedWriteAddresses.RemoveAt(i);
+        }
+
         if (_rejectedValueAddresses.Count == 0)
             return;
 

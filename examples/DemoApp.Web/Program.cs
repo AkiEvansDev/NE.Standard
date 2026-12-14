@@ -11,6 +11,7 @@ builder.Logging.AddConsole();
 
 #if DEBUG
 builder.Logging.SetMinimumLevel(LogLevel.Debug);
+builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 #else
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 #endif

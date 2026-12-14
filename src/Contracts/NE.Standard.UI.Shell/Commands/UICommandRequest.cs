@@ -34,6 +34,11 @@ public sealed class UICommandRequest
     public int? RequestId { get; init; }
 
     /// <summary>
+    /// Whether this command was pipelined behind a value commit on the same component and must be skipped if the server refused that write.
+    /// </summary>
+    internal bool SettlesValue { get; init; }
+
+    /// <summary>
     /// Validates the command request.
     /// </summary>
     public void Validate()

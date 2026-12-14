@@ -3,10 +3,10 @@
 // in a couple of seconds and reopens it immediately.
 
 /** Minimum hidden duration before returning to the foreground triggers a liveness probe; brief tab flickers stay silent. */
-export const WakeProbeMinHiddenMilliseconds = 4_000;
+export const WakeProbeMinHiddenMilliseconds = 2_000;
 
 /** How long a wake probe may wait before declaring a supposedly connected socket half-open. */
-export const WakeProbeTimeoutMilliseconds = 2_000;
+export const WakeProbeTimeoutMilliseconds = 1_000;
 
 export type WakeProbeOptions = {
     readonly isConnected: () => boolean;

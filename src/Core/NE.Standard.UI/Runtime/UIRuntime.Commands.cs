@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using NE.Standard.UI.Abstractions.Binding;
+using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Recursive;
@@ -207,17 +208,37 @@ internal sealed partial class UIRuntime
             }
             else
             {
+                var refusedWrite = false;
+                arguments = FrozenDictionary<string, object?>.Empty;
+
                 await _stateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    EnsureEventTargetOpenNoLock(compiledEvent, request.DynamicParameters);
+                    if (request.SettlesValue && HasRefusedWriteForComponentNoLock(invoker.Instance.Id, compiledEvent.Address.ComponentId, request.DynamicParameters))
+                    {
+                        refusedWrite = true;
+                    }
+                    else
+                    {
+                        EnsureEventTargetOpenNoLock(compiledEvent, request.DynamicParameters);
 
-                    step = "BuildCommandArguments";
-                    arguments = BuildCommandArguments(compiledEvent, request.DynamicParameters);
+                        step = "BuildCommandArguments";
+                        arguments = BuildCommandArguments(compiledEvent, request.DynamicParameters);
+                    }
                 }
                 finally
                 {
                     _ = _stateLock.Release();
+                }
+
+                if (refusedWrite)
+                {
+                    return new UICommandExecutionResult
+                    {
+                        Command = AcceptedCommand,
+                        Changes = await AnswerAsync(invoker.Instance.Id, cancellationToken).ConfigureAwait(false),
+                        Refused = true
+                    };
                 }
             }
 
@@ -271,6 +292,33 @@ internal sealed partial class UIRuntime
         }
 
         return result;
+    }
+
+    private bool HasRefusedWriteForComponentNoLock(string instanceId, UIComponentId componentId, object?[] dynamicParameters)
+    {
+        if (_refusedWriteAddresses.Count == 0)
+            return false;
+
+        var count = View.Graph.TryGet(componentId, out UIComponentNode? node) ? node.ContextParameterCount : 0;
+
+        if (dynamicParameters.Length < count)
+            return false;
+
+        ReadOnlySpan<object?> targetParameters = dynamicParameters.AsSpan(0, count);
+
+        for (var i = 0; i < _refusedWriteAddresses.Count; i++)
+        {
+            (var entryInstanceId, UIPropertyAddress entryAddress) = _refusedWriteAddresses.GetAt(i).Key;
+
+            if (string.Equals(entryInstanceId, instanceId, StringComparison.Ordinal)
+                && entryAddress.Component.Id.Equals(componentId)
+                && entryAddress.Component.DynamicParameters.AsSpan().SequenceEqual(targetParameters))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

@@ -98,6 +98,8 @@ internal sealed class UIHubCommandRequest
     public string? DynamicParametersToken { get; init; }
 
     public int? RequestId { get; init; }
+
+    public bool SettlesValue { get; init; }
 }
 
 internal sealed class UIHubChangeSetRequest

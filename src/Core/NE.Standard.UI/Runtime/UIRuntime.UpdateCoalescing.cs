@@ -28,6 +28,8 @@ internal sealed partial class UIRuntime
     /// <summary>Queues a value update in place of one still queued for the same address, which it supersedes.</summary>
     private void AddPendingValueUpdateNoLock(ServerValueUIUpdate update)
     {
+        ForgetRefusedWritesAtAddressNoLock(update.Address);
+
         if (_queuedValueIndices.TryGetValue(update.Address, out var existingIndex)
             && (uint)existingIndex < (uint)_pendingUpdates.Count
             && _pendingUpdates[existingIndex].Update is ServerValueUIUpdate existing

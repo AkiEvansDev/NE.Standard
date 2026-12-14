@@ -398,6 +398,8 @@ export type UICommandRequest = {
     readonly dynamicParametersToken?: string;
     // Echoed on a background command's pushed result; the dispatcher gives one to every request it sends.
     readonly requestId?: number;
+    // Pipelined behind a value commit on the same component: skipped on the server if that write was refused.
+    readonly settlesValue?: boolean;
 };
 
 export type UICommandExecutionResult = {

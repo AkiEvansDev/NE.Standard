@@ -34,7 +34,8 @@ type PipelineValidation = {
 
 type PipelineValueBinding = {
     whenSent(): Promise<void>;
-    whenSettled(component: Element): Promise<void>;
+    whenSettled?(component: Element): Promise<void>;
+    isSendDropped?(component: Element): boolean;
     pressForm(formId: string): PressedForm;
     submitFormAsync(formId: string, pressedValues?: FormValues, skipField?: (field: Element) => boolean): Promise<void>;
     conflictedField(formId: string): Element | null;
@@ -308,7 +309,7 @@ export class EventPipeline {
             if (form === undefined)
                 return Refused;
 
-            // Taken as raised: an .OnChange command waits for its value's answer, and one raised after it must not reach the server first.
+            // Taken as raised: commands and values travel in order, and one raised after another must not reach the server first.
             const turn = this.turns.take();
 
             try {
@@ -360,10 +361,11 @@ export class EventPipeline {
         return { formId, pressed, waited };
     }
 
-    /** Sends the command behind what it waits for — its form's values, its own value's answer, the commands and values before it. */
+    /** Sends the command behind what it waits for — its form's values, its own value's send, the commands and values before it. */
     private async sendInTurnAsync(eventName: string, registration: RegisteredEvent, element: Element, context: EventDispatchContext, request: UICommandRequest, form: SubmittedForm | null, turn: CommandTurn): Promise<EventOutcome> {
         // The press's moment, past its uploads: one held behind the values before it across a drop is as stale as one behind the gate.
         const raisedAt = performance.now();
+        const settlesValue = isValueSettlingEvent(registration);
 
         if (form !== null) {
             if (this.options.validationEngine?.runSubmitValidation(form.formId) === false) {
@@ -379,7 +381,7 @@ export class EventPipeline {
             await this.options.valueBinding?.submitFormAsync(form.formId, form.pressed?.values, field => isInsideAny(form.waited, field));
         }
 
-        if (await this.isRefusedValueEventAsync(registration, element))
+        if (settlesValue && this.isRefusedValueTarget(element))
             return Refused;
 
         // Behind every command raised before it, then every value given before it, a large one still being staged included.
@@ -389,6 +391,9 @@ export class EventPipeline {
             this.options.flushPendingValues?.();
 
         await this.options.valueBinding?.whenSent();
+
+        if (settlesValue && this.isRefusedValueTarget(element))
+            return Refused;
 
         // A value of the form weighed after a drop may have met another writer's on its way: the command would run without it.
         if (form !== null && this.refusesConflicted(form.formId, context))
@@ -401,8 +406,10 @@ export class EventPipeline {
             return Refused;
         }
 
+        const commandRequest = settlesValue ? { ...request, settlesValue: true } : request;
+
         // Re-checked after the awaits: the identical request may have been dispatched while this one waited.
-        if (this.options.dispatcher.isPending(request))
+        if (this.options.dispatcher.isPending(commandRequest))
             return Refused;
 
         this.options.interactionEngine.applyEvent({
@@ -412,7 +419,7 @@ export class EventPipeline {
             domEvent: context.domEvent
         });
 
-        const dispatched = this.options.dispatcher.dispatchAsync(request, raisedAt);
+        const dispatched = this.options.dispatcher.dispatchAsync(commandRequest, raisedAt);
 
         turn.done();
 
@@ -422,6 +429,15 @@ export class EventPipeline {
 
             throw new DispatchFailure(error);
         });
+
+        if (settlesValue && result.refused === true) {
+            this.applyAfterEvent(eventName, context);
+
+            if (form !== null)
+                this.options.validationEngine?.focusFirstInvalid(form.formId);
+
+            return Refused;
+        }
 
         // After the change set, which the transport applied before the result came back: an effect that focuses or scrolls needs the DOM those changes produced.
         this.options.effects.applyAll(result.command?.effects, this.options.dom);
@@ -452,14 +468,11 @@ export class EventPipeline {
         return true;
     }
 
-    // An .OnChange command waits for its value's round-trip, never running for one the controller refused; a package says `settlesValue`.
-    private async isRefusedValueEventAsync(registration: RegisteredEvent, component: Element): Promise<boolean> {
-        if (!ValueSettleEventNames.includes(registration.name) && registration.settlesValue !== true)
-            return false;
-
-        await this.options.valueBinding?.whenSettled(component);
-
-        return this.options.validationEngine?.isRefused(component) === true;
+    // An .OnChange or `settlesValue` command stops locally when the page already refused its value or dropped its send; otherwise it
+    // pipelines behind `whenSent()` with `settlesValue: true` so the server skips it in the same round trip if the write is refused there.
+    private isRefusedValueTarget(component: Element): boolean {
+        return this.options.validationEngine?.isRefused(component) === true ||
+            this.options.valueBinding?.isSendDropped?.(component) === true;
     }
 
     private applyAfterEvent(eventName: string, context: EventDispatchContext): void {
@@ -489,6 +502,10 @@ export class EventPipeline {
         if (shouldApplyPolicy(registration.stopPropagation, context))
             context.domEvent.stopPropagation();
     }
+}
+
+function isValueSettlingEvent(registration: RegisteredEvent): boolean {
+    return ValueSettleEventNames.includes(registration.name) || registration.settlesValue === true;
 }
 
 function shouldApplyPolicy(

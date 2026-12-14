@@ -144,6 +144,10 @@ function createPendingKey(request: UICommandRequest): string {
 
 function normalizeCommandRequest(request: UICommandRequest): UICommandRequest {
     return request.action === undefined
-        ? { eventId: getIdValue(request.eventId), dynamicParameters: request.dynamicParameters ?? [] }
+        ? {
+            eventId: getIdValue(request.eventId),
+            dynamicParameters: request.dynamicParameters ?? [],
+            ...(request.settlesValue === true ? { settlesValue: true } : {})
+        }
         : { eventId: 0, action: request.action, dynamicParameters: [] };
 }

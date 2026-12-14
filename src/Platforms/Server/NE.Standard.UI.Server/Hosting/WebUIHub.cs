@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Net.WebSockets;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
@@ -89,6 +91,9 @@ internal sealed partial class WebUIHub : Hub
 
         [LoggerMessage(EventId = 19, Level = LogLevel.Warning, Message = "Connection '{ConnectionId}' could not go to route '{Route}' in place: the page loads it.")]
         public static partial void SwitchFailed(ILogger logger, Exception exception, string connectionId, string route);
+
+        [LoggerMessage(EventId = 20, Level = LogLevel.Debug, Message = "Web UI SignalR connection '{ConnectionId}' closed prematurely without close handshake.")]
+        public static partial void ConnectionClosedPrematurely(ILogger logger, string connectionId);
     }
 
     private const string HandleContextItemKey = "NE.Standard.UI.Web.Handle";
@@ -666,7 +671,7 @@ internal sealed partial class WebUIHub : Hub
         if (request.DynamicParametersToken is not null && !_stagedValues.TryTakeParameters(handle.Session.SessionId, request.DynamicParametersToken, _application.Security.MaxClientValueElements, out parameters))
             throw new InvalidOperationException("The staged command keys were not found; they may have expired.");
 
-        return new UICommandRequest { EventId = request.EventId, Action = request.Action, DynamicParameters = parameters, RequestId = request.RequestId };
+        return new UICommandRequest { EventId = request.EventId, Action = request.Action, DynamicParameters = parameters, RequestId = request.RequestId, SettlesValue = request.SettlesValue };
     }
 
     /// <summary>A page holding unsaved work asks before it leaves: answered with what its controller does about it, never pushed.</summary>
@@ -824,7 +829,12 @@ internal sealed partial class WebUIHub : Hub
         _metrics.ConnectionClosed();
 
         if (exception is not null)
-            Log.ConnectionClosedWithException(_logger, exception, Context.ConnectionId);
+        {
+            if (IsExpectedTransportDisconnect(exception))
+                Log.ConnectionClosedPrematurely(_logger, Context.ConnectionId);
+            else
+                Log.ConnectionClosedWithException(_logger, exception, Context.ConnectionId);
+        }
 
         if (ReleaseRuntime())
             Log.Detached(_logger, Context.ConnectionId);
@@ -832,5 +842,20 @@ internal sealed partial class WebUIHub : Hub
             Log.DetachSkipped(_logger, Context.ConnectionId);
 
         await base.OnDisconnectedAsync(exception).ConfigureAwait(false);
+    }
+
+    private static bool IsExpectedTransportDisconnect(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is WebSocketException { WebSocketErrorCode: WebSocketError.ConnectionClosedPrematurely }
+                or ConnectionResetException
+                or OperationCanceledException)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
