@@ -1,5 +1,5 @@
 // `node --test` loads this module as it is (the validation engine's test): `.ts` on the value imports.
-import { BindingAttributePrefix, ComponentIdAttribute, ComponentSelector, DisabledClass, GroupHeaderAttribute, LoadingClass, RadioBindValueIdAttribute, ReadOnlyClass, ValueBindingAttribute, ensureElementId } from "./dom-attributes.ts";
+import { BindingAttributePrefix, ComponentIdAttribute, ComponentSelector, DisabledClass, GroupHeaderAttribute, LoadingClass, RadioBindValueIdAttribute, ReadOnlyClass, ValueBindingAttribute, ValueKindAttribute, ensureElementId } from "./dom-attributes.ts";
 import { closestLogical, collectDynamicParameters, logicalParentOf, matchesDynamicParameters, readNumberAttribute, readParameterCount, startsWithDynamicParameters } from "./dynamic-parameters.ts";
 import { getBindingMode, rowKeysText } from "../metadata/metadata-index.ts";
 import type { ClientEffect, MetadataIndex, WebBindingMode, WebRenderBindingMetadata } from "../metadata/metadata-index.ts";
@@ -477,8 +477,10 @@ function containsNode(root: ParentNode, node: Node): boolean {
 /** What takes the reader's press away from everything inside it: a disabled or loading component, or anything inert. */
 export const BlockedSelector = `.${DisabledClass}, .${LoadingClass}, [inert]`;
 
-/** The nearer of an element's own component root and a read-only mark: an outer component's mark stops at the inner root. */
-const ReadOnlyScopeSelector = `[${ComponentIdAttribute}], .${ReadOnlyClass}`;
+const TextTitleKind = "text-title";
+
+/** The nearer of an element's own component root, an inline-renamable header and a read-only mark: an outer mark stops there. */
+const ReadOnlyScopeSelector = `[${ComponentIdAttribute}], .${ReadOnlyClass}, [${ValueKindAttribute}='${TextTitleKind}']`;
 
 /** Whether an element takes no press, key or caret: itself disabled, or inside a component that is disabled, loading or inert. */
 export function isInert(element: Element): boolean {
@@ -487,7 +489,7 @@ export function isInert(element: Element): boolean {
 
 /** Whether an element belongs to an input the reader may look at but not change, by its own component's mark. */
 export function isReadOnly(element: Element): boolean {
-    // Not an outer one's: a select in a read-only code field's status bar answers for itself.
+    // Not an outer one's: a select in a read-only code field's status bar or an input's inline-renamable title answers for itself.
     return element.closest(ReadOnlyScopeSelector)?.matches(`.${ReadOnlyClass}`) === true;
 }
 

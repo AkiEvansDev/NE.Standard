@@ -17,7 +17,7 @@ import { showPointerDragPicture } from "./drag-picture.ts";
 import { PointerDrag, swallowReleaseClick } from "./pointer-drag.ts";
 import { SwipeSlop } from "./swipe-follow.ts";
 import { trackInnerPointer } from "./surface-press-engine.ts";
-import { addsTableParts, captionHandle, changesHostRows, clearDropMarks, columnSizes, columnsInOrder, columnsOf, hiddenByAuthor, isArrangementOf, keepColumnFloors, leadsWithGrip, middleOf, OrderVariablePrefix, pinTableColumns, placesOf, readStickyRowHeights, setStyleProperty, stampColumnIndices, writeStickyRowHeights } from "./table-column-layout.ts";
+import { addsTableParts, captionHandle, changesHostRows, clearDropMarks, columnSizes, columnsInOrder, columnsOf, hiddenByAuthor, isArrangementOf, keepColumnFloors, leadsWithGrip, middleOf, OrderVariablePrefix, pinTableColumns, placesOf, readSidewaysEmptyViewport, readStickyRowHeights, setStyleProperty, stampColumnIndices, writeSidewaysEmptyViewport, writeStickyRowHeights } from "./table-column-layout.ts";
 import type { Column, ColumnState } from "./table-column-layout.ts";
 
 export { hiddenByAuthor, leadsWithGrip };
@@ -217,14 +217,16 @@ export class TableColumnsEngine {
 
             const scroll = table.querySelector<HTMLElement>(ScrollSelector);
 
-            // Read sticky heights and scrollbar overflow before mutating styles or attributes so ResizeObserver never forces a reflow.
+            // Read sticky heights, sideways empty viewport width and scrollbar overflow before mutating styles or attributes so ResizeObserver never forces a reflow.
             if (scroll !== null) {
                 observeSize(scroll, () => {
                     const heights = readStickyRowHeights(scroll);
                     const overflows = this.readsScrollbarOverflow(table);
+                    const emptyViewport = readSidewaysEmptyViewport(table, scroll);
 
                     writeStickyRowHeights(scroll, heights);
                     this.writeScrollbarMark(table, overflows);
+                    writeSidewaysEmptyViewport(emptyViewport);
                 });
             }
 
@@ -267,7 +269,7 @@ export class TableColumnsEngine {
         this.orders.set(table, order);
     }
 
-    /** Names on each root whether its vertical scroller overflows, reading all scrollers before toggling attributes. */
+    /** Names on each root whether its vertical scroller overflows and pins any sideways empty placeholder, reading all scrollers before writing. */
     private markScrollbars(tables: Iterable<HTMLElement>): void {
         const list = [...tables];
 
@@ -275,14 +277,21 @@ export class TableColumnsEngine {
             return;
 
         const overflows = list.map(table => this.readsScrollbarOverflow(table));
+        const emptyViewports = list.map(table => readSidewaysEmptyViewport(table, table.querySelector<HTMLElement>(ScrollSelector)));
 
-        for (let i = 0; i < list.length; i++)
+        for (let i = 0; i < list.length; i++) {
             this.writeScrollbarMark(list[i], overflows[i]);
+            writeSidewaysEmptyViewport(emptyViewports[i]);
+        }
     }
 
     /** Names on the root whether the table's vertical scroller overflows, so the stylesheet keeps the scrollbar's gutter clear of the cells. */
     private markScrollbar(table: HTMLElement): void {
-        this.writeScrollbarMark(table, this.readsScrollbarOverflow(table));
+        const overflows = this.readsScrollbarOverflow(table);
+        const emptyViewport = readSidewaysEmptyViewport(table, table.querySelector<HTMLElement>(ScrollSelector));
+
+        this.writeScrollbarMark(table, overflows);
+        writeSidewaysEmptyViewport(emptyViewport);
     }
 
     private readsScrollbarOverflow(table: HTMLElement): boolean | null {

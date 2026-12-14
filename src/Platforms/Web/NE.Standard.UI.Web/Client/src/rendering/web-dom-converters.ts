@@ -1,7 +1,7 @@
 // Mirrors the C# WebCssValues/WebClassNames helpers value-for-value, over models read by their camel-cased members, as the wire sends them.
 
 // `.ts` on the imports, and types imported as types: `node --test` runs this module and resolves files literally.
-import { BadgeColoredClass, ButtonCircleClass, ExpanderQuietClass, IconCircleClass, ImageCircleClass, SelectQuietClass, SurfaceCircleClass, TextAreaGrowClass, TextMaxLinesClass, toKebabCase } from "../addressing/dom-attributes.ts";
+import { BadgeColoredClass, ButtonCircleClass, ColorInputSwatchClass, ExpanderQuietClass, IconCircleClass, ImageCircleClass, SelectQuietClass, SurfaceCircleClass, TextAreaGrowClass, TextMaxLinesClass, toKebabCase } from "../addressing/dom-attributes.ts";
 import { clampByte, onColorToken, toHexByte } from "./color-bytes.ts";
 import {
     enumNames, isBackgroundImageBlurred, isTiered, toBackgroundImageCss, toBackgroundImageDimCss, toBadgeTitleFit, toBorderEdge,
@@ -145,6 +145,7 @@ const imageFitSizeTokens = ["100% 100%", "contain", "cover", "auto"];
 const imageShapeTokens = ["default", "circle"];
 const expanderVariantTokens = ["card", "quiet"];
 const selectVariantTokens = ["field", "quiet"];
+const colorInputVariantTokens = ["field", "swatch"];
 const backgroundDimModeTokens = ["uniform", "vignette"];
 const progressVariantTokens = ["linear", "circular"];
 const textAreaResizeTokens = ["none", "vertical", "horizontal", "both"];
@@ -350,6 +351,7 @@ export const webDomConverters = new Map<string, WebDomConverter>([
     tokenClass("imageFitClass", "ui-image-fit--", imageFitTokens),
     familyClass("expanderVariantClass", toClassFamily([ExpanderQuietClass]), value => toToken(value, expanderVariantTokens) === "quiet" ? ExpanderQuietClass : ""),
     familyClass("selectVariantClass", toClassFamily([SelectQuietClass]), value => toToken(value, selectVariantTokens) === "quiet" ? SelectQuietClass : ""),
+    familyClass("colorInputVariantClass", toClassFamily([ColorInputSwatchClass]), value => toToken(value, colorInputVariantTokens) === "swatch" ? ColorInputSwatchClass : ""),
     familyClass("imageShapeClass", toClassFamily([ImageCircleClass]), value => toToken(value, imageShapeTokens) === "circle" ? ImageCircleClass : ""),
     familyClass("buttonShapeClass", toClassFamily([ButtonCircleClass]), value => toToken(value, imageShapeTokens) === "circle" ? ButtonCircleClass : ""),
     familyClass("surfaceShapeClass", toClassFamily([SurfaceCircleClass]), value => toToken(value, imageShapeTokens) === "circle" ? SurfaceCircleClass : ""),

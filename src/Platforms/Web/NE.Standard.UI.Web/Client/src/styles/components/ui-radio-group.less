@@ -8,9 +8,10 @@
 @import "../mixins/toggle.less";
 
 // Options are wrapped client-side and kept in step by RadioGroupSyncEngine, since one bound Value has to reach N radios.
+// Form option lists stay on the leading axis, so bare empty text dims to muted ink without centring.
 .ui-radio-group {
     .ui-toggle-group(~".ui-radio-group__host"; ~".ui-radio-group__item"; --ui-radio-group-spacing);
-    .ui-empty-state-host(~".ui-radio-group__host");
+    .ui-empty-state-host(~".ui-radio-group__host"; @center: false);
 }
 
 .ui-radio-group__input {

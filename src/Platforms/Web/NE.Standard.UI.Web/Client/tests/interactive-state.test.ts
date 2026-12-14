@@ -92,10 +92,12 @@ test("read-only is the input root's mark, read from anywhere inside it", () => {
 
 test("a component inside a read-only host answers for itself, not for the host", () => {
     const host = element(null, { classes: ["ui-code-input", "ui-readonly"], attributes: { "data-ui-id": "code" } });
+    const header = element(fake(host), { classes: ["ui-input__header", "ui-text"], attributes: { "data-ui-value-kind": "text-title" } });
     const bar = element(fake(host), { classes: ["ui-code-input__status"] });
     const select = element(fake(bar), { classes: ["ui-select"], attributes: { "data-ui-id": "language" } });
     const trigger = element(fake(select), { classes: ["ui-select__trigger"] });
 
+    assert.equal(isReadOnly(header), false);
     assert.equal(isReadOnly(bar), true);
     assert.equal(isReadOnly(trigger), false);
     fake(select).classes.add("ui-readonly");

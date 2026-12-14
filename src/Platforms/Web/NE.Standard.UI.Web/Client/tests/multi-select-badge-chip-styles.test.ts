@@ -27,15 +27,15 @@ function rule(selector: string): { readonly body: string; readonly at: number } 
     return { body: "", at: -1 };
 }
 
-test("a compact badge keeps side air past its corner arcs while an empty dot is an 8 px circle, and a chip keeps its pill start padding", () => {
+test("a compact badge keeps side air past its corner arcs while an empty dot is an 8 px circle, and a chip keeps its unified pill padding", () => {
     const empty = rule(".ui-badge:not([data-ui-badge-icon], [data-ui-badge-title], .ui-badge-variant--plain)");
     const compact = rule(`.ui-badge${RoundWords}`);
-    const chip = rule(`${Chip}${RoundWords}`);
+    const chip = rule(`${Chip}:not(.ui-badge-variant--plain)`);
 
     assert.match(empty.body, /width: 0\.5rem;\s*min-height: 0\.5rem;\s*height: 0\.5rem;\s*padding-inline: 0;\s*border-radius: 50%;\s*corner-shape: round;\s*aspect-ratio: 1;/);
     assert.match(compact.body, /min-width: calc\(.*;\s*padding-inline: 0\.375em;/);
     assert.doesNotMatch(compact.body, /aspect-ratio: 1;/);
-    assert.match(chip.body, /padding-inline-start: 0\.5em;/);
+    assert.match(chip.body, /padding: 0 0\.125rem 0 0\.5rem;/);
     assert.ok(compact.at < chip.at, "the chip's rule comes later");
     assert.match(rule(Chip).body, /aspect-ratio: auto;/, "and is no circle");
 });

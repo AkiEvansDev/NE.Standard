@@ -4,12 +4,14 @@
 
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
 import {
-    CommitInPlaceEventName, ensureElementId, FieldBoxClass, FieldExpandableAttribute, FieldExpandActionsClass, FieldExpandAppearanceAttribute,
-    FieldExpandAttribute, FieldExpandAttrsAttribute, FieldExpandBodyClass, FieldExpandCloseClass, FieldExpandDialogClass,
-    FieldExpandedAttribute, FieldExpandHeaderClass, FieldExpandPlaceholderClass, FieldExpandSurfaceClass, FieldExpandTitleClass,
-    FieldExpandWidthAttribute, InputFilledClass, InputGhostClass, InputHeaderActionClass, InputHeaderClass, InputHeaderRowClass,
-    InputOutlineClass, InputUnderlineClass, SmallGhostButtonClasses, TextAreaGrowAttribute, TextIconAttribute, TextTitleClass,
-    TextTypeSubtitleClass, TooltipAttribute, WordsAttribute
+    CommitInPlaceEventName, ComponentIdAttribute, ensureElementId, EventBoundaryAttribute, FieldBoxClass, FieldExpandableAttribute,
+    FieldExpandActionsClass, FieldExpandAppearanceAttribute, FieldExpandAttribute, FieldExpandAttrsAttribute, FieldExpandBodyClass,
+    FieldExpandCloseClass, FieldExpandDialogClass, FieldExpandedAttribute, FieldExpandHeaderClass, FieldExpandHeadingClass,
+    FieldExpandPlaceholderClass, FieldExpandRenameClass, FieldExpandSurfaceClass, FieldExpandTitleClass, FieldExpandWidthAttribute,
+    InputFilledClass, InputGhostClass, InputHeaderActionClass, InputHeaderClass, InputHeaderDividerClass, InputHeaderRowClass,
+    InputOutlineClass, InputUnderlineClass, SmallGhostButtonClasses, TextAreaGrowAttribute, TextClass, TextIconAttribute,
+    TextRenamableAttribute, TextRenameClass, TextRenameTriggerAttribute, TextTitleAttribute, TextTitleClass, TextTypeSubtitleClass,
+    TooltipAttribute, WordsAttribute
 } from "../addressing/dom-attributes.ts";
 import { setLogicalParent } from "../addressing/dynamic-parameters.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
@@ -21,11 +23,23 @@ import { focusAsLastInput, isTouchLast } from "./popup-focus.ts";
 
 const ExpandDialogKey = FieldExpandDialogClass;
 const AppearanceClasses: readonly string[] = [InputFilledClass, InputOutlineClass, InputGhostClass, InputUnderlineClass];
+const DirectInputHeaderSelector = `:scope > .${InputHeaderClass}.${TextClass}, :scope > .${InputHeaderRowClass} > .${InputHeaderClass}.${TextClass}, :scope > .${FieldBoxClass} > .${InputHeaderClass}.${TextClass}, :scope > .${FieldBoxClass} > .${InputHeaderRowClass} > .${InputHeaderClass}.${TextClass}`;
+
+export type ExpandedDialogTitle = {
+    readonly fieldRoot: HTMLElement;
+    readonly heading: HTMLElement;
+    readonly title: HTMLElement;
+    readonly rename: HTMLButtonElement;
+};
 
 type DialogParts = {
     readonly dialog: HTMLElement;
     readonly surface: HTMLElement;
+    readonly header: HTMLElement;
+    readonly heading: HTMLElement;
     readonly title: HTMLElement;
+    readonly rename: HTMLButtonElement;
+    readonly divider: HTMLElement;
     readonly actions: HTMLElement;
     readonly close: HTMLButtonElement;
     readonly body: HTMLElement;
@@ -49,6 +63,7 @@ type ExpandSession = {
     readonly savedAppearance: string | null;
     readonly appliedAppearance: string | null;
     readonly movedActions: readonly MovedAction[];
+    readonly hasCustomActions: boolean;
     collapsing: boolean;
 };
 
@@ -145,7 +160,8 @@ export function expandField(
     parts.body.append(fieldRoot);
     setLogicalParent(fieldRoot, placeholder);
 
-    const movedActions = moveHeaderActionsIntoDialog(fieldRoot, parts.actions, parts.close);
+    const { moved: movedActions, hasCustomActions } = moveHeaderActionsIntoDialog(fieldRoot, parts.actions, parts.divider, parts.close);
+    syncDialogHeaderActions(parts.rename, parts.divider, fieldRoot, hasCustomActions);
     const savedAttributes = applyExpandedAttributes(fieldRoot);
     const { savedAppearance, appliedAppearance } = applyExpandedAppearance(fieldRoot);
     const hadGrow = textarea?.hasAttribute(TextAreaGrowAttribute) === true;
@@ -174,6 +190,7 @@ export function expandField(
         savedAppearance,
         appliedAppearance,
         movedActions,
+        hasCustomActions,
         collapsing: false
     };
 
@@ -190,6 +207,12 @@ function collapseActive(): void {
         return;
 
     session.collapsing = true;
+
+    // Commit an open inline title rename inside the dialog heading before tearing `activeSession` down.
+    dialogParts?.heading.querySelector<HTMLInputElement>(`.${TextRenameClass}`)?.blur();
+    dialogParts?.rename.setAttribute("hidden", "");
+    dialogParts?.divider.setAttribute("hidden", "");
+
     activeSession = null;
 
     const { fieldRoot, placeholder, textarea, hadGrow, savedTextareaWidth, savedTextareaHeight, savedAttributes, savedAppearance, appliedAppearance, movedActions } = session;
@@ -263,8 +286,27 @@ function ensureDialog(): DialogParts {
     const header = document.createElement("div");
     header.className = FieldExpandHeaderClass;
 
+    const heading = document.createElement("div");
+    heading.className = FieldExpandHeadingClass;
+    heading.append(title);
+
     const actions = document.createElement("div");
     actions.className = FieldExpandActionsClass;
+
+    const rename = document.createElement("button");
+    rename.type = "button";
+    rename.className = `${FieldExpandRenameClass} ${SmallGhostButtonClasses}`;
+    rename.setAttribute(TextIconAttribute, "");
+    rename.setAttribute(EventBoundaryAttribute, "");
+    rename.setAttribute(TextRenameTriggerAttribute, "");
+    rename.setAttribute("hidden", "");
+    clientStrings.write(rename, "aria-label", "ui.action.rename");
+    clientStrings.write(rename, TooltipAttribute, "ui.action.rename");
+
+    const divider = document.createElement("span");
+    divider.className = InputHeaderDividerClass;
+    divider.setAttribute("aria-hidden", "true");
+    divider.setAttribute("hidden", "");
 
     const close = document.createElement("button");
     close.type = "button";
@@ -277,8 +319,8 @@ function ensureDialog(): DialogParts {
         activeSession?.dialogs.dismiss(ExpandDialogKey);
     });
 
-    actions.append(close);
-    header.append(title, actions);
+    actions.append(rename, divider, close);
+    header.append(heading, actions);
 
     const body = document.createElement("div");
     body.className = FieldExpandBodyClass;
@@ -293,8 +335,46 @@ function ensureDialog(): DialogParts {
         }).observe(dialog, { attributes: true, attributeFilter: ["hidden"] });
     }
 
-    dialogParts = { dialog, surface, title, actions, close, body };
+    dialogParts = { dialog, surface, header, heading, title, rename, divider, actions, close, body };
     return dialogParts;
+}
+
+/** Returns the open modal dialog's heading parts when `fieldRoot` is currently expanded. */
+export function expandedDialogTitleFor(fieldRoot: Element): ExpandedDialogTitle | null {
+    if (activeSession === null || dialogParts === null || activeSession.fieldRoot !== fieldRoot)
+        return null;
+
+    return {
+        fieldRoot: activeSession.fieldRoot,
+        heading: dialogParts.heading,
+        title: dialogParts.title,
+        rename: dialogParts.rename
+    };
+}
+
+/** Returns the open modal dialog's expanded field root when `node` sits inside the modal dialog's header. */
+export function expandedFieldForDialogHeader(node: Element): HTMLElement | null {
+    if (activeSession === null || dialogParts === null || !dialogParts.header.contains(node))
+        return null;
+
+    return activeSession.fieldRoot;
+}
+
+/** Synchronizes the open modal dialog's title, rename trigger, and divider with `fieldRoot`'s current header state. */
+export function syncExpandedDialogTitle(fieldRoot: Element): void {
+    if (activeSession === null || dialogParts === null || activeSession.fieldRoot !== fieldRoot)
+        return;
+
+    writeDialogTitle(dialogParts.title, activeSession.fieldRoot, activeSession.textarea);
+    syncDialogHeaderActions(dialogParts.rename, dialogParts.divider, activeSession.fieldRoot, activeSession.hasCustomActions);
+}
+
+function syncDialogHeaderActions(rename: HTMLButtonElement, divider: HTMLElement, fieldRoot: HTMLElement, hasCustomActions: boolean): void {
+    const header = fieldRoot.querySelector<HTMLElement>(DirectInputHeaderSelector);
+    const canRename = header !== null && header.hasAttribute(TextRenamableAttribute) && fieldRoot.hasAttribute(TextTitleAttribute) && !isInert(fieldRoot);
+
+    rename.toggleAttribute("hidden", !canRename);
+    divider.toggleAttribute("hidden", !canRename && !hasCustomActions);
 }
 
 function writeDialogTitle(title: HTMLElement, fieldRoot: HTMLElement, textarea: HTMLTextAreaElement | null): void {
@@ -318,24 +398,41 @@ function writeDialogTitle(title: HTMLElement, fieldRoot: HTMLElement, textarea: 
     clientStrings.write(title, null, "ui.input.expand");
 }
 
-function moveHeaderActionsIntoDialog(fieldRoot: HTMLElement, actionsHost: HTMLElement, closeButton: HTMLElement): MovedAction[] {
+function moveHeaderActionsIntoDialog(
+    fieldRoot: HTMLElement,
+    actionsHost: HTMLElement,
+    divider: HTMLElement,
+    closeButton: HTMLElement
+): { readonly moved: MovedAction[]; readonly hasCustomActions: boolean } {
     const headerActionBox = fieldRoot.querySelector<HTMLElement>(`:scope > .${InputHeaderRowClass} > .${InputHeaderActionClass}, :scope > .${FieldBoxClass} > .${InputHeaderRowClass} > .${InputHeaderActionClass}`);
 
     if (headerActionBox === null)
-        return [];
+        return { moved: [], hasCustomActions: false };
 
     const moved: MovedAction[] = [];
+    let afterDivider = false;
+    let hasCustomActions = false;
 
     for (const child of [...headerActionBox.children]) {
-        if (!(child instanceof HTMLElement) || child.hasAttribute(FieldExpandAttribute))
+        if (!(child instanceof HTMLElement) || child.hasAttribute(FieldExpandAttribute) || child.hasAttribute(TextRenameTriggerAttribute))
             continue;
 
+        if (child.classList.contains(InputHeaderDividerClass)) {
+            afterDivider = true;
+            continue;
+        }
+
+        const isSystemAction = afterDivider || !child.hasAttribute(ComponentIdAttribute);
+
+        if (!isSystemAction)
+            hasCustomActions = true;
+
         moved.push({ element: child, container: headerActionBox, nextSibling: child.nextElementSibling });
-        actionsHost.insertBefore(child, closeButton);
+        actionsHost.insertBefore(child, isSystemAction ? closeButton : divider);
         setLogicalParent(child, headerActionBox);
     }
 
-    return moved;
+    return { moved, hasCustomActions };
 }
 
 function restoreHeaderActions(moved: readonly MovedAction[]): void {

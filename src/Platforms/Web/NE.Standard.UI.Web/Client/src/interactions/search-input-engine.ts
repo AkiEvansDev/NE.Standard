@@ -284,8 +284,12 @@ function appendNoMatchPlaceholder(owner: HTMLElement, list: HTMLElement): boolea
     if (root === null)
         return false;
 
-    root.setAttribute(EmptyPlaceholderAttribute, "");
-    list.appendChild(root);
+    // Matches the server render and ensureEmptyState: the marker sits on a wrapper div, not on the template's own root.
+    const placeholder = document.createElement("div");
+
+    placeholder.setAttribute(EmptyPlaceholderAttribute, "");
+    placeholder.appendChild(root);
+    list.appendChild(placeholder);
 
     return true;
 }

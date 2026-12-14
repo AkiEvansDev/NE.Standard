@@ -151,8 +151,12 @@ public abstract partial class MultiSelectComponent<T, TItem> : SelectComponentBa
 
     private static DefaultTextTemplate CreateVariantTemplate(UIMultiSelectVariant variant) => variant switch
     {
-        // The badge inline on the row's first line, after a title only where the option has one, the description under it.
-        UIMultiSelectVariant.Badges or UIMultiSelectVariant.Button => CreateOptionTemplate().SetBadgePlacement(UITextBadgePlacement.Inline),
+        // The badge inline on the row's first line, after a title only where the option has one, the description under it;
+        // options without an explicit BadgeVariant or BadgeColor rest on neutral Surface rather than bright Info.
+        UIMultiSelectVariant.Badges => CreateOptionTemplate()
+            .SetBadgePlacement(UITextBadgePlacement.Inline)
+            .SetBadgeVariant(UIBadgeVariant.Surface),
+        UIMultiSelectVariant.Button => CreateOptionTemplate().SetBadgePlacement(UITextBadgePlacement.Inline),
         // Title, as a checkbox's and a radio's: the box stands on its option's title line, and its glyph and badge beside it.
         UIMultiSelectVariant.Checkboxes => new DefaultTextTemplate(binds: true)
             .SetIconAlignment(UITextIconAlignment.Title)

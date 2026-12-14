@@ -861,8 +861,11 @@ public static class WebAttributes
     /// <summary>On a text component's root: the title an inline rename wrote (<c>IRenamableComponent.RenamedTitle</c>).</summary>
     public const string TextRenamedTitle = "data-ui-text-renamed-title";
 
-    /// <summary>On a text component's root while its title may be renamed in place (<c>TextComponent.Renamable</c>).</summary>
+    /// <summary>On a text component's root or input header while its title may be renamed in place (<c>IRenamableItemsComponent.Renamable</c>).</summary>
     public const string TextRenamable = "data-ui-text-renamable";
+
+    /// <summary>On the quiet pencil button beside a renamable input header that opens its inline rename field.</summary>
+    public const string TextRenameTrigger = "data-ui-text-rename";
 
     public const string TrimInput = "data-ui-trim-input";
 

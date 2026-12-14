@@ -1,4 +1,5 @@
 @import "../core/tokens.less";
+@import "../mixins/empty-state.less";
 @import "../mixins/glyphs.less";
 @import "../mixins/field.less";
 @import "../mixins/popup.less";
@@ -294,6 +295,16 @@
             --ui-text-glyph: @ui-glyph-sm;
         }
 
+    .ui-input--small .ui-select__popup:where(:not([data-ui-sheet])) [data-ui-empty-placeholder] {
+        min-height: @ui-control-height-sm;
+    }
+
+        .ui-input--small .ui-select__popup:where(:not([data-ui-sheet])) [data-ui-empty-placeholder] > .ui-text {
+            font-size: var(--ui-text-caption-font-size);
+            line-height: var(--ui-text-caption-line-height);
+            --ui-text-glyph: @ui-glyph-sm;
+        }
+
 // The list's current option (Enter's), marked by attribute since a search keeps the focus in its field; the pointer moves the mark,
 // so there is no hover wash of its own. The pointer's mark shows only while the pointer is on it.
 .ui-select__option[data-ui-active] {
@@ -350,8 +361,10 @@
     cursor: default;
 }
 
-// The empty state needs room around it, not just the muted caption text.
+// Compact single-row empty state matching an option's 28 px rhythm and muted bare text, while growing freely for taller custom templates.
 .ui-select__list > [data-ui-empty-placeholder] {
-    padding: @ui-space-4 @ui-space-3;
-    text-align: center;
+    .ui-empty-placeholder-box();
+    .ui-empty-placeholder-text(true);
+    min-height: @ui-list-row-height;
+    padding: @ui-space-1 @ui-space-2;
 }

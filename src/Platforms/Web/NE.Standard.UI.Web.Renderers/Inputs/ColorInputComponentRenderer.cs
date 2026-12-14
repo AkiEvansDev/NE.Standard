@@ -39,6 +39,7 @@ public sealed class ColorInputComponentRenderer : TextContentRendererBase
     private static readonly WebDomOperation[] ReadOnlyOperations = NativeInputRendererBase.PickReadOnlyOperations([".ui-color-input__swatch"]);
 
     private static readonly WebDomOperation[] ValueOperations = [WebDomOperation.Property("value", converter: WebDomConverters.ThemeColorCanonical)];
+    private static readonly WebDomOperation[] VariantOperations = [WebDomOperation.Class(converter: WebDomConverters.ColorInputVariantClass)];
     private static readonly WebDomOperation[] TextFormatOperations = [WebDomOperation.Attribute(WebAttributes.ColorFormat, converter: WebDomConverters.ColorTextFormatAttribute)];
 
     public override string ComponentTypeKey => ColorInputComponent.ComponentTypeKey;
@@ -51,24 +52,36 @@ public sealed class ColorInputComponentRenderer : TextContentRendererBase
         ArgumentNullException.ThrowIfNull(root);
 
         _ = ResolveRenderValue(context, ColorInputComponent.TextFormatProperty, out UIColorTextFormat? textFormat, out _);
+        WebRenderValueKind variantKind = ResolveRenderValue(context, ColorInputComponent.VariantProperty, out UIColorInputVariant? variant, out _);
 
         UIColorTextFormat format = textFormat ?? UIColorTextFormat.Hex;
+        var titleCanGoInside = variantKind == WebRenderValueKind.Binding || (variant ?? UIColorInputVariant.Field) == UIColorInputVariant.Field;
 
         RenderTooltip(context, root);
 
+        RenderVariant(context, root);
         RenderTextFormat(context, root);
         RenderPresentation(context, root);
         RenderInputAppearance(context, root);
-        RenderInputHeader(context, root, titleCanGoInside: true);
+        RenderInputHeader(context, root, titleCanGoInside);
 
         List<IHtmlElementBuilder> texts = [];
         List<IHtmlElementBuilder> toggles = [];
 
-        RenderRow(context, root, texts.Add, toggles.Add);
+        RenderRow(context, root, texts.Add, toggles.Add, titleCanGoInside);
         NativeInputRendererBase.RenderIsReadOnlyAsPick(context, root, toggles, native: null, ReadOnlyOperations);
         RenderPopup(context, root);
         RenderValueInput(context, root, format, texts);
         RenderValidationMessage(context, root);
+    }
+
+    private static void RenderVariant(WebRenderContext context, IHtmlElementBuilder root)
+    {
+        _ = RenderProperty<UIColorInputVariant?>(context, root, ColorInputComponent.VariantProperty, static (target, value) =>
+        {
+            if (value is UIColorInputVariant variant && WebClassNames.ColorInputVariant(variant) is { Length: > 0 } className)
+                _ = target.Class(className);
+        }, VariantOperations);
     }
 
     /// <summary>How the colour reads as text, on the root for the engine to answer with.</summary>
@@ -88,7 +101,7 @@ public sealed class ColorInputComponentRenderer : TextContentRendererBase
     }
 
     /// <summary>A swatch that opens the picker, and the colour written beside it.</summary>
-    private static void RenderRow(WebRenderContext context, IHtmlElementBuilder root, Action<IHtmlElementBuilder> onText, Action<IHtmlElementBuilder> onToggle)
+    private static void RenderRow(WebRenderContext context, IHtmlElementBuilder root, Action<IHtmlElementBuilder> onText, Action<IHtmlElementBuilder> onToggle, bool titleCanGoInside)
     {
         _ = root.Element("span", row =>
         {
@@ -96,7 +109,8 @@ public sealed class ColorInputComponentRenderer : TextContentRendererBase
 
             BorderStyleRenderer.RenderBorderStyle(context, row);
 
-            RenderInputHeaderInside(context, root, row);
+            if (titleCanGoInside)
+                RenderInputHeaderInside(context, root, row);
 
             RenderPopupToggle(row, "ui-color-input__swatch", WebAttributes.ColorToggle, button =>
             {

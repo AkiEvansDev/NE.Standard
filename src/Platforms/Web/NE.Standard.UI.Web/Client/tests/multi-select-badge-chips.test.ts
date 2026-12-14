@@ -132,7 +132,7 @@ test("a value no option has stands as a badge of its own words and no look of it
 
     const later = chip(at, "later");
 
-    assert.equal(later.className, "ui-badge ui-badge-variant--info ui-text-type--overline ui-multi-select__chip");
+    assert.equal(later.className, "ui-badge ui-badge-variant--surface ui-text-type--overline ui-multi-select__chip");
     assert.equal(later.querySelector(".ui-multi-select__chip-label")?.textContent, "later");
     assert.equal(later.getAttribute("data-ui-badge-title"), "");
     assert.ok(later.hasAttribute("data-ui-badge-set"));

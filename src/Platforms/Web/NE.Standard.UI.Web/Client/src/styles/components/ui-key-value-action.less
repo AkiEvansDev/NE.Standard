@@ -123,8 +123,9 @@
 }
 
 // The empty state's box across the whole row, not the key's track, and none with ShowEmptyTemplate off: every host's one rule.
+// Borderless lists align with a card's leading edge, so bare empty text dims to muted ink without centring.
 .ui-key-value-action {
-    .ui-empty-state-host(~".ui-key-value-action__host");
+    .ui-empty-state-host(~".ui-key-value-action__host"; @center: false);
 }
 
 // With StretchValue off, the value takes only what it needs and the action closes up behind it.
@@ -214,6 +215,17 @@
     .ui-key-value-action__value-input :is(.ui-input--filled, .ui-input--outline, .ui-input--ghost, .ui-input--underline) > :is(@{ui-input-field}) {
         flex: 1 1 auto;
         min-height: @ui-button-height-sm;
+    }
+
+    .ui-key-value-action__value-input > .ui-color-input.ui-color-input--swatch {
+        --ui-field-inset: 0px;
+        flex: 0 0 auto;
+
+        > .ui-color-input__row {
+            padding-inline: 0;
+            width: @ui-button-height-sm;
+            min-width: @ui-button-height-sm;
+        }
     }
 
     // No edge under the caret: the row is the box, and a field with no edge of its own does not react. A field a rule has marked keeps

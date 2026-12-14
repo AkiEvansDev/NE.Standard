@@ -9,6 +9,7 @@ import { FakeElement, FakeEvent, FakeInput, FakeKeyboardEvent, fakeDocument, ins
 const typeStyle = { fontFamily: "", fontSize: "", fontWeight: "", fontStyle: "", lineHeight: "20px", letterSpacing: "", textAlign: "start" };
 
 installFakeDom({
+    Event: FakeEvent,
     window: { addEventListener: () => undefined, removeEventListener: () => undefined },
     getComputedStyle: () => typeStyle,
     MutationObserver: class {
@@ -263,6 +264,103 @@ test("ExpanderHeaderRegion inside a summary renames on F2, double-click or Renam
     // RenameItemEffect also opens the field on a header region that does not carry .ui-content-text.
     assert.equal(registeredRename!(real(headerRegion), ""), true);
     field = headerRegion.children.find(child => child instanceof FakeInput) as FakeInput;
+    assert.ok(field);
+    pressKey(field, "Escape");
+
+    engine.dispose();
+});
+
+test("CodeInput header renames via pencil button, F2, double-click or RenameItemEffect and reconciles server RenamedTitle pushes", () => {
+    const root = new FakeElement();
+    const hub = createPatchHub();
+    const title = FakeElement.of("ui-text__title", {}, "span");
+
+    title.textContent = "DiskHealthCheck.cs";
+
+    const header = FakeElement.of("ui-input__header ui-text", {
+        "data-ui-text-renamable": "",
+        "data-ui-value-kind": "text-title"
+    }).append(FakeElement.of("ui-text__body").append(FakeElement.of("ui-text__header").append(title)));
+    const pencil = FakeElement.of("ui-input__rename ui-button", {
+        type: "button",
+        "data-ui-text-rename": ""
+    }, "button");
+    const headerActionBox = FakeElement.of("ui-input__header-action").append(pencil);
+    const headerRow = FakeElement.of("ui-input__header-row").append(header, headerActionBox);
+    const fieldBox = FakeElement.of("ui-code-input__field ui-field-box").append(headerRow);
+    const codeInput = FakeElement.of("ui-code-input ui-input--filled ui-input--title-inside ui-readonly", {
+        "data-ui-id": "7",
+        "data-ui-text-title": ""
+    }).append(fieldBox);
+
+    root.append(codeInput);
+    fakeDocument.body.children.length = 0;
+    fakeDocument.body.append(root);
+
+    let registeredRename: ((target: HTMLElement, key: string) => boolean) | null = null;
+    let changes = 0;
+    let renames = 0;
+
+    header.addEventListener("change", event => {
+        if (event.target === header)
+            changes++;
+    });
+    codeInput.addEventListener("rename", () => {
+        renames++;
+    });
+
+    const engine = new TextRenameEngine({
+        root: real<ParentNode>(root),
+        propertyPatchEngine: hub.propertyPatchEngine,
+        effects: {
+            applyAll: () => undefined,
+            registerItemRenamer: (_className: string, handler: (target: HTMLElement, key: string) => boolean) => {
+                registeredRename = handler;
+            }
+        } as never
+    });
+
+    // Clicking the quiet pencil button opens the rename field even while the editor root is `.ui-readonly`.
+    pencil.click();
+
+    let field = header.children.find(child => child instanceof FakeInput) as FakeInput;
+    assert.ok(field);
+    assert.equal(header.hasAttribute("data-ui-text-renaming"), true);
+    field.value = "StorageHealthCheck.cs";
+    pressKey(field, "Enter");
+
+    assert.equal(header.hasAttribute("data-ui-text-renaming"), false);
+    assert.equal(title.textContent, "StorageHealthCheck.cs");
+    assert.equal(header.getAttribute("data-ui-text-renamed-title"), "StorageHealthCheck.cs");
+    assert.equal(changes, 1);
+    assert.equal(renames, 1);
+
+    // Server refuses or normalizes RenamedTitle on the owning CodeInput component root.
+    hub.emit({
+        reference: { componentId: 7, propertyId: "RenamedTitle" },
+        propertyName: "RenamedTitle",
+        dynamicParameters: [],
+        value: "",
+        local: false,
+        components: [real(codeInput)]
+    });
+
+    assert.equal(title.textContent, "DiskHealthCheck.cs");
+
+    // Clicking the pencil trigger while rename is open commits on blur and suppresses immediate reopening.
+    pencil.click();
+    field = header.children.find(child => child instanceof FakeInput) as FakeInput;
+    assert.ok(field);
+    field.value = "CommittedByPencil.cs";
+    pencil.dispatchEvent(new FakeEvent("pointerdown"));
+    field.blur();
+    pencil.click();
+    assert.equal(header.children.find(child => child instanceof FakeInput), undefined);
+    assert.equal(title.textContent, "CommittedByPencil.cs");
+
+    // RenameItemEffect targeting the CodeInput root opens the rename field too.
+    assert.equal(registeredRename!(real(codeInput), ""), true);
+    field = header.children.find(child => child instanceof FakeInput) as FakeInput;
     assert.ok(field);
     pressKey(field, "Escape");
 

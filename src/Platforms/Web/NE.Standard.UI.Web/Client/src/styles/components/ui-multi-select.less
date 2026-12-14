@@ -27,6 +27,20 @@
         justify-content: flex-end;
     }
 
+    // When chips stand at the leading edge, narrow the start air to match the chips' block padding (4 px on Medium/Large, 2 px on
+    // Small) so the first chip sits at 1:1 top/bottom/start clearance and a default chip's label starts at sibling fields' 12 px inset.
+    .ui-multi-select:not(.ui-input--underline, .ui-input--title-inside, [data-ui-input-prefix-icon]) > .ui-select__trigger > .ui-multi-select__chips[data-ui-select-chips] {
+        margin-inline-start: ~"min(0px, calc(@{ui-space-1} - (var(--ui-field-inset, calc(@{ui-space-3} + var(--ui-border-width, 1px))) - var(--ui-border-width, 1px))))";
+    }
+
+    .ui-multi-select.ui-input--small:not(.ui-input--underline, .ui-input--title-inside, [data-ui-input-prefix-icon]) > .ui-select__trigger > .ui-multi-select__chips[data-ui-select-chips] {
+        margin-inline-start: ~"min(0px, calc(0.125rem - (var(--ui-field-inset, calc(@{ui-field-padding-sm} + var(--ui-border-width, 1px))) - var(--ui-border-width, 1px))))";
+    }
+
+    .ui-multi-select > .ui-select__trigger > :is(.ui-select__action--leading, .ui-select__below--start) ~ .ui-multi-select__chips[data-ui-select-chips] {
+        margin-inline-start: 0;
+    }
+
 // A chip is the chosen option's words and its own cross, on a calm neutral ground; a badge select's chip is the option's
 // badge instead, below.
 .ui-multi-select__chip:not(.ui-badge) {
@@ -167,48 +181,83 @@
     padding-right: @ui-space-2;
 }
 
-// A chip of the multi-select's badges variant is its option's badge, as the list draws it, in its own size whatever the field's: its words, then its cross inside
-// it, on the badge's ink. A pill always, even round words' (two characters) or a bare icon's, which the cross widens.
-.ui-badge-select .ui-multi-select__chips > .ui-multi-select__chip.ui-badge {
-    max-width: 100%;
-    aspect-ratio: auto;
-    padding-inline-end: 0.375em;
-    cursor: default;
-
-    // Brightness alone inside a badge: a round wash sat awkwardly inside a compact badge.
-    > .ui-multi-select__chip-remove {
-        width: @ui-glyph-xs;
-        height: @ui-glyph-xs;
-        border-radius: 0;
-        opacity: 0.64;
-        transition: opacity @ui-motion-fast @ui-motion-ease;
-
-        // Kept inside the badge's 16 px clip so its hit target neither inflates scrollHeight/scrollWidth nor makes the badge focus-scrollable.
-        &::after {
-            inset: -1px -0.375em -1px -0.125rem;
-        }
-
-        @media @{ui-can-hover} {
-            &@{ui-adornment-live}:hover {
-                background: none;
-                opacity: 1;
-            }
-        }
-
-        &@{ui-keyboard-focus} {
-            background: none;
-            opacity: 1;
-        }
+    .ui-multi-select.ui-input--small.ui-readonly .ui-multi-select__chip:not(.ui-badge) {
+        padding-right: 0.375rem;
     }
 
-    // Round words keep a pill's start padding: the circle's none (ui-badge.less) stood "P1" against the chip's edge.
-    &[data-ui-badge-title="compact"]:not([data-ui-badge-icon], .ui-badge-variant--plain) {
-        padding-inline-start: 0.5em;
+// Inside the field, UIMultiSelectVariant.Badges wears the exact chip geometry (24 / 18 / 28 px height, 6 px radius, padding, and
+// round hover-washed remove button) while keeping its badge colour/fill/icon; popup option rows keep compact 16 px badges.
+.ui-badge-select .ui-multi-select__chips > .ui-multi-select__chip.ui-badge {
+    gap: 0.125rem;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 0;
+    height: 1.5rem;
+    aspect-ratio: auto;
+    border-radius: var(--ui-radius-input);
+    corner-shape: @ui-corner-shape;
+    font-size: var(--ui-text-caption-font-size);
+    line-height: var(--ui-text-caption-line-height);
+    cursor: default;
+
+    &:not(.ui-badge-variant--plain) {
+        padding: 0 0.125rem 0 @ui-space-2;
+    }
+
+    &:is([data-ui-badge-icon], .ui-badge-fill--dot):not(.ui-badge-variant--plain) {
+        padding-inline-start: 0.375rem;
+    }
+
+    &[data-ui-badge-title] > .ui-badge__icon,
+    &.ui-badge-fill--dot[data-ui-badge-title]::before {
+        margin-inline-end: 0.125rem;
+    }
+
+    > .ui-badge__title {
+        line-height: inherit;
+        text-box: normal;
+        margin-block: 0;
+    }
+
+    // Kept inside the badge's 24 px overflow:hidden box so its hit target neither inflates scrollHeight/scrollWidth nor makes it scrollable.
+    > .ui-multi-select__chip-remove::after {
+        inset: -0.1875rem -0.125rem;
     }
 }
 
-    .ui-badge-select.ui-readonly .ui-multi-select__chips > .ui-multi-select__chip.ui-badge {
-        padding-inline-end: 0.5em;
+    .ui-badge-select.ui-input--small .ui-multi-select__chips > .ui-multi-select__chip.ui-badge {
+        height: 1.125rem;
+        font-size: var(--ui-text-overline-font-size);
+
+        &:not(.ui-badge-variant--plain) {
+            padding-inline-start: 0.375rem;
+        }
+
+        &:is([data-ui-badge-icon], .ui-badge-fill--dot):not(.ui-badge-variant--plain) {
+            padding-inline-start: 0.25rem;
+        }
+
+        > .ui-badge__icon:not(.ui-icon-size--small, .ui-icon-size--medium, .ui-icon-size--large) {
+            font-size: @ui-glyph-xs;
+        }
+
+        > .ui-multi-select__chip-remove::after {
+            inset: -0.125rem;
+        }
+    }
+
+    .ui-badge-select.ui-input--large .ui-multi-select__chips > .ui-multi-select__chip.ui-badge {
+        height: 1.75rem;
+        font-size: var(--ui-text-body-font-size);
+        line-height: var(--ui-text-body-line-height);
+    }
+
+    .ui-badge-select.ui-readonly .ui-multi-select__chips > .ui-multi-select__chip.ui-badge:not(.ui-badge-variant--plain) {
+        padding-inline-end: @ui-space-2;
+    }
+
+    .ui-badge-select.ui-input--small.ui-readonly .ui-multi-select__chips > .ui-multi-select__chip.ui-badge:not(.ui-badge-variant--plain) {
+        padding-inline-end: 0.375rem;
     }
 
 // An option says it is chosen by the check at its end, its room kept either way so the list lines up, as a menu's check entries do.
@@ -250,7 +299,7 @@
 // radios are (ui-radio-group.less), each box the checkbox's own (ui-checkbox.less). Kept in step by multi-select-checkboxes-engine.ts.
 .ui-multi-select--checkboxes {
     .ui-toggle-group(~".ui-multi-select__checks"; ~".ui-multi-select__check"; --ui-multi-select-spacing);
-    .ui-empty-state-host(~".ui-multi-select__checks");
+    .ui-empty-state-host(~".ui-multi-select__checks"; @center: false);
 }
 
     // A full field refuses and dims the options it does not hold, as its list does; one disabled by its own item is dimmed by its template already.

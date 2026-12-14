@@ -1356,7 +1356,7 @@ export const MenuItemValueClass = "ui-menu-item__value";
 const TextInputActionClass = "ui-text-input__action";
 const BadgeDangerClass = "ui-badge-variant--danger";
 const BadgeWarningClass = "ui-badge-variant--warning";
-const BadgeSurfaceClass = "ui-badge-variant--surface";
+export const BadgeSurfaceClass = "ui-badge-variant--surface";
 
 export const StepCompletedAttribute = "data-ui-step-completed";
 
@@ -1398,6 +1398,8 @@ export const InputHeaderRowClass = "ui-input__header-row";
 
 export const InputHeaderActionClass = "ui-input__header-action";
 
+export const InputHeaderDividerClass = "ui-input__header-divider";
+
 export const FieldExpandableAttribute = "data-ui-field-expandable";
 
 export const FieldExpandAttribute = "data-ui-field-expand";
@@ -1428,6 +1430,8 @@ export const FieldExpandPlaceholderClass = "ui-field-expand__placeholder";
 
 export const SelectQuietClass = "ui-select--quiet";
 
+export const ColorInputSwatchClass = "ui-color-input--swatch";
+
 export const DialogTemplateAttribute = "data-ui-dialog-template";
 
 export const FlyoutTemplateAttribute = "data-ui-flyout-template";
@@ -1435,6 +1439,14 @@ export const FlyoutTemplateAttribute = "data-ui-flyout-template";
 export const AddressKeyAttribute = "data-ui-address-key";
 
 export const TabsDefaultAttribute = "data-ui-tabs-default";
+
+export const TextRenameTriggerAttribute = "data-ui-text-rename";
+
+export const TextRenamingAttribute = "data-ui-text-renaming";
+
+export const FieldExpandHeadingClass = "ui-field-expand-dialog__heading";
+
+export const FieldExpandRenameClass = "ui-field-expand-dialog__rename";
 
 /** The names above a package reads too, handed to it as `names` so a rename here reaches it. */
 export const pluginDomNames = {

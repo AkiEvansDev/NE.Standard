@@ -291,6 +291,7 @@
     }
 
     .ui-table__host > [data-ui-empty-placeholder] {
+        min-height: 2.25rem;
         padding: @ui-space-2 @ui-space-3;
     }
 
@@ -298,6 +299,16 @@
     // row at the start held the placeholder at its own height; the columns stay the table's.
     .ui-table {
         .ui-empty-state-host(~".ui-table__scroll > .ui-table__host"; subgrid);
+    }
+
+    // Sideways tables span every column track on `.ui-table__host` (`subgrid`), which can exceed `.ui-table__scroll`'s visible
+    // viewport. Pin the placeholder to the scroll box's leading edge and cap its inline size to `--ui-table-viewport-width`
+    // (table-columns-engine.ts) so centred empty states stay centred in view across horizontal scroll.
+    .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll > .ui-table__host > [data-ui-empty-placeholder] {
+        position: sticky;
+        inset-inline-start: 0;
+        justify-self: start;
+        width: min(100%, var(--ui-table-viewport-width, 100%));
     }
 
     // An unfetched row's bar (ui-items-view.less's skeleton) starts where a cell's words do.

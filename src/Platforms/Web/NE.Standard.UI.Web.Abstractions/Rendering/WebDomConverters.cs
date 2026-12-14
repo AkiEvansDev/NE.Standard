@@ -137,6 +137,9 @@ public static class WebDomConverters
     /// <summary>A select's variant as its modifier: <c>ui-select--quiet</c>, or nothing for the field.</summary>
     public const string SelectVariantClass = "selectVariantClass";
 
+    /// <summary>A colour input's variant as its modifier: <c>ui-color-input--swatch</c>, or nothing for the field.</summary>
+    public const string ColorInputVariantClass = "colorInputVariantClass";
+
     /// <summary>An image's shape as its modifier: <c>ui-image--circle</c>, or nothing for the default.</summary>
     public const string ImageShapeClass = "imageShapeClass";
 

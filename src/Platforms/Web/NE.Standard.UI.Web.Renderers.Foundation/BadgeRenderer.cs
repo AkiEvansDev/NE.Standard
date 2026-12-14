@@ -177,7 +177,7 @@ public static class BadgeRenderer
     /// <summary>
     /// A badge drawn from an item's values rather than a component's properties — a chosen option standing in a field as its badge, no
     /// binding behind it. <paramref name="words"/> is what it reads, which <paramref name="renderWords"/> writes into its text marked
-    /// as the item's row writes it. What the item leaves unset falls back as a bound badge's does: an Info variant, an overline's words.
+    /// as the item's row writes it. What the item leaves unset falls back to neutral <see cref="UIBadgeVariant.Surface"/> and overline words.
     /// </summary>
     public static void RenderBadge(IHtmlElementBuilder badge, IBadgeModel model, string words, Action<IHtmlElementBuilder> renderWords)
     {
@@ -188,7 +188,7 @@ public static class BadgeRenderer
         UITextAppearance titleType = model.BadgeTitleType ?? IBadgeModel.DefaultBadgeTitleType;
 
         _ = badge.Class(WebClassNames.Badge);
-        WriteVariant(badge, model.BadgeVariant ?? UIBadgeVariant.Info);
+        WriteVariant(badge, model.BadgeVariant ?? UIBadgeVariant.Surface);
         WriteColor(badge, model.BadgeColor);
         WriteFill(badge, model.BadgeFill);
         TextAppearanceRenderer.RenderTextAppearance(badge, titleType);

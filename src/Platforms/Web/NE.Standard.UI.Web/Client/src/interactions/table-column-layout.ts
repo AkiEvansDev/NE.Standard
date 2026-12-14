@@ -3,7 +3,7 @@
 // and said to a screen reader on the cells, whose tree follows the markup rather than the stylesheet's order.
 
 // `.ts` on the value import: `node --test` loads this module as it is.
-import { DragHandleStartClass, DragKindAttribute, RowsDraggableAttribute, RowsDragHandleAttribute, TableClass, TableColumnAttribute, TableColumnKeyAttribute, TableDropAttribute, TableFixedAttribute, TableHeaderCellClass, TableHeaderCellPinnedClass, TableHeaderClass, TableHiddenAttribute, TableHideBelowAttribute, TableHostClass, TablePinnedClass, TableResizerClass, TableRowClass, TableScrollClass as ScrollClass, TableStartsHiddenAttribute, TableUnpinnedAttribute, writeAttribute } from "../addressing/dom-attributes.ts";
+import { DragHandleStartClass, DragKindAttribute, EmptyPlaceholderAttribute, RowsDraggableAttribute, RowsDragHandleAttribute, ScrollXAlwaysClass, ScrollXAutoClass, TableClass, TableColumnAttribute, TableColumnKeyAttribute, TableDropAttribute, TableFixedAttribute, TableHeaderCellClass, TableHeaderCellPinnedClass, TableHeaderClass, TableHiddenAttribute, TableHideBelowAttribute, TableHostClass, TablePinnedClass, TableResizerClass, TableRowClass, TableScrollClass as ScrollClass, TableStartsHiddenAttribute, TableUnpinnedAttribute, writeAttribute } from "../addressing/dom-attributes.ts";
 import { currentResponsiveTier, responsiveTiers } from "../rendering/responsive-tier.ts";
 import type { ResponsiveTier } from "../rendering/responsive-tier.ts";
 import { pinOffsets } from "./grid-tracks.ts";
@@ -19,6 +19,8 @@ const PinnedHeaderSelector = `${ScrollSelector} > .${TableHeaderClass} > .${Tabl
 const TablePartSelector = `.${TableClass}, .${TableRowClass}, [${TableColumnAttribute}]`;
 const StickyTopVariable = "--ui-table-sticky-top";
 const StickyBottomVariable = "--ui-table-sticky-bottom";
+const ViewportWidthVariable = "--ui-table-viewport-width";
+const EmptyPlaceholderSelector = `:scope > [${EmptyPlaceholderAttribute}]`;
 const PinVariablePrefix = "--ui-table-pin-";
 // Past 56 % of the scroll box, sticky columns crowd out the scrolling data columns on narrow viewports.
 const MaxPinnedViewportShare = 0.56;
@@ -245,6 +247,30 @@ export function readStickyRowHeights(scroll: HTMLElement): { readonly top: numbe
 export function writeStickyRowHeights(scroll: HTMLElement, heights: { readonly top: number; readonly bottom: number }): void {
     setStyleProperty(scroll, StickyTopVariable, `${heights.top}px`);
     setStyleProperty(scroll, StickyBottomVariable, `${heights.bottom}px`);
+}
+
+/** Reads the empty placeholder and visible scrollport width of a sideways-scrolling table, or null when no placeholder is present. */
+export function readSidewaysEmptyViewport(table: HTMLElement, scroll: HTMLElement | null): { readonly placeholder: HTMLElement; readonly width: number } | null {
+    if (scroll === null)
+        return null;
+
+    const host = scroll.querySelector<HTMLElement>(`:scope > .${TableHostClass}`);
+    const placeholder = host?.querySelector<HTMLElement>(EmptyPlaceholderSelector) ?? null;
+
+    if (placeholder === null)
+        return null;
+
+    const sideways = table.classList.contains(ScrollXAutoClass) || table.classList.contains(ScrollXAlwaysClass);
+
+    return { placeholder, width: sideways ? scroll.clientWidth : 0 };
+}
+
+/** Pins a sideways table's empty placeholder to the visible scrollport width (`inherits: false` in `properties.less`). */
+export function writeSidewaysEmptyViewport(viewport: { readonly placeholder: HTMLElement; readonly width: number } | null): void {
+    if (viewport === null)
+        return;
+
+    setStyleProperty(viewport.placeholder, ViewportWidthVariable, viewport.width > 0 ? `${viewport.width}px` : null);
 }
 
 /** The resize handle of the caption a key landed on, where it shows; null for a key elsewhere or a column that does not size. */

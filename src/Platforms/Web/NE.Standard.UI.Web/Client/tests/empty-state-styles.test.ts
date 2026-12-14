@@ -32,6 +32,25 @@ const hosts: readonly (readonly [string, string])[] = [
     [".ui-key-value-action", ".ui-key-value-action__host"]
 ];
 
+const centeredEmptyPlaceholders: readonly string[] = [
+    ".ui-items-view > [data-ui-items-host] > [data-ui-empty-placeholder]",
+    ".ui-tree > .ui-tree__host > [data-ui-empty-placeholder]",
+    ".ui-table > .ui-table__scroll > .ui-table__host > [data-ui-empty-placeholder]",
+    ".ui-tabs-view > .ui-tabs-view__host > [data-ui-empty-placeholder]",
+    ".ui-menu > .ui-menu__host > [data-ui-empty-placeholder]",
+    ".ui-select__list > [data-ui-empty-placeholder]"
+];
+
+const leadingEmptyPlaceholders: readonly string[] = [
+    ".ui-key-value-action > .ui-key-value-action__host > [data-ui-empty-placeholder]",
+    ".ui-radio-group > .ui-radio-group__host > [data-ui-empty-placeholder]",
+    ".ui-multi-select--checkboxes > .ui-multi-select__checks > [data-ui-empty-placeholder]"
+];
+
+const bareText = ".ui-text:not([data-ui-text-description], [data-ui-text-icon], [data-ui-text-badge-icon], [data-ui-text-badge-title])";
+const bareTextDefaultColor = `${bareText}:is(.ui-color--on-background, .ui-color--default, :not([class*='ui-color--']))`;
+const bareTextDefaultAlign = `${bareText}:not(.ui-text--align-end, .ui-text--align-justify)`;
+
 test("each host marked by ShowEmptyTemplate off hides its own empty state, through its host alone, and collapses when empty", () => {
     for (const [root, host] of hosts) {
         const selector = `${root}[data-ui-no-empty] > ${host} > [data-ui-empty-placeholder]`;
@@ -73,4 +92,37 @@ test("no stylesheet hides an empty state by a class of its own", () => {
 
     for (const file of readdirSync(components))
         assert.doesNotMatch(readFileSync(resolve(components, file), "utf8"), /--no-empty/, file);
+});
+
+test("bare single-line empty text is muted across every host, centred on list/table/menu/select/tabs hosts and leading-aligned on form/key-value hosts", () => {
+    for (const placeholder of centeredEmptyPlaceholders) {
+        const boxRule = declarations(placeholder) ?? "";
+        const colorRule = declarations(`${placeholder} > ${bareTextDefaultColor}`) ?? "";
+        const alignRule = declarations(`${placeholder} > ${bareTextDefaultAlign}`) ?? "";
+        const bodyRule = declarations(`${placeholder} > ${bareTextDefaultAlign} > .ui-text__body`) ?? "";
+
+        assert.match(boxRule, /display: grid;/, placeholder);
+        assert.match(boxRule, /align-items: start;/, placeholder);
+        assert.match(colorRule, /color: color-mix\(/, placeholder);
+        assert.match(alignRule, /align-self: var\(--ui-center, center\);/, placeholder);
+        assert.match(alignRule, /text-align: center;/, placeholder);
+        assert.match(bodyRule, /justify-items: center;/, placeholder);
+    }
+
+    for (const placeholder of leadingEmptyPlaceholders) {
+        const colorRule = declarations(`${placeholder} > ${bareTextDefaultColor}`) ?? "";
+        const alignRule = declarations(`${placeholder} > ${bareTextDefaultAlign}`);
+
+        assert.match(colorRule, /color: color-mix\(/, placeholder);
+        assert.equal(alignRule, null, placeholder);
+    }
+});
+
+test("sideways-scrolling tables pin their empty placeholder to the visible scrollport width", () => {
+    const rule = declarations(".ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll > .ui-table__host > [data-ui-empty-placeholder]") ?? "";
+
+    assert.match(rule, /position: sticky;/);
+    assert.match(rule, /inset-inline-start: 0;/);
+    assert.match(rule, /justify-self: start;/);
+    assert.match(rule, /width: min\(100%, var\(--ui-table-viewport-width, 100%\)\);/);
 });

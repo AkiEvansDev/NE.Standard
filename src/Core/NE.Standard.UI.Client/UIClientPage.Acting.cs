@@ -357,7 +357,7 @@ public sealed partial class UIClientPage
     }
 
     private static bool ClosesOnReadOnly(string eventName)
-        => eventName is not (EventNames.Focus or EventNames.Blur or EventNames.HoverStart or EventNames.HoverEnd or "graph-node-click" or "graph-run-stop");
+        => eventName is not (EventNames.Focus or EventNames.Blur or EventNames.HoverStart or EventNames.HoverEnd or EventNames.Rename or "graph-node-click" or "graph-run-stop");
 
     internal async Task EnsureRowChoosableAsync(UIComponentNode host, object?[] hostKeys, object?[] rowKeys, UIClientRowEntry entry, CancellationToken cancellationToken)
     {
@@ -408,7 +408,7 @@ public sealed partial class UIClientPage
         bool open;
 
         lock (_sync)
-            open = _openedRenames.Contains(openedAddress) || ReadNoLock(componentId, rowKeys, TextComponent.RenamableProperty) is true;
+            open = _openedRenames.Contains(openedAddress) || ReadNoLock(componentId, rowKeys, IRenamableItemsComponent.RenamableProperty) is true;
 
         if (!open)
             throw new InvalidOperationException($"'{node.AuthoringId}' is not renamable: a reader cannot rename it.");

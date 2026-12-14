@@ -165,7 +165,7 @@ internal sealed partial class UIRuntime
     /// read-only graph's node press or run stop stay open.
     /// </summary>
     private static bool ClosesOnReadOnly(string eventName)
-        => eventName is not (EventNames.Focus or EventNames.Blur or EventNames.HoverStart or EventNames.HoverEnd or "graph-node-click" or "graph-run-stop");
+        => eventName is not (EventNames.Focus or EventNames.Blur or EventNames.HoverStart or EventNames.HoverEnd or EventNames.Rename or "graph-node-click" or "graph-run-stop");
 
     /// <summary>
     /// Whether a standalone text component refuses a rename: closed unless <c>Renamable</c> is true or an interaction or
@@ -559,7 +559,7 @@ internal sealed partial class UIRuntime
                 return true;
             }
 
-            if ((target.ReadOnly is { } readOnly && IsClosedNoLock(readOnly, dynamicParameters))
+            if ((target.ReadOnly is { } readOnly && property != IRenamableComponent.RenamedTitleProperty && IsClosedNoLock(readOnly, dynamicParameters))
                 || (target.Values is { } checks && IsValueRefusedNoLock(checks, target.WriteCheck, update, resolution, ref read, changeSet, currentIndex, refusedIndices))
                 || (target.WriteCheck is { } writeCheck && IsCheckRefusedNoLock(writeCheck, update, resolution, ref read))
                 || (target.TextRename is { } textRename && property == IRenamableComponent.RenamedTitleProperty && !UIComponentGateIndex.IsInteractionTarget(View, componentId, property) && IsTextRenameRefusedNoLock(textRename, dynamicParameters, OpenedRenameWrite)))

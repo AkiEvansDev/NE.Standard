@@ -168,6 +168,12 @@ internal static class LayoutClipReachRenderer
             if (view.Graph.TryGetSlot(childId, UIComponentSlotKind.Region, out _, RegionNames.HeaderAction))
                 return Glyph;
 
+            if (view.State.TryGetValue(childId, IRenamableItemsComponent.RenamableProperty, out CompiledUIPropertyValue? renamable)
+                && (renamable.IsBind || renamable.Value is true))
+            {
+                return Glyph;
+            }
+
             if (TryGetStatic(view, childId, IExpandableInputComponent.ExpandableProperty, out bool? expandable) && expandable == true
                 && (!TryGetStatic(view, childId, IExpandableInputComponent.ShowExpandButtonProperty, out bool? showButton) || showButton != false))
             {

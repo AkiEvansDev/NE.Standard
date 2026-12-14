@@ -1,5 +1,6 @@
 @import "../core/tokens.less";
 @import "../mixins/field.less";
+@import "../mixins/glyphs.less";
 @import "../mixins/glyph-edge.less";
 @import "../mixins/loading-ring.less";
 
@@ -24,6 +25,61 @@
         flex: 1 1 auto;
     }
 }
+
+.ui-input__rename {
+    --ui-glyph-box: 1rem;
+    --ui-glyph-size: @ui-glyph-sm;
+    --ui-glyph-inset: 0px;
+    .ui-glyph-host();
+    display: none;
+    flex: 0 0 auto;
+    aspect-ratio: 1;
+    .ui-responsive-property(min-height, --ui-min-height, 1rem);
+    .ui-responsive-property(padding, --ui-padding, ~"max(0px, calc(0.0625rem - var(--ui-border-width, 1px)))");
+    color: var(--ui-text-muted);
+
+    &::before {
+        .ui-glyph(@ui-glyph-edit; @ui-glyph-sm);
+    }
+}
+
+.ui-input__header-divider {
+    display: block;
+    flex: 0 0 auto;
+    width: 1px;
+    height: 0.75rem;
+    margin-inline: 0.125rem;
+    background-color: var(--ui-color-border);
+
+    &[hidden] {
+        display: none;
+    }
+}
+
+    // When rename is the sole control before the divider (no authored HeaderAction), the divider follows the rename trigger's visibility.
+    .ui-input__header-action > .ui-input__rename + .ui-input__header-divider {
+        display: none;
+    }
+
+    :where([data-ui-text-title]:not(.ui-disabled, .ui-loading, [aria-disabled="true"])) {
+        > .ui-input__header-row > .ui-input__header[data-ui-text-renamable] + .ui-input__header-action > .ui-input__rename,
+        > :is(@{ui-input-field}) > .ui-input__header-row > .ui-input__header[data-ui-text-renamable] + .ui-input__header-action > .ui-input__rename,
+        > .ui-field-box > .ui-input__header-row > .ui-input__header[data-ui-text-renamable] + .ui-input__header-action > .ui-input__rename {
+            display: inline-flex;
+        }
+
+        > .ui-input__header-row > .ui-input__header[data-ui-text-renamable] + .ui-input__header-action > .ui-input__rename + .ui-input__header-divider,
+        > :is(@{ui-input-field}) > .ui-input__header-row > .ui-input__header[data-ui-text-renamable] + .ui-input__header-action > .ui-input__rename + .ui-input__header-divider,
+        > .ui-field-box > .ui-input__header-row > .ui-input__header[data-ui-text-renamable] + .ui-input__header-action > .ui-input__rename + .ui-input__header-divider {
+            display: block;
+        }
+
+        > .ui-input__header-row > .ui-input__header[data-ui-text-renaming] + .ui-input__header-action > .ui-input__rename,
+        > :is(@{ui-input-field}) > .ui-input__header-row > .ui-input__header[data-ui-text-renaming] + .ui-input__header-action > .ui-input__rename,
+        > .ui-field-box > .ui-input__header-row > .ui-input__header[data-ui-text-renaming] + .ui-input__header-action > .ui-input__rename {
+            color: var(--ui-color-on-surface);
+        }
+    }
 
 .ui-input__header-action {
     display: inline-flex;

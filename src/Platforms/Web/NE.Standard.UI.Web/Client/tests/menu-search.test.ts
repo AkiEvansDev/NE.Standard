@@ -65,6 +65,8 @@ test("a search that leaves no entry shows the menu's empty line, and an entry ma
 
     type(at, "trash");
 
+    assert.equal(placeholder(at)?.localName, "div");
+    assert.equal(placeholder(at)?.firstElementChild?.classList.contains("ui-text"), true);
     assert.equal(placeholder(at)?.textContent, "Nothing to show.");
     assert.equal(at.host.hasAttribute("data-ui-items-empty"), true);
     assert.equal(at.host.querySelectorAll("[data-ui-menu-unmatched]").length, 2);

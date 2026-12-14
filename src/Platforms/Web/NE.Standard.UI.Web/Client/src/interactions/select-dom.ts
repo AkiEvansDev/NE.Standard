@@ -3,7 +3,7 @@
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
 import {
     ActiveAttribute, BadgeClass, BadgeIconAttribute, BadgeIconClass, BadgeSelectClass, BadgeSetAttribute, BadgeTitleAttribute,
-    BadgeTitleClass, BadgeVariantInfoClass, BindingAttributePrefix, ClearableAttribute, ComponentContextAttribute,
+    BadgeTitleClass, BadgeSurfaceClass, BindingAttributePrefix, ClearableAttribute, ComponentContextAttribute,
     ComponentIdAttribute, ComponentKeyAttribute, ComponentParameterCountAttribute, ensureElementId, HiddenClass, HostModeAttribute,
     IconClass, InputAffixIconPrefixClass, ListKeyboardAttribute, ListTriggerClass as TriggerClass,
     MultiSelectButtonClass, MultiSelectChipClass, MultiSelectChipLabelClass, MultiSelectChipRemoveClass, MultiSelectChipsClass,
@@ -28,8 +28,8 @@ import { resolveRowTarget } from "./row-cursor.ts";
 import { clearAskedTerm, narrowToTerm, refreshEmptyState } from "./search-input-engine.ts";
 import { entryWords } from "./search-terms.ts";
 
-// What BadgeRenderer.RenderBadge falls back to for an item that says nothing: an Info style, an overline's words.
-const BlankBadgeClasses = `${BadgeVariantInfoClass} ${TextTypeOverlineClass}`;
+// What BadgeRenderer.RenderBadge falls back to for an item that says nothing: a neutral Surface style, an overline's words.
+const BlankBadgeClasses = `${BadgeSurfaceClass} ${TextTypeOverlineClass}`;
 
 export const ObservedAttributes = [SelectValueAttribute, SelectedKeysAttribute, SelectMaxAttribute];
 export const OptionAttributes = ["class", "style", ComponentKeyAttribute, TooltipAttribute, RowIdleAttribute, UnselectableAttribute];

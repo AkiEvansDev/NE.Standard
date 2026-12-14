@@ -29,12 +29,15 @@ internal sealed partial class ColorValueGroupContext : InputValueGroupContext
 }
 
 /// <summary>
-/// How the control presents itself: the field's surface, size, and what its popup offers.
+/// How the control presents itself: the field's surface, variant, size, and what its popup offers.
 /// </summary>
 internal sealed partial class ColorFieldGroupContext : DemoGroupContext
 {
     [RecursiveMember]
     public partial UIInputAppearance? Appearance { get; set; } = UIInputAppearance.Filled;
+
+    [RecursiveMember]
+    public partial UIColorInputVariant? Variant { get; set; } = UIColorInputVariant.Field;
 
     [RecursiveMember]
     public partial UISize? Size { get; set; } = UISize.Medium;
@@ -48,6 +51,7 @@ internal sealed partial class ColorFieldGroupContext : DemoGroupContext
     public ColorFieldGroupContext()
     {
         AddOption(nameof(Appearance), CycleAppearance, () => Appearance);
+        AddOption(nameof(Variant), CycleVariant, () => Variant);
         AddOption(nameof(Size), CycleSize, () => Size);
         AddOption(nameof(ShowPalette), ToggleShowPalette, () => ShowPalette);
         AddOption(nameof(ShowOpacity), ToggleShowOpacity, () => ShowOpacity);
@@ -55,6 +59,9 @@ internal sealed partial class ColorFieldGroupContext : DemoGroupContext
 
     public void CycleAppearance()
         => SetLastChange(nameof(Appearance), Appearance = CycleEnum(Appearance));
+
+    public void CycleVariant()
+        => SetLastChange(nameof(Variant), Variant = CycleEnum(Variant));
 
     public void CycleSize()
         => SetLastChange(nameof(Size), Size = CycleEnum(Size));

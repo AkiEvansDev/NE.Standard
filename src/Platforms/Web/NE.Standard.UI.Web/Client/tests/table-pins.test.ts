@@ -9,7 +9,7 @@ import { FakeElement, installFakeDom, real } from "./fake-dom.ts";
 installFakeDom();
 
 const { leadsWithGrip } = await import("../src/interactions/table-columns-engine.ts");
-const { pinTableColumns } = await import("../src/interactions/table-column-layout.ts");
+const { pinTableColumns, readSidewaysEmptyViewport, writeSidewaysEmptyViewport } = await import("../src/interactions/table-column-layout.ts");
 
 test("each pinned column starts where the widths before it end", () => {
     assert.deepEqual(pinOffsets([120, 200, 300, 300], 3), [0, 120, 320]);
@@ -77,4 +77,30 @@ test("pinned columns exceeding 56% of a narrow scroll viewport set data-ui-table
     finally {
         Object.assign(globalThis, { getComputedStyle: previousComputedStyle });
     }
+});
+
+test("sideways empty tables write the scrollport width onto [data-ui-empty-placeholder] and clear it when hidden or non-sideways", () => {
+    const placeholder = FakeElement.of("", { "data-ui-empty-placeholder": "" });
+    const host = FakeElement.of("ui-table__host").append(placeholder);
+    const scroll = FakeElement.of("ui-table__scroll").append(host);
+    const table = FakeElement.of("ui-table ui-scroll-x--auto").append(scroll);
+
+    scroll.rect = { left: 0, top: 0, width: 420, height: 180 };
+    writeSidewaysEmptyViewport(readSidewaysEmptyViewport(real(table), real(scroll)));
+    assert.equal(placeholder.style["--ui-table-viewport-width"], "420px");
+
+    scroll.rect = { left: 0, top: 0, width: 0, height: 0 };
+    writeSidewaysEmptyViewport(readSidewaysEmptyViewport(real(table), real(scroll)));
+    assert.equal(placeholder.style["--ui-table-viewport-width"], undefined);
+
+    scroll.rect = { left: 0, top: 0, width: 640, height: 180 };
+    writeSidewaysEmptyViewport(readSidewaysEmptyViewport(real(table), real(scroll)));
+    assert.equal(placeholder.style["--ui-table-viewport-width"], "640px");
+
+    table.className = "ui-table";
+    writeSidewaysEmptyViewport(readSidewaysEmptyViewport(real(table), real(scroll)));
+    assert.equal(placeholder.style["--ui-table-viewport-width"], undefined);
+
+    placeholder.remove();
+    assert.equal(readSidewaysEmptyViewport(real(table), real(scroll)), null);
 });

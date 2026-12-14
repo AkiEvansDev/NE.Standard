@@ -20,11 +20,11 @@ function declarations(selector: string): string | null {
 
 const swatch = ".ui-color-input__swatch";
 
-test("the swatch is a clickable square button inside the field row, with a checkerboard and an inset mark border", () => {
+test("the swatch is a clickable whole-pixel square button inside the field row, with a checkerboard and an inset mark border", () => {
     const own = declarations(swatch) ?? "";
 
-    assert.match(own, /width: 1\.4em;/);
-    assert.match(own, /height: 1\.4em;/);
+    assert.match(own, /width: 1\.25rem;/);
+    assert.match(own, /height: 1\.25rem;/);
     assert.match(own, /cursor: pointer;/);
     assert.match(own, /box-shadow: inset 0 0 0 1px var\(--ui-color-mark\);/);
 });

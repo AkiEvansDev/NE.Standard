@@ -18,6 +18,12 @@ public abstract partial class ColorInputComponent<T>(string? id = null) : InputC
     where T : ColorInputComponent<T>, IUIComponentDefinition
 {
     /// <summary>
+    /// Gets or sets how the closed colour trigger is drawn: a field showing the swatch and text, or a compact square swatch alone.
+    /// </summary>
+    [UIComponentProperty(DefaultValue = UIColorInputVariant.Field)]
+    public UIColorInputVariant? Variant { get; set; }
+
+    /// <summary>
     /// Gets or sets how the colour is written.
     /// </summary>
     [UIComponentProperty(DefaultValue = UIColorTextFormat.Hex)]
@@ -40,10 +46,20 @@ public abstract partial class ColorInputComponent<T>(string? id = null) : InputC
     public UIClientWriteCheck? ClientWriteCheck => ColorInputWriteCheck.Instance;
 
     /// <summary>
+    /// Draws the closed trigger as a compact square swatch without the colour string beside it.
+    /// </summary>
+    public T AsSwatch()
+        => SetVariant(UIColorInputVariant.Swatch);
+
+    /// <summary>
     /// Writes the colour as <c>rgb(...)</c> rather than as hex.
     /// </summary>
     public T AsRgbText()
         => SetTextFormat(UIColorTextFormat.Rgb);
+
+    /// <inheritdoc/>
+    public override UISize? CaptionRowBox(UIResponsiveTier tier)
+        => InputCaptionRow.Box(this, tier, honoursInside: (Variant ?? UIColorInputVariant.Field) == UIColorInputVariant.Field);
 }
 
 /// <summary>

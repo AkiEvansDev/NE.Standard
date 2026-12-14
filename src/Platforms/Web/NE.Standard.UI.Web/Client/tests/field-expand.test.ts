@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FakeElement, FakeEvent, FakeKeyboardEvent, FakeTextArea, fakeDocument, installFakeDom, real } from "./fake-dom.ts";
+import { FakeElement, FakeEvent, FakeInput, FakeKeyboardEvent, FakeTextArea, fakeDocument, installFakeDom, real } from "./fake-dom.ts";
 
 installFakeDom({
     Event: FakeEvent,
@@ -17,10 +17,12 @@ const { DomRegistry } = await import("../src/addressing/dom-registry.ts");
 const { collectDynamicParameters } = await import("../src/addressing/dynamic-parameters.ts");
 const { DialogEngine } = await import("../src/interactions/dialog-engine.ts");
 const { FieldExpandEngine, expandField } = await import("../src/interactions/field-expand-engine.ts");
+const { TextRenameEngine } = await import("../src/interactions/text-rename-engine.ts");
 
 const body = fakeDocument.body;
 const dialogs = new DialogEngine({ root: real<ParentNode>(body) });
 new FieldExpandEngine({ root: real<ParentNode>(body), dialogs });
+new TextRenameEngine({ root: real<ParentNode>(body) });
 
 function buildExpandableField(): {
     row: FakeElement;
@@ -98,8 +100,12 @@ test("pressing the expand button promotes the live field into the modal dialog, 
     assert.equal(placeholder.classList.contains("ui-field-expand__placeholder"), true);
     assert.equal(placeholder.style["height"], "140px");
 
-    // Authored header actions move into the dialog header before the close button while the field's own `⤢` button stays behind.
-    assert.deepEqual(dialogActions.children, [copyAction, closeButton]);
+    // Authored header actions move into the dialog header before the divider and close button while the field's own `⤢` button stays behind.
+    const dialogRename = dialog.querySelector(".ui-field-expand-dialog__rename")!;
+    const dialogDivider = dialogActions.querySelector(".ui-input__header-divider")!;
+    assert.equal(dialogRename.hasAttribute("hidden"), true);
+    assert.equal(dialogDivider.hasAttribute("hidden"), false);
+    assert.deepEqual(dialogActions.children, [dialogRename, copyAction, dialogDivider, closeButton]);
     assert.deepEqual(headerActionBox.children, [expandButton]);
 
     // Both the portaled field and its portaled header action still resolve their enclosing row key across `setLogicalParent`.
@@ -156,4 +162,56 @@ test("expandField opens a buttonless field inside a closed details block and ret
     assert.equal(dialog.hasAttribute("hidden"), true);
     assert.equal(fieldRoot.parentElement, details);
     assert.equal(fakeDocument.activeElement, trigger);
+});
+
+test("an expanded renamable CodeInput places rename, custom actions, divider, search, and close in the dialog action strip", () => {
+    const pencil = FakeElement.of("ui-input__rename ui-button", { "data-ui-text-rename": "" }, "button");
+    const deleteAction = FakeElement.of("ui-button", { "data-ui-id": "16" }, "button");
+    const inlineDivider = FakeElement.of("ui-input__header-divider", { "aria-hidden": "true" }, "span");
+    const searchToggle = FakeElement.of("ui-code-input__search-toggle ui-button", { "data-ui-code-search-toggle": "" }, "button");
+    const expandButton = FakeElement.of("ui-input__expand ui-button", { "data-ui-field-expand": "" }, "button");
+    const headerActionBox = FakeElement.of("ui-input__header-action").append(pencil, deleteAction, inlineDivider, searchToggle, expandButton);
+    const titleSpan = FakeElement.of("ui-text__title", {}, "span");
+    titleSpan.textContent = "DiskHealthCheck.cs";
+    const header = FakeElement.of("ui-input__header ui-text", {
+        "data-ui-text-renamable": "",
+        "data-ui-value-kind": "text-title"
+    }).append(FakeElement.of("ui-text__body").append(FakeElement.of("ui-text__header").append(titleSpan)));
+    const headerRow = FakeElement.of("ui-input__header-row").append(header, headerActionBox);
+    const fieldBox = FakeElement.of("ui-code-input__field ui-field-box").append(headerRow, new FakeTextArea());
+    const fieldRoot = FakeElement.of("ui-code-input ui-input--filled ui-input--title-inside", {
+        "data-ui-id": "15",
+        "data-ui-field-expandable": "",
+        "data-ui-text-title": ""
+    }).append(fieldBox);
+
+    body.replaceChildren(fieldRoot);
+    expandButton.click();
+
+    const dialog = body.querySelector(".ui-field-expand-dialog")!;
+    const dialogHeading = dialog.querySelector(".ui-field-expand-dialog__heading")!;
+    const dialogTitle = dialog.querySelector(".ui-field-expand-dialog__title")!;
+    const dialogActions = dialog.querySelector(".ui-field-expand-dialog__actions")!;
+    const dialogRename = dialogActions.querySelector(".ui-field-expand-dialog__rename")!;
+    const dialogDivider = dialogActions.querySelector(".ui-input__header-divider")!;
+    const dialogClose = dialogActions.querySelector(".ui-field-expand-dialog__close")!;
+
+    assert.equal(dialogRename.hasAttribute("hidden"), false);
+    assert.equal(dialogDivider.hasAttribute("hidden"), false);
+    assert.deepEqual(dialogActions.children, [dialogRename, deleteAction, dialogDivider, searchToggle, dialogClose]);
+    assert.deepEqual(headerActionBox.children, [pencil, inlineDivider, expandButton]);
+
+    dialogRename.click();
+
+    const renameInput = dialogHeading.children.find(child => child instanceof FakeInput) as FakeInput;
+    assert.ok(renameInput);
+    renameInput.value = "ClusterHealthCheck.cs";
+    renameInput.dispatchEvent(Object.assign(new FakeKeyboardEvent("Enter", renameInput), { stopPropagation: () => undefined }));
+
+    assert.equal(dialogTitle.textContent, "ClusterHealthCheck.cs");
+    assert.equal(titleSpan.textContent, "ClusterHealthCheck.cs");
+    assert.equal(header.getAttribute("data-ui-text-renamed-title"), "ClusterHealthCheck.cs");
+
+    dialogClose.click();
+    assert.deepEqual(headerActionBox.children, [pencil, deleteAction, inlineDivider, searchToggle, expandButton]);
 });

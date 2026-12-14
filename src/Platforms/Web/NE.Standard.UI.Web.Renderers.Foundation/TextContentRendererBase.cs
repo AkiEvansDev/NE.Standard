@@ -4,11 +4,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Binding.Properties;
 using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.BuiltIns;
 using NE.Standard.UI.Authoring.Components;
+using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Primitives.Interaction;
 using NE.Standard.UI.Primitives.Styling;
@@ -370,7 +372,7 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
     /// <see cref="RenderInputHeader(WebRenderContext, IHtmlElementBuilder, bool, string?)"/> with an optional built-in control placed
     /// at the far edge of the caption row after any authored <see cref="RegionNames.HeaderAction"/>.
     /// </summary>
-    public static void RenderInputHeader(WebRenderContext context, IHtmlElementBuilder root, bool titleCanGoInside, string? labelForId, Action<IHtmlElementBuilder>? trailingHeaderAction, bool actionsCanGoInside = false)
+    public static void RenderInputHeader(WebRenderContext context, IHtmlElementBuilder root, bool titleCanGoInside, string? labelForId, Action<IHtmlElementBuilder>? trailingHeaderAction, bool actionsCanGoInside = false, Action<IHtmlElementBuilder>? configureHeader = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(root);
@@ -386,25 +388,18 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
         }
 
         var hasHeaderAction = HasRegion(context, RegionNames.HeaderAction);
+        var hasRenameTrigger = !insideCaption && HasInputRenameTrigger(context);
 
-        if (hasHeaderAction || trailingHeaderAction is not null)
+        if (hasHeaderAction || trailingHeaderAction is not null || hasRenameTrigger)
         {
             _ = root.Element("div", headerRow =>
             {
                 _ = headerRow.Class(WebClassNames.InputHeaderRow);
 
                 if (!insideCaption)
-                    RenderInputHeaderElement(context, root, headerRow, inside: false, labelForId);
+                    RenderInputHeaderElement(context, root, headerRow, inside: false, labelForId, configureHeader);
 
-                _ = headerRow.Element("div", action =>
-                {
-                    _ = action.Class(WebClassNames.InputHeaderAction);
-
-                    if (hasHeaderAction)
-                        RenderRegion(context, action, RegionNames.HeaderAction);
-
-                    trailingHeaderAction?.Invoke(action);
-                });
+                RenderInputHeaderActions(context, headerRow, hasRenameTrigger, hasHeaderAction, trailingHeaderAction);
             });
 
             return;
@@ -413,7 +408,62 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
         if (insideCaption)
             return;
 
-        RenderInputHeaderElement(context, root, root, inside: false, labelForId);
+        RenderInputHeaderElement(context, root, root, inside: false, labelForId, configureHeader);
+    }
+
+    private static void RenderInputHeaderActions(WebRenderContext context, IHtmlElementBuilder headerRow, bool hasRenameTrigger, bool hasHeaderAction, Action<IHtmlElementBuilder>? trailingHeaderAction)
+    {
+        _ = headerRow.Element("div", action =>
+        {
+            _ = action.Class(WebClassNames.InputHeaderAction);
+
+            if (hasRenameTrigger)
+                RenderInputRenameTrigger(context, action);
+
+            if (hasHeaderAction)
+                RenderRegion(context, action, RegionNames.HeaderAction);
+
+            if ((hasRenameTrigger || hasHeaderAction) && trailingHeaderAction is not null)
+            {
+                _ = action.Element("span", divider =>
+                {
+                    _ = divider.Class(WebClassNames.InputHeaderDivider);
+                    _ = divider.Attribute("aria-hidden", "true");
+                });
+            }
+
+            trailingHeaderAction?.Invoke(action);
+        });
+    }
+
+    /// <summary>Whether the input renders a caption-row pencil button for renaming its header in place.</summary>
+    public static bool HasInputRenameTrigger(WebRenderContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        if (!context.ViewResolution.View.State.TryGetValue(context.Node.ComponentId, IRenamableItemsComponent.RenamableProperty, out CompiledUIPropertyValue? renamable))
+            return false;
+
+        return renamable.IsBind
+            || renamable.Value is true
+            || context.Metadata.IsExposed(new UIPropertyAddress(context.Node.ComponentId, IRenamableItemsComponent.RenamableProperty));
+    }
+
+    private static void RenderInputRenameTrigger(WebRenderContext context, IHtmlElementBuilder parent)
+    {
+        _ = parent.Element("button", button =>
+        {
+            _ = button.Class($"{InputClassPrefix}__rename");
+            _ = button.Class(WebClassNames.Button);
+            _ = button.Class(WebClassNames.ButtonVariant(UIButtonVariant.Ghost));
+            _ = button.Class(WebClassNames.ButtonSize(UISize.Small));
+            _ = button.Attribute("type", "button");
+            _ = button.Attribute(WebAttributes.TextIcon);
+            _ = button.Attribute(WebAttributes.EventBoundary);
+            _ = button.Attribute(WebAttributes.TextRenameTrigger);
+            WebWords.Write(context, button, "aria-label", UIStrings.ActionRename);
+            WebWords.Write(context, button, WebAttributes.Tooltip, UIStrings.ActionRename);
+        });
     }
 
     /// <summary>
@@ -499,11 +549,12 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
         return placement == UIInputTitlePlacement.Inside;
     }
 
-    private static void RenderInputHeaderElement(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder parent, bool inside, string? labelForId)
+    private static void RenderInputHeaderElement(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder parent, bool inside, string? labelForId, Action<IHtmlElementBuilder>? configureHeader = null)
     {
         _ = parent.Element("span", header =>
         {
             _ = header.Class(WebClassNames.InputHeader);
+            configureHeader?.Invoke(header);
 
             RenderTextBody(context, root, header, new WebTextBodyOptions
             {
@@ -624,10 +675,10 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
     /// <see cref="RegionNames.HeaderAction"/> or <paramref name="trailingHeaderAction"/>) when <see cref="IFieldInputComponent.TitlePlacement"/>
     /// is <see cref="UIInputTitlePlacement.Inside"/>.
     /// </summary>
-    public static void RenderInputHeaderInside(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder field, string? labelForId, Action<IHtmlElementBuilder>? trailingHeaderAction)
-        => RenderInputHeaderInside(context, root, field, labelForId, trailingHeaderAction, includeHeaderActions: true);
+    public static void RenderInputHeaderInside(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder field, string? labelForId, Action<IHtmlElementBuilder>? trailingHeaderAction, Action<IHtmlElementBuilder>? configureHeader = null)
+        => RenderInputHeaderInside(context, root, field, labelForId, trailingHeaderAction, includeHeaderActions: true, configureHeader);
 
-    private static void RenderInputHeaderInside(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder field, string? labelForId, Action<IHtmlElementBuilder>? trailingHeaderAction, bool includeHeaderActions)
+    private static void RenderInputHeaderInside(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder field, string? labelForId, Action<IHtmlElementBuilder>? trailingHeaderAction, bool includeHeaderActions, Action<IHtmlElementBuilder>? configureHeader = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(root);
@@ -637,30 +688,22 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
             return;
 
         var hasHeaderAction = includeHeaderActions && HasRegion(context, RegionNames.HeaderAction);
+        var hasRenameTrigger = includeHeaderActions && HasInputRenameTrigger(context);
 
-        if (hasHeaderAction || (includeHeaderActions && trailingHeaderAction is not null))
+        if (hasHeaderAction || hasRenameTrigger || (includeHeaderActions && trailingHeaderAction is not null))
         {
             _ = field.Element("div", headerRow =>
             {
                 _ = headerRow.Class(WebClassNames.InputHeaderRow);
 
-                RenderInputHeaderElement(context, root, headerRow, inside: false, labelForId);
-
-                _ = headerRow.Element("div", action =>
-                {
-                    _ = action.Class(WebClassNames.InputHeaderAction);
-
-                    if (hasHeaderAction)
-                        RenderRegion(context, action, RegionNames.HeaderAction);
-
-                    trailingHeaderAction?.Invoke(action);
-                });
+                RenderInputHeaderElement(context, root, headerRow, inside: false, labelForId, configureHeader);
+                RenderInputHeaderActions(context, headerRow, hasRenameTrigger, hasHeaderAction, includeHeaderActions ? trailingHeaderAction : null);
             });
 
             return;
         }
 
-        RenderInputHeaderElement(context, root, field, inside: !includeHeaderActions, labelForId);
+        RenderInputHeaderElement(context, root, field, inside: !includeHeaderActions, labelForId, configureHeader);
     }
 
     /// <summary>The word at either end of a value — a currency sign, a unit — for an <see cref="IAffixTextInputComponent"/>.</summary>

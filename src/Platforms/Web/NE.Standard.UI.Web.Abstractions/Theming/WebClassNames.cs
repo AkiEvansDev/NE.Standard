@@ -205,6 +205,8 @@ public static class WebClassNames
 
     public const string ColorInputSquareThumb = "ui-color-input__square-thumb";
 
+    public const string ColorInputSwatch = "ui-color-input--swatch";
+
     public const string ColorInputText = "ui-color-input__text";
 
     public const string ColorInputValueInput = "ui-color-input__value-input";
@@ -267,6 +269,8 @@ public static class WebClassNames
     public const string InputHeader = "ui-input__header";
 
     public const string InputHeaderAction = "ui-input__header-action";
+
+    public const string InputHeaderDivider = "ui-input__header-divider";
 
     public const string InputHeaderRow = "ui-input__header-row";
 
@@ -933,6 +937,10 @@ public static class WebClassNames
     /// <summary>A select's modifier: <c>ui-select--quiet</c> for the quiet trigger, nothing for the field.</summary>
     public static string SelectVariant(UISelectVariant value)
         => value == UISelectVariant.Quiet ? SelectQuiet : string.Empty;
+
+    /// <summary>A colour input's modifier: <c>ui-color-input--swatch</c> for the swatch-only square, nothing for the field.</summary>
+    public static string ColorInputVariant(UIColorInputVariant value)
+        => value == UIColorInputVariant.Swatch ? ColorInputSwatch : string.Empty;
 
     public static string ImageShape(UIShape value)
         => value == UIShape.Circle ? "ui-image--circle" : string.Empty;

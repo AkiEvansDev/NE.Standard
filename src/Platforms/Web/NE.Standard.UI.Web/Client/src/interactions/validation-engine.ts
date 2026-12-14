@@ -2,7 +2,7 @@
 // package's mark — in the page's language: each kept as it came and written with its mark, so a language switch writes it again.
 
 // `node --test` loads this module as it is: `.ts` on the value imports.
-import { CollapsedAttribute, ComponentSelector, cssAttributeValue, FormIdAttribute, HiddenClass, InvalidClass as ErrorClass, PopupRoleSelector, TemporalEndAttribute, ValidationMessageAttribute as MessageAttribute } from "../addressing/dom-attributes.ts";
+import { CollapsedAttribute, ComponentSelector, cssAttributeValue, FormIdAttribute, HiddenClass, InvalidClass as ErrorClass, PopupRoleSelector, TemporalEndAttribute, ValidationMessageAttribute as MessageAttribute, ValueKindAttribute } from "../addressing/dom-attributes.ts";
 import type { ComponentResolveResult, DomRegistry } from "../addressing/dom-registry.ts";
 import { findOwningComponentAddress, readComponentId } from "../addressing/dom-registry.ts";
 import { matchesDynamicParameters } from "../addressing/dynamic-parameters.ts";
@@ -433,6 +433,9 @@ export class ValidationEngine implements FieldValidation, EntryValidation, Shown
      * reader's — never pulled back to the bound, never sent — so the controller keeps the last one it took; answers whether it is refused.
      */
     public refusesBounds(field: Element): boolean {
+        if (field.getAttribute(ValueKindAttribute) === "text-title")
+            return false;
+
         const resolved = this.options.dom.resolveNearestComponent(field, () => true);
 
         if (resolved === null)
@@ -658,6 +661,9 @@ export class ValidationEngine implements FieldValidation, EntryValidation, Shown
      * an error stands, so the value is not to be taken. A warning or a note only speaks.
      */
     public refuses(field: Element): boolean {
+        if (field.getAttribute(ValueKindAttribute) === "text-title")
+            return false;
+
         const resolved = this.options.dom.resolveNearestComponent(field, () => true);
 
         if (resolved === null)

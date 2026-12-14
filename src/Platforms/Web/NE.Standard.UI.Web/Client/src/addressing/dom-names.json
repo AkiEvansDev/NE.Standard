@@ -3511,6 +3511,10 @@
         "value":  "ui-select--quiet"
     },
     {
+        "constant":  "ColorInputSwatchClass",
+        "value":  "ui-color-input--swatch"
+    },
+    {
         "constant":  "TextMaxLinesClass",
         "value":  "ui-text--max-lines"
     },
@@ -3588,6 +3592,29 @@
     {
         "constant":  "InputHeaderActionClass",
         "value":  "ui-input__header-action"
+    },
+    {
+        "constant":  "InputHeaderDividerClass",
+        "value":  "ui-input__header-divider"
+    },
+    {
+        "constant":  "TextRenameTriggerAttribute",
+        "value":  "data-ui-text-rename"
+    },
+    {
+        "constant":  "TextRenamingAttribute",
+        "value":  "data-ui-text-renaming",
+        "clientOnly":  true
+    },
+    {
+        "constant":  "FieldExpandHeadingClass",
+        "value":  "ui-field-expand-dialog__heading",
+        "clientOnly":  true
+    },
+    {
+        "constant":  "FieldExpandRenameClass",
+        "value":  "ui-field-expand-dialog__rename",
+        "clientOnly":  true
     },
     {
         "constant":  "FieldExpandableAttribute",

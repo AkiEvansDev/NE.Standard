@@ -1,5 +1,5 @@
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
-import { TextClass, ThemeAttribute } from "../addressing/dom-attributes.ts";
+import { InputHeaderClass, TextClass, ThemeAttribute } from "../addressing/dom-attributes.ts";
 import { readComponentId } from "../addressing/dom-registry.ts";
 import type { DomRegistry, EffectContext } from "../addressing/dom-registry.ts";
 import { resolveValueHolder, toDomString } from "../extensions/value-readers.ts";
@@ -285,10 +285,11 @@ export class EffectRegistry {
                 return;
 
             const effect = context.effect as RenameItemClientEffect;
-            const renamer = [...this.itemRenamers].find(([hostClass]) => element.classList.contains(hostClass))?.[1];
             const key = typeof effect.key === "string" ? effect.key : "";
+            const renamer = [...this.itemRenamers].find(([hostClass]) => element.classList.contains(hostClass))?.[1]
+                ?? (key.length === 0 ? this.itemRenamers.get(TextClass) : undefined);
 
-            if (renamer === undefined || (key.length === 0 && !element.classList.contains(TextClass))) {
+            if (renamer === undefined || (key.length === 0 && !element.classList.contains(TextClass) && element.querySelector(`.${InputHeaderClass}.${TextClass}`) === null)) {
                 logWarn("rename item effect names no host that renames its items, or no key.", context.effect);
                 return;
             }
