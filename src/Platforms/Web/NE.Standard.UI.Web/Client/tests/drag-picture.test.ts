@@ -194,6 +194,44 @@ test("showPointerDragPicture supports a compact pictureSource and moves and remo
     row.remove();
 });
 
+test("touch drag lifts the preview clear above clientY, centers compact pills, clamps to viewport margins, and flips near the top edge", () => {
+    const previousRect = fakeDocument.documentElement.rect;
+
+    fakeDocument.documentElement.rect = { left: 0, top: 0, width: 390, height: 844 };
+
+    try {
+        const label = FakeElement.of("ui-text").append(FakeElement.of("ui-icon"));
+        const row = FakeElement.of("ui-table__row", { "data-ui-key": "a" }).append(label);
+
+        row.rect = { left: 16, top: 200, width: 358, height: 36 };
+        label.rect = { left: 28, top: 208, width: 96, height: 20 };
+        fakeDocument.body.append(row);
+
+        // Pressed on an End drag handle at x=370, y=218: pill (112x28) centers on 370 -> 314 clamped to 390 - 112 - 4 = 274, top = 218 - 28 - 32 = 158.
+        const handle = showPointerDragPicture(real(row), 370, 218, real(label), true);
+
+        assert.ok(handle !== null);
+
+        const picture = fakeDocument.body.querySelector(".ui-drag-picture")!;
+
+        assert.equal(picture.style.transform, "translate(274px, 158px)");
+
+        // Dragged to center of screen (x=195, y=300): left = 195 - 56 = 139, top = 300 - 28 - 32 = 240.
+        handle.move(195, 300);
+        assert.equal(picture.style.transform, "translate(139px, 240px)");
+
+        // Dragged near top viewport edge (x=20, y=40): left clamps to 4, above = 40 - 28 - 32 = -20 < 4 so flips below to 40 + 32 = 72.
+        handle.move(20, 40);
+        assert.equal(picture.style.transform, "translate(4px, 72px)");
+
+        handle.finish();
+        row.remove();
+    }
+    finally {
+        fakeDocument.documentElement.rect = previousRect;
+    }
+});
+
 test("when Shadow DOM exists, the copy and its pseudo rules mount inside an open shadow root without light-DOM children", () => {
     const previousAttach = (FakeElement.prototype as unknown as Record<string, unknown>).attachShadow;
 

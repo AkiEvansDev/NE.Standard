@@ -4,7 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FakeElement, FakeEvent, fakeDocument, installFakeDom, real } from "./fake-dom.ts";
+import { FakeElement, FakeEvent, FakeInput, fakeDocument, installFakeDom, real } from "./fake-dom.ts";
+import type { DomRegistry } from "../src/addressing/dom-registry.ts";
 import type { CommandDispatcher } from "../src/transport/command-dispatcher.ts";
 import type { EffectRegistry } from "../src/effects/effect-registry.ts";
 import type { EventCatalog } from "../src/extensions/events.ts";
@@ -254,4 +255,153 @@ test("a value-settling event pipelines behind whenSent without waiting for whenS
     await third;
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(steps, ["whenSent", "before-change", "dispatch:true", "after-change"]);
+});
+
+test("a buffered form submit batches multiple fields into one change set and pipelines the command in one round trip", async () => {
+    const { ValueBindingEngine } = await import("../src/updates/value-binding-engine.ts");
+    const { ValueChangeDispatcher } = await import("../src/transport/value-change-dispatcher.ts");
+    const { ValueReaderRegistry } = await import("../src/extensions/value-readers.ts");
+
+    const steps: string[] = [];
+    const listeners = new Map<string, (domEvent: Event) => void>();
+    const batches: { componentId: number; value?: unknown }[][] = [];
+    const changeSetResolvers: (() => void)[] = [];
+    let commandRequests: UICommandRequest[] = [];
+    let serverRefused = false;
+
+    const firstInput = new FakeInput("text");
+    firstInput.setAttribute("data-ui-form-id", "profile");
+    firstInput.setAttribute("data-ui-bind-value", "101");
+    firstInput.value = "Ada";
+    const firstField = FakeElement.of("ui-text-input", { "data-ui-id": "10" }).append(firstInput);
+    const secondInput = new FakeInput("text");
+    secondInput.setAttribute("data-ui-form-id", "profile");
+    secondInput.setAttribute("data-ui-bind-value", "102");
+    secondInput.value = "2026-12-15";
+    const secondField = FakeElement.of("ui-date-input", { "data-ui-id": "20" }).append(secondInput);
+    const submit = FakeElement.of("ui-button", { "data-ui-id": "30", "data-ui-submit-form-id": "profile" }, "button");
+
+    fakeDocument.body.replaceChildren(firstField, secondField, submit);
+
+    const metadata = real<MetadataIndex>({
+        hasServerEvent: (name: string) => name === "click",
+        hasServerEventForComponent: (name: string, componentId: number) => name === "click" && componentId === 30,
+        getEvent: (componentId: number, name: string) => (componentId === 30 && name === "click" ? { eventId: 77 } : undefined),
+        getBindingById: (id: number) => {
+            if (id === 101)
+                return { componentId: 10, propertyId: "p1", mode: "OnSubmit" };
+
+            return id === 102 ? { componentId: 20, propertyId: "p2", mode: "OnSubmit" } : undefined;
+        },
+        getPropertyDefinition: () => ({ propertyId: "p", propertyName: "Value" })
+    });
+    const dom = real<DomRegistry>({
+        resolveNearestComponent: (start: Element) => {
+            const element = (start as unknown as FakeElement).closest("[data-ui-id]");
+
+            return element === null ? null : { element: real<Element>(element), componentId: Number(element.getAttribute("data-ui-id")), dynamicParameters: [] };
+        }
+    });
+    const valueBinding = new ValueBindingEngine({
+        root: real(fakeDocument.body),
+        metadata,
+        dom,
+        dispatcher: new ValueChangeDispatcher(real({
+            processChangeSetAsync: (request: { updates: { componentId: number; value?: unknown }[] }, before?: () => void) => {
+                batches.push(request.updates.map(update => ({ componentId: update.componentId, value: update.value })));
+                steps.push(`changeset:${request.updates.length}`);
+
+                return new Promise<void>(resolve => changeSetResolvers.push(() => {
+                    before?.();
+                    resolve();
+                }));
+            },
+            whenAttached: () => Promise.resolve()
+        })),
+        valueReaders: new ValueReaderRegistry(),
+        recordSent: () => undefined
+    });
+
+    new EventPipeline({
+        root: real<ParentNode>({ addEventListener: (type: string, listener: (domEvent: Event) => void) => listeners.set(type, listener) }),
+        metadata,
+        dom,
+        dispatcher: real<CommandDispatcher>({
+            isPending: () => false,
+            dispatchAsync: (request: UICommandRequest) => {
+                commandRequests.push(request);
+                steps.push("command");
+
+                return Promise.resolve(serverRefused
+                    ? { command: { success: true, effects: [{ kind: "CloseDialog", dialogKey: "profile" }] }, refused: true }
+                    : { command: { success: true, effects: [{ kind: "CloseDialog", dialogKey: "profile" }] } });
+            }
+        }),
+        interactionEngine: real<InteractionEngine>({
+            hasEvent: () => true,
+            hasEventForComponent: (_name: string, componentId: number) => componentId === 30,
+            takesRowEvent: () => false,
+            applyEvent: (context: { readonly name: string }) => {
+                steps.push(context.name);
+            }
+        }),
+        eventCatalog: real<EventCatalog>({ get: () => undefined, register: () => undefined }),
+        effects: real<EffectRegistry>({
+            applyAll: (effects: readonly ClientEffect[] | undefined) => {
+                if ((effects?.length ?? 0) > 0)
+                    steps.push("effects");
+            }
+        }),
+        events: [{ name: "click" }],
+        validationEngine: real<ValidationEngine>({
+            runSubmitValidation: () => true,
+            focusFirstInvalid: () => {
+                steps.push("focus-invalid");
+                return false;
+            },
+            isRefused: () => false
+        }),
+        valueBinding
+    });
+
+    firstInput.dispatchEvent(new FakeEvent("input"));
+    firstInput.dispatchEvent(new FakeEvent("change"));
+    secondInput.dispatchEvent(new FakeEvent("input"));
+    secondInput.dispatchEvent(new FakeEvent("change"));
+
+    const clickEvent = new FakeEvent("click");
+    clickEvent.target = submit;
+    listeners.get("click")?.(real<Event>(clickEvent));
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+
+    // Both buffered fields leave in ONE ProcessChangeSet message, and ExecuteCommand is already dispatched before ProcessChangeSet resolves!
+    assert.equal(batches.length, 1);
+    assert.deepEqual(batches[0], [{ componentId: 10, value: "Ada" }, { componentId: 20, value: "2026-12-15" }]);
+    assert.equal(commandRequests.length, 1);
+    assert.deepEqual(commandRequests[0].settledComponents, [{ id: 10 }, { id: 20 }]);
+    assert.deepEqual(steps, ["changeset:2", "before-click", "command", "effects", "after-click", "focus-invalid"]);
+
+    changeSetResolvers.shift()?.();
+    await new Promise(resolve => setImmediate(resolve));
+
+    // When the server refuses one of the pipelined form writes (`refused: true`), effects are skipped and focusFirstInvalid runs.
+    steps.length = 0;
+    batches.length = 0;
+    commandRequests = [];
+    serverRefused = true;
+    secondInput.value = "bad-date";
+    secondInput.dispatchEvent(new FakeEvent("input"));
+    secondInput.dispatchEvent(new FakeEvent("change"));
+
+    const refusedClick = new FakeEvent("click");
+    refusedClick.target = submit;
+    listeners.get("click")?.(real<Event>(refusedClick));
+    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
+
+    assert.equal(commandRequests.length, 1);
+    assert.deepEqual(commandRequests[0].settledComponents, [{ id: 20 }]);
+    assert.deepEqual(steps, ["changeset:1", "before-click", "command", "after-click", "focus-invalid"]);
+    changeSetResolvers.shift()?.();
 });

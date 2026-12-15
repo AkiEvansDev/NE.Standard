@@ -21,7 +21,7 @@ export type PointerDragOptions<TContext> = {
     /** The handle the press landed on, or null when the press is not a handle's. */
     readonly resolveHandle: (target: Element) => HTMLElement | null;
     /** What the gesture works on, read at the press, or null to refuse it; `point` is where it landed, for a gesture measured by position. */
-    readonly begin: (handle: HTMLElement, point: { readonly x: number; readonly y: number }) => TContext | null;
+    readonly begin: (handle: HTMLElement, point: { readonly x: number; readonly y: number }, pointerType: string) => TContext | null;
     /** The pointer coordinate the gesture measures along; omitted when a gesture reads the pointer's own position instead of a delta. */
     readonly coordinate?: (context: TContext) => "clientX" | "clientY";
     /** The distance from the press along `coordinate` (zero without one), so moves don't drift, and the pointer's own position. */
@@ -91,7 +91,7 @@ export class PointerDrag<TContext> {
         if (handle === null || isInert(handle))
             return;
 
-        const context = this.options.begin(handle, { x: domEvent.clientX, y: domEvent.clientY });
+        const context = this.options.begin(handle, { x: domEvent.clientX, y: domEvent.clientY }, domEvent.pointerType);
 
         if (context === null)
             return;

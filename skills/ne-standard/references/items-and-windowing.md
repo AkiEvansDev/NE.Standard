@@ -39,6 +39,7 @@ Full guide: https://akievansdev.github.io/NE.Standard/items.html
 
 - Add columns with `.AddColumn(caption, template, width, alignment, key)` or the typed shorthand `.AddTextColumn<OrderItem>("Customer", x => x.CustomerName, width: UIGridUnit.Star(1))`.
 - Accessibility: every row is named by its first captioned column or `.SetRowHeaderColumn(columnKey)`.
+- Row reordering & drag handle placement (`ItemsViewComponent`, `TableComponent`, `DataGridComponent`): `.SetDraggable(true)` + `.OnItemMoveWithItemKey(nameof(MoveRow))` drags whole rows by default; `.SetDragHandle(true)` restricts dragging to a trailing grip (`UIDragHandlePlacement.End`), and `.SetDragHandle(UIDragHandlePlacement.Start | End)` (or `.BindDragHandlePlacement(...)`) chooses which side the grip stands on (in tables/grids, `Start` adds a narrow leading grip track before column 1 and pins it sticky at `left: 0` alongside a pinned first column).
 
 ## Windowed / Virtualized Data (`UIItemSourceBase<TItem>`)
 

@@ -147,7 +147,8 @@ function normalizeCommandRequest(request: UICommandRequest): UICommandRequest {
         ? {
             eventId: getIdValue(request.eventId),
             dynamicParameters: request.dynamicParameters ?? [],
-            ...(request.settlesValue === true ? { settlesValue: true } : {})
+            ...(request.settlesValue === true ? { settlesValue: true } : {}),
+            ...(request.settledComponents !== undefined && request.settledComponents.length > 0 ? { settledComponents: request.settledComponents } : {})
         }
         : { eventId: 0, action: request.action, dynamicParameters: [] };
 }

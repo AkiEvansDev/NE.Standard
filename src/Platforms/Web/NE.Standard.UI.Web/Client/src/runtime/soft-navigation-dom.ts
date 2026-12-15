@@ -35,7 +35,7 @@ export function isSoftNavigableUrl(url: string, currentLocation: Pick<Location, 
     return isLocalRoute(`${target.pathname}${target.search}${target.hash}`) ? target : null;
 }
 
-/** Records scroll offsets of named elements and scrollers inside `left-side` and `right-side` before swapping routes. */
+/** Records scroll offsets of named elements and scrollers inside `left-side` and `right-side` without reading layout box sizes. */
 export function captureSideScroll(root: ParentNode): ReadonlyMap<string, SavedScrollPosition> {
     const saved = new Map<string, SavedScrollPosition>();
 
@@ -54,27 +54,40 @@ export function captureSideScroll(root: ParentNode): ReadonlyMap<string, SavedSc
             if (named.scrollTop > 0 || named.scrollLeft > 0)
                 saved.set(`name:${name}`, { top: named.scrollTop, left: named.scrollLeft });
 
-            const descendants = named.querySelectorAll<HTMLElement>("*");
-            let index = 0;
-
-            for (const element of descendants) {
-                if (element.scrollHeight > element.clientHeight || element.scrollWidth > element.clientWidth) {
-                    if (element.scrollTop > 0 || element.scrollLeft > 0)
-                        saved.set(`within:${name}:${index}`, { top: element.scrollTop, left: element.scrollLeft });
-
-                    index++;
-                }
-            }
+            if (named.children.length > 0)
+                captureDescendants(named, `within:${name}\0`, saved);
         }
     }
 
     return saved;
 }
 
+function captureDescendants(parent: Element, prefix: string, saved: Map<string, SavedScrollPosition>): void {
+    const children = parent.children;
+
+    for (let index = 0; index < children.length; index++) {
+        const child = children[index] as HTMLElement;
+        const ownName = child.getAttribute(ComponentNameAttribute);
+
+        if (ownName !== null && ownName.length > 0)
+            continue;
+
+        const step = `${prefix}${index}:${child.tagName}`;
+
+        if (child.scrollTop > 0 || child.scrollLeft > 0)
+            saved.set(step, { top: child.scrollTop, left: child.scrollLeft });
+
+        if (child.children.length > 0)
+            captureDescendants(child, `${step}/`, saved);
+    }
+}
+
 /** Restores side-region scroll offsets captured by `captureSideScroll` onto matching `[data-ui-name]` hosts in `root`. */
 export function restoreSideScroll(root: ParentNode, saved: ReadonlyMap<string, SavedScrollPosition>): void {
     if (saved.size === 0)
         return;
+
+    const namedByKey = new Map<string, HTMLElement>();
 
     for (const sideName of SideRegions) {
         const region = root.querySelector<HTMLElement>(`[${RegionAttribute}="${sideName}"]`);
@@ -85,33 +98,73 @@ export function restoreSideScroll(root: ParentNode, saved: ReadonlyMap<string, S
         for (const named of region.querySelectorAll<HTMLElement>(`[${ComponentNameAttribute}]`)) {
             const name = named.getAttribute(ComponentNameAttribute);
 
-            if (name === null || name.length === 0)
-                continue;
-
-            const direct = saved.get(`name:${name}`);
-
-            if (direct !== undefined) {
-                named.scrollTop = direct.top;
-                named.scrollLeft = direct.left;
-            }
-
-            const descendants = named.querySelectorAll<HTMLElement>("*");
-            let index = 0;
-
-            for (const element of descendants) {
-                if (element.scrollHeight > element.clientHeight || element.scrollWidth > element.clientWidth) {
-                    const nested = saved.get(`within:${name}:${index}`);
-
-                    if (nested !== undefined) {
-                        element.scrollTop = nested.top;
-                        element.scrollLeft = nested.left;
-                    }
-
-                    index++;
-                }
-            }
+            if (name !== null && name.length > 0 && !namedByKey.has(name))
+                namedByKey.set(name, named);
         }
     }
+
+    if (namedByKey.size === 0)
+        return;
+
+    for (const [key, position] of saved) {
+        if (key.startsWith("name:")) {
+            const target = namedByKey.get(key.slice(5));
+
+            if (target !== undefined) {
+                target.scrollTop = position.top;
+                target.scrollLeft = position.left;
+            }
+
+            continue;
+        }
+
+        if (!key.startsWith("within:"))
+            continue;
+
+        const separator = key.indexOf("\0", 7);
+
+        if (separator < 0)
+            continue;
+
+        const host = namedByKey.get(key.slice(7, separator));
+
+        if (host === undefined)
+            continue;
+
+        const target = resolveDescendant(host, key.slice(separator + 1));
+
+        if (target !== null) {
+            target.scrollTop = position.top;
+            target.scrollLeft = position.left;
+        }
+    }
+}
+
+function resolveDescendant(host: HTMLElement, path: string): HTMLElement | null {
+    let current: HTMLElement = host;
+
+    for (const part of path.split("/")) {
+        const colon = part.indexOf(":");
+
+        if (colon <= 0)
+            return null;
+
+        const index = Number.parseInt(part.slice(0, colon), 10);
+        const tag = part.slice(colon + 1);
+        const next = current.children[index] as HTMLElement | undefined;
+
+        if (next === undefined || next.tagName !== tag)
+            return null;
+
+        const ownName = next.getAttribute(ComponentNameAttribute);
+
+        if (ownName !== null && ownName.length > 0)
+            return null;
+
+        current = next;
+    }
+
+    return current;
 }
 
 /**

@@ -36,7 +36,12 @@ type PipelineValueBinding = {
     whenSent(): Promise<void>;
     whenSettled?(component: Element): Promise<void>;
     isSendDropped?(component: Element): boolean;
+    batch?<T>(work: () => T): T;
     pressForm(formId: string): PressedForm;
+    queueFormSubmit?(formId: string, pressedValues?: FormValues, readsNow?: (field: Element) => boolean): {
+        readonly components: readonly Element[];
+        readonly addresses: readonly { readonly id: number; readonly dynamicParameters?: readonly unknown[] }[];
+    };
     submitFormAsync(formId: string, pressedValues?: FormValues, skipField?: (field: Element) => boolean): Promise<void>;
     conflictedField(formId: string): Element | null;
 };
@@ -367,6 +372,8 @@ export class EventPipeline {
         const raisedAt = performance.now();
         const settlesValue = isValueSettlingEvent(registration);
 
+        const canPipelineForm = form !== null && typeof this.options.valueBinding?.queueFormSubmit === "function";
+
         if (form !== null) {
             if (this.options.validationEngine?.runSubmitValidation(form.formId) === false) {
                 context.domEvent.preventDefault();
@@ -377,8 +384,9 @@ export class EventPipeline {
             if (this.refusesConflicted(form.formId, context))
                 return Refused;
 
-            // After validation and before the command: an OnSubmit field holds its value back until here, a waited picker's read now.
-            await this.options.valueBinding?.submitFormAsync(form.formId, form.pressed?.values, field => isInsideAny(form.waited, field));
+            // Stand-in mocks without `queueFormSubmit` keep the legacy await; real ValueBindingEngine pipelines below in one batch with `whenSent()`.
+            if (!canPipelineForm)
+                await this.options.valueBinding?.submitFormAsync(form.formId, form.pressed?.values, field => isInsideAny(form.waited, field));
         }
 
         if (settlesValue && this.isRefusedValueTarget(element))
@@ -387,8 +395,29 @@ export class EventPipeline {
         // Behind every command raised before it, then every value given before it, a large one still being staged included.
         await turn.ahead;
 
-        if (context.domEvent.type !== "input" && context.domEvent.type !== "change")
+        const flushUnbuffered = context.domEvent.type !== "input" && context.domEvent.type !== "change";
+        let queuedForm: {
+            readonly components: readonly Element[];
+            readonly addresses: readonly { readonly id: number; readonly dynamicParameters?: readonly unknown[] }[];
+        } | null = null;
+
+        if (canPipelineForm && form !== null && this.options.valueBinding !== undefined) {
+            const binding = this.options.valueBinding;
+            const runFlush = (): {
+                readonly components: readonly Element[];
+                readonly addresses: readonly { readonly id: number; readonly dynamicParameters?: readonly unknown[] }[];
+            } => {
+                if (flushUnbuffered)
+                    this.options.flushPendingValues?.();
+
+                return binding.queueFormSubmit!(form.formId, form.pressed?.values, field => isInsideAny(form.waited, field));
+            };
+
+            queuedForm = typeof binding.batch === "function" ? binding.batch(runFlush) : runFlush();
+        }
+        else if (flushUnbuffered) {
             this.options.flushPendingValues?.();
+        }
 
         await this.options.valueBinding?.whenSent();
 
@@ -399,6 +428,9 @@ export class EventPipeline {
         if (form !== null && this.refusesConflicted(form.formId, context))
             return Refused;
 
+        if (queuedForm !== null && queuedForm.components.some(component => this.isRefusedValueTarget(component)))
+            return Refused;
+
         // A submitted value the server's gate or coercion refused stops the submit command before it runs against rejected input.
         if (form !== null && this.options.validationEngine?.hasFormError?.(form.formId) === true) {
             context.domEvent.preventDefault();
@@ -406,7 +438,14 @@ export class EventPipeline {
             return Refused;
         }
 
-        const commandRequest = settlesValue ? { ...request, settlesValue: true } : request;
+        const settledComponents = queuedForm !== null && queuedForm.addresses.length > 0 ? queuedForm.addresses : undefined;
+        const commandRequest = settlesValue || settledComponents !== undefined
+            ? {
+                ...request,
+                ...(settlesValue ? { settlesValue: true } : {}),
+                ...(settledComponents !== undefined ? { settledComponents } : {})
+            }
+            : request;
 
         // Re-checked after the awaits: the identical request may have been dispatched while this one waited.
         if (this.options.dispatcher.isPending(commandRequest))
@@ -430,7 +469,7 @@ export class EventPipeline {
             throw new DispatchFailure(error);
         });
 
-        if (settlesValue && result.refused === true) {
+        if ((settlesValue || settledComponents !== undefined) && result.refused === true) {
             this.applyAfterEvent(eventName, context);
 
             if (form !== null)

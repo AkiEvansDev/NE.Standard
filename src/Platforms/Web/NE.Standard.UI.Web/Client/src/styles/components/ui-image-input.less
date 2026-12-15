@@ -246,12 +246,14 @@
 // The edges in the mark, as a text field's (ui-input.less).
 .ui-input--outline.ui-image-input--inline > .ui-image-input__surface {
     --ui-field-fill: var(--ui-field-ground);
+    .ui-field-unfilled-edges();
     border-color: var(--ui-color-mark);
     background: none;
 }
 
 .ui-input--underline.ui-image-input--inline > .ui-image-input__surface {
     --ui-field-fill: var(--ui-field-ground);
+    .ui-field-unfilled-edges();
     .ui-authored-border(~"0 0 var(--ui-border-width, 1px) 0"; 0; var(--ui-color-mark); none none solid none);
     background: none;
     min-height: 1.75rem;
@@ -264,6 +266,7 @@
     }
 
 .ui-input--ghost.ui-image-input:not(.ui-image-input--multiple) > .ui-image-input__surface {
+    .ui-field-unfilled-edges();
     border-color: transparent;
     background: none;
 }

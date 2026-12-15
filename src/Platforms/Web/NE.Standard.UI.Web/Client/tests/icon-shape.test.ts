@@ -110,3 +110,10 @@ test("a round image is a square box, filled unless its fit says otherwise, whate
     assert.ok(css.indexOf(".ui-image {") < css.indexOf(".ui-image--circle {"), "the circle comes later and wins over a corner radius");
     assert.ok(css.indexOf(".ui-image--circle > .ui-image__picture {") < css.indexOf(".ui-image-fit--contain > .ui-image__picture {"), "an explicit fit comes later and wins");
 });
+
+test("img resets UA overflow-clip-margin so Chromium downscales object-fit: cover smoothly without dropping overflow: clip", () => {
+    const rule = declarations("img") ?? "";
+
+    assert.match(rule, /overflow-clip-margin: unset;/);
+    assert.doesNotMatch(rule, /overflow:\s*visible/);
+});

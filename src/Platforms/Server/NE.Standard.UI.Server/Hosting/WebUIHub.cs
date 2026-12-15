@@ -671,7 +671,10 @@ internal sealed partial class WebUIHub : Hub
         if (request.DynamicParametersToken is not null && !_stagedValues.TryTakeParameters(handle.Session.SessionId, request.DynamicParametersToken, _application.Security.MaxClientValueElements, out parameters))
             throw new InvalidOperationException("The staged command keys were not found; they may have expired.");
 
-        return new UICommandRequest { EventId = request.EventId, Action = request.Action, DynamicParameters = parameters, RequestId = request.RequestId, SettlesValue = request.SettlesValue };
+        if (request.SettledComponents is { Length: > 0 } settled && settled.Length > _application.Security.MaxClientValueElements)
+            throw new InvalidOperationException("The command names more settled components than the application allows.");
+
+        return new UICommandRequest { EventId = request.EventId, Action = request.Action, DynamicParameters = parameters, RequestId = request.RequestId, SettlesValue = request.SettlesValue, SettledComponents = request.SettledComponents };
     }
 
     /// <summary>A page holding unsaved work asks before it leaves: answered with what its controller does about it, never pushed.</summary>

@@ -150,8 +150,10 @@ public static class WebThemeCssBuilder
         Append(builder, "color-danger-ink", palette.DangerInk);
 
         Append(builder, "color-border", palette.Border);
+        Append(builder, "page-border", palette.Border);
         // A control's own edge (Border2); `prefers-contrast: more` lifts the border to it (core/preferences.less).
         Append(builder, "color-mark", palette.Mark);
+        Append(builder, "page-mark", palette.Mark);
         Append(builder, "color-shadow", palette.Shadow);
         Append(builder, "color-overlay", palette.Overlay);
 

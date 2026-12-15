@@ -1153,7 +1153,8 @@ public sealed partial class UIClientPage
             Action = request.Action,
             DynamicParameters = request.DynamicParameters,
             RequestId = requestId,
-            SettlesValue = request.SettlesValue
+            SettlesValue = request.SettlesValue,
+            SettledComponents = request.SettledComponents
         };
         PendingClientCommand pending = new();
         int mark;

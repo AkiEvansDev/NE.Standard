@@ -86,6 +86,13 @@ video {
     max-width: 100%;
 }
 
+// Chromium's UA sheet pairs `overflow: clip` on `<img>` with `overflow-clip-margin: content-box`, which degrades downscale
+// filtering whenever `object-fit: cover` paints past the content box; resetting to the initial `padding-box` (`0px`) keeps
+// `overflow: clip` and `border-radius` clipping while restoring smooth downscaling across every image, shelf tile and add-on thumbnail.
+img {
+    overflow-clip-margin: unset;
+}
+
 // No default focus ring: the UA's is unthemed. UITheme.FocusRing draws the library's own, resolving to zero width when off.
 :focus {
     outline: none;

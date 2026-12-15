@@ -132,8 +132,13 @@ test("captureSideScroll and restoreSideScroll preserve scrollTop on named side-d
     const sidebar = new FakeElement("div");
     sidebar.setAttribute(ComponentNameAttribute, "main-nav");
     const navScroller = new FakeElement("div");
-    Object.defineProperty(navScroller, "scrollHeight", { value: 800, configurable: true });
-    Object.defineProperty(navScroller, "clientHeight", { value: 300, configurable: true });
+    const forbidReflow = (): never => {
+        throw new Error("layout box dimensions should not be queried during side-scroll capture or restore");
+    };
+    Object.defineProperty(navScroller, "scrollHeight", { get: forbidReflow, configurable: true });
+    Object.defineProperty(navScroller, "clientHeight", { get: forbidReflow, configurable: true });
+    Object.defineProperty(navScroller, "scrollWidth", { get: forbidReflow, configurable: true });
+    Object.defineProperty(navScroller, "clientWidth", { get: forbidReflow, configurable: true });
     navScroller.scrollTop = 184;
     sidebar.append(navScroller);
     leftSide.append(sidebar);
@@ -147,8 +152,10 @@ test("captureSideScroll and restoreSideScroll preserve scrollTop on named side-d
     const nextSidebar = new FakeElement("div");
     nextSidebar.setAttribute(ComponentNameAttribute, "main-nav");
     const nextScroller = new FakeElement("div");
-    Object.defineProperty(nextScroller, "scrollHeight", { value: 800, configurable: true });
-    Object.defineProperty(nextScroller, "clientHeight", { value: 300, configurable: true });
+    Object.defineProperty(nextScroller, "scrollHeight", { get: forbidReflow, configurable: true });
+    Object.defineProperty(nextScroller, "clientHeight", { get: forbidReflow, configurable: true });
+    Object.defineProperty(nextScroller, "scrollWidth", { get: forbidReflow, configurable: true });
+    Object.defineProperty(nextScroller, "clientWidth", { get: forbidReflow, configurable: true });
     nextSidebar.append(nextScroller);
     nextLeft.append(nextSidebar);
     nextRoot.append(nextLeft);

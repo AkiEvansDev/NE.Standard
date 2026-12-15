@@ -119,6 +119,10 @@
     --ui-field-ground-share: inherit;
     --ui-surface-step: inherit;
     --ui-surface-step-edge: inherit;
+    --ui-field-border: inherit;
+    --ui-field-mark: inherit;
+    --ui-color-border: inherit;
+    --ui-color-mark: inherit;
     background-color: transparent;
 }
 
@@ -131,6 +135,21 @@
     --ui-faint-base: initial;
     --ui-ground: var(--ui-surface-fill);
     .ui-popup-ground-lifted(var(--ui-surface-step, var(--ui-color-surface)); false);
+}
+
+// Direct-child Surface-in-Surface nesting (with no intermediate layout element carrying `--ui-surface-step`) steps cleanly without cycling `--ui-surface-fill`.
+:where(.ui-surface--surface) > .ui-surface--surface {
+    @direct-step: color-mix(in srgb, var(--ui-surface-step, var(--ui-color-surface)) 92%, var(--ui-color-on-surface) 8%);
+    --ui-surface-fill: var(--ui-surface-color, @direct-step);
+    .ui-responsive-property(border-color, --ui-border-color, color-mix(in srgb, @direct-step 92%, var(--ui-color-on-surface) 8%));
+    .ui-popup-ground-lifted(@direct-step; false);
+}
+
+:where(.ui-surface--surface) > :where(.ui-surface--surface) > .ui-surface--surface {
+    @direct-step-2: color-mix(in srgb, color-mix(in srgb, var(--ui-surface-step, var(--ui-color-surface)) 92%, var(--ui-color-on-surface) 8%) 92%, var(--ui-color-on-surface) 8%);
+    --ui-surface-fill: var(--ui-surface-color, @direct-step-2);
+    .ui-responsive-property(border-color, --ui-border-color, color-mix(in srgb, @direct-step-2 92%, var(--ui-color-on-surface) 8%));
+    .ui-popup-ground-lifted(@direct-step-2; false);
 }
 
 // The mode's share keeps the hue visible and the contrast intact in both themes; mixed into the mode's ground, read on the element,

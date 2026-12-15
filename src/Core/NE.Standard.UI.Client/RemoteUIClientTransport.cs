@@ -567,7 +567,8 @@ public sealed class RemoteUIClientTransport : IUIClientTransport
                 DynamicParameters = dynamicParameters,
                 DynamicParametersToken = parametersToken,
                 RequestId = request.RequestId,
-                SettlesValue = request.SettlesValue
+                SettlesValue = request.SettlesValue,
+                SettledComponents = request.SettledComponents
             },
             cancellationToken
         ).ConfigureAwait(false);

@@ -400,6 +400,8 @@ export type UICommandRequest = {
     readonly requestId?: number;
     // Pipelined behind a value commit on the same component: skipped on the server if that write was refused.
     readonly settlesValue?: boolean;
+    // Component addresses whose buffered or in-flight form writes this submit command pipelines behind and skips if refused.
+    readonly settledComponents?: readonly { readonly id: number; readonly dynamicParameters?: readonly unknown[] }[];
 };
 
 export type UICommandExecutionResult = {

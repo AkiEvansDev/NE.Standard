@@ -54,7 +54,20 @@ public sealed class WebRenderMetadata
         public int CachedUsedPropertyIdsCount = -1;
     }
 
+    private sealed class DeltaState
+    {
+        public List<WebRenderItemValuesMetadata>? AddedItemValues;
+        public HashSet<(UIComponentId Component, string Keys)>? AddedItemValueKeys;
+        public List<WebRenderWordMetadata>? AddedWords;
+        public HashSet<(UIComponentId Component, string PropertyId, string Keys)>? AddedWordKeys;
+        public HashSet<string>? AddedUsedPropertyIds;
+        public WebRenderPropertyDefinitionMetadata[]? CachedPropertyDefinitions;
+        public WebRenderItemValuesMetadata[]? CombinedItemValues;
+        public WebRenderWordMetadata[]? CombinedWords;
+    }
+
     private readonly WebRenderMetadataBaseline? _baseline;
+    private DeltaState? _delta;
     private MutableState? _mutable;
     private IReadOnlyList<string>? _compileWarnings;
     private IReadOnlyList<string>? _componentTypes;
@@ -72,17 +85,53 @@ public sealed class WebRenderMetadata
     }
 
     internal ReadOnlyMemory<byte> CachedMetadataJson
-        => _mutable is null && _baseline is not null ? _baseline.MetadataJson : default;
+        => _mutable is null && _delta is null && _baseline is not null ? _baseline.MetadataJson : default;
 
     internal bool UsesUnmodifiedBaseline
+        => _mutable is null && _delta is null && _baseline is not null;
+
+    internal bool UsesBaseline
         => _mutable is null && _baseline is not null;
+
+    internal WebRenderMetadataBaseline? ActiveBaseline
+        => _mutable is null && _delta is not null ? _baseline : null;
+
+    internal IReadOnlyList<WebRenderItemValuesMetadata>? DeltaItemValues
+        => _delta?.AddedItemValues;
+
+    internal IReadOnlyList<WebRenderWordMetadata>? DeltaWords
+        => _delta?.AddedWords;
+
+    internal bool HasDeltaPropertyDefinitions
+        => _delta?.AddedUsedPropertyIds is { Count: > 0 };
 
     public IReadOnlyList<WebRenderPropertyDefinitionMetadata> PropertyDefinitions
     {
         get
         {
             if (_mutable is null)
-                return _baseline!.UsedPropertyDefinitions;
+            {
+                if (_delta?.AddedUsedPropertyIds is not { Count: > 0 } addedIds)
+                    return _baseline!.UsedPropertyDefinitions;
+
+                if (_delta.CachedPropertyDefinitions is not null)
+                    return _delta.CachedPropertyDefinitions;
+
+                WebRenderPropertyDefinitionMetadata[] all = _baseline!.AllPropertyDefinitions;
+                FrozenSet<string> baseUsed = _baseline.UsedPropertyDefinitionIds;
+                List<WebRenderPropertyDefinitionMetadata> deltaUsed = [with(baseUsed.Count + addedIds.Count)];
+
+                for (var i = 0; i < all.Length; i++)
+                {
+                    WebRenderPropertyDefinitionMetadata definition = all[i];
+
+                    if (baseUsed.Contains(definition.PropertyId) || addedIds.Contains(definition.PropertyId))
+                        deltaUsed.Add(definition);
+                }
+
+                _delta.CachedPropertyDefinitions = [.. deltaUsed];
+                return _delta.CachedPropertyDefinitions;
+            }
 
             if (_mutable.CachedPropertyDefinitions is not null
                 && _mutable.CachedPropertyDefinitionsTotal == _mutable.PropertyDefinitions.Count
@@ -123,10 +172,20 @@ public sealed class WebRenderMetadata
 
     public IReadOnlyList<WebRenderItemsFilterSortMetadata> ItemsFilterSort => _mutable is not null ? _mutable.ItemsFilterSort : _baseline!.ItemsFilterSort;
 
-    public IReadOnlyList<WebRenderItemValuesMetadata> ItemValues => _mutable is not null ? _mutable.ItemValues : _baseline!.ItemValues;
+    public IReadOnlyList<WebRenderItemValuesMetadata> ItemValues
+        => _mutable is not null
+            ? _mutable.ItemValues
+            : _delta?.AddedItemValues is { Count: > 0 } added
+                ? (_delta.CombinedItemValues ??= [.. _baseline!.ItemValues, .. added])
+                : _baseline!.ItemValues;
 
     /// <summary>The translatable values the page was rendered with rather than bound to, which a language switch writes again.</summary>
-    public IReadOnlyList<WebRenderWordMetadata> Words => _mutable is not null ? _mutable.Words : _baseline!.Words;
+    public IReadOnlyList<WebRenderWordMetadata> Words
+        => _mutable is not null
+            ? _mutable.Words
+            : _delta?.AddedWords is { Count: > 0 } added
+                ? (_delta.CombinedWords ??= [.. _baseline!.Words, .. added])
+                : _baseline!.Words;
 
     /// <summary>What the view's compile warned of, for the page's console in development; empty elsewhere.</summary>
     public IReadOnlyList<string> CompileWarnings
@@ -355,6 +414,28 @@ public sealed class WebRenderMetadata
 
             if (host.DynamicParameters.Length == 1 && _baseline!.SingleKeyItemValueHosts.Contains((host.Id, host.DynamicParameters[0])))
                 return;
+
+            var joinedKeys = JoinKeys(host.DynamicParameters);
+
+            if (_baseline!.ItemValueKeys.Contains((host.Id, joinedKeys)))
+                return;
+
+            DeltaState delta = _delta ??= new DeltaState();
+
+            if (!(delta.AddedItemValueKeys ??= []).Add((host.Id, joinedKeys)))
+                return;
+
+            WebRenderItemValuesMetadata deltaEntry = new()
+            {
+                ComponentId = host.Id,
+                DynamicParameters = host.DynamicParameters,
+                Items = items
+            };
+
+            deltaEntry.Validate();
+            (delta.AddedItemValues ??= []).Add(deltaEntry);
+            delta.CombinedItemValues = null;
+            return;
         }
 
         MutableState state = EnsureMutable();
@@ -396,6 +477,39 @@ public sealed class WebRenderMetadata
                 && _baseline!.SingleKeyWords.TryGetValue((componentId, propertyId, dynamicParameters[0]), out var singleKey)
                 && (ReferenceEquals(singleKey, key) || Equals(singleKey, key)))
             {
+                return;
+            }
+
+            if (_baseline!.PropertyDefinitionsById.ContainsKey(propertyId))
+            {
+                IReadOnlyList<object?> deltaKeys = dynamicParameters ?? [];
+                var joinedKeys = JoinKeys(deltaKeys);
+
+                if (_baseline.WordKeys.Contains((componentId, propertyId, joinedKeys)))
+                    return;
+
+                DeltaState delta = _delta ??= new DeltaState();
+
+                if (!(delta.AddedWordKeys ??= []).Add((componentId, propertyId, joinedKeys)))
+                    return;
+
+                if (!_baseline.UsedPropertyDefinitionIds.Contains(propertyId)
+                    && (delta.AddedUsedPropertyIds ??= [with(StringComparer.Ordinal)]).Add(propertyId))
+                {
+                    delta.CachedPropertyDefinitions = null;
+                }
+
+                WebRenderWordMetadata deltaWord = new()
+                {
+                    ComponentId = componentId,
+                    PropertyId = propertyId,
+                    DynamicParameters = deltaKeys,
+                    Key = key
+                };
+
+                deltaWord.Validate();
+                (delta.AddedWords ??= []).Add(deltaWord);
+                delta.CombinedWords = null;
                 return;
             }
         }
@@ -771,7 +885,15 @@ public sealed class WebRenderMetadata
     public void Validate()
     {
         if (_mutable is null)
+        {
+            if (_delta?.AddedWords is { } addedWords)
+            {
+                for (var i = 0; i < addedWords.Count; i++)
+                    addedWords[i].Validate();
+            }
+
             return;
+        }
 
         CompleteInteractionMetadata(_mutable);
         CompleteItemsFilterSortMetadata(_mutable);
@@ -809,8 +931,11 @@ public sealed class WebRenderMetadata
             _mutable.ExposedProperties[i].Validate();
     }
 
-    internal WebRenderMetadataBaseline ToBaseline(ReadOnlyMemory<byte> metadataJson)
+    internal WebRenderMetadataBaseline ToBaseline(ReadOnlyMemory<byte> metadataJson, int propertyDefinitionsEndOffset = 0, int itemValuesCloseBracketOffset = 0, int wordsCloseBracketOffset = 0)
     {
+        if (_mutable is null && _delta is not null)
+            _ = EnsureMutable();
+
         Validate();
 
         if (_mutable is null)
@@ -887,6 +1012,9 @@ public sealed class WebRenderMetadata
         return new WebRenderMetadataBaseline
         {
             MetadataJson = metadataJson,
+            PropertyDefinitionsEndOffset = propertyDefinitionsEndOffset,
+            ItemValuesCloseBracketOffset = itemValuesCloseBracketOffset,
+            WordsCloseBracketOffset = wordsCloseBracketOffset,
             AllPropertyDefinitions = [.. state.PropertyDefinitions.Select(ClonePropertyDefinition)],
             UsedPropertyDefinitions = [.. PropertyDefinitions.Select(ClonePropertyDefinition)],
             PropertyDefinitionsByKey = definitionsByKey.ToFrozenDictionary(),
@@ -997,6 +1125,27 @@ public sealed class WebRenderMetadata
         state.ItemValueKeys.UnionWith(baseline.ItemValueKeys);
         state.Words.AddRange(baseline.Words);
         state.WordKeys.UnionWith(baseline.WordKeys);
+
+        if (_delta is not null)
+        {
+            if (_delta.AddedUsedPropertyIds is not null)
+                state.UsedPropertyDefinitionIds.UnionWith(_delta.AddedUsedPropertyIds);
+
+            if (_delta.AddedItemValues is not null)
+                state.ItemValues.AddRange(_delta.AddedItemValues);
+
+            if (_delta.AddedItemValueKeys is not null)
+                state.ItemValueKeys.UnionWith(_delta.AddedItemValueKeys);
+
+            if (_delta.AddedWords is not null)
+                state.Words.AddRange(_delta.AddedWords);
+
+            if (_delta.AddedWordKeys is not null)
+                state.WordKeys.UnionWith(_delta.AddedWordKeys);
+
+            _delta = null;
+        }
+
         _compileWarnings ??= baseline.CompileWarnings;
         _componentTypes ??= baseline.ComponentTypes;
 

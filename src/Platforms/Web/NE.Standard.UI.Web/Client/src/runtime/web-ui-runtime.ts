@@ -269,11 +269,13 @@ export class WebUIRuntime {
             valueBinding = createValueBindingEngine(this.root, this.metadata, this.dom, valueChangeDispatcher, this.extensions, propertyPatchEngine, propertyState, this.ruleWatcher, this.failures, () => validationEngine!);
             let commitGate: CommitGate | null = null;
             const flushPendingValues = (): void => {
-                commitWaiting();
-                commitGate?.commitDirty(field => {
-                    const writable = resolveWritableBinding(field, this.metadata);
+                valueChangeDispatcher.batch(() => {
+                    commitWaiting();
+                    commitGate?.commitDirty(field => {
+                        const writable = resolveWritableBinding(field, this.metadata);
 
-                    return writable !== null && !writable.buffered;
+                        return writable !== null && !writable.buffered;
+                    });
                 });
             };
             this.settleValues = async () => {

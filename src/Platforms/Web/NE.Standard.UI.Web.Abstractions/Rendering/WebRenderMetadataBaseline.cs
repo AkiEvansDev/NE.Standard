@@ -11,6 +11,9 @@ namespace NE.Standard.UI.Web.Abstractions.Rendering;
 internal sealed class WebRenderMetadataBaseline
 {
     public required ReadOnlyMemory<byte> MetadataJson { get; init; }
+    public int PropertyDefinitionsEndOffset { get; init; }
+    public int ItemValuesCloseBracketOffset { get; init; }
+    public int WordsCloseBracketOffset { get; init; }
     public required WebRenderPropertyDefinitionMetadata[] AllPropertyDefinitions { get; init; }
     public required WebRenderPropertyDefinitionMetadata[] UsedPropertyDefinitions { get; init; }
     public required FrozenDictionary<(string OwnerTypeKey, string PropertyName), WebRenderPropertyDefinitionMetadata> PropertyDefinitionsByKey { get; init; }

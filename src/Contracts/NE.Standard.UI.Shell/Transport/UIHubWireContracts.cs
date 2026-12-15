@@ -100,6 +100,8 @@ internal sealed class UIHubCommandRequest
     public int? RequestId { get; init; }
 
     public bool SettlesValue { get; init; }
+
+    public UIComponentAddress[]? SettledComponents { get; init; }
 }
 
 internal sealed class UIHubChangeSetRequest

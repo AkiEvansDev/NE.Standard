@@ -565,43 +565,107 @@ export class ValueBindingEngine {
         };
     }
 
+    /** Groups synchronous value commits (debounced flushes and buffered form fields) into one `ProcessChangeSet` message. */
+    public batch<T>(work: () => T): T {
+        return typeof this.options.dispatcher.batch === "function" ? this.options.dispatcher.batch(work) : work();
+    }
+
+    /**
+     * Queues every buffered value of `formId` in one change-set batch without awaiting the hub's answer, returning the in-flight
+     * component elements and addresses of `formId` so `EventPipeline` can pipeline the submit command in the same round trip.
+     */
+    public queueFormSubmit(formId: string, pressed?: FormValues, readsNow?: (element: Element) => boolean): {
+        readonly components: readonly Element[];
+        readonly addresses: readonly { readonly id: number; readonly dynamicParameters?: readonly unknown[] }[];
+    } {
+        const flushed = this.flushFormBufferedValues(formId, pressed, readsNow);
+
+        for (const sync of flushed.pending)
+            sync.catch(error => this.fail(error));
+
+        for (const element of this.unanswered.keys()) {
+            if (!element.isConnected || this.formIdOf(element) !== formId)
+                continue;
+
+            const resolved = this.options.dom.resolveNearestComponent(element, () => true);
+
+            if (resolved !== null && !flushed.seenComponents.has(resolved.element)) {
+                flushed.seenComponents.add(resolved.element);
+                flushed.components.push(resolved.element);
+                flushed.addresses.push(resolved.dynamicParameters.length > 0
+                    ? { id: resolved.componentId, dynamicParameters: resolved.dynamicParameters }
+                    : { id: resolved.componentId });
+            }
+        }
+
+        return { components: flushed.components, addresses: flushed.addresses };
+    }
+
     /**
      * Writes back every buffered value of this form in one pass, before the submit command runs. Given the values read at the press,
      * those go rather than the fields' own, but for the ones `readsNow` names — a picker's, whose upload the submit waited for.
      */
     public async submitFormAsync(formId: string, pressed?: FormValues, readsNow?: (element: Element) => boolean): Promise<void> {
-        const pending: Promise<void>[] = [];
-
-        for (const element of [...this.bufferedElements]) {
-            // Held over another writer's value, it goes only with the reader's next edit of it; the submit is refused (`conflictedField`).
-            if (this.formIdOf(element) !== formId || this.conflicted.has(element))
-                continue;
-
-            const current = pressed === undefined || readsNow?.(element) === true;
-
-            // First edited while the submit waited: the next submit's.
-            if (pressed !== undefined && !current && !pressed.has(element))
-                continue;
-
-            const value = pressed === undefined || current ? this.options.valueReaders.readBound(element) : pressed.get(element);
-
-            // An edit made while the submit waited stays the reader's, held for the next submit: the press's value goes.
-            if (current || !element.isConnected || areValuesEqual(value, this.options.valueReaders.readBound(element))) {
-                this.bufferedElements.delete(element);
-                this.packageHeld.delete(element);
-                this.committedBuffered.delete(element);
-            }
-
-            if (!element.isConnected)
-                continue;
-
-            const writable = resolveWritableBinding(element, this.options.metadata);
-
-            if (writable !== null)
-                pending.push(this.syncValueAsync(element, writable.bindingId, value));
-        }
+        const { pending } = this.flushFormBufferedValues(formId, pressed, readsNow);
 
         await Promise.all(pending);
+    }
+
+    private flushFormBufferedValues(formId: string, pressed?: FormValues, readsNow?: (element: Element) => boolean): {
+        readonly pending: readonly Promise<void>[];
+        readonly components: Element[];
+        readonly addresses: { readonly id: number; readonly dynamicParameters?: readonly unknown[] }[];
+        readonly seenComponents: Set<Element>;
+    } {
+        return this.batch(() => {
+            const pending: Promise<void>[] = [];
+            const components: Element[] = [];
+            const addresses: { readonly id: number; readonly dynamicParameters?: readonly unknown[] }[] = [];
+            const seenComponents = new Set<Element>();
+
+            for (const element of [...this.bufferedElements]) {
+                // Held over another writer's value, it goes only with the reader's next edit of it; the submit is refused (`conflictedField`).
+                if (this.formIdOf(element) !== formId || this.conflicted.has(element))
+                    continue;
+
+                const current = pressed === undefined || readsNow?.(element) === true;
+
+                // First edited while the submit waited: the next submit's.
+                if (pressed !== undefined && !current && !pressed.has(element))
+                    continue;
+
+                const value = pressed === undefined || current ? this.options.valueReaders.readBound(element) : pressed.get(element);
+
+                // An edit made while the submit waited stays the reader's, held for the next submit: the press's value goes.
+                if (current || !element.isConnected || areValuesEqual(value, this.options.valueReaders.readBound(element))) {
+                    this.bufferedElements.delete(element);
+                    this.packageHeld.delete(element);
+                    this.committedBuffered.delete(element);
+                }
+
+                if (!element.isConnected)
+                    continue;
+
+                const writable = resolveWritableBinding(element, this.options.metadata);
+
+                if (writable === null)
+                    continue;
+
+                const resolved = this.options.dom.resolveNearestComponent(element, () => true);
+
+                if (resolved !== null && !seenComponents.has(resolved.element)) {
+                    seenComponents.add(resolved.element);
+                    components.push(resolved.element);
+                    addresses.push(resolved.dynamicParameters.length > 0
+                        ? { id: resolved.componentId, dynamicParameters: resolved.dynamicParameters }
+                        : { id: resolved.componentId });
+                }
+
+                pending.push(this.syncValueAsync(element, writable.bindingId, value));
+            }
+
+            return { pending, components, addresses, seenComponents };
+        });
     }
 
     private async syncValueAsync(element: Element, bindingIdText: string, value: unknown = this.options.valueReaders.readBound(element)): Promise<void> {

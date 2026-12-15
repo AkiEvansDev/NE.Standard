@@ -214,7 +214,7 @@ internal sealed partial class UIRuntime
                 await _stateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
-                    if (request.SettlesValue && HasRefusedWriteForComponentNoLock(invoker.Instance.Id, compiledEvent.Address.ComponentId, request.DynamicParameters))
+                    if (HasRefusedWriteNoLock(invoker.Instance.Id, request, compiledEvent))
                     {
                         refusedWrite = true;
                     }
@@ -292,6 +292,28 @@ internal sealed partial class UIRuntime
         }
 
         return result;
+    }
+
+    private bool HasRefusedWriteNoLock(string instanceId, UICommandRequest request, CompiledUIEvent compiledEvent)
+    {
+        if (_refusedWriteAddresses.Count == 0)
+            return false;
+
+        if (request.SettlesValue && HasRefusedWriteForComponentNoLock(instanceId, compiledEvent.Address.ComponentId, request.DynamicParameters))
+            return true;
+
+        if (request.SettledComponents is not { Length: > 0 } components)
+            return false;
+
+        for (var i = 0; i < components.Length; i++)
+        {
+            UIComponentAddress component = components[i];
+
+            if (HasRefusedWriteForComponentNoLock(instanceId, component.Id, component.DynamicParameters))
+                return true;
+        }
+
+        return false;
     }
 
     private bool HasRefusedWriteForComponentNoLock(string instanceId, UIComponentId componentId, object?[] dynamicParameters)

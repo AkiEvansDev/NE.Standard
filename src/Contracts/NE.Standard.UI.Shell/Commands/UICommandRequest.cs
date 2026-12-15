@@ -39,6 +39,11 @@ public sealed class UICommandRequest
     internal bool SettlesValue { get; init; }
 
     /// <summary>
+    /// Component addresses whose buffered or in-flight form writes this submit command pipelines behind and must be skipped if refused.
+    /// </summary>
+    internal UIComponentAddress[]? SettledComponents { get; init; }
+
+    /// <summary>
     /// Validates the command request.
     /// </summary>
     public void Validate()

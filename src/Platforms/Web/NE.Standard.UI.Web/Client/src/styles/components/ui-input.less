@@ -358,6 +358,7 @@
 .ui-input--outline > :is(@{ui-input-field}),
 .ui-input--outline > .ui-field-box {
     --ui-field-fill: var(--ui-field-ground);
+    .ui-field-unfilled-edges();
     border-color: var(--ui-color-mark);
     background: none;
 }
@@ -403,6 +404,7 @@
 .ui-input--underline > :is(@{ui-input-field}),
 .ui-input--underline > .ui-field-box {
     --ui-field-fill: var(--ui-field-ground);
+    .ui-field-unfilled-edges();
     // The rule is all that says a field is there, so it is the mark's, not a divider's.
     .ui-authored-border(~"0 0 var(--ui-border-width, 1px) 0"; 0; var(--ui-color-mark); none none solid none);
     background: none;
@@ -432,6 +434,7 @@
 
 // No box until touched; focus shows as a wash. Sized like a small button, so it fits a row of a list.
 .ui-input--ghost > :is(@{ui-input-field}) {
+    .ui-field-unfilled-edges();
     border-color: transparent;
     background: none;
     min-height: @ui-button-height-sm;
@@ -480,6 +483,7 @@
 // A box keeps its own height under Ghost, unlike a row, but still loses its edge and half the side padding as a row does.
 .ui-input--ghost > .ui-field-box {
     --ui-field-fill: var(--ui-field-ground);
+    .ui-field-unfilled-edges();
     border-color: transparent;
     background: none;
     padding-left: @ui-space-2;

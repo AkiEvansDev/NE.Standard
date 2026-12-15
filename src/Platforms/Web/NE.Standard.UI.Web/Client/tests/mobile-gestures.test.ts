@@ -267,6 +267,8 @@ test("touch row reorder moves immediately from `.ui-row__grip` and cancels clean
     rows[2].row.dispatchEvent(new FakePointerEvent("pointermove", { clientX: 16, clientY: 120 }));
     assert.equal(rows[0].row.classList.contains("ui-row--dragging"), true);
     assert.equal(rows[2].row.getAttribute("data-ui-row-drop"), "after");
+    // The preview floats 32 px above clientY=120 (120 - 44 - 32 = 44) while drop hit-testing remains anchored at clientY=120.
+    assert.equal(fakeDocument.body.querySelector(".ui-drag-picture")?.style.transform, "translate(4px, 44px)");
 
     rows[2].row.dispatchEvent(new FakePointerEvent("pointerup", { clientX: 16, clientY: 120 }));
     assert.deepEqual(moves, [{ key: "r0", index: 2 }]);

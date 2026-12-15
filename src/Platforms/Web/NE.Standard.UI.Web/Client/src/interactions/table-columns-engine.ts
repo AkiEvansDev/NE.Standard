@@ -53,6 +53,7 @@ type ReorderContext = {
     readonly cell: HTMLElement;
     readonly index: number;
     readonly origin: { readonly x: number; readonly y: number };
+    readonly touch: boolean;
     readonly places: readonly Column[];
     /** The middle of each place's caption as the press found it, and the box scrolling the captions with how far it stood then. */
     readonly middles: readonly number[];
@@ -124,7 +125,7 @@ export class TableColumnsEngine {
         this.reorder = new PointerDrag<ReorderContext>({
             root: this.root,
             resolveHandle: target => this.resolveCaption(target),
-            begin: (handle, point) => this.beginReorder(handle, point),
+            begin: (handle, point, pointerType) => this.beginReorder(handle, point, pointerType === "touch"),
             coordinate: () => "clientX",
             move: (context, delta, point) => this.aimDrop(context, delta, point),
             end: (handle, context) => this.endReorder(handle, context),
@@ -747,7 +748,7 @@ export class TableColumnsEngine {
     }
 
     /** The places a drop may take and where the dragged column starts from. */
-    private beginReorder(cell: HTMLElement, origin: { readonly x: number; readonly y: number }): ReorderContext | null {
+    private beginReorder(cell: HTMLElement, origin: { readonly x: number; readonly y: number }, touch: boolean): ReorderContext | null {
         const table = cell.closest<HTMLElement>(`.${TableClass}`);
         const index = Number(cell.getAttribute(TableColumnAttribute));
 
@@ -765,7 +766,7 @@ export class TableColumnsEngine {
         const middles = places.map(middleOf);
         const scroll = table.querySelector<HTMLElement>(ScrollSelector);
 
-        return { table, cell, index, origin, places, middles, scroll, scrolledAt: scroll?.scrollLeft ?? 0, from, lifted: false, picture: null, target: from };
+        return { table, cell, index, origin, touch, places, middles, scroll, scrolledAt: scroll?.scrollLeft ?? 0, from, lifted: false, picture: null, target: from };
     }
 
     /** The columns the viewer may drag, in view and in the order they stand. */
@@ -792,7 +793,7 @@ export class TableColumnsEngine {
                 return;
 
             context.lifted = true;
-            context.picture = showColumnPicture(context.cell, context.origin.x, context.origin.y);
+            context.picture = showColumnPicture(context.cell, context.origin.x, context.origin.y, context.touch);
             context.table.setAttribute(TableReorderingAttribute, "");
             context.cell.setAttribute(TableDraggingAttribute, "");
         }
@@ -887,14 +888,14 @@ export class TableColumnsEngine {
 }
 
 /** Lifts a compact floating pill carrying the column's caption words (or the header cell when untitled) in 2nd-degree surface ink. */
-function showColumnPicture(cell: HTMLElement, clientX: number, clientY: number): { move(x: number, y: number): void; finish(): void } | null {
+function showColumnPicture(cell: HTMLElement, clientX: number, clientY: number, touch: boolean): { move(x: number, y: number): void; finish(): void } | null {
     const caption = cell.querySelector<HTMLElement>(`.${TableCaptionClass}`);
     const source = caption !== null && (caption.textContent?.trim().length ?? 0) > 0 ? caption : cell;
     const previousColor = source.style.color;
 
     try {
         source.style.color = "var(--ui-color-on-surface)";
-        return showPointerDragPicture(cell, clientX, clientY, source);
+        return showPointerDragPicture(cell, clientX, clientY, source, touch);
     }
     finally {
         source.style.color = previousColor;

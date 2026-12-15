@@ -89,7 +89,7 @@ internal sealed class WebViewRenderer : IWebViewRenderer
         RenderRegions(resolution, html, metadata, values);
         RenderDialogs(resolution, html, metadata, values);
 
-        if (!metadata.UsesUnmodifiedBaseline)
+        if (!metadata.UsesBaseline)
         {
             metadata.ComponentTypes = [.. resolution.View.ComponentTypes];
 
@@ -131,8 +131,8 @@ internal sealed class WebViewRenderer : IWebViewRenderer
             staticMetadata.CompileWarnings = [.. resolution.View.Warnings.Select(static warning => warning.Message)];
         }
 
-        ReadOnlyMemory<byte> metadataJson = WebShellRenderer.SerializeMetadataToUtf8(staticMetadata);
-        WebRenderMetadataBaseline baseline = staticMetadata.ToBaseline(metadataJson);
+        (ReadOnlyMemory<byte> metadataJson, var propertyDefinitionsEnd, var itemValuesClose, var wordsClose) = WebShellRenderer.SerializeBaselineMetadata(staticMetadata);
+        WebRenderMetadataBaseline baseline = staticMetadata.ToBaseline(metadataJson, propertyDefinitionsEnd, itemValuesClose, wordsClose);
 
         return byLanguage.GetOrAdd(resolution.Session.Language, baseline);
     }

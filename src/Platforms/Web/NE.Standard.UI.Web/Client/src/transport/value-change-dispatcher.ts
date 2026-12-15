@@ -87,6 +87,7 @@ export class ValueChangeDispatcher {
 
     // The change set on its way (staging, sent, or waiting for its answer); null while nothing is.
     private flight: Promise<void> | null = null;
+    private batchDepth = 0;
 
     // Numbered as given; a command waits until every value numbered before it has been handed to the hub.
     private given = 0;
@@ -98,6 +99,21 @@ export class ValueChangeDispatcher {
     public constructor(transport: ChangeSetSender, options: ValueChangeDispatcherOptions = {}) {
         this.transport = transport;
         this.whenCurrent = options.whenCurrent ?? (() => Sent);
+    }
+
+    /** Holds `pump` across synchronous `dispatchAsync` calls (such as a form submit's buffered fields) so they leave in one change set. */
+    public batch<T>(work: () => T): T {
+        this.batchDepth++;
+
+        try {
+            return work();
+        }
+        finally {
+            this.batchDepth--;
+
+            if (this.batchDepth === 0)
+                this.pump();
+        }
     }
 
     /** Resolves once every value dispatched so far has been handed to the hub (or dropped); at once while none waits. */
@@ -193,7 +209,7 @@ export class ValueChangeDispatcher {
 
     /** Starts the next change set when none is on its way; a value with nothing ahead of it and nothing to stage leaves at once. */
     private pump(): void {
-        if (this.flight !== null || this.queue.length === 0)
+        if (this.batchDepth > 0 || this.flight !== null || this.queue.length === 0)
             return;
 
         const flight = this.sendBatchAsync();

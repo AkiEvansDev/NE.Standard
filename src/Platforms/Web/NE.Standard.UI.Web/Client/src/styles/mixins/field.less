@@ -7,11 +7,40 @@
 
 // Mixins rather than rules on ui-input.less's shared list, which imports after each field's own file and would override its differences.
 
+// Steps borders, control marks and nested controls/popups off a Filled track or field box (`--ui-field-rest`).
+.ui-field-lifted-edges() {
+    --ui-color-border: var(--ui-field-border, var(--ui-page-border));
+    --ui-color-mark: var(--ui-field-mark, var(--ui-page-mark));
+
+    :where(&) > :where(:not(.ui-field-box, .ui-button-group, .ui-color-input__tabs)) {
+        --ui-surface-fill: var(--ui-field-rest);
+        --ui-popup-ground: color-mix(in srgb, var(--ui-field-rest) 92%, var(--ui-color-on-surface) 8%);
+        --ui-field-ground-share: 8%;
+        --ui-field-border: color-mix(in srgb, var(--ui-field-rest) 84%, var(--ui-color-on-surface) 16%);
+        --ui-field-mark: color-mix(in srgb, var(--ui-field-rest) 78%, var(--ui-color-on-surface) 22%);
+    }
+}
+
+// Restores the enclosing surface's own border, mark and child fill on non-Filled appearances (`Outline`, `Underline`, `Ghost`, `Quiet`).
+.ui-field-unfilled-edges() {
+    --ui-color-border: inherit;
+    --ui-color-mark: inherit;
+
+    :where(&) > :where(:not(.ui-field-box, .ui-button-group, .ui-color-input__tabs)) {
+        --ui-surface-fill: inherit;
+        --ui-popup-ground: inherit;
+        --ui-field-ground-share: inherit;
+        --ui-field-border: inherit;
+        --ui-field-mark: inherit;
+    }
+}
+
 // Split out from .ui-input-field() so <textarea>, which can't take the flex row, can still share the field's fill, border and colours.
 .ui-field-ground() {
     // One step off whatever it stands on, falling back to the page background; mixed from on-surface, so it steps up dark and down light.
     --ui-field-ground: var(--ui-surface-fill, var(--ui-color-background));
     --ui-field-rest: color-mix(in srgb, var(--ui-color-on-surface) var(--ui-field-ground-share, var(--ui-field-rest-share, 8%)), var(--ui-field-ground));
+    .ui-field-lifted-edges();
     .ui-authored-border(~"var(--ui-border-width, 1px)"; var(--ui-radius-input); var(--ui-field-rest));
     background: var(--ui-field-rest);
     transition: border-color @ui-motion-fast @ui-motion-ease, box-shadow @ui-motion-fast @ui-motion-ease, background-color @ui-motion-fast @ui-motion-ease;

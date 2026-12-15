@@ -5,6 +5,7 @@
 // looks for a row finds it.
 
 import { DragPartAttribute, DragPictureClass, PressWaveClass } from "../addressing/dom-attributes.ts";
+import { isTouchLast } from "./popup-focus.ts";
 
 const Pseudos = ["::before", "::after"] as const;
 
@@ -15,6 +16,10 @@ const BlankPixel = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALA
 const CompactPadX = 8;
 const CompactPadY = 4;
 const CompactMaxWidth = "240px";
+
+// On touch, a finger hides what sits directly under it: lift the picture clear above the touch point (or flip below near the top edge).
+const TouchLiftY = 32;
+const TouchMargin = 4;
 
 // The marks a copy keeps: the ones a picture or a drawing is made of. A class, an id or a data mark would let a rule or an engine
 // take it for the element it copies.
@@ -72,7 +77,7 @@ if (typeof Image === "function")
  * row's primary cell), held where the press took it. Where the page cannot lift one into the top layer, the browser's, offset from the
  * picture's own box: its default measures all it paints, a press's wave included, and lifted the picture off the pointer.
  */
-export function giveDragPicture(domEvent: DragEvent, dataTransfer: DataTransfer, element: HTMLElement, pictureSource: HTMLElement = element): void {
+export function giveDragPicture(domEvent: DragEvent, dataTransfer: DataTransfer, element: HTMLElement, pictureSource: HTMLElement = element, touch: boolean = isTouchLast()): void {
     const pixel = blankPixel();
 
     finishShown?.();
@@ -86,8 +91,12 @@ export function giveDragPicture(domEvent: DragEvent, dataTransfer: DataTransfer,
             return;
         }
 
+        const [left, top] = touch
+            ? touchCoordinates(domEvent.clientX, domEvent.clientY, measured.width, measured.height, measured.offsetX, measured.compact)
+            : [measured.left, measured.top];
+
         dataTransfer.setDragImage(pixel, 0, 0);
-        show(element, pictureSource, measured.left, measured.top, measured.width, measured.height, measured.compact, measured.offsetX, measured.offsetY);
+        show(element, pictureSource, left, top, measured.width, measured.height, measured.compact, measured.offsetX, measured.offsetY, touch);
     });
 
     // A listener after this one may still refuse the drag, which then neither drops nor ends.
@@ -98,17 +107,26 @@ export function giveDragPicture(domEvent: DragEvent, dataTransfer: DataTransfer,
 }
 
 /** Shows the dragged element's frozen copy in the top layer for a pointer/touch drag, returning callbacks to move and remove it. */
-export function showPointerDragPicture(element: HTMLElement, clientX: number, clientY: number, pictureSource: HTMLElement = element): { move(x: number, y: number): void; finish(): void } | null {
+export function showPointerDragPicture(element: HTMLElement, clientX: number, clientY: number, pictureSource: HTMLElement = element, touch: boolean = isTouchLast()): { move(x: number, y: number): void; finish(): void } | null {
     if (typeof element.showPopover !== "function")
         return null;
 
     finishShown?.();
 
-    const mounted = withMeasuredSource(element, pictureSource, clientX, clientY, measured => ({
-        picture: mountPicture(pictureSource, measured.left, measured.top, measured.width, measured.height, measured.compact),
-        offsetX: measured.offsetX,
-        offsetY: measured.offsetY
-    }));
+    const mounted = withMeasuredSource(element, pictureSource, clientX, clientY, measured => {
+        const [left, top] = touch
+            ? touchCoordinates(clientX, clientY, measured.width, measured.height, measured.offsetX, measured.compact)
+            : [measured.left, measured.top];
+
+        return {
+            picture: mountPicture(pictureSource, left, top, measured.width, measured.height, measured.compact),
+            width: measured.width,
+            height: measured.height,
+            offsetX: measured.offsetX,
+            offsetY: measured.offsetY,
+            compact: measured.compact
+        };
+    });
     const finish = (): void => {
         mounted.picture.remove();
 
@@ -119,7 +137,13 @@ export function showPointerDragPicture(element: HTMLElement, clientX: number, cl
     finishShown = finish;
 
     return {
-        move: (x, y) => place(mounted.picture, x - mounted.offsetX, y - mounted.offsetY),
+        move: (x, y) => {
+            const [left, top] = touch
+                ? touchCoordinates(x, y, mounted.width, mounted.height, mounted.offsetX, mounted.compact)
+                : [x - mounted.offsetX, y - mounted.offsetY];
+
+            place(mounted.picture, left, top);
+        },
         finish
     };
 }
@@ -201,10 +225,16 @@ function clamp(value: number, min: number, max: number): number {
     return Math.min(Math.max(value, min), max);
 }
 
-function show(element: HTMLElement, source: HTMLElement, left: number, top: number, width: number, height: number, compact: boolean, offsetX: number, offsetY: number): void {
+function show(element: HTMLElement, source: HTMLElement, left: number, top: number, width: number, height: number, compact: boolean, offsetX: number, offsetY: number, touch: boolean): void {
     const picture = mountPicture(source, left, top, width, height, compact);
 
-    const follow = (domEvent: DragEvent): void => place(picture, domEvent.clientX - offsetX, domEvent.clientY - offsetY);
+    const follow = (domEvent: DragEvent): void => {
+        const [nextLeft, nextTop] = touch
+            ? touchCoordinates(domEvent.clientX, domEvent.clientY, width, height, offsetX, compact)
+            : [domEvent.clientX - offsetX, domEvent.clientY - offsetY];
+
+        place(picture, nextLeft, nextTop);
+    };
     // Out of the window the pointer is the operating system's: the picture waits off sight until it comes back.
     const leave = (domEvent: DragEvent): void => {
         if (domEvent.relatedTarget === null)
@@ -234,6 +264,23 @@ function show(element: HTMLElement, source: HTMLElement, left: number, top: numb
     document.addEventListener("dragend", finish, true);
     element.addEventListener("dragend", finish);
     finishShown = finish;
+}
+
+/** Places a touch-dragged picture clear above the finger (flipping below near the top viewport edge) and clamped inside viewport margins. */
+function touchCoordinates(x: number, y: number, width: number, height: number, offsetX: number, compact: boolean): [number, number] {
+    const viewportWidth = typeof window !== "undefined" && window.innerWidth > 0 ? window.innerWidth : document.documentElement?.clientWidth ?? 0;
+    const viewportHeight = typeof window !== "undefined" && window.innerHeight > 0 ? window.innerHeight : document.documentElement?.clientHeight ?? 0;
+    const rawLeft = Math.round(compact ? x - width / 2 : x - offsetX);
+    const left = viewportWidth > 0 ? clamp(rawLeft, TouchMargin, Math.max(TouchMargin, viewportWidth - width - TouchMargin)) : rawLeft;
+    const above = Math.round(y - height - TouchLiftY);
+    const below = Math.round(y + TouchLiftY);
+    const top = above >= TouchMargin || (viewportHeight > 0 && below + height + TouchMargin > viewportHeight)
+        ? Math.max(TouchMargin, above)
+        : viewportHeight > 0
+            ? Math.min(below, Math.max(TouchMargin, viewportHeight - height - TouchMargin))
+            : below;
+
+    return [left, top];
 }
 
 function mountPicture(source: HTMLElement, left: number, top: number, width: number, height: number, compact: boolean): HTMLElement {

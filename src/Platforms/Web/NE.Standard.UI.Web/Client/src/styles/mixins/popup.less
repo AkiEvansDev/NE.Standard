@@ -7,6 +7,8 @@
 .ui-popup-look() {
     --ui-color-border: color-mix(in srgb, @ui-popup-ground 92%, var(--ui-color-on-surface) 8%);
     --ui-color-mark: color-mix(in srgb, @ui-popup-ground 86%, var(--ui-color-on-surface) 14%);
+    --ui-field-border: color-mix(in srgb, @ui-popup-ground 86%, var(--ui-color-on-surface) 14%);
+    --ui-field-mark: color-mix(in srgb, @ui-popup-ground 80%, var(--ui-color-on-surface) 20%);
     border: var(--ui-border-width, 1px) solid var(--ui-color-border);
     border-radius: @ui-popup-radius;
     corner-shape: @ui-corner-shape;
@@ -21,6 +23,10 @@
     --ui-faint-base: initial;
     --ui-ground: @ui-popup-ground;
     .ui-elevation-2();
+
+    :where(&) > :where(:not(.ui-surface--surface, .ui-surface--background, .ui-surface--tinted)) {
+        --ui-popup-ground: var(--ui-surface-step);
+    }
 }
 
 // A popup's tail: its own corner rotated onto the edge facing its anchor, drawn on an `::after` of the popup. `@placement` is where the

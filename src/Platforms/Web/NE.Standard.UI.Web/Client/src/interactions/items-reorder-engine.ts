@@ -295,7 +295,7 @@ export class ItemsReorderEngine {
 
         state.active = true;
         clearDragMarks(state.root, RowDraggingClass);
-        state.picture = showPointerDragPicture(state.box, state.lastX, state.lastY, rowPictureSource(state.root, state.row, state.box));
+        state.picture = showPointerDragPicture(state.box, state.lastX, state.lastY, rowPictureSource(state.root, state.row, state.box), true);
         state.box.classList.add(RowDraggingClass);
         this.dropView();
 
