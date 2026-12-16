@@ -22,6 +22,7 @@ const StickyBottomVariable = "--ui-table-sticky-bottom";
 const ViewportWidthVariable = "--ui-table-viewport-width";
 const EmptyPlaceholderSelector = `:scope > [${EmptyPlaceholderAttribute}]`;
 const PinVariablePrefix = "--ui-table-pin-";
+const PinEdgeVariable = "--ui-table-pin-edge";
 // Past 56 % of the scroll box, sticky columns crowd out the scrolling data columns on narrow viewports.
 const MaxPinnedViewportShare = 0.56;
 
@@ -150,15 +151,18 @@ export function placesOf(columns: readonly Column[], order: readonly string[] | 
 /** Writes where each pinned column after the first sticks, and unpins sticky columns when they exceed the narrow viewport share. */
 export function pinTableColumns(table: HTMLElement): void {
     const pinned = table.querySelectorAll(PinnedHeaderSelector).length;
+    const scroll = table.querySelector<HTMLElement>(ScrollSelector);
 
     if (pinned === 0) {
         if (table.hasAttribute(TableUnpinnedAttribute))
             table.removeAttribute(TableUnpinnedAttribute);
 
+        if (scroll !== null)
+            setStyleProperty(scroll, PinEdgeVariable, null);
+
         return;
     }
 
-    const scroll = table.querySelector<HTMLElement>(ScrollSelector);
     const sizes = trackSizes(table);
     const available = scroll?.clientWidth ?? 0;
     let pinnedWidth = 0;
@@ -177,6 +181,9 @@ export function pinTableColumns(table: HTMLElement): void {
 
     if (table.classList.contains(TablePinnedClass) !== !unpinned)
         table.classList.toggle(TablePinnedClass, !unpinned);
+
+    if (scroll !== null)
+        setStyleProperty(scroll, PinEdgeVariable, !unpinned && pinnedWidth > 0 ? `${pinnedWidth}px` : null);
 
     if (pinned < 2)
         return;

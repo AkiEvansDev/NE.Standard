@@ -1,6 +1,6 @@
 // `.ts` on value imports: `node --test` loads this module directly.
 import {
-    ComponentNameAttribute, ConnectionAttribute, FormsHolderAttribute, HydrationAttribute,
+    ComponentNameAttribute, ConnectionAttribute, DeferredAssetsAttribute, FormsHolderAttribute, HydrationAttribute,
     KeyboardUpAttribute, MetadataAttribute, NotificationHostClass, PageTemporalAttribute, RegionAttribute, RootAttribute,
     StringsAttribute, ThemeColorsAttribute, ThemeStylesheetAttribute, writeAttribute
 } from "../addressing/dom-attributes.ts";
@@ -278,6 +278,7 @@ export function swapDocumentBody(currentDoc: Document, nextDoc: Document, search
     syncBodySlot(currentDoc, nextDoc, `script[${MetadataAttribute}]`);
     syncBodySlot(currentDoc, nextDoc, `script[${StringsAttribute}]`);
     syncBodySlot(currentDoc, nextDoc, `script[${HydrationAttribute}]`);
+    syncBodySlot(currentDoc, nextDoc, `script[${DeferredAssetsAttribute}]`);
 
     return true;
 }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Contents.Paragraph;
@@ -17,12 +18,12 @@ internal sealed class ParagraphView : DemoComponentView, IUIViewDefinition
     private const string LayoutGroup = nameof(ParagraphController.LayoutGroup);
     private const string BadgeGroup = nameof(ParagraphController.BadgeGroup);
 
-    private const string LongMarkup = "A longer supporting description, with **emphasis** and [a link](https://docs.orvane.example) in it, long enough to wrap across several lines of a narrow column.";
+    private const string LongMarkup = "A longer supporting description, with **emphasis** and [a link](/screens/article) in it, long enough to wrap across several lines of a narrow column.";
     private const string LongTitle = "A title long enough to need a second line of its own";
 
     private static readonly (string Title, string Body)[] FeedEntries =
     [
-        ("Provisioner 2.4", "**One-minute servers in Europe North**, a rewritten disk allocator and forty-one fixes. The rollout pauses itself if the error rate doubles in any region, and the thresholds are in [the rollout plan](https://docs.orvane.example/rollout)."),
+        ("Provisioner 2.4", "**One-minute servers in Europe North**, a rewritten disk allocator and forty-one fixes. The rollout pauses itself if the error rate doubles in any region, and the thresholds are in [the rollout plan](/screens/notes)."),
         ("Provisioner 2.3", "Resizing between plans without a restart, and a snapshot before each."),
         ("Provisioner 2.2", "Server images moved into object storage in every region, which is why a new server now starts from a copy kept next to it instead of one fetched from Europe West — only the first server of an image in a region still waits for it.")
     ];
@@ -73,6 +74,9 @@ internal sealed class ParagraphView : DemoComponentView, IUIViewDefinition
     protected override IVisualComponent[] CreateExamples()
         => [CreateUsesGroup(), CreateQuoteGroup(), CreateClampGroup(), CreateMarkupGroup()];
 
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateFieldNoteAndDarkMatrixGroup()])];
+
     /// <summary>
     /// The jobs a paragraph is given — a notice above a form, an empty state, a note beside a setting, a release entry — and the same
     /// words in text content beside it.
@@ -95,7 +99,7 @@ internal sealed class ParagraphView : DemoComponentView, IUIViewDefinition
                             .SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Danger))
                             .SetTitle("Environment locked")
                             .SetTitleColor(UIThemeColor.FromStyle(UIColorStyle.Danger))
-                            .SetDescription("Changes are applied through [change requests](https://docs.orvane.example/changes). Ask an **owner** to unlock it if you need to edit anything here directly.")
+                            .SetDescription("Changes are applied through [change requests](/screens/notes). Ask an **owner** to unlock it if you need to edit anything here directly.")
                             // The sentence keeps its own colour: Muted under a Danger title falls below contrast.
                             .SetDescriptionColor(UIThemeColor.FromStyle(UIColorStyle.OnSurface))
                         ),
@@ -105,7 +109,7 @@ internal sealed class ParagraphView : DemoComponentView, IUIViewDefinition
                             .SetIcon(DemoIcons.Search)
                             .SetIconColor(UIThemeColor.Muted)
                             .SetTitle("No servers matched")
-                            .SetDescription("Try a shorter query, or clear the *region* filter — servers stopped for **thirty days** are archived and hidden by default. [Show archived servers](https://orvane.example/servers?archived=1)")
+                            .SetDescription("Try a shorter query, or clear the *region* filter — servers stopped for **thirty days** are archived and hidden by default. [Show archived servers](/screens/admin)")
                             .SetDescriptionColor(UIThemeColor.Muted)
                         )
                 ),
@@ -116,7 +120,7 @@ internal sealed class ParagraphView : DemoComponentView, IUIViewDefinition
                             .SetTitle("Daily backups")
                             .SetBadgeTitle("Recommended")
                             .SetBadgeVariant(UIBadgeVariant.Success)
-                            .SetDescription("Every server in the account is backed up **once a day**, and each backup is kept for 30 days. Turning this off leaves backups already taken alone — see [the backup policy](https://docs.orvane.example/backups).")
+                            .SetDescription("Every server in the account is backed up **once a day**, and each backup is kept for 30 days. Turning this off leaves backups already taken alone — see [the backup policy](/screens/settings).")
                             .SetDescriptionColor(UIThemeColor.Muted)
                         ),
                     new SurfaceComponent()
@@ -127,7 +131,7 @@ internal sealed class ParagraphView : DemoComponentView, IUIViewDefinition
                             .SetTitleType(UITextAppearance.Subtitle)
                             .SetBadgeTitle("12 Aug")
                             .SetBadgeVariant(UIBadgeVariant.Info)
-                            .SetDescription("**One-minute servers in Europe North**, a rewritten disk allocator and forty-one fixes. The rollout pauses itself if the error rate doubles in any region — [full changelog](https://docs.orvane.example/releases/provisioner-2.4).")
+                            .SetDescription("**One-minute servers in Europe North**, a rewritten disk allocator and forty-one fixes. The rollout pauses itself if the error rate doubles in any region — [full changelog](/screens/article).")
                         )
                 ),
                 // A narrow width on each, in its own half: the point is how each answers a column too narrow for the words.
@@ -240,7 +244,7 @@ internal sealed class ParagraphView : DemoComponentView, IUIViewDefinition
                 UILayout.Stack(24,
                     new ParagraphComponent()
                         .SetTitle("A link that falls across a line break")
-                        .SetDescription("The rollout pauses itself if the error rate doubles in any region — the thresholds, and who is paged when one is crossed, are in [the rollout plan](https://docs.orvane.example/rollout)."),
+                        .SetDescription("The rollout pauses itself if the error rate doubles in any region — the thresholds, and who is paged when one is crossed, are in [the rollout plan](/screens/notes)."),
                     new ParagraphComponent()
                         .SetTitle("Emphasis inside a sentence")
                         .SetDescription("**Provisioner 2.4** ships *incremental* resizing. The old __stop and copy__ path still works and is ~~supported~~ scheduled for removal in 2.6."),
@@ -249,7 +253,7 @@ internal sealed class ParagraphView : DemoComponentView, IUIViewDefinition
                         .SetDescription(@"Retries are computed as 3 * 4 per region, written to deploy_log_eu and spaced ~ 2 minutes apart, and a \* on its own is just an asterisk."),
                     new ParagraphComponent()
                         .SetTitle("Clamped, with markup in the cut part")
-                        .SetDescription("**Provisioner 2.4** ships one-minute servers in Europe North, a rewritten disk allocator and forty-one fixes, of which [nine](https://docs.orvane.example/releases/provisioner-2.4) were reported by customers; the rollout pauses itself if the error rate doubles in any region.")
+                        .SetDescription("**Provisioner 2.4** ships one-minute servers in Europe North, a rewritten disk allocator and forty-one fixes, of which [nine](/screens/article) were reported by customers; the rollout pauses itself if the error rate doubles in any region.")
                         .SetMaxLines(2)
                 ),
                 UILayout.Stack(24,
@@ -268,7 +272,7 @@ internal sealed class ParagraphView : DemoComponentView, IUIViewDefinition
                         .SetTitle("A run the reader unfolds")
                         .SetDescription("Deploys to this environment are **frozen** until Monday. [Why?]{Europe North is being moved onto new disks after the provisioner "
                             + "rewrite, and the freeze lifts on its own. [What moving means]{Every server is snapshotted and restored onto the new disks by "
-                            + "[the provisioner](https://docs.orvane.example/provisioner); nobody has to do anything by hand.} Ask an **owner** if something "
+                            + "[the provisioner](/screens/admin); nobody has to do anything by hand.} Ask an **owner** if something "
                             + "cannot wait.} Nothing else changes for you."
                         )
                 )
@@ -276,4 +280,39 @@ internal sealed class ParagraphView : DemoComponentView, IUIViewDefinition
             columns: 24
         );
     }
+
+    private static ContainerComponent CreateFieldNoteAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Field notes (SetFieldNote) & Dark-theme callout lines",
+            UILayout.Columns(16,
+                UILayout.Stack(6,
+                    new TextInputComponent()
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetTitle("Webhook signing secret")
+                        .SetValue("whsec_9a82c4e0f12b"),
+                    new ParagraphComponent()
+                        .SetFieldNote(true)
+                        .SetDescription("Sent in the `X-Orvane-Signature` header on every delivery — see [webhook docs](/screens/article).")
+                        .SetDescriptionType(UITextAppearance.Caption)
+                        .SetDescriptionColor(UIThemeColor.Muted)
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        new ParagraphComponent()
+                            .SetShowQuoteLine(true)
+                            .SetQuoteLineColor(UIThemeColor.FromStyle(UIColorStyle.Info))
+                            .SetTitle("Info quote line on dark")
+                            .SetTitleType(UITextAppearance.Subtitle)
+                            .SetDescription("Zero-downtime livepatch is active across **eu-west** and **us-east**."),
+                        new ParagraphComponent()
+                            .SetShowQuoteLine(true)
+                            .SetQuoteLineColor(UIThemeColor.FromStyle(UIColorStyle.Success))
+                            .SetDescription("All 12 replicas passed post-deploy readiness checks.")
+                    ))
+            ),
+            columns: 24,
+            note: "`SetFieldNote(true)` aligns a helper paragraph's horizontal inset and spacing with the input field above it (`UIForm.Field` sets it automatically)."
+        );
 }

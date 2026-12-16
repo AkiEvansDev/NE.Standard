@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Contents.Badge;
 using DemoApp.Views.Base;
@@ -46,7 +47,10 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        => DemoUI.CreateColumns([CreateCarriedGroup(), CreateCountGroup()], [CreateStatusGroup(), CreateCategoryGroup(), CreateFillGroup()]);
+        => DemoUI.CreateColumns([CreateCarriedGroup(), CreateCountGroup()], [CreateStatusGroup(), CreateCategoryGroup()]);
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateFillGroup(), CreatePlainAndDarkMatrixGroup()])];
 
     /// <summary>
     /// The badge as a property of something else: a <c>BadgeTitle</c> laid out with the words it qualifies, or several under a title.
@@ -55,8 +59,6 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Inline component badges & UIText.WithBadges",
             UILayout.Stack(12)
-                .SetWidth(UILayoutLength.Absolute(400))
-                .SetMaxWidth(UILayoutLength.Fill())
                 .AddChild(new CardComponent()
                     .ConfigureDefaultHeader(header => header
                         .SetIcon(DemoIcons.FileText)
@@ -67,16 +69,6 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
                     )
                     .SetContent(UIText.Note("A card header is a text component, so its badge is the same pair of properties."))
                 )
-                .AddChild(new ExpanderComponent()
-                    .SetCollapsed()
-                    .ConfigureDefaultHeader(header => header
-                        .SetIcon(DemoIcons.Shield)
-                        .SetTitle("Access")
-                        .SetBadgeTitle("Owner only")
-                        .SetBadgeVariant(UIBadgeVariant.Warning)
-                    )
-                    .SetContent(UIText.Note("So is an expander's, which is why the two look identical closed."))
-                )
                 .AddChild(new ActionComponent()
                     .SetIcon(DemoIcons.Bell)
                     .SetTitle("Notifications")
@@ -84,34 +76,17 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
                     .SetBadgeTitle("3 new")
                     .SetBadgeVariant(UIBadgeVariant.Info)
                 )
-                .AddChild(new StackPanelComponent()
-                    .SetOrientation(UIOrientation.Horizontal)
-                    .SetWrap(true)
-                    .SetSpacing(8)
-                    .AddChild(new ButtonComponent()
-                        .SetVariant(UIButtonVariant.Ghost)
-                        .SetIcon(DemoIcons.Outline(DemoIcons.Mail))
-                        .SetTitle("Inbox")
-                        .SetBadgeTitle("12")
-                        .SetBadgeVariant(UIBadgeVariant.Danger)
-                    )
-                    .AddChild(new TextComponent()
-                        .SetIcon(DemoIcons.User)
-                        .SetTitle("Robin Hale")
-                        .SetBadgeTitle("Admin")
-                        .SetVerticalAlignment(UIAlignment.Center)
-                    )
-                )
                 // A list's row: the badges under the title in place of a description, the row's actions at its end.
-                .AddChild(UILayout.Ends(
-                    UIText.WithBadges("billing · #481", [
-                        new BadgeItem { BadgeTitle = "production", BadgeVariant = UIBadgeVariant.Success },
-                        new BadgeItem { BadgeTitle = "12 of 12", BadgeIcon = DemoIcons.Outline(DemoIcons.Check) },
-                        new BadgeItem { BadgeTitle = "eu-west", BadgeVariant = UIBadgeVariant.Surface }
-                    ], DemoIcons.Outline(DemoIcons.Server)),
-                    UIIconButtons.Edit(),
-                    UIIconButtons.Delete()
-                    )
+                .AddChild(new SurfaceComponent()
+                    .SetContent(UILayout.Ends(
+                        UIText.WithBadges("billing · #481", [
+                            new BadgeItem { BadgeTitle = "production", BadgeVariant = UIBadgeVariant.Success },
+                            new BadgeItem { BadgeTitle = "12 of 12", BadgeIcon = DemoIcons.Outline(DemoIcons.Check) },
+                            new BadgeItem { BadgeTitle = "eu-west", BadgeVariant = UIBadgeVariant.Surface }
+                        ], DemoIcons.Outline(DemoIcons.Server)),
+                        UIIconButtons.Edit(),
+                        UIIconButtons.Delete()
+                    ))
                 ),
             note: "A text's BadgeTitle is one badge beside its title; UIText.WithBadges puts several under it, a service's state at a glance."
         );
@@ -125,11 +100,7 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Status badges on metric rows",
             // On a panel: the pills only read as one column of verdicts sharing a right edge and a ground.
             new SurfaceComponent()
-                .SetHorizontalAlignment(UIAlignment.Start)
-                .SetMaxWidth(UILayoutLength.Fill())
                 .SetContent(UILayout.Stack(4)
-                    .SetWidth(UILayoutLength.Absolute(360))
-                    .SetMaxWidth(UILayoutLength.Fill())
                     .AddChild(UILayout.Ends(
                         new TextComponent()
                             .SetTitle("Error rate")
@@ -201,8 +172,7 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Numeric counters & dot indicators",
             new SurfaceComponent()
-                .SetHorizontalAlignment(UIAlignment.Start)
-                .SetPadding(UIThickness.Uniform(8))
+                .SetPadding(UIThickness.Uniform(12))
                 .SetContent(UILayout.Stack(4)
                     .AddChild(UILayout.Ends(
                         new TextComponent()
@@ -213,7 +183,6 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
                             .SetVariant(UIBadgeVariant.Danger)
                             .SetTitle("12")
                         )
-                        .SetWidth(UILayoutLength.Absolute(200))
                         .SetPadding(UIThickness.All(4, 4, 4, 4))
                     )
                     .AddChild(UILayout.Ends(
@@ -225,7 +194,6 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
                             .SetVariant(UIBadgeVariant.Warning)
                             .SetTitle("3")
                         )
-                        .SetWidth(UILayoutLength.Absolute(200))
                         .SetPadding(UIThickness.All(4, 4, 4, 4))
                     )
                     // No text on the last one: the pill is a dot, for when the number does not matter.
@@ -238,7 +206,6 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
                             .SetVariant(UIBadgeVariant.Success)
                             .SetTooltip("Nothing waiting")
                         )
-                        .SetWidth(UILayoutLength.Absolute(200))
                         .SetPadding(UIThickness.All(4, 4, 4, 4))
                     )
                 )
@@ -253,8 +220,6 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Tag strips with custom colors",
             // The head of a server's page, which is where a row of tags actually lives.
             new CardComponent()
-                .SetWidth(UILayoutLength.Absolute(420))
-                .SetMaxWidth(UILayoutLength.Fill())
                 .ConfigureDefaultHeader(header => header
                     .SetTitle("db-us-east-2")
                     .SetDescription("Pinecrest Clinic's primary database")
@@ -283,13 +248,13 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Fill styles (Filled, Tinted, Outline, Dot)",
             // Unset, a Type fills and a Color tints; Fill names one for either, so a tag can be outlined and a status tinted or dotted.
             new SurfaceComponent()
-                .SetHorizontalAlignment(UIAlignment.Start)
                 .SetContent(UILayout.Stack(10)
                     .AddChild(CreateFillRow(UIBadgeFill.Filled))
                     .AddChild(CreateFillRow(UIBadgeFill.Tinted))
                     .AddChild(CreateFillRow(UIBadgeFill.Outline))
                     .AddChild(CreateFillRow(UIBadgeFill.Dot))
-                )
+                ),
+            columns: 24
         );
     }
 
@@ -304,4 +269,28 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
             .AddChild(new BadgeComponent().SetColor(UIThemeColor.FromColorVariant(ColorName.NebulaRose)).SetFill(fill).SetTitle("Tag"))
             .AddChild(new BadgeComponent().SetVariant(UIBadgeVariant.Danger).SetFill(fill).SetTitle("12"));
     }
+
+    private static ContainerComponent CreatePlainAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Plain variant, icon sizes & Dark-theme fill matrix",
+            UILayout.Stack(16,
+                UILayout.Row(12,
+                    new BadgeComponent().SetVariant(UIBadgeVariant.Plain).SetIcon(DemoIcons.Outline(DemoIcons.Shield)).SetTitle("Plain frameless"),
+                    new BadgeComponent().SetVariant(UIBadgeVariant.Success).SetIcon(DemoIcons.Outline(DemoIcons.Check)).SetIconSize(UISize.Small).SetTitle("Small glyph"),
+                    new BadgeComponent().SetVariant(UIBadgeVariant.Info).SetIcon(DemoIcons.Outline(DemoIcons.Cloud)).SetIconSize(UISize.Medium).SetTitle("Medium glyph"),
+                    new BadgeComponent().SetVariant(UIBadgeVariant.Warning).SetTitleType(UITextAppearance.Caption).SetTitle("Mixed-case Caption")
+                ).SetWrap(true),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(10,
+                        UIText.Label("Dark theme · Filled / Tinted / Outline / Dot"),
+                        CreateFillRow(UIBadgeFill.Filled),
+                        CreateFillRow(UIBadgeFill.Tinted),
+                        CreateFillRow(UIBadgeFill.Outline),
+                        CreateFillRow(UIBadgeFill.Dot)
+                    ))
+            ),
+            columns: 24
+        );
 }

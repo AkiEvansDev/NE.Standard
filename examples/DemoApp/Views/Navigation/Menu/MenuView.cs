@@ -28,6 +28,7 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
     private const string ContextGroup = nameof(MenuController.ContextGroup);
     private const string FiltersGroup = nameof(MenuController.FiltersGroup);
     private const string BarsGroup = nameof(MenuController.BarsGroup);
+    private const string RichGroup = nameof(MenuController.RichGroup);
 
     /// <summary>The sidebar's authored id, which keys its collapsed state and open section.</summary>
     private const string SidebarId = "demo-menu-examples-sidebar";
@@ -108,8 +109,11 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        // Two stacks of two, as tall as each other: in pairs the sidebar left a hole beside the short context menu.
-        => [DemoUI.CreateHalf(CreateFiltersGroup(), CreateCommandsGroup()), DemoUI.CreateHalf(CreateSidebarGroup(), CreateContextGroup()), CreateBarsGroup()];
+        // Two matched rows (Filters | Commands, then Sidebar | Context) over the full-width top bar and rails band.
+        => [.. DemoUI.CreateColumns([CreateFiltersGroup(), CreateSidebarGroup()], [CreateCommandsGroup(), CreateContextGroup()]), CreateBarsGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateRichDescriptionsAndToggleGroup()])];
 
     /// <summary>
     /// Settings as entries: a select shows its value and opens its choices beside it, a check turns in place. The same entries
@@ -118,30 +122,34 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateFiltersGroup()
     {
         return DemoUI.CreateExample("Selects and checks",
-            // A grid of two halves rather than a row, so the button starts at the middle whatever the list's width.
-            // One declared row: below md the button takes an implicit second, so the spacing never stands under an empty one.
+            // Two columns aligned to the top edge: the inline menu on the left, and the same entries dropped from a toolbar bar on the right.
             new ContainerComponent()
                 .SetRow(1, UIGridUnit.Auto())
                 .SetSpacing(16)
                 .AddChild(new SurfaceComponent()
                     .SetSurface(UISurfaceStyle.Surface)
                     .SetPadding(UIThickness.Uniform(4))
-                    .SetMaxWidth(UILayoutLength.Absolute(280))
                     .SetContent(new MenuComponent()
                         .BindItems<FiltersGroupContext>(static x => x.Entries, UIBindingScope.Relative)
                         .OnItemClickWithItemKey(nameof(MenuController.Filter))
                     )
                     .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
                 )
-                // Outlined, as a filter bar's buttons are: the bar is a row of choices, none of them the page's main action.
-                .AddChild(new SplitButtonComponent()
-                    .SetMode(UISplitButtonMode.Menu)
-                    .SetVariant(UIButtonVariant.Ghost)
-                    .SetIcon(DemoIcons.Outline(DemoIcons.Sliders))
-                    .SetTitle("Filters")
-                    .SetHorizontalAlignment(UIAlignment.Start)
-                    .BindItems<FiltersGroupContext>(static x => x.Entries, UIBindingScope.Relative)
-                    .OnItemClickWithItemKey(nameof(MenuController.Filter))
+                .AddChild(new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetPadding(UIThickness.Uniform(12))
+                    .SetVerticalAlignment(UIAlignment.Start)
+                    .SetContent(UILayout.Stack(10,
+                        UIText.Label("Dropped from a toolbar"),
+                        new SplitButtonComponent()
+                            .SetMode(UISplitButtonMode.Menu)
+                            .SetVariant(UIButtonVariant.Outline)
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Sliders))
+                            .SetTitle("Filters")
+                            .SetHorizontalAlignment(UIAlignment.Start)
+                            .BindItems<FiltersGroupContext>(static x => x.Entries, UIBindingScope.Relative)
+                            .OnItemClickWithItemKey(nameof(MenuController.Filter))
+                    ))
                     .SetPlacement(1, 2, 24, 1, md: UIGridPlacement.At(13, 1, 12, 1))
                 ),
             note: "Kind = Select carries Value and its Items as the choices; Kind = Check carries Checked. Both click the entry command with their key, and the controller answers on the bound items.",
@@ -158,8 +166,6 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Surface)
                 .SetPadding(UIThickness.Uniform(4))
-                // Room for the longest entry beside its shortcut: at 280 "Download the config" lost its end.
-                .SetMaxWidth(UILayoutLength.Absolute(360))
                 .SetContent(new MenuComponent()
                     .BindItems<MenuListGroupContext>(static x => x.Entries, UIBindingScope.Relative)
                     .OnItemClickWithItemKey(nameof(MenuController.Run))
@@ -370,4 +376,33 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
             .SetDisplay(UIMenuDisplay.Rail)
             .BindItems<BarsGroupContext>(static x => x.Entries, UIBindingScope.Relative)
             .OnItemClickWithItemKey(nameof(MenuController.SelectRailEntry));
+
+    private static ContainerComponent CreateRichDescriptionsAndToggleGroup()
+        => DemoUI.CreateExample("Two-line MenuItem.Description, SetToggleContent & live context menu",
+            UILayout.Columns(24,
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetPadding(UIThickness.Uniform(4))
+                    .SetMaxWidth(UILayoutLength.Absolute(360))
+                    .SetContent(new MenuComponent("demo-menu-custom-toggle")
+                        .SetShowCollapseToggle(true)
+                        .SetToggleContent(new BadgeComponent().SetTitle("Orvane Fleet").SetVariant(UIBadgeVariant.Primary))
+                        .BindItems<RichMenuGroupContext>(static x => x.Environments, UIBindingScope.Relative)
+                        .OnItemClickWithItemKey(nameof(MenuController.ChooseRichEntry))
+                    ),
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetContextMenu(new MenuComponent()
+                        .BindItems<RichMenuGroupContext>(static x => x.DynamicContext, UIBindingScope.Relative)
+                        .OnItemClick(nameof(MenuController.TogglePinnedServerContext))
+                    )
+                    .SetContent(UILayout.Stack(8,
+                        UIText.Subtitle("Dynamic BindItems context menu"),
+                        UIText.Note("Right-click this card and click Pin/Unpin: the controller mutates `DynamicContext[0].Title` live for the next open.")
+                    ))
+            ),
+            columns: 24,
+            context: RichGroup,
+            note: "`MenuItem.Description` renders a secondary caption under each item; `SetToggleContent` places custom branding beside the collapse switch."
+        );
 }

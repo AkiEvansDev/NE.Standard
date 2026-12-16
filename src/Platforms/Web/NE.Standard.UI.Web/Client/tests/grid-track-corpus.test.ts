@@ -19,7 +19,7 @@ type GridTrackCase = {
 };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/grid-track-corpus.json");
+const corpusPath = resolve(here, "grid-track-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as { readonly cases: readonly GridTrackCase[] };
 const gridUnitCss = webDomConverters.get("gridUnitCss");
 

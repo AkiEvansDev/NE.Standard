@@ -30,6 +30,7 @@ internal sealed class ColorsComponentsView : ColorsViewBase, IUIViewDefinition
             )
             .AddChild(CreateArticleCard().AsContentTree())
             .AddChild(CreateStatusCard().AsContentTree())
+            .AddChild(CreateFieldsAndSteppingCard().AsContentTree())
             .AddChild(CreateActionsCard().AsContentTree());
 
         return new ContainerComponent()
@@ -78,6 +79,36 @@ internal sealed class ColorsComponentsView : ColorsViewBase, IUIViewDefinition
                 )
             );
 
+    private static CardComponent CreateFieldsAndSteppingCard()
+        => new CardComponent()
+            .ConfigureDefaultHeader(h => h
+                .SetTitle("Surface stepping & field tones")
+                .SetDescription("Nested Surface (+8 % step), Tinted callout, Filled & Outline inputs")
+            )
+            .SetContent(UILayout.Stack(12)
+                .AddChild(UIForm.Row(
+                    new TextInputComponent()
+                        .SetAppearance(UIInputAppearance.Filled)
+                        .SetTitle("Filled host")
+                        .SetValue("api-eu-west-1"),
+                    new TextInputComponent()
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetTitle("Outline region")
+                        .SetValue("eu-west")
+                ))
+                .AddChild(new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetPadding(UIThickness.Uniform(12))
+                    .SetContent(UILayout.Row(8,
+                        new BadgeComponent().SetVariant(UIBadgeVariant.Info).SetTitle("Info"),
+                        new BadgeComponent().SetVariant(UIBadgeVariant.Success).SetTitle("Success"),
+                        new BadgeComponent().SetVariant(UIBadgeVariant.Warning).SetTitle("Warning"),
+                        new BadgeComponent().SetVariant(UIBadgeVariant.Danger).SetTitle("Danger"),
+                        new BadgeComponent().SetVariant(UIBadgeVariant.Accent).SetTitle("Accent")
+                    ))
+                )
+            );
+
     private static CardComponent CreateActionsCard()
         => new CardComponent()
             .ConfigureDefaultHeader(h => h
@@ -92,7 +123,7 @@ internal sealed class ColorsComponentsView : ColorsViewBase, IUIViewDefinition
             .SetFooter(new StackPanelComponent()
                 .SetOrientation(UIOrientation.Horizontal)
                 .SetSpacing(8)
-                .AddChild(UIButtons.Primary("Invite"))
-                .AddChild(UIButtons.Ghost("Copy link"))
+                .AddChild(UIButtons.Primary("Invite").InteractOn(EventNames.Click, CopyToClipboardEffect.Literal("staff@orvane.cloud")))
+                .AddChild(UIButtons.Ghost("Copy link").InteractOn(EventNames.Click, CopyToClipboardEffect.Literal("https://panel.orvane.cloud/invite")))
             );
 }

@@ -1,10 +1,11 @@
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
-import { InputHeaderClass, TextClass, ThemeAttribute } from "../addressing/dom-attributes.ts";
+import { InputHeaderClass, SelectedKeyAttribute, TextClass, ThemeAttribute } from "../addressing/dom-attributes.ts";
 import { readComponentId } from "../addressing/dom-registry.ts";
 import type { DomRegistry, EffectContext } from "../addressing/dom-registry.ts";
 import { resolveValueHolder, toDomString } from "../extensions/value-readers.ts";
 import type { ValueReaderRegistry } from "../extensions/value-readers.ts";
 import type { DialogEngine } from "../interactions/dialog-engine.ts";
+import { normalizeSurfaceLoadingMode } from "../interactions/surface-loading.ts";
 import { copySelection } from "../interactions/legacy-commands.ts";
 import { picturesOnPage, showLightbox } from "../interactions/lightbox.ts";
 import type { LightboxPicture } from "../interactions/lightbox.ts";
@@ -385,7 +386,7 @@ export class EffectRegistry {
         });
 
         this.register("OpenDialog", context => {
-            this.applyDialogEffect(context, "OpenDialog", (dialogs, key) => dialogs.open(key));
+            this.openDialog(context);
         });
 
         // Drawn by the page itself, no round trip: the pictures given, or the ones the target and, asked, its other drawn rows show.
@@ -549,6 +550,56 @@ export class EffectRegistry {
         }
 
         apply(this.dialogs, key);
+    }
+
+    private openDialog(context: EffectContext): void {
+        const effect = context.effect as DialogClientEffect;
+        const rawMode = "loadingMode" in effect ? effect.loadingMode : undefined;
+        const mode = rawMode === undefined ? undefined : normalizeSurfaceLoadingMode(rawMode);
+        const key = this.resolveOpenDialogKey(context, effect);
+
+        if (key === null || key.length === 0) {
+            logWarn("OpenDialog effect carries no resolvable dialog key.", effect);
+            return;
+        }
+
+        if (this.dialogs === undefined) {
+            logWarn("OpenDialog effect arrived but no dialog engine is wired up.", key);
+            return;
+        }
+
+        this.dialogs.open(key, mode);
+    }
+
+    private resolveOpenDialogKey(context: EffectContext, effect: DialogClientEffect): string | null {
+        const direct = "dialogKey" in effect ? effect.dialogKey : undefined;
+
+        if (typeof direct === "string" && direct.length > 0)
+            return direct;
+
+        const source = "source" in effect ? effect.source : undefined;
+
+        if (source === undefined || source.id === undefined)
+            return null;
+
+        const element = context.dom.findComponent(getIdValue(source.id), source.dynamicParameters ?? []);
+
+        if (element === null) {
+            logWarn("OpenDialog source component was not found in the DOM.", effect);
+            return null;
+        }
+
+        const rawValue = resolveDialogSourceValue(element, this.valueReaders);
+
+        if (rawValue === null || rawValue.length === 0)
+            return null;
+
+        const dialogKeys = "dialogKeys" in effect ? effect.dialogKeys : undefined;
+
+        if (dialogKeys === undefined)
+            return rawValue;
+
+        return Object.hasOwn(dialogKeys, rawValue) ? dialogKeys[rawValue] : null;
     }
 
     /**
@@ -720,6 +771,20 @@ function resolveClipboardText(context: EffectContext, valueReaders: ValueReaderR
     }
 
     return toDomString(valueReaders.readHeld(element));
+}
+
+function resolveDialogSourceValue(element: Element, valueReaders: ValueReaderRegistry | undefined): string | null {
+    const selectedKey = element.getAttribute(SelectedKeyAttribute);
+
+    if (selectedKey !== null && selectedKey.length > 0)
+        return selectedKey;
+
+    if (resolveValueHolder(element) !== null && valueReaders !== undefined)
+        return toDomString(valueReaders.readHeld(element));
+
+    const shown = shownText(element);
+
+    return shown.length === 0 ? null : shown;
 }
 
 async function copyText(text: string): Promise<void> {

@@ -1,5 +1,4 @@
 export const ComponentIdAttribute = "data-ui-id";
-export const ComponentContextAttribute = "data-ui-context";
 export const ComponentParameterCountAttribute = "data-ui-pc";
 export const ComponentKeyAttribute = "data-ui-key";
 /** On an item's row: the item refuses to be chosen, dragged, removed or renamed. */
@@ -469,8 +468,6 @@ export const TableLastAttribute = "data-ui-table-last";
 export const TableReorderingAttribute = "data-ui-table-reordering";
 export const TableDraggingAttribute = "data-ui-table-dragging";
 export const TableDropAttribute = "data-ui-table-drop";
-/** Client-only: on a table's root while it is scrolled sideways, so the last pinned column draws the shadow of what is under it. */
-export const TableScrolledAttribute = "data-ui-table-scrolled";
 /** Client-only: on a table's root while its pinned columns exceed the narrow viewport cap, releasing sticky pinning so data columns scroll. */
 export const TableUnpinnedAttribute = "data-ui-table-unpinned";
 /** Client-only: on a table's root while its rows' host scrolls vertically, so the header and the host keep the same gutter at the end. */
@@ -1310,6 +1307,8 @@ export const TableNoHeaderClass = "ui-table--no-header";
 export const ItemsViewHostClass = "ui-items-view__host";
 
 export const MetadataAttribute = "data-ui-metadata";
+export const MetadataRefAttribute = "data-ui-metadata-ref";
+export const DeferredAssetsAttribute = "data-ui-deferred-assets";
 
 export const IconAttribute = "data-ui-icon";
 /** The class an untinted picture wears: painted as it is. */
@@ -1351,7 +1350,7 @@ export const ClearAttribute = "data-ui-clear";
 export const ClearTargetAttribute = "data-ui-clear-target";
 
 const CheckboxClass = "ui-checkbox";
-const SmallInputClass = "ui-input--small";
+export const SmallInputClass = "ui-input--small";
 export const MenuItemValueClass = "ui-menu-item__value";
 const TextInputActionClass = "ui-text-input__action";
 const BadgeDangerClass = "ui-badge-variant--danger";
@@ -1447,6 +1446,104 @@ export const TextRenamingAttribute = "data-ui-text-renaming";
 export const FieldExpandHeadingClass = "ui-field-expand-dialog__heading";
 
 export const FieldExpandRenameClass = "ui-field-expand-dialog__rename";
+
+export const DrawerMovingAttribute = "data-ui-drawer-moving";
+
+export const SheetHandleClass = "ui-sheet__handle";
+
+export const SelectOrderAttribute = "data-ui-select-order";
+
+export const SearchHeadClass = "ui-search__head";
+
+export const SurfaceLoadingModeAttribute = "data-ui-surface-loading-mode";
+
+export const SurfaceBusyAttribute = "data-ui-surface-busy";
+
+export const SurfaceLoadingAttribute = "data-ui-surface-loading";
+
+export const SurfaceRevealAttribute = "data-ui-surface-reveal";
+
+export const SurfaceLoaderClass = "ui-surface-loader";
+
+export const SurfaceLoaderDotClass = "ui-surface-loader__dot";
+
+export const TabTemplateAttribute = "data-ui-tab-template";
+
+export const DrawerTemplateAttribute = "data-ui-drawer-template";
+
+export const LeftBarAttribute = "data-ui-left-bar";
+
+export const GlyphHungAttribute = "data-ui-glyph-hung";
+
+export const GlyphHangAttribute = "data-ui-glyph-hang";
+
+export const GlyphSeamAttribute = "data-ui-glyph-seam";
+
+export const GlyphRowAttribute = "data-ui-glyph-row";
+
+export const StackPanelClass = "ui-stack-panel";
+
+export const StackPanelGlyphStartClass = "ui-stack-panel--glyph-start";
+
+export const StackPanelGlyphEndClass = "ui-stack-panel--glyph-end";
+
+export const CardHeaderWithContentClass = "ui-card__header--content";
+
+export const CardHeaderActionClass = "ui-card__header-action";
+
+export const TabsTabActionsClass = "ui-tabs__tab-actions";
+
+export const InputTitleInsideClass = "ui-input--title-inside";
+
+export const LanguageSwitcherClass = "ui-language-switcher";
+
+export const LanguageSwitcherSingleClass = "ui-language-switcher--single";
+
+export const ThemeSwitcherClass = "ui-theme-switcher";
+
+export const LinkButtonClass = "ui-button--link";
+
+export const LargeButtonClass = "ui-button--large";
+
+export const LargeInputClass = "ui-input--large";
+
+export const ResponsiveAttribute = "data-ui-r";
+
+export const HasBorderAttribute = "data-ui-has-border";
+
+export const HasRadiusAttribute = "data-ui-has-radius";
+
+export const RadiusShapeAttribute = "data-ui-radius-shape";
+
+export const AlignHAttribute = "data-ui-align-h";
+
+export const AlignVAttribute = "data-ui-align-v";
+
+export const HasSurfaceColorAttribute = "data-ui-has-surface-color";
+
+export const HasHeightAttribute = "data-ui-has-height";
+
+export const HeightFillAttribute = "data-ui-height-fill";
+
+export const HasMaxHeightAttribute = "data-ui-has-max-height";
+
+export const HasPaddingAttribute = "data-ui-has-padding";
+
+export const HasAspectAttribute = "data-ui-has-aspect";
+
+export const ScrollbarAirAttribute = "data-ui-scrollbar-air";
+
+export const HasContainerSpacingAttribute = "data-ui-has-container-spacing";
+
+export const HasItemsPaddingAttribute = "data-ui-has-items-padding";
+
+export const HasRowBoxAttribute = "data-ui-has-row-box";
+
+export const HasColorAttribute = "data-ui-has-color";
+
+export const SelectedMarkAttribute = "data-ui-selected-mark";
+
+export const ScrollFadeAttribute = "data-ui-scroll-fade";
 
 /** The names above a package reads too, handed to it as `names` so a rename here reaches it. */
 export const pluginDomNames = {

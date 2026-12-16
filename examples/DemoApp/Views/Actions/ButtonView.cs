@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Actions;
 using DemoApp.Controllers.Base;
 using DemoApp.Views.Base;
@@ -44,15 +45,17 @@ internal sealed class ButtonView : DemoComponentView, IUIViewDefinition
         // The pairs beside the two short groups stacked, as tall together; the three hosts across the page, three to a row.
         => [CreatePairsGroup(), DemoUI.CreateHalf(CreateChoiceGroup(), CreateTogglesGroup()), CreateHostsGroup(), CreateShortcutsGroup()];
 
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateVariantSizeStateMatrixGroup()])];
+
     /// <summary>
     /// A type says which button of the pair to press: one filled per group, the rest bare.
     /// </summary>
     private static ContainerComponent CreatePairsGroup()
     {
         return DemoUI.CreateExample("Primary & secondary button pairs",
-            // On a panel at one width: the rule only reads when the three pairs share a right edge.
+            // On a panel at one width: the rule only reads when the pairs share a right edge.
             new SurfaceComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(368))
                 .SetContent(UILayout.Stack(16)
                     .AddChild(DemoUI.CreateLabelled("Saving something", UIButtons.Pair(UIButtons.Ghost("Cancel"), UIButtons.Primary("Save changes"))))
                     .AddChild(DemoUI.CreateLabelled("Throwing something away", UIButtons.Pair(
@@ -80,7 +83,6 @@ internal sealed class ButtonView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Icons, descriptions & badges on buttons",
             UILayout.Stack(8)
-                .SetMaxWidth(UILayoutLength.Absolute(380))
                 .AddChild(new ButtonComponent()
                     .SetVariant(UIButtonVariant.Outline)
                     .SetHorizontalAlignment(UIAlignment.Stretch)
@@ -151,11 +153,9 @@ internal sealed class ButtonView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateHostsGroup()
     {
         return DemoUI.CreateExample("Alignment & toolbar placement",
-            // The three hosts run across rather than down, each at the width it would have in a column of a real page.
-            UILayout.Row(32)
-                .AddChild(UILayout.Stack(12)
-                    .SetVerticalAlignment(UIAlignment.Start)
-                    .SetWidth(UILayoutLength.Absolute(300))
+            // Three equal columns stretching to a shared baseline across the full width.
+            UILayout.Columns(16,
+                UILayout.Stack(10)
                     .AddChild(UIText.Label("In a card — its header band and its footer"))
                     .AddChild(new CardComponent()
                         .ConfigureDefaultHeader(header => header
@@ -179,33 +179,56 @@ internal sealed class ButtonView : DemoComponentView, IUIViewDefinition
                             .AddChild(UIButtons.Primary("Approve"))
                             .AddChild(UIButtons.Ghost("View notes"))
                         )
-                    )
-                )
-                .AddChild(UILayout.Stack(12)
-                    .SetVerticalAlignment(UIAlignment.Start)
-                    .SetWidth(UILayoutLength.Absolute(300))
+                    ),
+                UILayout.Stack(10)
                     .AddChild(UIText.Label("At the end of a row"))
                     .AddChild(new SurfaceComponent()
-                        .SetContent(UILayout.Ends(
-                            new TextComponent()
-                                .SetIcon(DemoIcons.Bell)
-                                .SetTitle("Deploy notifications")
-                                .SetTitleType(UITextAppearance.Body)
-                                .SetDescription("Mailed to on-call")
-                                .SetDescriptionType(UITextAppearance.Caption)
-                                .SetDescriptionColor(UIThemeColor.Muted),
-                            // Small, so the button keeps the row's height instead of setting it.
-                            new ButtonComponent()
-                                .SetVariant(UIButtonVariant.Ghost)
-                                .SetSize(UISize.Small)
-                                .SetTitle("Change")
-                            )
+                        .SetContent(UILayout.Stack(12)
+                            .AddChild(UILayout.Ends(
+                                new TextComponent()
+                                    .SetIcon(DemoIcons.Bell)
+                                    .SetTitle("Deploy notifications")
+                                    .SetTitleType(UITextAppearance.Body)
+                                    .SetDescription("Mailed to on-call")
+                                    .SetDescriptionType(UITextAppearance.Caption)
+                                    .SetDescriptionColor(UIThemeColor.Muted),
+                                // Small, so the button keeps the row's height instead of setting it.
+                                new ButtonComponent()
+                                    .SetVariant(UIButtonVariant.Ghost)
+                                    .SetSize(UISize.Small)
+                                    .SetTitle("Change")
+                            ))
+                            .AddChild(new SeparatorComponent())
+                            .AddChild(UILayout.Ends(
+                                new TextComponent()
+                                    .SetIcon(DemoIcons.Shield)
+                                    .SetTitle("Audit log export")
+                                    .SetTitleType(UITextAppearance.Body)
+                                    .SetDescription("Daily JSON archive")
+                                    .SetDescriptionType(UITextAppearance.Caption)
+                                    .SetDescriptionColor(UIThemeColor.Muted),
+                                new ButtonComponent()
+                                    .SetVariant(UIButtonVariant.Ghost)
+                                    .SetSize(UISize.Small)
+                                    .SetTitle("Export")
+                            ))
+                            .AddChild(new SeparatorComponent())
+                            .AddChild(UILayout.Ends(
+                                new TextComponent()
+                                    .SetIcon(DemoIcons.Lock)
+                                    .SetTitle("API keys")
+                                    .SetTitleType(UITextAppearance.Body)
+                                    .SetDescription("Three active tokens")
+                                    .SetDescriptionType(UITextAppearance.Caption)
+                                    .SetDescriptionColor(UIThemeColor.Muted),
+                                new ButtonComponent()
+                                    .SetVariant(UIButtonVariant.Ghost)
+                                    .SetSize(UISize.Small)
+                                    .SetTitle("Manage")
+                            ))
                         )
-                    )
-                )
-                .AddChild(UILayout.Stack(12)
-                    .SetVerticalAlignment(UIAlignment.Start)
-                    .SetWidth(UILayoutLength.Absolute(300))
+                    ),
+                UILayout.Stack(10)
                     .AddChild(UIText.Label("Filling the thing it is in"))
                     .AddChild(new CardComponent()
                         .ConfigureDefaultHeader(header => header
@@ -232,7 +255,7 @@ internal sealed class ButtonView : DemoComponentView, IUIViewDefinition
                             )
                         )
                     )
-                ),
+            ),
             columns: 24
         );
     }
@@ -274,4 +297,43 @@ internal sealed class ButtonView : DemoComponentView, IUIViewDefinition
             note: "SetShortcut(\"Ctrl+B\") on any button: the page's one registry presses it, the same one a menu entry's chord and the view's own CreateShortcuts go through. A modified chord fires from a field too, what was typed sent first; an unmodified key typed into a field is the field's; an open dialog keeps the page's chords out of reach. The tooltip names the chord, ⌘ on a Mac, and a chord claimed twice, or one the browser keeps (Ctrl+T, Ctrl+W, Ctrl+Tab), is refused when the view compiles."
         );
     }
+
+    private static ContainerComponent CreateVariantSizeStateMatrixGroup()
+        => DemoUI.CreateExample("Variant × Size × Loading/Shape & Dark-theme button matrix",
+            UILayout.Stack(16,
+                DemoUI.CreateLabelled("Variants (Primary · Outline · Ghost · Danger · Link)",
+                    UILayout.Row(8,
+                        new ButtonComponent().SetVariant(UIButtonVariant.Primary).SetIcon(DemoIcons.Outline(DemoIcons.Upload)).SetTitle("Primary"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetIcon(DemoIcons.Outline(DemoIcons.Refresh)).SetTitle("Outline"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Edit)).SetTitle("Ghost"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Danger).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetTitle("Danger"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Link).SetTitle("Link action")
+                    ).SetWrap(true)
+                ),
+                DemoUI.CreateLabelled("Sizes, Circle icon-only, Loading (Ring vs Dots) & Disabled",
+                    UILayout.Row(8,
+                        new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetSize(UISize.Small).SetTitle("Small"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetSize(UISize.Medium).SetTitle("Medium"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetSize(UISize.Large).SetTitle("Large"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Primary).SetShape(UIShape.Circle).SetIcon(DemoIcons.Outline(DemoIcons.Add)).SetTooltip("Circle primary"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetShape(UIShape.Circle).SetIcon(DemoIcons.Outline(DemoIcons.Search)).SetTooltip("Circle outline"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Primary).SetLoading(true).SetTitle("Ring loading"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetLoading(true).SetLoadingStyle(UILoadingStyle.Dots).SetTitle("Dots loading"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Primary).SetEnabled(false).SetTitle("Disabled")
+                    ).SetWrap(true)
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Row(8,
+                        new ButtonComponent().SetVariant(UIButtonVariant.Primary).SetIcon(DemoIcons.Outline(DemoIcons.Upload)).SetTitle("Dark Primary"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetTitle("Dark Outline"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetTitle("Dark Ghost"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Danger).SetTitle("Dark Danger"),
+                        new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetPressed(true).SetTitle("Dark Pressed")
+                    ).SetWrap(true))
+            ),
+            columns: 24
+        );
 }

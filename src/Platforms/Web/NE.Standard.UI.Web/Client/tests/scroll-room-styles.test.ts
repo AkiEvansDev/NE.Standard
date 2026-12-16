@@ -16,7 +16,7 @@ const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(match => ({ selecto
 
 const keepsRoom = "--ui-scroll-room-y: var(--ui-scrollbar-room);";
 const ownScroller = ":not(.ui-items-view, .ui-tree, .ui-menu--rail, .ui-collapsible[data-ui-collapsed]:not([data-ui-folding]))";
-const unfilled = ":not([style*=\"--ui-height: var(--ui-fill-height\"])";
+const unfilled = ":not([data-ui-height-fill])";
 
 /** A selector list's entries, split at its own commas, not those inside a pseudo-class. */
 function entries(list: string): string[] {
@@ -59,7 +59,7 @@ test("no region's root keeps the room where a list's or a tree's host keeps its 
     assert.ok(regionRoots.some(part => part.includes("> .ui-tree") && part.endsWith("> .ui-tree__host.ui-scroll-y--disabled")));
 });
 
-const bound = ":not([style*=\"--ui-height\"], [style*=\"--ui-max-height\"])";
+const bound = ":not([data-ui-has-height], [data-ui-has-max-height])";
 
 test("a list, a tree or a scroll container its own size bounds keeps the room always; one that grows with its rows only while it overflows", () => {
     // Every scroller keeps it, the text area's field too — bounded by its rows.
@@ -85,7 +85,7 @@ test("a list, a tree or a scroll container its own size bounds keeps the room al
 
     // It comes after the hung room's rule, which it matches the weight of, so a growing list in a container's free air keeps none
     // while it fits; while it overflows it keeps what the air lacks, as a bounded one does.
-    const hung = rules.find(rule => rule.selector.includes("[style*=\"--ui-scrollbar-air\"] :is(.ui-items-view__host") && rule.body.includes("--ui-scroll-hung:"));
+    const hung = rules.find(rule => rule.selector.includes("[data-ui-scrollbar-air] :is(.ui-items-view__host") && rule.body.includes("--ui-scroll-hung:"));
 
     assert.ok(hung);
     assert.ok(css.indexOf(hung.selector) < at);
@@ -136,12 +136,12 @@ test("a blurred button group that scrolls keeps its layer over what is in view: 
     assert.equal(rules.some(rule => rule.selector.startsWith(".ui-button-group[data-ui-surface-image]") && rule.selector.endsWith("::after")), false);
 });
 
-const popupScrollLists = ".ui-select__popup, .ui-search > .ui-select__popup > .ui-select__list, .ui-context-menu, .ui-split-button__menu, .ui-menu__submenu[data-ui-menu-flyout], .ui-language-switcher__menu, .ui-theme-switcher__menu, .ui-tab-overflow__menu, .ui-pager__sizes";
+const popupScrollLists = ".ui-select__popup, .ui-search > .ui-select__popup > .ui-select__list, .ui-context-menu, .ui-split-button__menu, .ui-menu__submenu[data-ui-menu-flyout], .ui-language-switcher__menu, .ui-theme-switcher__menu, .ui-tab-overflow__menu, .ui-pager__sizes, .ui-flyout__content, .ui-color-input__popup, .ui-temporal-input__popup, [data-ui-sheet][popover], [data-ui-sheet][popover] > .ui-sheet__handle";
 
-test("less motion spares only the strip's fade and a table's or popup list's edge shades: the room kept by a timeline is one value end to end", () => {
+test("less motion spares only the strip's fade and a table's or popup's edge ground fades: the room kept by a timeline is one value end to end", () => {
     const exempt = rules.filter(rule => rule.body.includes("animation-duration: auto !important;")).map(rule => rule.selector);
 
-    assert.deepEqual(exempt, [`.ui-button-group,\n  [data-ui-scroll-fade],\n  .ui-table > .ui-table__scroll::before,\n  .ui-table > .ui-table__scroll::after,\n  :is(${popupScrollLists})::before,\n  :is(${popupScrollLists})::after`]);
+    assert.deepEqual(exempt, [`.ui-button-group,\n  .ui-scroll[data-ui-scroll-fade],\n  .ui-table > .ui-table__scroll::before,\n  .ui-table > .ui-table__scroll::after,\n  .ui-table > .ui-table__scroll > .ui-table__fade-y::before,\n  .ui-table > .ui-table__scroll > .ui-table__fade-y::after,\n  .ui-items-view > .ui-items-view__fade-y::before,\n  .ui-items-view > .ui-items-view__fade-y::after,\n  .ui-tree > .ui-tree__fade-y::before,\n  .ui-tree > .ui-tree__fade-y::after,\n  :is(${popupScrollLists})::before,\n  :is(${popupScrollLists})::after`]);
 
     const room = /@keyframes ui-scroll-room-overflowing\s*\{([^}]*)\}/.exec(css);
 
@@ -182,12 +182,12 @@ test("dropdown lists and popup menus hide scrollbars and keep symmetric 4px padd
 });
 
 test("a container's free air after it (ScrollbarAir) is lent, up to the room, to the outermost scroller down its end, past its box", () => {
-    const lender = rules.find(rule => rule.selector.endsWith("[style*=\"--ui-scrollbar-air\"]") && rule.body.includes("--ui-scroll-hang:"));
+    const lender = rules.find(rule => rule.selector.endsWith("[data-ui-scrollbar-air]") && rule.body.includes("--ui-scroll-hang:"));
 
     assert.ok(lender);
     assert.match(lender.body, /--ui-scroll-hang: min\(var\(--ui-scrollbar-air-xxl, .*var\(--ui-scrollbar-air, 0px\)\)+, var\(--ui-scrollbar-room\)\);/);
 
-    const scroller = rules.find(rule => rule.selector.includes("[style*=\"--ui-scrollbar-air\"] :is(.ui-items-view__host") && rule.body.includes("--ui-scroll-hung:"));
+    const scroller = rules.find(rule => rule.selector.includes("[data-ui-scrollbar-air] :is(.ui-items-view__host") && rule.body.includes("--ui-scroll-hung:"));
 
     assert.ok(scroller);
     assert.match(scroller.body, /--ui-scroll-room-y: calc\(var\(--ui-scrollbar-room\) - var\(--ui-scroll-hung\)\);/);
@@ -198,19 +198,19 @@ test("a container's free air after it (ScrollbarAir) is lent, up to the room, to
     assert.ok(!scroller.selector.includes("ui-text-area"), "a text area's field keeps its room inside its frame");
 
     // A padded, framed or filled box between stops it: only plain grids and stacks lead down to the scroller.
-    const frame = "[style*=\"--ui-border-thickness\"], [style*=\"--ui-surface-color\"], .ui-surface--surface, .ui-surface--tinted";
+    const frame = "[data-ui-has-border], [data-ui-has-surface-color], .ui-surface--surface, .ui-surface--tinted";
 
-    assert.ok(rules.some(rule => rule.selector.includes(`:is([data-ui-id]:not(.ui-container, .ui-stack-panel, .ui-items-view, .ui-tree, .ui-scroll), [data-ui-id][style*="--ui-padding"], [data-ui-id]:is(${frame})) > *`) && rule.body.includes("--ui-scroll-hang: 0px;")));
-    assert.ok(rules.some(rule => rule.selector.includes(`[style*="--ui-scrollbar-air"]:is([style*="--ui-padding"], ${frame}) > *`) && rule.body.includes("--ui-scroll-hang: 0px;")));
+    assert.ok(rules.some(rule => rule.selector.includes(`:is([data-ui-id]:not(.ui-container, .ui-stack-panel, .ui-items-view, .ui-tree, .ui-scroll), [data-ui-id][data-ui-has-padding], [data-ui-id]:is(${frame})) > *`) && rule.body.includes("--ui-scroll-hang: 0px;")));
+    assert.ok(rules.some(rule => rule.selector.includes(`[data-ui-scrollbar-air]:is([data-ui-has-padding], ${frame}) > *`) && rule.body.includes("--ui-scroll-hang: 0px;")));
 
     // A scroll container framed or filled itself keeps the room inside its edge.
     assert.ok(scroller.selector.includes(`.ui-scroll:not(${frame})`), scroller.selector);
 
     // A scroller inside it lends nothing on, and the clipping boxes between let the hung room through.
-    assert.ok(rules.some(rule => rule.selector.includes("--ui-scrollbar-air") && rule.selector.endsWith("> *") && rule.body.includes("--ui-scroll-hang: 0px;")));
-    assert.ok(rules.some(rule => rule.selector.includes("[style*=\"--ui-scrollbar-air\"] :is(.ui-container, .ui-stack-panel)") && rule.body.includes("overflow-clip-margin: var(--ui-scroll-hang);")));
-    assert.ok(rules.some(rule => rule.selector.includes("[style*=\"--ui-scrollbar-air\"] :is(.ui-container, .ui-stack-panel)[data-ui-clip-reach=\"contour\"]:not([style*=\"--ui-border-thickness\"], [style*=\"--ui-surface-color\"], [style*=\"--ui-bg-image\"])") && rule.body.includes("--ui-scroll-clip-reach: max(8px, var(--ui-scroll-hang));") && rule.body.includes("overflow-clip-margin: var(--ui-scroll-clip-reach);")));
-    assert.ok(rules.some(rule => rule.selector.includes("[style*=\"--ui-scrollbar-air\"] :is(.ui-container, .ui-stack-panel)[data-ui-clip-reach=\"glyph\"]:not([style*=\"--ui-border-thickness\"], [style*=\"--ui-surface-color\"], [style*=\"--ui-bg-image\"])") && rule.selector.includes("[style*=\"--ui-scrollbar-air\"] :is(.ui-container, .ui-stack-panel).ui-stack-panel:is(.ui-stack-panel--glyph-start, .ui-stack-panel--glyph-end)") && rule.body.includes("--ui-scroll-clip-reach: max(32px, var(--ui-scroll-hang));") && rule.body.includes("overflow-clip-margin: var(--ui-scroll-clip-reach);")));
+    assert.ok(rules.some(rule => rule.selector.includes("[data-ui-scrollbar-air]") && rule.selector.endsWith("> *") && rule.body.includes("--ui-scroll-hang: 0px;")));
+    assert.ok(rules.some(rule => rule.selector.includes("[data-ui-scrollbar-air] :is(.ui-container, .ui-stack-panel)") && rule.body.includes("overflow-clip-margin: var(--ui-scroll-hang);")));
+    assert.ok(rules.some(rule => rule.selector.includes("[data-ui-scrollbar-air] :is(.ui-container, .ui-stack-panel)[data-ui-clip-reach=\"contour\"]:not([data-ui-has-border], [data-ui-has-surface-color], [data-ui-surface-image])") && rule.body.includes("--ui-scroll-clip-reach: max(8px, var(--ui-scroll-hang));") && rule.body.includes("overflow-clip-margin: var(--ui-scroll-clip-reach);")));
+    assert.ok(rules.some(rule => rule.selector.includes("[data-ui-scrollbar-air] :is(.ui-container, .ui-stack-panel)[data-ui-clip-reach=\"glyph\"]:not([data-ui-has-border], [data-ui-has-surface-color], [data-ui-surface-image])") && rule.selector.includes("[data-ui-scrollbar-air] :is(.ui-container, .ui-stack-panel).ui-stack-panel:is(.ui-stack-panel--glyph-start, .ui-stack-panel--glyph-end)") && rule.body.includes("--ui-scroll-clip-reach: max(32px, var(--ui-scroll-hang));") && rule.body.includes("overflow-clip-margin: var(--ui-scroll-clip-reach);")));
 
     // Chrome takes no math function in overflow-clip-margin: a calc() or a max() there clips at 0.
     for (const rule of rules.filter(rule => rule.body.includes("overflow-clip-margin:")))

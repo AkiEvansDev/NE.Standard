@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Hosting;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Identity;
+using NE.Standard.UI.Abstractions.Navigation;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Abstractions.Styling.Theme;
@@ -22,6 +24,8 @@ using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Shell.Hosting;
 using NE.Standard.UI.Shell.Localization;
+using NE.Standard.UI.Shell.Navigation;
+using NE.Standard.UI.Shell.Sessions;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
@@ -54,6 +58,7 @@ internal sealed class WebViewRenderer : IWebViewRenderer
     private static readonly ConditionalWeakTable<CompiledView, StrongBox<(bool Left, bool Right)>> DrawerOpeners = [];
 
     private readonly IWebRendererRegistry _renderers;
+    private readonly UIApplication _application;
     private readonly ITranslator _translator;
     private readonly UITheme _theme;
     private readonly UITemporalOptions _temporal;
@@ -69,6 +74,7 @@ internal sealed class WebViewRenderer : IWebViewRenderer
         ArgumentNullException.ThrowIfNull(application);
 
         _renderers = renderers;
+        _application = application;
         _translator = application.Translator;
         _theme = application.Theme;
         _temporal = application.Temporal;
@@ -111,6 +117,30 @@ internal sealed class WebViewRenderer : IWebViewRenderer
         return result;
     }
 
+    internal void WarmAllBaselines()
+    {
+        IReadOnlyList<string> languages = _translator.Languages.Count > 0 ? _translator.Languages : [_translator.DefaultLanguage];
+        IReadOnlyList<UIRouteDefinition> routes = _application.RouteRegistry.Routes;
+
+        for (var i = 0; i < routes.Count; i++)
+        {
+            UIRouteDefinition route = routes[i];
+            CompiledView view = _application.GetCompiledView(route.Route);
+
+            for (var j = 0; j < languages.Count; j++)
+            {
+                UIViewResolution resolution = new()
+                {
+                    Route = route,
+                    Navigation = new UINavigationRequest { Route = route.Route },
+                    View = view,
+                    Session = new BaselineSessionContext(languages[j])
+                };
+                _ = GetOrBuildMetadataBaseline(resolution);
+            }
+        }
+    }
+
     private WebRenderMetadataBaseline GetOrBuildMetadataBaseline(UIViewResolution resolution)
     {
         ConcurrentDictionary<string, WebRenderMetadataBaseline> byLanguage = _metadataBaselines.GetValue(resolution.View, static _ => new ConcurrentDictionary<string, WebRenderMetadataBaseline>(StringComparer.Ordinal));
@@ -132,9 +162,34 @@ internal sealed class WebViewRenderer : IWebViewRenderer
         }
 
         (ReadOnlyMemory<byte> metadataJson, var propertyDefinitionsEnd, var itemValuesClose, var wordsClose) = WebShellRenderer.SerializeBaselineMetadata(staticMetadata);
-        WebRenderMetadataBaseline baseline = staticMetadata.ToBaseline(metadataJson, propertyDefinitionsEnd, itemValuesClose, wordsClose);
+        var compactJson = WebMetadataCompactSerializer.SerializeToUtf8(staticMetadata);
+        var compactHash = WebViewMetadataEndpoint.ComputeHash(compactJson);
+        var compactHref = WebViewMetadataEndpoint.CreateHref(compactHash);
+        WebRenderMetadataBaseline baseline = staticMetadata.ToBaseline(metadataJson, propertyDefinitionsEnd, itemValuesClose, wordsClose, compactJson, compactHash, compactHref);
+        WebRenderMetadataBaseline stored = byLanguage.GetOrAdd(resolution.Session.Language, baseline);
 
-        return byLanguage.GetOrAdd(resolution.Session.Language, baseline);
+        _ = WebViewMetadataEndpoint.Register(_application, stored);
+
+        return stored;
+    }
+
+    private sealed class BaselineSessionContext(string language) : IUserSessionContext
+    {
+        public string SessionId => "baseline";
+
+        public string Language => language;
+
+        public UIThemeMode? ThemeMode => null;
+
+        public string? TimeZone => null;
+
+        public bool IsAuthenticated => false;
+
+        public string? UserId => null;
+
+        public IReadOnlySet<string> Roles => FrozenSet<string>.Empty;
+
+        public IReadOnlySet<string> Permissions => FrozenSet<string>.Empty;
     }
 
     private void RenderRegions(UIViewResolution viewResolution, HtmlContentBuilder html, WebRenderMetadata metadata, IWebRenderValues? values)
@@ -202,7 +257,20 @@ internal sealed class WebViewRenderer : IWebViewRenderer
                 if (carriesToggles && leftToggle)
                     RenderDrawerToggle(section, RegionNames.LeftSide, viewResolution);
 
-                RenderRoot(viewResolution, region.RootComponentId, section, metadata, values);
+                // Under `SideDrawers.Always`, non-bar sides are guaranteed closed overlays unless a stored pin restores them at xl+:
+                // keeping them in an inert template avoids initial live DOM, style, and adoption work until opened or pinned.
+                if (view.Options.SideDrawers == UISideDrawers.Always && IsDrawer(region.Key, leftDrawer, rightDrawer))
+                {
+                    _ = section.Element("template", template =>
+                    {
+                        _ = template.Attribute(WebAttributes.DrawerTemplate);
+                        RenderRoot(viewResolution, region.RootComponentId, template, metadata, values);
+                    });
+                }
+                else
+                {
+                    RenderRoot(viewResolution, region.RootComponentId, section, metadata, values);
+                }
 
                 if (carriesToggles && rightToggle)
                     RenderDrawerToggle(section, RegionNames.RightSide, viewResolution);
@@ -507,6 +575,9 @@ internal sealed class WebViewRenderer : IWebViewRenderer
                     // Render-time only: a dialog is not a component, so a live patch has nothing to address.
                     if (dialog.Surface != UISurfaceStyle.Surface)
                         _ = surface.Attribute(DialogSurfaceAttribute, dialog.Surface.ToString().ToLowerInvariant());
+
+                    if (dialog.LoadingMode == UISurfaceLoadingMode.Fresh)
+                        _ = surface.Attribute(WebAttributes.SurfaceLoadingMode, "fresh");
 
                     RenderDialogLayout(dialog, surface);
 

@@ -1,0 +1,59 @@
+{
+  "$comment": "Temporal-format cases over inline culture packs (day names starting on Sunday), a field's placeholder over inline letters, and a day input's marked days as its root carries them, read by TemporalFormatParityTests (C#) and Client/tests/temporal-format.test.ts (node).",
+  "cultures": {
+    "en": {
+      "monthNames": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+      "monthGenitiveNames": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+      "abbreviatedMonthNames": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+      "dayNames": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+      "abbreviatedDayNames": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+      "amDesignator": "AM",
+      "pmDesignator": "PM"
+    },
+    "ru": {
+      "monthNames": ["январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"],
+      "monthGenitiveNames": ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"],
+      "abbreviatedMonthNames": ["янв", "февр", "мар", "апр", "мая", "июн", "июл", "авг", "сент", "окт", "нояб", "дек"],
+      "dayNames": ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"],
+      "abbreviatedDayNames": ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
+      "amDesignator": "",
+      "pmDesignator": ""
+    }
+  },
+  "cases": [
+    { "name": "no format is the round-trip form", "culture": "en", "value": "2026-04-03T14:05:09", "format": "", "expected": "2026-04-03 14:05:09" },
+    { "name": "padded date and 24-hour time", "culture": "en", "value": "2026-04-03T14:05:09", "format": "yyyy-MM-dd HH:mm:ss", "expected": "2026-04-03 14:05:09" },
+    { "name": "unpadded day, month, hour, minute and second", "culture": "en", "value": "2026-04-03T09:05:09", "format": "d.M.yy H:m:s", "expected": "3.4.26 9:5:9" },
+    { "name": "full month name with a day number", "culture": "en", "value": "2026-04-03T14:05:09", "format": "d MMMM yyyy", "expected": "3 April 2026" },
+    { "name": "full month name standing alone", "culture": "en", "value": "2026-04-03T14:05:09", "format": "MMMM yyyy", "expected": "April 2026" },
+    { "name": "abbreviated month", "culture": "en", "value": "2026-11-21T14:05:09", "format": "MMM d, yyyy", "expected": "Nov 21, 2026" },
+    { "name": "weekday names, full and abbreviated", "culture": "en", "value": "2026-04-03T14:05:09", "format": "dddd (ddd)", "expected": "Friday (Fri)" },
+    { "name": "twelve-hour afternoon", "culture": "en", "value": "2026-04-03T14:05:09", "format": "h:mm tt", "expected": "2:05 PM" },
+    { "name": "twelve-hour midnight is twelve", "culture": "en", "value": "2026-04-03T00:30:00", "format": "hh:mm tt", "expected": "12:30 AM" },
+    { "name": "twelve-hour noon is twelve", "culture": "en", "value": "2026-04-03T12:00:00", "format": "h tt", "expected": "12 PM" },
+    { "name": "a letter that is no token passes through", "culture": "en", "value": "2026-04-03T14:05:09", "format": "Q yyyy", "expected": "Q 2026" },
+    { "name": "matching is greedy, longest token first", "culture": "en", "value": "2026-04-03T14:05:09", "format": "MMMMM", "expected": "April4" },
+    { "name": "a weekday name does not ask for the genitive month", "culture": "ru", "value": "2026-04-03T14:05:09", "format": "dddd, MMMM", "expected": "пятница, апрель" },
+    { "name": "a day number asks for the genitive month", "culture": "ru", "value": "2026-04-03T14:05:09", "format": "d MMMM yyyy", "expected": "3 апреля 2026" },
+    { "name": "a padded day number asks for it too", "culture": "ru", "value": "2026-04-03T14:05:09", "format": "dd MMMM", "expected": "03 апреля" },
+    { "name": "abbreviated weekday in another script", "culture": "ru", "value": "2026-04-05T14:05:09", "format": "ddd d MMM", "expected": "вс 5 апр" }
+  ],
+  "letters": {
+    "format": { "year": "y", "month": "M", "day": "d", "hour": "H", "minute": "m", "second": "s" },
+    "ru": { "year": "г", "month": "М", "day": "д", "hour": "Ч", "minute": "м", "second": "с" }
+  },
+  "placeholders": [
+    { "name": "the format's own letters read as the format", "letters": "format", "format": "M/d/yyyy", "expected": "M/d/yyyy" },
+    { "name": "a 12-hour clock in the format's letters", "letters": "format", "format": "h:mm tt", "expected": "h:mm tt" },
+    { "name": "a day in the language's letters, each as many times as its token", "letters": "ru", "format": "dd.MM.yyyy", "expected": "дд.ММ.гггг" },
+    { "name": "a date and a time in the language's letters", "letters": "ru", "format": "dd.MM.yyyy HH:mm:ss", "expected": "дд.ММ.гггг ЧЧ:мм:сс" },
+    { "name": "a 12-hour hour in the lower case of the hour's letter, the meridiem as written", "letters": "ru", "format": "hh:mm tt", "expected": "чч:мм tt" },
+    { "name": "a month and a weekday by name are the month's and the day's letters", "letters": "ru", "format": "ddd, d MMMM yyyy", "expected": "ддд, д ММММ гггг" },
+    { "name": "text that is no token stays as it is", "letters": "ru", "format": "yyyy年M月d日", "expected": "гггг年М月д日" }
+  ],
+  "markedDays": [
+    { "name": "marked days in order, once each", "days": ["2026-09-10", "2026-09-03", "2026-09-10"], "expected": "2026-09-03 2026-09-10" },
+    { "name": "days across a year's turn order as days", "days": ["2027-01-02", "2026-12-31"], "expected": "2026-12-31 2027-01-02" },
+    { "name": "no marked day is no attribute", "days": [], "expected": "" }
+  ]
+}

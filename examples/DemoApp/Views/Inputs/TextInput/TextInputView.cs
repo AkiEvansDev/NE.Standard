@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Inputs.TextInput;
 using DemoApp.Views.Base;
@@ -23,6 +24,8 @@ internal sealed class TextInputView : DemoComponentView, IUIViewDefinition
     private const string ReleaseFormId = "demo-text-input-release";
     // The token in a form of its own, so the browser takes no email or hostname beside it for its login.
     private const string TokenFormId = "demo-text-input-token";
+    private const string NewSecretId = "demo-text-input-secret-new";
+    private const string ConfirmSummaryId = "demo-text-input-secret-summary";
 
     public static string ViewKey => "demo.inputs.text-input";
 
@@ -64,7 +67,10 @@ internal sealed class TextInputView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        => [.. DemoUI.CreateColumns([CreateFormGroup(), CreateActionsGroup(), CreateCodeGroup()], [CreateSizesGroup(), CreateEnterGroup(), CreateTriggersGroup()]), CreateGhostGroup()];
+        => [.. DemoUI.CreateColumns([CreateFormGroup(), CreateActionsGroup(), CreateCodeGroup()], [CreateSizesGroup(), CreateEnterGroup(), CreateTriggersGroup()]), CreateCrossValidationGroup(), CreateGhostGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateAppearanceMatrixGroup()])];
 
     /// <summary>
     /// Native input types, prefix/suffix text, label icon/badge, and help tooltips in an outlined form.
@@ -73,52 +79,52 @@ internal sealed class TextInputView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Types, affixes & help",
             UILayout.Stack(12)
-                .AddChild(new TextInputComponent()
-                    .SetAppearance(UIInputAppearance.Outline)
-                    .SetTitle("Hostname")
-                    .SetValue("api-eu-west-4")
-                    .SetHelp("Lower-case letters, digits and dashes; it becomes part of the server's address.")
-                    .SetShowClearButton()
-                    .Required("A server needs a hostname.", UIValidationTrigger.Submit)
-                )
-                .AddChild(new TextInputComponent()
-                    .SetAppearance(UIInputAppearance.Outline)
-                    .SetTitle("Health endpoint")
-                    .SetValue("/healthz")
-                    .SetPrefixText("https://orvane.example")
-                )
-                .AddChild(new TextInputComponent()
-                    .SetAppearance(UIInputAppearance.Outline)
-                    .SetTitle("Request timeout")
-                    .SetValue("30")
-                    .SetSuffixText("seconds")
-                )
-                .AddChild(new TextInputComponent()
-                    .SetAppearance(UIInputAppearance.Outline)
-                    .SetTitle("Contact for incidents")
-                    .SetType(UITextInputType.Email)
-                    .SetIcon(DemoIcons.Send)
-                    .SetValue("robin@orvane.example")
-                    .SetHelp("Paged first when a server of this customer's stops answering.")
-                )
-                .AddChild(new TextInputComponent()
-                    .SetAppearance(UIInputAppearance.Outline)
-                    .SetTitle("Deploy token")
-                    .SetType(UITextInputType.Password)
-                    .SetIcon(DemoIcons.Lock)
-                    .SetValue("orv_live_4c9e2a71")
-                    .SetAutocomplete(UIAutocomplete.Off)
-                    .SetFormId(TokenFormId)
-                    .SetBadgeTitle("rotated 2 d ago")
-                    .SetBadgeVariant(UIBadgeVariant.Success)
-                )
-                .AddChild(new TextInputComponent()
-                    .SetAppearance(UIInputAppearance.Outline)
-                    .SetTitle("Docs")
-                    .SetType(UITextInputType.Url)
-                    .SetIcon(DemoIcons.ExternalLink)
-                    .SetValue("https://docs.orvane.example")
-                ),
+                .AddChild(UIForm.Row(
+                    new TextInputComponent()
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetTitle("Hostname")
+                        .SetValue("api-eu-west-4")
+                        .SetHelp("Lower-case letters, digits and dashes; it becomes part of the server's address.")
+                        .SetShowClearButton()
+                        .Required("A server needs a hostname.", UIValidationTrigger.Submit),
+                    new TextInputComponent()
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetTitle("Health endpoint")
+                        .SetValue("/healthz")
+                        .SetPrefixText("https://orvane.example")
+                ))
+                .AddChild(UIForm.Row(
+                    new TextInputComponent()
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetTitle("Request timeout")
+                        .SetValue("30")
+                        .SetSuffixText("seconds"),
+                    new TextInputComponent()
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetTitle("Contact for incidents")
+                        .SetType(UITextInputType.Email)
+                        .SetIcon(DemoIcons.Send)
+                        .SetValue("robin@orvane.example")
+                        .SetHelp("Paged first when a server of this customer's stops answering.")
+                ))
+                .AddChild(UIForm.Row(
+                    new TextInputComponent()
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetTitle("Deploy token")
+                        .SetType(UITextInputType.Password)
+                        .SetIcon(DemoIcons.Lock)
+                        .SetValue("orv_live_4c9e2a71")
+                        .SetAutocomplete(UIAutocomplete.Off)
+                        .SetFormId(TokenFormId)
+                        .SetBadgeTitle("rotated 2 d ago")
+                        .SetBadgeVariant(UIBadgeVariant.Success),
+                    new TextInputComponent()
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetTitle("Docs")
+                        .SetType(UITextInputType.Url)
+                        .SetIcon(DemoIcons.ExternalLink)
+                        .SetValue("https://docs.orvane.example")
+                )),
             note: "`SetType` configures browser masking and mobile keyboards; `SetPrefixText`/`SetSuffixText` attach inline affixes; `SetHelp` adds an accessible description tooltip."
         );
     }
@@ -148,6 +154,7 @@ internal sealed class TextInputView : DemoComponentView, IUIViewDefinition
                         .SetVariant(UIButtonVariant.Ghost)
                         .SetIcon(DemoIcons.Outline(DemoIcons.ExternalLink))
                         .SetTooltip("Open")
+                        .SetUrl("/screens/admin")
                     )
                 )
                 .AddChild(new TextInputComponent(SubjectId)
@@ -341,4 +348,81 @@ internal sealed class TextInputView : DemoComponentView, IUIViewDefinition
             note: "`Ghost` hides border and fill at rest, revealing field chrome on hover and focus for edit-in-place titles."
         );
     }
+
+    private static ContainerComponent CreateCrossValidationGroup()
+        => DemoUI.CreateExample("Cross-field ValidateAgainst, ValidationInto & trailing MultiSelect",
+            UILayout.Columns(24,
+                UILayout.Stack(12)
+                    .AddChild(new TextInputComponent(NewSecretId)
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetTitle("Webhook signing secret")
+                        .SetValue("whsec_eu_west_2026")
+                    )
+                    .AddChild(new TextInputComponent()
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetTitle("Confirm signing secret")
+                        .SetValue("whsec_eu_west_2026")
+                        .ValidateAgainst(NewSecretId, UIComparisonOperator.Equal, "Confirmation does not match the signing secret.")
+                        .ValidationInto(ConfirmSummaryId, ParagraphComponent.DescriptionProperty)
+                    )
+                    .AddChild(new ParagraphComponent(ConfirmSummaryId)
+                        .SetDescriptionType(UITextAppearance.Caption)
+                        .SetDescriptionColor(UIThemeColor.Danger)
+                    ),
+                new TextInputComponent()
+                    .SetAppearance(UIInputAppearance.Outline)
+                    .SetTitle("Alert query with embedded badge picker")
+                    .SetValue("status:500 service:billing")
+                    .AddTrailingAction(new MultiSelectComponent()
+                        .SetVariant(UIMultiSelectVariant.Button)
+                        .SetSize(UISize.Small)
+                        .SetAccessibleName("Query scopes")
+                        .SetPlaceholder("Scopes")
+                        .SetOptions(
+                        [
+                            new OptionItem { Id = "eu", Title = "eu-west", BadgeTitle = "EU", BadgeVariant = UIBadgeVariant.Info },
+                            new OptionItem { Id = "us", Title = "us-east", BadgeTitle = "US", BadgeVariant = UIBadgeVariant.Primary }
+                        ])
+                        .SetValue(["eu"])
+                    )
+            ),
+            columns: 24,
+            note: "Edit either secret field to trigger live `ValidateAgainst` routed into the summary paragraph (`ValidationInto`), or pick scope badges directly inside the query field's trailing action slot."
+        );
+
+    private static ContainerComponent CreateAppearanceMatrixGroup()
+        => DemoUI.CreateExample("Appearance × size & dark-theme matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(12,
+                    CreateSampleField("Filled · Small", UIInputAppearance.Filled, UISize.Small),
+                    CreateSampleField("Filled · Medium (default)", UIInputAppearance.Filled, UISize.Medium),
+                    CreateSampleField("Outline · Medium", UIInputAppearance.Outline, UISize.Medium),
+                    CreateSampleField("Outline · Large", UIInputAppearance.Outline, UISize.Large),
+                    CreateSampleField("Underline · Medium", UIInputAppearance.Underline, UISize.Medium),
+                    CreateSampleField("Ghost · Medium", UIInputAppearance.Ghost, UISize.Medium)
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Dark theme island (SetTheme)"),
+                        CreateSampleField("Dark Filled", UIInputAppearance.Filled, UISize.Medium),
+                        CreateSampleField("Dark Outline", UIInputAppearance.Outline, UISize.Medium),
+                        CreateSampleField("Dark Underline", UIInputAppearance.Underline, UISize.Medium),
+                        CreateSampleField("Dark Ghost", UIInputAppearance.Ghost, UISize.Medium)
+                    ))
+            ),
+            columns: 24,
+            note: "Compare all four `UIInputAppearance` values across sizes and Light/Dark surfaces."
+        );
+
+    private static TextInputComponent CreateSampleField(string title, UIInputAppearance appearance, UISize size)
+        => new TextInputComponent()
+            .SetAppearance(appearance)
+            .SetSize(size)
+            .SetTitle(title)
+            .SetPrefixIcon(DemoIcons.Outline(DemoIcons.Server))
+            .SetValue("api-eu-west-1")
+            .SetShowClearButton();
 }

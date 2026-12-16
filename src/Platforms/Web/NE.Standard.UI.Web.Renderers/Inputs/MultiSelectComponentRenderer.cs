@@ -88,6 +88,11 @@ public sealed partial class MultiSelectComponentRenderer : ItemsCollectionRender
         if (freeText && ReadRenderValue<UITagEntry?>(context, MultiSelectComponent.TagEntryProperty, null) == UITagEntry.FirstSuggestion)
             _ = root.Attribute(WebAttributes.SelectTagEntry, "first-suggestion");
 
+        UIMultiSelectChipOrder chipOrder = ReadRenderValue<UIMultiSelectChipOrder?>(context, MultiSelectComponent.ChipOrderProperty, null) ?? UIMultiSelectChipOrder.Options;
+
+        if (chipOrder == UIMultiSelectChipOrder.Chosen)
+            _ = root.Attribute(WebAttributes.SelectOrder, "chosen");
+
         WebRenderValueKind valueKind = RenderChosenKeys(context, root, out IReadOnlyList<string> chosenKeys, out CompiledUIBinding? valueBinding);
 
         RenderTemplates(context, root);
@@ -96,7 +101,7 @@ public sealed partial class MultiSelectComponentRenderer : ItemsCollectionRender
 
         (IReadOnlyList<object?> items, var isBound) = ResolveItems(context);
 
-        RenderTrigger(context, root, items, chosenKeys, freeText, badges, entryId);
+        RenderTrigger(context, root, items, chosenKeys, chipOrder, freeText, badges, entryId);
         RenderValueInput(context, root, valueKind, chosenKeys, valueBinding);
         SelectComponentRenderer.RenderPopup(context, root, items, isBound, new HashSet<string>(chosenKeys, StringComparer.Ordinal));
 
@@ -119,6 +124,9 @@ public sealed partial class MultiSelectComponentRenderer : ItemsCollectionRender
         SelectComponentRenderer.RenderAdornmentState(context, root, ButtonPropertyOwnerTypeKey, UIPopupPlacement.BottomEnd, SelectComponentRenderer.ButtonPlacementOperations);
 
         RenderMaxSelected(context, root);
+
+        if ((ReadRenderValue<UIMultiSelectChipOrder?>(context, MultiSelectComponent.ChipOrderProperty, null) ?? UIMultiSelectChipOrder.Options) == UIMultiSelectChipOrder.Chosen)
+            _ = root.Attribute(WebAttributes.SelectOrder, "chosen");
 
         WebRenderValueKind valueKind = RenderChosenKeys(context, root, out IReadOnlyList<string> chosenKeys, out CompiledUIBinding? valueBinding);
 
@@ -230,8 +238,10 @@ public sealed partial class MultiSelectComponentRenderer : ItemsCollectionRender
     /// The field's box: the chips, then — taking free text — the entry the reader types in, which is then the combobox in the box's
     /// place, so the same names, read-only mark and caption land on whichever control the reader reaches.
     /// </summary>
-    private static void RenderTrigger(WebRenderContext context, IHtmlElementBuilder root, IReadOnlyList<object?> items, IReadOnlyList<string> chosenKeys, bool freeText, bool badges, string? entryId)
+    private static void RenderTrigger(WebRenderContext context, IHtmlElementBuilder root, IReadOnlyList<object?> items, IReadOnlyList<string> chosenKeys, UIMultiSelectChipOrder chipOrder, bool freeText, bool badges, string? entryId)
     {
+        IReadOnlyList<string> orderedKeys = chipOrder == UIMultiSelectChipOrder.Options ? OrderKeysByOptions(chosenKeys, items) : chosenKeys;
+
         _ = root.Element("div", trigger =>
         {
             _ = trigger.Class(WebClassNames.SelectTrigger);
@@ -256,20 +266,20 @@ public sealed partial class MultiSelectComponentRenderer : ItemsCollectionRender
             {
                 _ = chips.Class(WebClassNames.MultiSelectChips);
 
-                // The chips drawn on the first frame, so the field is not empty until the engine starts; the list's order is not theirs.
+                // The chips drawn on the first frame, so the field is not empty until the engine starts.
                 var drawn = 0;
 
-                for (var i = 0; i < chosenKeys.Count; i++)
+                for (var i = 0; i < orderedKeys.Count; i++)
                 {
-                    if (FindOptionTitle(items, chosenKeys[i], badges, out var content, out IBadgeModel? badge) is UIPhrase title)
+                    if (FindOptionTitle(items, orderedKeys[i], badges, out var content, out IBadgeModel? badge) is UIPhrase title)
                     {
-                        RenderChip(context, chips, chosenKeys[i], title, content, badges ? badge ?? new BadgeItem() : null);
+                        RenderChip(context, chips, orderedKeys[i], title, content, badges ? badge ?? new BadgeItem() : null);
                         drawn++;
                     }
                     else if (freeText)
                     {
                         // A value the reader typed has no option: its key is its words, as written, on a badge of no look of its own.
-                        RenderChip(context, chips, chosenKeys[i], UIPhrase.Text(chosenKeys[i]), content: true, badges ? new BadgeItem() : null);
+                        RenderChip(context, chips, orderedKeys[i], UIPhrase.Text(orderedKeys[i]), content: true, badges ? new BadgeItem() : null);
                         drawn++;
                     }
                 }
@@ -291,6 +301,32 @@ public sealed partial class MultiSelectComponentRenderer : ItemsCollectionRender
             FieldActionsRenderer.RenderTrailingGroups(context, trigger, WebClassNames.SelectAction, $"{WebClassNames.Select}__below");
             SelectComponentRenderer.RenderChevron(trigger);
         });
+    }
+
+    private static IReadOnlyList<string> OrderKeysByOptions(IReadOnlyList<string> chosenKeys, IReadOnlyList<object?> items)
+    {
+        if (chosenKeys.Count <= 1 || items.Count == 0)
+            return chosenKeys;
+
+        HashSet<string> remaining = new(chosenKeys, StringComparer.Ordinal);
+        List<string> ordered = [with(chosenKeys.Count)];
+
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i] is IBindableItem { Id: { Length: > 0 } id } && remaining.Remove(id))
+                ordered.Add(id);
+        }
+
+        if (remaining.Count > 0)
+        {
+            for (var i = 0; i < chosenKeys.Count; i++)
+            {
+                if (remaining.Contains(chosenKeys[i]))
+                    ordered.Add(chosenKeys[i]);
+            }
+        }
+
+        return ordered;
     }
 
     /// <summary>

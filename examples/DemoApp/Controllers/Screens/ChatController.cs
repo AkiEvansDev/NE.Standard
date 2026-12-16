@@ -24,6 +24,14 @@ internal sealed partial class DemoChatItem : TextItem
     [RecursiveMember]
     public partial string SearchText { get; set; } = string.Empty;
 
+    /// <summary>Whether the chat passes the active rail section or folder filter.</summary>
+    [RecursiveMember]
+    public partial bool InActiveFolder { get; set; } = true;
+
+    /// <summary>The rail folder category this chat belongs to.</summary>
+    [RecursiveMember(false)]
+    public string Folder { get; init; } = "Ops";
+
     /// <summary>The line under the name in the open chat's header: who they are, or how many are in it.</summary>
     [RecursiveMember(false)]
     public string Status { get; init; } = string.Empty;
@@ -147,6 +155,10 @@ internal sealed class DemoConversationSource : UIItemSourceBase<DemoChatMessage>
         return LoadWindowAsync(new UIItemWindowRequest(UIItemAnchor.End, 30), cancellationToken);
     }
 
+    /// <summary>The window that starts at a specific message index.</summary>
+    public Task ShowIndexAsync(int index, CancellationToken cancellationToken)
+        => LoadWindowAsync(new UIItemWindowRequest(UIItemAnchor.At(Math.Max(0, index)), 30), cancellationToken);
+
     /// <summary>The window that starts at a day's first message, and that message's key; nothing when the chat has none that day.</summary>
     public async Task<string?> ShowDayAsync(DateOnly day, CancellationToken cancellationToken)
     {
@@ -267,13 +279,13 @@ internal sealed partial class ChatController : UIControllerBase
     private const string You = "You";
     private const string Said = "demo.screens.chat.said";
 
-    private static readonly string[] FolderNames = ["Work", "Family", "Travel", "Reading", "Receipts"];
+    private static readonly string[] FolderNames = ["Ops", "Clients", "Personal", "Infra", "Releases"];
 
     /// <summary>The bolt's words by entry, which each entry inserts at the composer's caret on the page.</summary>
     public static readonly IReadOnlyDictionary<string, string> QuickReplyWords = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["on-it"] = "On it, looking now.",
-        ["runbook"] = "Runbook: https://docs.orvane.example/runbooks/failover",
+        ["runbook"] = "Runbook: /screens/notes",
         ["resolved"] = "Resolved; writing the summary next."
     };
 
@@ -302,6 +314,8 @@ internal sealed partial class ChatController : UIControllerBase
     private int _sent;
     private int _received;
     private DemoChatItem _open;
+    private string _activeSection = "chats";
+    private string? _editingMessageId;
 
     // What a delete took, by the message's id, for the toast's Undo to put back: a soft delete. A real store would purge the row once
     // the toast's window has passed; this history lives in memory, so there is nothing to purge.
@@ -363,6 +377,21 @@ internal sealed partial class ChatController : UIControllerBase
     [RecursiveMember]
     public partial UIVisibility PeopleVisibility { get; set; } = UIVisibility.Collapsed;
 
+    [RecursiveMember]
+    public partial UIVisibility SettingsVisibility { get; set; } = UIVisibility.Collapsed;
+
+    [RecursiveMember]
+    public partial string PinnedText { get; set; } = string.Empty;
+
+    [RecursiveMember]
+    public partial UIVisibility PinnedVisibility { get; set; } = UIVisibility.Collapsed;
+
+    [RecursiveMember]
+    public partial bool ReadReceipts { get; set; } = true;
+
+    [RecursiveMember]
+    public partial bool CompactTimestamps { get; set; }
+
     /// <summary>
     /// The list and the conversation: side by side from the medium breakpoint, one at a time below it — the list until a chat is
     /// pressed, the conversation until its back arrow is.
@@ -407,6 +436,12 @@ internal sealed partial class ChatController : UIControllerBase
     {
         _open = Chats[0];
 
+        if (Chats[0].History.Count > 2)
+            Chats[0].History[2].TogglePin();
+
+        if (Chats[1].History.Count > 0)
+            Chats[1].History[^1].TogglePin();
+
         foreach (DemoChatItem chat in Chats)
         {
             if (!chat.IsGroup)
@@ -439,42 +474,42 @@ internal sealed partial class ChatController : UIControllerBase
     private static DemoChatItem[] CreateChats(DateTimeOffset now)
         =>
         [
-            Chat("c1", "Robin Hale", DemoImages.Avatar, "Release manager", now.AddMinutes(-2), 2,
+            Chat("c1", "Robin Hale", DemoImages.Avatar, "Release manager", "Releases", now.AddMinutes(-2), 2,
                 ("Morning! Is the deploy calendar settled?", false), ("Almost. Half the team is in Amsterdam next week.", true), ("The deploy calendar moved to Wednesday.", false), ("Can you take the Friday slot too?", false)),
             Team("c2", "Platform team", DemoImages.HarbourSky, "6 members", now.AddMinutes(-14), 5),
-            Chat("c3", "Sam Ortega", Initials("Sam Ortega", "#3fa66b"), "On call this week", now.AddMinutes(-48), 0,
+            Chat("c3", "Sam Ortega", Initials("Sam Ortega", "#3fa66b"), "On call this week", "Ops", now.AddMinutes(-48), 0,
                 ("How did 482 go?", true), ("Release 482 is live, nothing pending.", false)),
-            Chat("c4", "Mika Laine", DemoImages.NightStreet, "Product design", now.AddHours(-2), 1,
+            Chat("c4", "Mika Laine", DemoImages.NightStreet, "Product design", "Personal", now.AddHours(-2), 1,
                 ("Amsterdam next week, lunch on Tuesday?", false)),
-            WithFiles(Chat("c5", "Billing", Initials("Billing", "#e2734b"), "Orvane billing desk", now.AddHours(-5), 0,
+            WithFiles(Chat("c5", "Billing", Initials("Billing", "#e2734b"), "Orvane billing desk", "Clients", now.AddHours(-5), 0,
                 ("Bramble Studio's invoice is attached.", false)),
                 ("Invoice BR-2026-0412 Bramble Studio.pdf", "application/pdf", 184_320), ("Usage by project, September.xlsx", string.Empty, 52_480), ("receipts.zip", string.Empty, 3_355_443)),
             // No picture at all, and one whose picture is gone: both show the person's glyph wherever the face would stand.
-            Chat("c6", "Priya Nair", string.Empty, "Reviews", now.AddHours(-9), 0,
+            Chat("c6", "Priya Nair", string.Empty, "Reviews", "Releases", now.AddHours(-9), 0,
                 ("Could you look at CHG-482?", true), ("Two comments, neither blocking.", false)),
-            Chat("c7", "On call", Initials("On call", "#2a9d9f"), "4 members", now.AddDays(-1), 0,
+            Chat("c7", "On call", Initials("On call", "#2a9d9f"), "4 members", "Ops", now.AddDays(-1), 0,
                 ("Quiet night. The index rebuild is off the path.", false)),
-            Chat("c8", "Design crit", DemoImages.SunsetRuins, "9 members", now.AddDays(-1).AddHours(-3), 0,
+            Chat("c8", "Design crit", DemoImages.SunsetRuins, "9 members", "Personal", now.AddDays(-1).AddHours(-3), 0,
                 ("The rail reads well at phone width now.", false)),
-            Chat("c9", "Ferro Logistics", Initials("Ferro Logistics", "#d9558a"), "Customer", now.AddDays(-2), 0,
+            Chat("c9", "Ferro Logistics", Initials("Ferro Logistics", "#d9558a"), "Customer", "Clients", now.AddDays(-2), 0,
                 ("Card ending 4411 expires in October.", false)),
-            Chat("c10", "Alex Warren", DemoImages.Missing, "Infrastructure", now.AddDays(-3), 0,
+            Chat("c10", "Alex Warren", DemoImages.Missing, "Infrastructure", "Infra", now.AddDays(-3), 0,
                 ("The queue drained in two minutes.", false), ("Nice. Closing the incident.", true)),
-            Chat("c11", "Release notes", DemoImages.Logo, "Channel", now.AddDays(-4), 0,
+            Chat("c11", "Release notes", DemoImages.Logo, "Channel", "Releases", now.AddDays(-4), 0,
                 ("481 rolled back, 482 went out clean.", false)),
-            Chat("c12", "Office", Initials("Office", "#c4932f"), "12 members", now.AddDays(-5), 0,
+            Chat("c12", "Office", Initials("Office", "#c4932f"), "12 members", "Personal", now.AddDays(-5), 0,
                 ("The coffee machine is fixed. Truly.", false)),
-            WithPhotos(Chat("c13", "Grace Kim", Initials("Grace Kim", "#3d8f8a"), "Databases", now.AddDays(-6), 0,
+            WithPhotos(Chat("c13", "Grace Kim", Initials("Grace Kim", "#3d8f8a"), "Databases", "Infra", now.AddDays(-6), 0,
                 ("Photos from the offsite are up.", false)), DemoImages.HarbourSky, DemoImages.SunsetRuins, DemoImages.NightStreet, DemoImages.MeteorShore),
-            Chat("c14", "Orvane Trust CA", Initials("Orvane Trust", "#6b7a8f"), "Certificates", now.AddDays(-8), 0,
+            Chat("c14", "Orvane Trust CA", Initials("Orvane Trust", "#6b7a8f"), "Certificates", "Ops", now.AddDays(-8), 0,
                 ("The certificate for bramble.example renews in three days.", false))
         ];
 
     // A person's name and words are theirs, never a key: IsContent keeps them, and the picture's address, as written.
-    private static DemoChatItem Chat(string id, string name, string avatar, string status, DateTimeOffset at, int unread, params (string Words, bool Mine)[] lines)
+    private static DemoChatItem Chat(string id, string name, string avatar, string status, string folder, DateTimeOffset at, int unread, params (string Words, bool Mine)[] lines)
     {
         // A group or a channel speaks with many voices: its messages name their author, and it is nobody to list among the people.
-        DemoChatItem chat = Item(id, name, avatar, status, at, unread, isGroup: status.EndsWith("members", StringComparison.Ordinal) || status == "Channel");
+        DemoChatItem chat = Item(id, name, avatar, status, folder, at, unread, isGroup: status.EndsWith("members", StringComparison.Ordinal) || status == "Channel");
 
         // The lines a few minutes apart, the last at the chat's own moment.
         for (var i = 0; i < lines.Length; i++)
@@ -493,7 +528,7 @@ internal sealed partial class ChatController : UIControllerBase
     /// </summary>
     private static DemoChatItem Team(string id, string name, string avatar, string status, DateTimeOffset at, int unread)
     {
-        DemoChatItem chat = Item(id, name, avatar, status, at, unread, isGroup: true);
+        DemoChatItem chat = Item(id, name, avatar, status, "Ops", at, unread, isGroup: true);
         DateTimeOffset firstDay = new(DateTime.UtcNow.Date.AddDays(-30), TimeSpan.Zero);
         var count = 0;
 
@@ -540,13 +575,14 @@ internal sealed partial class ChatController : UIControllerBase
         return chat;
     }
 
-    private static DemoChatItem Item(string id, string name, string avatar, string status, DateTimeOffset at, int unread, bool isGroup)
+    private static DemoChatItem Item(string id, string name, string avatar, string status, string folder, DateTimeOffset at, int unread, bool isGroup)
         => new()
         {
             Id = id,
             Title = name,
             Avatar = avatar,
             Status = status,
+            Folder = folder,
             At = at,
             IsGroup = isGroup,
             Unread = unread,
@@ -650,11 +686,33 @@ internal sealed partial class ChatController : UIControllerBase
             }
         }
 
+        _activeSection = id;
         var people = id == "people";
+        var settings = id is "settings" or "profile" or "privacy";
 
-        ChatsVisibility = people ? UIVisibility.Collapsed : UIVisibility.Visible;
+        ChatsVisibility = !people && !settings ? UIVisibility.Visible : UIVisibility.Collapsed;
         PeopleVisibility = people ? UIVisibility.Visible : UIVisibility.Collapsed;
+        SettingsVisibility = settings ? UIVisibility.Visible : UIVisibility.Collapsed;
+        ApplyFolderFilter();
         Back();
+    }
+
+    private void ApplyFolderFilter()
+    {
+        string? folder = null;
+
+        if (_activeSection.StartsWith("folder-", StringComparison.Ordinal))
+            folder = Sections.FirstOrDefault(s => s.Id == _activeSection)?.Title?.ToString();
+
+        foreach (DemoChatItem chat in Chats)
+        {
+            chat.InActiveFolder = _activeSection switch
+            {
+                "activity" => chat.Unread > 0,
+                _ when folder is not null => string.Equals(chat.Folder, folder, StringComparison.Ordinal),
+                _ => true
+            };
+        }
     }
 
     /// <summary>A chat's press: it is the current one, read, and its conversation fills the pane — beside the list, or in its place.</summary>
@@ -701,12 +759,29 @@ internal sealed partial class ChatController : UIControllerBase
         CancelReply();
         MentionItems = CreateRootMentionItems();
         MarkDays(chat);
+        RefreshPinned(chat);
     }
 
-    /// <summary>Clears the reply banner over the composer.</summary>
+    private void RefreshPinned(DemoChatItem chat)
+    {
+        DemoChatMessage? pinned = chat.History.LastOrDefault(static m => m.Pinned);
+
+        if (pinned is null)
+        {
+            PinnedText = string.Empty;
+            PinnedVisibility = UIVisibility.Collapsed;
+            return;
+        }
+
+        PinnedText = pinned.Text;
+        PinnedVisibility = UIVisibility.Visible;
+    }
+
+    /// <summary>Clears the reply or edit banner over the composer.</summary>
     [UICommand]
     public void CancelReply()
     {
+        _editingMessageId = null;
         ReplyAuthor = string.Empty;
         ReplyText = string.Empty;
         ReplyVisibility = UIVisibility.Collapsed;
@@ -795,6 +870,7 @@ internal sealed partial class ChatController : UIControllerBase
         chat.Unread = 0;
         _ = Finish(chat);
         CountUnread();
+        ApplyFolderFilter();
     }
 
     /// <summary>The rail's Chats badge: what every chat holds unread.</summary>
@@ -868,6 +944,27 @@ internal sealed partial class ChatController : UIControllerBase
         if (words.Length == 0 && files == 0)
             return;
 
+        if (_editingMessageId is string editId)
+        {
+            if (words.Length == 0)
+                return;
+
+            DemoChatMessage? edited = Conversation.Get(editId) ?? _open.History.FirstOrDefault(m => m.Id == editId);
+            CancelReply();
+            Draft = null;
+            AttachmentIds = [];
+
+            if (edited is not null)
+            {
+                edited.Text = words;
+                _ = Finish(_open);
+                RefreshPeople();
+                RefreshPinned(_open);
+            }
+
+            return;
+        }
+
         if (ReplyVisibility == UIVisibility.Visible && ReplyText.Length > 0)
         {
             words = words.Length == 0 ? $"> {ReplyText}" : $"> {ReplyText}\n{words}";
@@ -918,6 +1015,7 @@ internal sealed partial class ChatController : UIControllerBase
 
         Raise(chat);
         CountUnread();
+        ApplyFolderFilter();
     }
 
     /// <summary>The chat written in rises to the top of the list, as a messenger's does, its last words the newest.</summary>
@@ -1042,14 +1140,20 @@ internal sealed partial class ChatController : UIControllerBase
         {
             case "pin":
                 message.TogglePin();
+                RefreshPinned(_open);
                 break;
             case "edit":
-                message.Text = message.Text.EndsWith(" (edited)", StringComparison.Ordinal) ? message.Text : message.Text + " (edited)";
-                break;
+                _editingMessageId = message.Id;
+                Draft = message.Text;
+                ReplyAuthor = "Editing";
+                ReplyText = message.Text;
+                ReplyVisibility = UIVisibility.Visible;
+                return UICommandResult.Ok([new FocusEffect(ComposerId)]);
             case "delete":
                 return Delete(message);
             // The reply banner above the composer names the message being answered until it is sent or dismissed.
             case "reply":
+                _editingMessageId = null;
                 ReplyAuthor = message.Author.Length > 0 ? message.Author : (message.Side == DemoChatMessage.Mine ? You : OpenName);
                 ReplyText = message.Text;
                 ReplyVisibility = UIVisibility.Visible;
@@ -1061,10 +1165,24 @@ internal sealed partial class ChatController : UIControllerBase
         return UICommandResult.Ok();
     }
 
+    [UICommand]
+    public async Task<UICommandResult> JumpToPinnedAsync(CancellationToken cancellationToken)
+    {
+        var index = _open.History.FindLastIndex(static m => m.Pinned);
+
+        if (index < 0)
+            return UICommandResult.Ok();
+
+        DemoChatMessage pinned = _open.History[index];
+        await Conversation.ShowIndexAsync(index, cancellationToken).ConfigureAwait(false);
+        return UICommandResult.Ok([new ScrollToItemEffect(ConversationId, pinned.Id)]);
+    }
+
     /// <summary>Deletes at once, with no question first, and offers the way back for as long as the toast stands.</summary>
     private UICommandResult Delete(DemoChatMessage message)
     {
         _deleted[message.Id] = (_open, message, Conversation.Delete(message.Id));
+        RefreshPinned(_open);
 
         return UICommandResult.Ok(
         [
@@ -1083,9 +1201,14 @@ internal sealed partial class ChatController : UIControllerBase
             return;
 
         if (ReferenceEquals(deleted.Chat, _open))
+        {
             Conversation.Restore(deleted.Message, deleted.Index);
+            RefreshPinned(_open);
+        }
         else
+        {
             deleted.Chat.History.Insert(Math.Min(deleted.Index, deleted.Chat.History.Count), deleted.Message);
+        }
     }
 
     /// <summary>A file tile's press: here the toast says what an application would download or open.</summary>
@@ -1112,7 +1235,11 @@ internal sealed partial class ChatController : UIControllerBase
         if (_folders == 0)
             return;
 
+        var removedId = Sections[^2].Id;
         _folders--;
         Sections.RemoveAt(Sections.Count - 2);
+
+        if (_activeSection == removedId)
+            Open("chats");
     }
 }

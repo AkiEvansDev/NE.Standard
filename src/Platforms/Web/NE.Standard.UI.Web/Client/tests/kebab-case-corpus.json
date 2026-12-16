@@ -1,0 +1,22 @@
+{
+  "$comment": "Property-name to kebab-case cases, read by WebNamingParityTests (C#) and Client/tests/kebab-case.test.ts (node).",
+  "cases": [
+    { "input": "Value", "expected": "value" },
+    { "input": "IsReadOnly", "expected": "is-read-only" },
+    { "input": "BadgeIconSize", "expected": "badge-icon-size" },
+    { "input": "IsURLValid", "expected": "is-url-valid" },
+    { "input": "URL", "expected": "url" },
+    { "input": "Column2Span", "expected": "column2-span" },
+    { "input": "Chart2D", "expected": "chart2d" },
+    { "input": "Grid2Col", "expected": "grid2-col" },
+    { "input": "HTMLParser", "expected": "html-parser" },
+    { "input": "snake_case", "expected": "snake-case" },
+    { "input": "already-kebab", "expected": "already-kebab" },
+    { "input": "isÉtat", "expected": "is-état" },
+    { "input": "ÉtatCivil", "expected": "état-civil" },
+    { "input": "ЗначениеПоля", "expected": "значение-поля" },
+    { "input": "ÜBERMaß", "expected": "über-maß" },
+    { "input": "日本Value", "expected": "日本-value" },
+    { "input": "Größe", "expected": "größe" }
+  ]
+}

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Choices.MultiSelect;
 using DemoApp.Views.Base;
@@ -71,10 +72,13 @@ internal sealed class MultiSelectView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        => DemoUI.CreateColumns(
-            [CreateChipsGroup(), CreateBadgesGroup(), CreateCheckboxesGroup()],
-            [CreateFreeTextChipsGroup(), CreateBadgeTagsAndFilterGroup(), CreateReadOnlyGroup()]
-        );
+        => [.. DemoUI.CreateColumns(
+            [CreateChipsGroup(), CreateFreeTextChipsGroup(), CreateBadgesGroup()],
+            [CreateBadgeTagsAndFilterGroup(), CreateChipOrderGroup(), CreateReadOnlyGroup()]
+        ), CreateCheckboxesGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateVariantAndFillMatrixGroup()])];
 
     /// <summary>
     /// Standard <c>Chips</c> variant: selection order preservation, grouped options with <c>SetMaxSelected</c>, and multi-line chip wrapping.
@@ -110,7 +114,7 @@ internal sealed class MultiSelectView : DemoComponentView, IUIViewDefinition
                     .SetOptions(Staff())
                     .SetValue(["robin", "grace", "alex", "ada"])
                 ),
-            note: "Values preserve selection order; `OptionItem.Group` groups the dropdown, and `SetMaxSelected(3)` disables remaining items until a chip is removed."
+            note: "By default (`UIMultiSelectChipOrder.Options`), chosen chips stand in the option list's order; `OptionItem.Group` groups the dropdown, and `SetMaxSelected(3)` disables remaining items until a chip is removed."
         );
     }
 
@@ -153,29 +157,29 @@ internal sealed class MultiSelectView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateCheckboxesGroup()
     {
         return DemoUI.CreateExample("Checkbox variant",
-            UILayout.Stack(16)
-                .AddChild(new MultiSelectComponent()
-                    .SetVariant(UIMultiSelectVariant.Checkboxes)
-                    .SetTitle("Email notifications")
-                    .SetOptions(
-                    [
-                        new OptionItem { Id = "deploys", Title = "Finished deploys", Description = "One summary per environment" },
-                        new OptionItem { Id = "incidents", Title = "Incidents", Description = "Opened, escalated and resolved" },
-                        new OptionItem { Id = "usage", Title = "Weekly usage", Description = "Mondays, previous week metrics" },
-                        new OptionItem { Id = "invoices", Title = "Invoices", Description = "Sent as each invoice is issued", BadgeTitle = "Billing", BadgeVariant = UIBadgeVariant.Accent }
-                    ])
-                    .SetValue(["incidents", "invoices"])
-                )
-                .AddChild(new SeparatorComponent())
-                .AddChild(new MultiSelectComponent()
-                    .SetVariant(UIMultiSelectVariant.Checkboxes)
-                    .SetTitle("Full backup days (horizontal, max 3)")
-                    .SetOrientation(UIOrientation.Horizontal)
-                    .SetItemMinWidth(120)
-                    .SetOptions(Weekdays())
-                    .SetMaxSelected(3)
-                    .SetValue(["mon", "wed", "fri"])
-                ),
+            new SurfaceComponent()
+                .SetContent(UILayout.Columns(24,
+                    new MultiSelectComponent()
+                        .SetVariant(UIMultiSelectVariant.Checkboxes)
+                        .SetTitle("Email notifications")
+                        .SetOptions(
+                        [
+                            new OptionItem { Id = "deploys", Title = "Finished deploys", Description = "One summary per environment" },
+                            new OptionItem { Id = "incidents", Title = "Incidents", Description = "Opened, escalated and resolved" },
+                            new OptionItem { Id = "usage", Title = "Weekly usage", Description = "Mondays, previous week metrics" },
+                            new OptionItem { Id = "invoices", Title = "Invoices", Description = "Sent as each invoice is issued", BadgeTitle = "Billing", BadgeVariant = UIBadgeVariant.Accent }
+                        ])
+                        .SetValue(["incidents", "invoices"]),
+                    new MultiSelectComponent()
+                        .SetVariant(UIMultiSelectVariant.Checkboxes)
+                        .SetTitle("Full backup days (horizontal, max 3)")
+                        .SetOrientation(UIOrientation.Horizontal)
+                        .SetItemMinWidth(120)
+                        .SetOptions(Weekdays())
+                        .SetMaxSelected(3)
+                        .SetValue(["mon", "wed", "fri"])
+                )),
+            columns: 24,
             note: "`SetOrientation(Horizontal)` with `SetItemMinWidth(120)` aligns checkboxes into even wrapping columns; `Tab` enters the group once and arrow keys move focus."
         );
     }
@@ -265,19 +269,19 @@ internal sealed class MultiSelectView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Read-only states",
             UILayout.Stack(14)
-                .AddChild(new MultiSelectComponent()
-                    .SetTitle("Replicated regions (read-only chips)")
-                    .SetIsReadOnly(true)
-                    .SetOptions(CloudRegions())
-                    .SetValue(["us-east", "ap-south"])
-                )
-                .AddChild(new MultiSelectComponent()
-                    .SetVariant(UIMultiSelectVariant.Badges)
-                    .SetTitle("Assigned labels (read-only badges)")
-                    .SetIsReadOnly(true)
-                    .SetOptions(BadgeTicketLabels())
-                    .SetValue(["billing", "resolved"])
-                )
+                .AddChild(UIForm.Row(
+                    new MultiSelectComponent()
+                        .SetTitle("Replicated regions (chips)")
+                        .SetIsReadOnly(true)
+                        .SetOptions(CloudRegions())
+                        .SetValue(["us-east", "ap-south"]),
+                    new MultiSelectComponent()
+                        .SetVariant(UIMultiSelectVariant.Badges)
+                        .SetTitle("Assigned labels (badges)")
+                        .SetIsReadOnly(true)
+                        .SetOptions(BadgeTicketLabels())
+                        .SetValue(["billing", "resolved"])
+                ))
                 .AddChild(new MultiSelectComponent()
                     .SetVariant(UIMultiSelectVariant.Checkboxes)
                     .SetTitle("Enabled regions (read-only checkboxes)")
@@ -338,4 +342,44 @@ internal sealed class MultiSelectView : DemoComponentView, IUIViewDefinition
             new() { Id = "security", Title = "security" },
             new() { Id = "docs", Title = "docs" }
         ];
+
+    private static ContainerComponent CreateChipOrderGroup()
+        => DemoUI.CreateExample("Chip ordering: Options (default) vs Chosen",
+            UILayout.Stack(14)
+                .AddChild(new MultiSelectComponent()
+                    .SetTitle("ChipOrder = Options (sorted by option list: Mon → Sun)")
+                    .SetChipOrder(UIMultiSelectChipOrder.Options)
+                    .SetOptions(Weekdays())
+                    .SetValue(["sun", "wed", "mon"])
+                )
+                .AddChild(new MultiSelectComponent()
+                    .SetTitle("ChipOrder = Chosen (keeps selection sequence: Sun → Wed → Mon)")
+                    .SetChipOrder(UIMultiSelectChipOrder.Chosen)
+                    .SetOptions(Weekdays())
+                    .SetValue(["sun", "wed", "mon"])
+                ),
+            note: "Toggle weekdays in both boxes: `Options` keeps canonical calendar order, while `Chosen` appends each newly picked day at the end."
+        );
+
+    private static ContainerComponent CreateVariantAndFillMatrixGroup()
+        => DemoUI.CreateExample("Variant × appearance & badge fill matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(12,
+                    new MultiSelectComponent().SetAppearance(UIInputAppearance.Filled).SetSize(UISize.Small).SetTitle("Chips · Filled · Small").SetOptions(Labels()).SetValue(["billing", "docs"]),
+                    new MultiSelectComponent().SetAppearance(UIInputAppearance.Outline).SetSize(UISize.Medium).SetTitle("Chips · Outline · Medium").SetOptions(Labels()).SetValue(["backend", "security"]),
+                    new MultiSelectComponent().SetVariant(UIMultiSelectVariant.Badges).SetAppearance(UIInputAppearance.Outline).SetTitle("Badges · Tinted").SetOptions(BadgeTicketLabels()).SetValue(["outage", "docs"]),
+                    new MultiSelectComponent().SetVariant(UIMultiSelectVariant.Button).SetAccessibleName("Filter labels").SetPlaceholder("Labels").SetOptions(Labels()).SetValue(["billing", "frontend"])
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Dark theme island"),
+                        new MultiSelectComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Chips").SetOptions(Labels()).SetValue(["security", "docs"]),
+                        new MultiSelectComponent().SetVariant(UIMultiSelectVariant.Badges).SetTitle("Dark Badges").SetOptions(BadgeTicketLabels()).SetValue(["outage", "resolved"])
+                    ))
+            ),
+            columns: 24
+        );
 }

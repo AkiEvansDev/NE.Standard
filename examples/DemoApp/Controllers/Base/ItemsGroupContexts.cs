@@ -101,12 +101,16 @@ internal sealed partial class ItemsViewScrollingGroupContext : DemoGroupContext
     [RecursiveMember]
     public partial UIScrollAnchor? ScrollAnchor { get; set; }
 
+    [RecursiveMember]
+    public partial bool ScrollFade { get; set; }
+
     public ItemsViewScrollingGroupContext()
     {
         AddOption(nameof(HorizontalScroll), CycleHorizontalScroll, () => HorizontalScroll);
         AddOption(nameof(VerticalScroll), CycleVerticalScroll, () => VerticalScroll);
         AddOption(nameof(ScrollSnap), CycleScrollSnap, () => ScrollSnap);
         AddOption(nameof(ScrollAnchor), CycleScrollAnchor, () => ScrollAnchor);
+        AddOption(nameof(ScrollFade), ToggleScrollFade, () => ScrollFade);
     }
 
     public void CycleHorizontalScroll()
@@ -122,6 +126,9 @@ internal sealed partial class ItemsViewScrollingGroupContext : DemoGroupContext
     // Read against the Add row: with End, a copy appended while the viewer is at the bottom stays in sight.
     public void CycleScrollAnchor()
         => SetLastChange(nameof(ScrollAnchor), ScrollAnchor = CycleEnum(ScrollAnchor));
+
+    public void ToggleScrollFade()
+        => SetLastChange(nameof(ScrollFade), ScrollFade = !ScrollFade);
 }
 
 /// <summary>

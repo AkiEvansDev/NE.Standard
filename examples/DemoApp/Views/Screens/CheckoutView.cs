@@ -10,6 +10,7 @@ namespace DemoApp.Views.Screens;
 internal sealed class CheckoutView : DemoScreenView, IUIViewDefinition
 {
     private const string FormId = "checkout";
+    private const string AddressFormId = "checkout-address";
     private const string StepsId = "checkout-steps";
     private const string SameBillingId = "checkout-same-billing";
     private const string BilledId = "checkout-billed";
@@ -106,34 +107,44 @@ internal sealed class CheckoutView : DemoScreenView, IUIViewDefinition
             // Folded away when a reseller pays, in the browser: the rule reads the radio group's value.
             UIPage.Section("Company address", null,
                 new TextInputComponent()
+                    .SetFormId(AddressFormId)
                     .SetTitle("Company")
                     .SetPlaceholder("Bramble Studio")
                     .SetAutocomplete(UIAutocomplete.Organization)
-                    .BindValue<CheckoutController>(static x => x.Company),
+                    .BindValue<CheckoutController>(static x => x.Company)
+                    .Required("Company name is required for direct billing.", UIValidationTrigger.Submit),
                 new TextInputComponent()
+                    .SetFormId(AddressFormId)
                     .SetTitle("Street and number")
                     .SetAutocomplete(UIAutocomplete.AddressLine1)
-                    .BindValue<CheckoutController>(static x => x.Street),
+                    .BindValue<CheckoutController>(static x => x.Street)
+                    .Required("Street address is required.", UIValidationTrigger.Submit),
                 UIForm.Row(
                     new TextInputComponent()
+                        .SetFormId(AddressFormId)
                         .SetTitle("City")
                         .SetAutocomplete(UIAutocomplete.City)
-                        .BindValue<CheckoutController>(static x => x.City),
+                        .BindValue<CheckoutController>(static x => x.City)
+                        .Required("City is required.", UIValidationTrigger.Submit),
                     new TextInputComponent()
+                        .SetFormId(AddressFormId)
                         .SetTitle("Postcode")
                         .SetAutocomplete(UIAutocomplete.PostalCode)
                         .BindValue<CheckoutController>(static x => x.Postcode)
+                        .Required("Postcode is required.", UIValidationTrigger.Submit)
                 ),
                 new SelectComponent()
+                    .SetFormId(AddressFormId)
                     .SetTitle("Country")
                     .SetOptions(
                     [
-                        new OptionItem { Id = "nl", Title = "Netherlands" },
-                        new OptionItem { Id = "de", Title = "Germany" },
-                        new OptionItem { Id = "se", Title = "Sweden" },
-                        new OptionItem { Id = "fr", Title = "France" }
+                        new OptionItem { Id = "nl", Title = "Netherlands (21 % VAT)" },
+                        new OptionItem { Id = "de", Title = "Germany (19 % VAT)" },
+                        new OptionItem { Id = "se", Title = "Sweden (25 % VAT)" },
+                        new OptionItem { Id = "fr", Title = "France (20 % VAT)" }
                     ])
                     .BindValue<CheckoutController>(static x => x.Country)
+                    .OnChange(nameof(CheckoutController.UpdateSummary))
             )
             .HiddenWhen(BilledId, CheckoutController.BilledThroughReseller),
             UIPage.Section("Invoices", null,
@@ -142,22 +153,29 @@ internal sealed class CheckoutView : DemoScreenView, IUIViewDefinition
                     .BindValue<CheckoutController>(static x => x.SameBilling),
                 UILayout.Stack(16,
                     new TextInputComponent()
+                        .SetFormId(AddressFormId)
                         .SetTitle("Street and number")
-                        .BindValue<CheckoutController>(static x => x.BillingStreet),
+                        .BindValue<CheckoutController>(static x => x.BillingStreet)
+                        .Required("Invoice street is required.", UIValidationTrigger.Submit),
                     UIForm.Row(
                         new TextInputComponent()
+                            .SetFormId(AddressFormId)
                             .SetTitle("City")
-                            .BindValue<CheckoutController>(static x => x.BillingCity),
+                            .BindValue<CheckoutController>(static x => x.BillingCity)
+                            .Required("Invoice city is required.", UIValidationTrigger.Submit),
                         new TextInputComponent()
+                            .SetFormId(AddressFormId)
                             .SetTitle("Postcode")
                             .BindValue<CheckoutController>(static x => x.BillingPostcode)
+                            .Required("Invoice postcode is required.", UIValidationTrigger.Submit)
                     )
                 )
                 .ShownWhen(SameBillingId, false)
-            ),
+            )
+            .HiddenWhen(BilledId, CheckoutController.BilledThroughReseller),
             UIButtons.Pair(
                 UIButtons.Ghost("Back").OnClick(nameof(CheckoutController.PreviousStep)),
-                UIButtons.Primary("Continue to confirm").OnClick(nameof(CheckoutController.NextStep))
+                UIButtons.Primary("Continue to confirm").OnSubmit(AddressFormId, nameof(CheckoutController.NextStep))
             )
         )
         .ShownWhen(StepsId, ISelectedKeyComponent.SelectedKeyProperty, UIComparisonOperator.Equal, CheckoutController.AddressStep);
@@ -220,7 +238,7 @@ internal sealed class CheckoutView : DemoScreenView, IUIViewDefinition
             new SeparatorComponent(),
             UIDetails.Amount("Subtotal", nameof(CheckoutController.SubtotalLine)),
             UIDetails.Amount("Discount", nameof(CheckoutController.DiscountLine)).BindVisibility<CheckoutController>(static x => x.DiscountVisibility),
-            UIDetails.Amount("VAT, 21%", nameof(CheckoutController.VatLine)),
+            UIDetails.BoundAmount(nameof(CheckoutController.VatLabel), nameof(CheckoutController.VatLine)),
             UIDetails.Total("Total a month", nameof(CheckoutController.TotalLine))
         ), DemoIcons.Outline(DemoIcons.File))
             .SetVerticalAlignment(UIAlignment.Start);

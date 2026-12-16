@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Inputs.TextArea;
 using DemoApp.Views.Base;
@@ -59,7 +60,10 @@ internal sealed class TextAreaView : DemoComponentView, IUIViewDefinition
     // Every group across the page: the two places side by side, then the growing box, then the three heights in thirds, then the thread
     // at a thread's width, then the actions at a composer's.
     protected override IVisualComponent[] CreateExamples()
-        => [CreateFormGroup(), CreateGrowGroup(), CreateHeightGroup(), CreateExpandGroup(), CreateCommentsGroup(), CreateActionsGroup(), CreateTriggersGroup()];
+        => [CreateFormGroup(), CreateGrowGroup(), CreateHeightGroup(), CreateExpandGroup(), CreateCommentsGroup(), CreateActionsGroup(), CreateTriggersGroup(), CreateMarkdownGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateAppearanceMatrixGroup()])];
 
     /// <summary>
     /// The two places it lives: a labelled box of prose that is saved with the page, and a small box that is sent, kept small so the
@@ -319,7 +323,7 @@ internal sealed class TextAreaView : DemoComponentView, IUIViewDefinition
                     {
                         Trigger = "/"
                     },
-                    new UITextTriggerItem("runbook", "/runbook", "Insert the failover runbook link", DemoIcons.Outline(DemoIcons.Bolt), insertText: "Runbook: https://docs.orvane.example/runbooks/failover ")
+                    new UITextTriggerItem("runbook", "/runbook", "Insert the failover runbook link", DemoIcons.Outline(DemoIcons.Bolt), insertText: "Runbook: /screens/notes ")
                     {
                         Trigger = "/"
                     }
@@ -332,4 +336,63 @@ internal sealed class TextAreaView : DemoComponentView, IUIViewDefinition
             context: TriggersGroup
         );
     }
+
+    private static ContainerComponent CreateMarkdownGroup()
+        => DemoUI.CreateExample("Live character/line counter & Markdown preview",
+            UILayout.Columns(24,
+                UILayout.Stack(8,
+                    UILayout.Ends(
+                        UIText.Label("Postmortem summary (Markdown)"),
+                        new BadgeComponent()
+                            .SetVariant(UIBadgeVariant.Surface)
+                            .BindTitle<MarkdownDraftGroupContext>(static x => x.Stats, UIBindingScope.Relative)
+                    ),
+                    new TextAreaComponent()
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetAccessibleName("Postmortem summary")
+                        .SetRows(4)
+                        .SetAutoGrow(8)
+                        .BindValue<MarkdownDraftGroupContext>(static x => x.Body, UIBindingScope.Relative)
+                        .OnChange(nameof(TextAreaController.UpdateMarkdownStats))
+                ),
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .BindVisibility<MarkdownDraftGroupContext>(static x => x.PreviewVisibility, UIBindingScope.Relative)
+                    .SetContent(UILayout.Stack(8,
+                        UIText.Label("Rendered ParagraphComponent"),
+                        new ParagraphComponent()
+                            .BindDescription<MarkdownDraftGroupContext>(static x => x.Body, UIBindingScope.Relative)
+                            .SetDescriptionType(UITextAppearance.Body)
+                    ))
+            ),
+            columns: 24,
+            context: nameof(TextAreaController.MarkdownGroup),
+            initControls: controls => DemoUI.InitControls(controls, new Dictionary<string, string>
+            {
+                ["Toggle preview"] = nameof(TextAreaController.ToggleMarkdownPreview)
+            }),
+            note: "Commit edits (Tab or blur) to update the character/line counter and rendered Markdown pane side by side."
+        );
+
+    private static ContainerComponent CreateAppearanceMatrixGroup()
+        => DemoUI.CreateExample("Appearance × resize & dark-theme matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(12,
+                    new TextAreaComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Filled · AutoGrow (2 → 5 rows)").SetRows(2).SetAutoGrow(5).SetValue("Canary healthy across eu-west."),
+                    new TextAreaComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Outline · Fixed 3 rows").SetRows(3).SetResize(UITextAreaResizeMode.Vertical).SetValue("Vertical drag handle enabled."),
+                    new TextAreaComponent().SetAppearance(UIInputAppearance.Underline).SetTitle("Underline · Compact note").SetRows(2).SetValue("Signed off by on-call."),
+                    new TextAreaComponent().SetAppearance(UIInputAppearance.Ghost).SetTitle("Ghost · Inline prose").SetRows(2).SetValue("Click to reveal field chrome.")
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Dark theme island"),
+                        new TextAreaComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled").SetRows(2).SetValue("Replica lag within budget."),
+                        new TextAreaComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline").SetRows(2).SetValue("No packet loss recorded.")
+                    ))
+            ),
+            columns: 24
+        );
 }

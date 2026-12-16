@@ -1,0 +1,18 @@
+{
+  "$comment": "A query read as a route's parameters, read by UINavigationAddressParityTests (C#, UINavigationAddress.Parse, which a test page opens an address by) and Client/tests/query-parameters.test.ts (node, readQueryParameters, which the page hears Back and Forward by). The host's ASP.NET query reading is the rule both follow. A null 'parameters' is no parameters at all.",
+  "cases": [
+    { "name": "one value", "search": "?id=42", "parameters": { "id": "42" } },
+    { "name": "no query", "search": "", "parameters": null },
+    { "name": "an empty query", "search": "?", "parameters": null },
+    { "name": "a repeated key is a list in order", "search": "?role=db&role=web&role=cache", "parameters": { "role": ["db", "web", "cache"] } },
+    { "name": "a plus is a space", "search": "?q=hello+world", "parameters": { "q": "hello world" } },
+    { "name": "an escaped plus stays one", "search": "?q=1%2B1", "parameters": { "q": "1+1" } },
+    { "name": "percent escapes and UTF-8", "search": "?name=%D0%90%D0%BD%D0%BD%D0%B0&path=a%2Fb", "parameters": { "name": "Анна", "path": "a/b" } },
+    { "name": "a key with no value is empty", "search": "?flag&id=1", "parameters": { "flag": "", "id": "1" } },
+    { "name": "an empty value", "search": "?id=", "parameters": { "id": "" } },
+    { "name": "empty pairs are skipped", "search": "?&a=1&&b=2&", "parameters": { "a": "1", "b": "2" } },
+    { "name": "only the first equals splits", "search": "?expr=a%3Db=c", "parameters": { "expr": "a=b=c" } },
+    { "name": "an escaped key", "search": "?first%20name=Sam", "parameters": { "first name": "Sam" } },
+    { "name": "a key is case-sensitive", "search": "?Tab=a&tab=b", "parameters": { "Tab": "a", "tab": "b" } }
+  ]
+}

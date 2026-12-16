@@ -18,7 +18,9 @@ internal sealed class ColorsThemeView : ColorsViewBase, IUIViewDefinition
     protected override string CurrentTabUrl => "/design/colors/theme";
 
     protected override void DrawColorsContent(WrapPanelComponent container)
-        => _ = container.AddChildren(DemoUI.CreateColumns([CreateColorsGroup()], [CreateBackgroundGroup(), CreateHeardGroup()]));
+        => _ = container
+            .AddChild(CreateColorsGroup())
+            .AddChild(DemoUI.CreateHalf(CreateBackgroundGroup(), CreateHeardGroup()));
 
     /// <summary>
     /// The reader picks a primary and an accent; Apply makes them the session's, Reset returns to the application's palette.

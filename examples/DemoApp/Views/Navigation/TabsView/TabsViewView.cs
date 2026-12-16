@@ -21,6 +21,7 @@ internal sealed class TabsViewView : DemoComponentView, IUIViewDefinition
     private const string BrowserGroup = nameof(TabsViewController.BrowserGroup);
     private const string EmptyGroup = nameof(TabsViewController.EmptyGroup);
     private const string DriveGroup = nameof(TabsViewController.DriveGroup);
+    private const string WorkspaceGroup = nameof(TabsViewController.WorkspaceGroup);
 
     public static string ViewKey => "demo.navigation.tabs-view";
 
@@ -58,7 +59,7 @@ internal sealed class TabsViewView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        => [.. DemoUI.CreateColumns([CreateBrowserGroup()], [CreateCardGroup()]), CreateEmptyGroup(), CreateDriveGroup()];
+        => [.. DemoUI.CreateColumns([CreateBrowserGroup()], [CreateCardGroup()]), CreateWorkspaceMenuGroup(), CreateEmptyGroup(), CreateDriveGroup()];
 
     /// <summary>
     /// A page per tab, an icon on each caption, and the page showing where it came from.
@@ -214,4 +215,34 @@ internal sealed class TabsViewView : DemoComponentView, IUIViewDefinition
             note: "SelectedKey is a property, so a command walks the tabs as readily as a click does — and a click moves the same property back."
         );
     }
+
+    private static ContainerComponent CreateWorkspaceMenuGroup()
+        => DemoUI.CreateExample("Inline rename, RenameItemEffect & custom tab context menu",
+            new SurfaceComponent()
+                .SetContent(new TabsViewComponent(WorkspaceMenuTabsGroupContext.StripId)
+                    .BindItems<WorkspaceMenuTabsGroupContext>(static x => x.Tabs, UIBindingScope.Relative)
+                    .BindSelectedKey<WorkspaceMenuTabsGroupContext>(static x => x.SelectedKey, UIBindingScope.Relative)
+                    .SetRenamable(true)
+                    .SetDraggable(true)
+                    .SetTabMenuEntries(UITabMenuEntries.Rename | UITabMenuEntries.Pin)
+                    .AddTabMenuEntries(new MenuItem { Id = "duplicate", Title = "Duplicate tab", Icon = DemoIcons.Outline(DemoIcons.Copy) })
+                    .OnItemMenuEntry(nameof(TabsViewController.RunWorkspaceTabMenu))
+                    .OnItemRenameWithItemKey(nameof(TabsViewController.RenameWorkspaceTab))
+                    .SetTemplate(new DefaultTabItemTemplate(binds: true)
+                        .ConfigureDefaultCaption(caption => caption.SetBadgeVariant(UIBadgeVariant.Info))
+                        .SetPage(new ParagraphComponent()
+                            .BindDescription<DemoDocumentItem>(static x => x.Body, UIBindingScope.Relative)
+                            .SetDescriptionType(UITextAppearance.Body)
+                            .SetMargin(UIThickness.All(0, 4, 0, 0))
+                        )
+                    )
+                ),
+            columns: 24,
+            context: WorkspaceGroup,
+            initControls: controls => DemoUI.InitControls(controls, new Dictionary<string, string>
+            {
+                ["Rename active tab"] = nameof(TabsViewController.TriggerActiveWorkspaceRename)
+            }),
+            note: "Right-click any tab for Rename, Pin, and custom `AddTabMenuEntries` (`Duplicate tab`), or trigger `RenameItemEffect` from the button."
+        );
 }

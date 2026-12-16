@@ -18,7 +18,6 @@
 // Fades out as one; the pointer goes at once, so a closing dialog takes no press meant for the page behind.
 .ui-dialog[hidden] {
     display: none;
-    content-visibility: hidden;
     pointer-events: none;
     .ui-dialog-exit();
 }
@@ -68,8 +67,8 @@
     align-self: var(--ui-align-v, center);
     overflow: auto;
     padding: @ui-space-4;
-    // A ground of its own: muted text inside fades this ink, a field mixes its fill into it and a popup opened in it is lifted
-    // once more, as in a raised card, not on the page it covers.
+    // A ground of its own: muted text inside fades this ink, a field mixes its fill into it and a nested Surface panel steps off it,
+    // not on the page it covers.
     .ui-dialog-look();
     .ui-dialog-enter();
 }
@@ -109,7 +108,6 @@
     background: var(--ui-color-background);
     --ui-ground: var(--ui-color-background);
     --ui-surface-fill: var(--ui-color-background);
-    --ui-popup-ground: initial;
     --ui-field-ground-share: initial;
     .ui-surface-step-reset();
 }
@@ -119,7 +117,6 @@
     border: var(--ui-border-width, 1px) solid @ui-tinted-border;
     background: var(--ui-surface-fill);
     --ui-ground: var(--ui-surface-fill);
-    --ui-popup-ground: initial;
     --ui-field-ground-share: initial;
     .ui-surface-step-reset();
 }
@@ -207,7 +204,6 @@
     --ui-faint-base: initial;
     --ui-ground: var(--ui-color-background);
     --ui-surface-fill: var(--ui-color-background);
-    --ui-popup-ground: initial;
     --ui-field-ground-share: initial;
     .ui-surface-step-reset();
 }

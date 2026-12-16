@@ -61,7 +61,7 @@ public interface IScrollableComponent : IVisualComponent
     UIScrollAnchor? ScrollAnchor { get; set; }
 
     /// <summary>
-    /// Gets or sets whether the viewport softly fades its top and bottom edges while content is scrolled beneath them; default false.
+    /// Gets or sets whether the viewport softly fades its top and bottom edges while content is scrolled beneath them; default false (true on tables).
     /// </summary>
     [UIComponentProperty(DefaultValue = false)]
     bool? ScrollFade { get; set; }

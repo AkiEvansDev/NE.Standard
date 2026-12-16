@@ -48,6 +48,20 @@ public static class ItemClickComponentExtensions
     }
 
     /// <summary>
+    /// Runs a client effect on frame 0 just before an item's <c>OnItemClick</c> command leaves the page — e.g. opening an editor dialog
+    /// immediately while the command loads the clicked item.
+    /// </summary>
+    public static T InteractBeforeItemClick<T>(this T component, ClientEffect effect)
+        where T : IItemClickComponent
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        ArgumentNullException.ThrowIfNull(effect);
+
+        component.OnClickableItemTemplates(template => _ = template.InteractOn(EventNames.BeforePrefix + EventNames.Click, effect));
+        return component;
+    }
+
+    /// <summary>
     /// Runs a client effect when the item whose key is <paramref name="key"/> is clicked — a menu's Copy, a context menu's or an action
     /// bar's entry, a split button's — with no round trip; the other items keep the command <c>OnItemClick</c> gave them.
     /// </summary>

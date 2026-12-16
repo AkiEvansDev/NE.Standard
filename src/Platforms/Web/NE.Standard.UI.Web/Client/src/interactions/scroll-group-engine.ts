@@ -31,7 +31,7 @@ export class ScrollGroupEngine {
 
     public constructor(options: ScrollGroupEngineOptions = {}) {
         this.root = options.root ?? document;
-        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
+        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), { capture: true, passive: true });
     }
 
     private handleScroll(domEvent: Event): void {

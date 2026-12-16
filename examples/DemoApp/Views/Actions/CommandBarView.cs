@@ -51,6 +51,9 @@ internal sealed class CommandBarView : DemoComponentView, IUIViewDefinition
         // The toolbar beside the rail, the deploy across the page: paired, it stood alone in a row of its own.
         => [.. DemoUI.CreateColumns([CreateToolbarGroup()], [CreateRailGroup()]), CreateDeployGroup()];
 
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateDarkCommandBarMatrixGroup()])];
+
     /// <summary>
     /// A strip of small ghost buttons over the thing they act on, in groups with a rule between them, the destructive one last.
     /// </summary>
@@ -147,4 +150,37 @@ internal sealed class CommandBarView : DemoComponentView, IUIViewDefinition
             context: RailGroup
         );
     }
+
+    private static ContainerComponent CreateDarkCommandBarMatrixGroup()
+        => DemoUI.CreateExample("Grouped command strip & Dark-theme operator bar",
+            UILayout.Stack(16,
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetPadding(UIThickness.Uniform(10))
+                    .SetContent(new CommandBarComponent()
+                        .SetSpacing(6)
+                        .SetGroupSeparator(UIGroupSeparator.Rule)
+                        .SetItems([
+                            new ButtonItem { Id = "new", Icon = DemoIcons.Outline(DemoIcons.Add), Title = "New node", Variant = UIButtonVariant.Primary, Size = UISize.Small, Group = "create" },
+                            new ButtonItem { Id = "sync", Icon = DemoIcons.Outline(DemoIcons.Refresh), Title = "Sync", Variant = UIButtonVariant.Outline, Size = UISize.Small, Group = "ops" },
+                            new ButtonItem { Id = "export", Icon = DemoIcons.Outline(DemoIcons.Download), Title = "Export CSV", Variant = UIButtonVariant.Ghost, Size = UISize.Small, Group = "ops" },
+                            new ButtonItem { Id = "drain", Icon = DemoIcons.Outline(DemoIcons.Alert), Title = "Drain", Variant = UIButtonVariant.Danger, Size = UISize.Small, Group = "danger" }
+                        ])
+                    ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(new CommandBarComponent()
+                        .SetSpacing(6)
+                        .SetGroupSeparator(UIGroupSeparator.Rule)
+                        .SetItems([
+                            new ButtonItem { Id = "promote", Icon = DemoIcons.Outline(DemoIcons.Upload), Title = "Promote", Variant = UIButtonVariant.Primary, Size = UISize.Small, Group = "main" },
+                            new ButtonItem { Id = "logs", Icon = DemoIcons.Outline(DemoIcons.FileText), Title = "Logs", Variant = UIButtonVariant.Outline, Size = UISize.Small, Group = "inspect" },
+                            new ButtonItem { Id = "rollback", Icon = DemoIcons.Outline(DemoIcons.Undo), Title = "Rollback", Variant = UIButtonVariant.Ghost, Size = UISize.Small, Group = "inspect" }
+                        ])
+                    )
+            ),
+            columns: 24
+        );
 }

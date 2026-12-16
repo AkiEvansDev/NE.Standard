@@ -45,6 +45,23 @@ internal sealed class NoteEditorView : DemoScreenView, IUIViewDefinition
                 .SetRows(6)
                 .SetDebounceMilliseconds(300)
                 .BindValue<NoteEditorController>(static x => x.Body),
+            UIForm.Row(
+                new MultiSelectComponent()
+                    .SetTitle("Tags")
+                    .SetAppearance(UIInputAppearance.Filled)
+                    .SetOptions(
+                    [
+                        new OptionItem { Id = "release", Title = "release" },
+                        new OptionItem { Id = "postmortem", Title = "postmortem" },
+                        new OptionItem { Id = "eu-west", Title = "eu-west" },
+                        new OptionItem { Id = "database", Title = "database" }
+                    ])
+                    .BindValue<NoteEditorController>(static x => x.Tags),
+                new DateTimeInputComponent()
+                    .SetTitle("Publish embargo (UTC)")
+                    .SetAppearance(UIInputAppearance.Filled)
+                    .BindValue<NoteEditorController>(static x => x.PublishAt)
+            ),
             UIText.Note().BindDescription<NoteEditorController>(static x => x.Status),
             UIButtons.Pair(
                 UIButtons.Ghost("Revert").OnClick(nameof(NoteEditorController.Revert)),

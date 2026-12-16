@@ -13,7 +13,7 @@ type PictureCase = { readonly name: string; readonly value: string; readonly sou
 type RouteCase = { readonly name: string; readonly value: string; readonly local: boolean };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpus = JSON.parse(readFileSync(resolve(here, "../../../../../../eng/Tests/Shared/url-safety-corpus.json"), "utf8")) as {
+const corpus = JSON.parse(readFileSync(resolve(here, "url-safety-corpus.json"), "utf8")) as {
     readonly pictures: readonly PictureCase[];
     readonly localRoutes: readonly RouteCase[];
 };

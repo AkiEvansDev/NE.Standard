@@ -14,7 +14,7 @@ namespace NE.Standard.UI.Web.Renderers.Foundation;
 public static class ScrollStyleRenderer
 {
     /// <summary>On a scrolling viewport: its top and bottom edges softly fade while content is scrolled beneath them (<c>scrollbar.less</c>).</summary>
-    public const string ScrollFadeAttribute = "data-ui-scroll-fade";
+    public const string ScrollFadeAttribute = WebAttributes.ScrollFade;
 
     private static readonly WebDomOperation[] XOperations = [WebDomOperation.Class(converter: WebDomConverters.ScrollXClass)];
     private static readonly WebDomOperation[] YOperations = [WebDomOperation.Class(converter: WebDomConverters.ScrollYClass)];

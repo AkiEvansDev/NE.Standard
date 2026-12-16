@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Actions;
 using DemoApp.Controllers.Base;
 using DemoApp.Views.Base;
@@ -44,6 +45,9 @@ internal sealed class ActionView : DemoComponentView, IUIViewDefinition
     protected override IVisualComponent[] CreateExamples()
         => [CreateSettingsGroup(), .. DemoUI.CreateColumns([CreateMenuGroup()], [CreateAgainstButtonGroup()])];
 
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateVariantAndDarkMatrixGroup()])];
+
     /// <summary>
     /// The settings screen: every row a mark, a name, a line of explanation, and its state at the far end.
     /// </summary>
@@ -71,12 +75,14 @@ internal sealed class ActionView : DemoComponentView, IUIViewDefinition
                         .SetTitle("Profile")
                         .SetDescription("Robin Hale · Admin")
                         .SetTrailingText("Signed in")
+                        .SetUrl("/screens/account")
                     )
                     .AddChild(new ActionComponent()
                         .SetIcon(DemoIcons.Lock)
                         .SetTitle("Password")
                         .SetDescription("Last changed 8 months ago")
                         .SetTrailingText("Change")
+                        .SetUrl("/screens/account")
                     )
                     .AddChild(new ActionComponent()
                         .SetIcon(DemoIcons.Shield)
@@ -84,6 +90,7 @@ internal sealed class ActionView : DemoComponentView, IUIViewDefinition
                         .SetDescription("Asked on a new device")
                         .SetBadgeTitle("Recommended")
                         .SetBadgeVariant(UIBadgeVariant.Warning)
+                        .SetUrl("/screens/settings")
                     )
                 )
                 .AddChild(new StackPanelComponent()
@@ -108,10 +115,11 @@ internal sealed class ActionView : DemoComponentView, IUIViewDefinition
                     )
                     .AddChild(new ActionComponent()
                         .SetIcon(DemoIcons.ExternalLink)
-                        .SetTitle("Status page")
-                        .SetDescription("Opens status.orvane.example")
-                        // A named glyph replaces the built-in chevron, saying the row leaves the application.
+                        .SetTitle("Fleet console")
+                        .SetDescription("Opens live cluster status")
+                        // A named glyph replaces the built-in chevron, saying the row leaves the current panel.
                         .SetTrailingIcon(DemoIcons.ExternalLink)
+                        .SetUrl("/screens/admin")
                     )
                 )
                 .AddChild(new StackPanelComponent()
@@ -216,4 +224,26 @@ internal sealed class ActionView : DemoComponentView, IUIViewDefinition
                 )
         );
     }
+
+    private static ContainerComponent CreateVariantAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Variant × Size & Dark-theme action row matrix",
+            UILayout.Columns(16,
+                UILayout.Stack(8,
+                    new ActionComponent().SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Server)).SetTitle("Small Outline row").SetTrailingText("12 pods"),
+                    new ActionComponent().SetVariant(UIButtonVariant.Primary).SetIcon(DemoIcons.Outline(DemoIcons.Upload)).SetTitle("Primary CTA action row").SetDescription("Promote revision 2.5.0"),
+                    new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.FileText)).SetTitle("Ghost navigation row").SetTrailingText("Read"),
+                    new ActionComponent().SetEnabled(false).SetIcon(DemoIcons.Outline(DemoIcons.Lock)).SetTitle("Disabled row").SetTrailingText("Locked")
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(8,
+                        new ActionComponent().SetIcon(DemoIcons.Outline(DemoIcons.Shield)).SetTitle("Dark · TLS certificates").SetTrailingText("Valid"),
+                        new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.History)).SetTitle("Dark · Audit log").SetTrailingText("48 events"),
+                        new ActionComponent().SetVariant(UIButtonVariant.Danger).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetTitle("Dark · Drain node").SetDescription("Graceful 60 s timeout")
+                    ))
+            ),
+            columns: 24
+        );
 }

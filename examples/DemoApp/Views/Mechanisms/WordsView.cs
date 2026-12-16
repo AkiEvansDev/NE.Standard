@@ -20,27 +20,39 @@ internal sealed class WordsView : DemoMechanismView, IUIViewDefinition
     protected override string Header => "demo.mechanisms.words.header";
     protected override string HeaderDescription => "demo.mechanisms.words.description";
 
-    // Read across, two to a row: switching, then the kinds of words from the plainest to a moment, then a switch from the server.
+    // Organised into two query-synced tabs: core keys, plurals, sizes and moments first, then components, validation rules and dynamic rows.
     protected override void DrawContent(WrapPanelComponent container)
-        => _ = container.AddChildren(
-            CreateSwitcherGroup(),
-            CreateContentGroup(),
-            CreateCommandKeyGroup(),
-            CreateCountGroup(),
-            CreateNameGroup(),
-            CreatePhraseGroup(),
-            CreateFieldWordsGroup(),
-            CreateChromeGroup(),
-            CreateRulesGroup(),
-            CreateRowsGroup(),
-            CreateMomentGroup(),
-            CreateCommandGroup()
-        );
+    {
+        TabsComponent tabs = new TabsComponent()
+            .SetAddressKey("tab")
+            .SetPlacement(1, 1, 24, 1)
+            .AddTab("phrases", Words + "tab.phrases", DemoUI.CreateTabPanel(
+            [
+                CreateSwitcherGroup(),
+                CreateContentGroup(),
+                CreateCommandKeyGroup(),
+                CreateCountGroup(),
+                CreateNameGroup(),
+                CreateSizeGroup(),
+                CreateCommandGroup(),
+                CreateMomentGroup()
+            ]))
+            .AddTab("controls", Words + "tab.controls", DemoUI.CreateTabPanel(
+            [
+                CreateChromeGroup(),
+                DemoUI.CreateHalf(CreateFieldWordsGroup(), CreateRulesGroup()),
+                CreatePhraseGroup(),
+                CreateRowsGroup()
+            ]));
+
+        _ = container.AddChild(tabs);
+    }
 
     private static ContainerComponent CreateSwitcherGroup()
         => DemoUI.CreateExample(Words + "group.switcher",
             new LanguageSwitcherComponent(),
-            note: Words + "note.switcher"
+            note: Words + "note.switcher",
+            columns: 24
         );
 
     /// <summary>A string with the demo's prefix is a key; marked content, it is shown as written. Without the prefix it is content everywhere.</summary>
@@ -185,25 +197,23 @@ internal sealed class WordsView : DemoMechanismView, IUIViewDefinition
 
     private static ContainerComponent CreateMomentGroup()
         => DemoUI.CreateExample(Words + "group.moment",
-            UILayout.Stack(4)
-                .AddChild(new ActionComponent()
+            UILayout.Columns(16,
+                new ActionComponent()
                     .SetIcon(DemoIcons.Mail)
                     .SetTitle("Release notes for 1.4")
-                    .BindDescription<MomentWordsGroupContext>(static x => x.Sent, UIBindingScope.Relative)
-                )
-                .AddChild(new ActionComponent()
+                    .BindDescription<MomentWordsGroupContext>(static x => x.Sent, UIBindingScope.Relative),
+                new ActionComponent()
                     .SetIcon(DemoIcons.Clock)
                     .SetTitle("Maintenance window")
                     .BindDescription<MomentWordsGroupContext>(static x => x.Starts, UIBindingScope.Relative)
-                ),
+            ),
             note: Words + "note.moment",
+            columns: 24,
             context: nameof(WordsController.MomentGroup),
             initControls: controls => DemoUI.InitControls(controls, new Dictionary<string, string>
             {
                 [Words + "back-up"] = nameof(WordsController.BackUpNow)
             }),
-            // The actions' column would leave the two entries too narrow for their descriptions.
-            controlsBelow: true,
             controller: [DemoCode.Of<MomentWordsGroupContext>(), DemoCode.Of<WordsController>(nameof(WordsController.MomentGroup), nameof(WordsController.BackUpNow))]
         );
 
@@ -216,5 +226,22 @@ internal sealed class WordsView : DemoMechanismView, IUIViewDefinition
                 .OnClick(nameof(WordsController.SwitchFromCommandAsync)),
             note: Words + "note.command",
             controller: [DemoCode.Of<WordsController>(nameof(WordsController.SwitchFromCommandAsync))]
+        );
+
+    private static ContainerComponent CreateSizeGroup()
+        => DemoUI.CreateExample(Words + "group.size",
+            UILayout.Row(12)
+                .AddChild(new TextComponent()
+                    .SetVerticalAlignment(UIAlignment.Center)
+                    .BindTitle<WordsController>(static x => x.ArchiveLine)
+                )
+                .AddChild(new ButtonComponent()
+                    .SetVariant(UIButtonVariant.Ghost)
+                    .SetIcon(DemoIcons.Outline(DemoIcons.Refresh))
+                    .SetTitle(Words + "cycle-size")
+                    .OnClick(nameof(WordsController.CycleArchiveSize))
+                ),
+            note: Words + "note.size",
+            controller: [DemoCode.Of<WordsController>("SampleByteSizes", nameof(WordsController.ArchiveLine), nameof(WordsController.CycleArchiveSize), "ArchivePhrase")]
         );
 }

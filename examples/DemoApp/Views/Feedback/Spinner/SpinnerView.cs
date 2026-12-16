@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Feedback.Spinner;
 using DemoApp.Views.Base;
@@ -37,8 +38,10 @@ internal sealed class SpinnerView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        // The comparison beside the region and the inline mark stacked, as tall together: paired, the inline mark stood alone.
-        => [CreateAgainstLoadingGroup(), DemoUI.CreateHalf(CreateRegionGroup(), CreateInlineGroup())];
+        => DemoUI.CreateColumns([CreateAgainstLoadingGroup(), CreateLiveSwapGroup()], [CreateRegionGroup(), CreateInlineGroup()]);
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateSizeAndToneMatrixGroup()])];
 
     /// <summary>
     /// The case for not reaching for this component: <c>Loading</c> draws the wait inside the control's own shape.
@@ -47,7 +50,6 @@ internal sealed class SpinnerView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Control Loading property vs standalone SpinnerComponent",
             new SurfaceComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(352))
                 .SetContent(UILayout.Stack(12)
                     .AddChild(UIText.Label("The control says it"))
                     .AddChild(new ButtonComponent()
@@ -86,7 +88,6 @@ internal sealed class SpinnerView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Centered region placeholder",
             new CardComponent()
                 .SetSurface(UISurfaceStyle.Surface)
-                .SetWidth(UILayoutLength.Absolute(340))
                 .ConfigureDefaultHeader(header => header
                     .SetTitle("Deploys this week")
                     .SetDescription("Reading the last thirty days")
@@ -111,7 +112,6 @@ internal sealed class SpinnerView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Inline status spinner",
             new SurfaceComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(352))
                 .SetContent(UILayout.Stack(14)
                     .AddChild(new SpinnerComponent()
                         .SetTitle("Reading metrics")
@@ -127,4 +127,66 @@ internal sealed class SpinnerView : DemoComponentView, IUIViewDefinition
                 )
         );
     }
+
+    private static ContainerComponent CreateLiveSwapGroup()
+        => DemoUI.CreateExample("Live async region swap",
+            new CardComponent()
+                .SetSurface(UISurfaceStyle.Surface)
+                .ConfigureDefaultHeader(header => header
+                    .SetTitle("Fleet health summary")
+                    .SetDescription("900 ms server refresh")
+                )
+                .SetHeaderAction(UIButtons.Ghost("Reload").SetSize(UISize.Small).OnClick(nameof(SpinnerController.ReloadMetricsAsync)))
+                .SetContent(new ContainerComponent()
+                    .SetMinHeight(UILayoutLength.Absolute(88))
+                    .AddChild(new SpinnerComponent()
+                        .SetTitle("Querying eu-west & us-east…")
+                        .SetHorizontalAlignment(UIAlignment.Center)
+                        .SetVerticalAlignment(UIAlignment.Center)
+                        .BindVisibility<FetchRegionGroupContext>(static x => x.SpinnerVisibility, UIBindingScope.Relative)
+                    )
+                    .AddChild(new TextComponent()
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Check))
+                        .SetIconColor(UIThemeColor.Success)
+                        .BindTitle<FetchRegionGroupContext>(static x => x.Summary, UIBindingScope.Relative)
+                        .AsBody()
+                        .SetTitleWrap(true)
+                        .SetVerticalAlignment(UIAlignment.Center)
+                        .BindVisibility<FetchRegionGroupContext>(static x => x.DataVisibility, UIBindingScope.Relative)
+                    )
+                ),
+            context: nameof(SpinnerController.FetchGroup),
+            note: "Press Reload: the card keeps its min-height while swapping the loaded summary for a centered spinner."
+        );
+
+    private static ContainerComponent CreateSizeAndToneMatrixGroup()
+        => DemoUI.CreateExample("Size × semantic color & loading style matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(14,
+                    UIText.Label("Sizes (Small · Medium · Large)"),
+                    UILayout.Row(20)
+                        .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Small"))
+                        .AddChild(new SpinnerComponent().SetSize(UISize.Medium).SetTitle("Medium"))
+                        .AddChild(new SpinnerComponent().SetSize(UISize.Large).SetTitle("Large")),
+                    new SeparatorComponent(),
+                    UIText.Label("Semantic colors"),
+                    UILayout.Row(16)
+                        .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Primary").SetColor(UIThemeColor.Primary))
+                        .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Info").SetColor(UIThemeColor.Info))
+                        .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Success").SetColor(UIThemeColor.Success))
+                        .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Warning").SetColor(UIThemeColor.Warning))
+                ),
+                UILayout.Stack(14,
+                    UIText.Label("Control LoadingStyle (Ring vs Dots)"),
+                    UILayout.Row(12)
+                        .AddChild(UIButtons.Primary("Ring loading").SetLoading(true).SetLoadingStyle(UILoadingStyle.Ring))
+                        .AddChild(UIButtons.Primary("Dots loading").SetLoading(true).SetLoadingStyle(UILoadingStyle.Dots)),
+                    UILayout.Row(12)
+                        .AddChild(UIButtons.Outline("Outline ring").SetLoading(true).SetLoadingStyle(UILoadingStyle.Ring))
+                        .AddChild(UIButtons.Outline("Outline dots").SetLoading(true).SetLoadingStyle(UILoadingStyle.Dots))
+                )
+            ),
+            columns: 24,
+            note: "Standalone `SpinnerComponent` sizes and tones alongside `ButtonComponent.SetLoadingStyle` (`Ring` vs `Dots`)."
+        );
 }

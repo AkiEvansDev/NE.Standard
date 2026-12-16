@@ -1,5 +1,5 @@
 // A number's CLDR cardinal plural category for a language — the rules of CLDR 48 for en, de, es, fr, ru, uk, pl and zh; any
-// other language is "other". Twin of the server's UIPluralRules, both pinned by eng/Tests/Shared/plural-corpus.json.
+// other language is "other". Twin of the server's UIPluralRules, both pinned by Client/tests/plural-corpus.json.
 
 export type PluralCategory = "zero" | "one" | "two" | "few" | "many" | "other";
 

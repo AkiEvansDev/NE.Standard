@@ -11,7 +11,7 @@ import { fileGlyph } from "../src/rendering/file-glyphs.ts";
 type CorpusCase = { readonly name: string; readonly type: string; readonly glyph: string };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/file-glyph-corpus.json");
+const corpusPath = resolve(here, "file-glyph-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as { readonly cases: readonly CorpusCase[] };
 
 assert.ok(corpus.cases.length > 0, "The file-glyph corpus is empty.");

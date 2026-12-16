@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Layouts.Expander;
 using DemoApp.Views.Base;
@@ -82,9 +83,12 @@ internal sealed class ExpanderView : DemoComponentView, IUIViewDefinition
             DemoUI.CreateOptionSection(BorderGroup, "Border")
         );
 
-    // The questions over the quiet fold, as tall together as the section read on its first open beside them.
+    // FAQ beside the lazy loader + quiet fold stack so both halves keep balanced vertical rhythm.
     protected override IVisualComponent[] CreateExamples()
-        => [DemoUI.CreateHalf(CreateFaqGroup(), CreateAdvancedGroup()), CreateLoadGroup()];
+        => [CreateFaqGroup(), DemoUI.CreateHalf(CreateLoadGroup(), CreateAdvancedGroup())];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateVariantAndDarkMatrixGroup()])];
 
     /// <summary>
     /// The plain case: the header is a native summary, so it opens and closes with the connection down.
@@ -93,7 +97,6 @@ internal sealed class ExpanderView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Questions and answers",
             UILayout.Stack(8)
-                .SetMaxWidth(UILayoutLength.Absolute(420))
                 .AddChild(new ExpanderComponent()
                     .SetExpanded(true)
                     .ConfigureDefaultHeader(header => header.SetTitle("Can I change plan later?"))
@@ -132,9 +135,10 @@ internal sealed class ExpanderView : DemoComponentView, IUIViewDefinition
                         .SetSize(UISize.Small)
                         .SetIcon(DemoIcons.Outline(DemoIcons.Copy))
                         .SetTooltip("Copy endpoint")
+                        .InteractOn(EventNames.Click, CopyToClipboardEffect.Literal("https://eu-central.storage.orvane.cloud/snapshots"))
                     )
                     .SetContent(new ParagraphComponent()
-                        .SetDescription("https://eu-central.storage.example.internal/snapshots")
+                        .SetDescription("https://eu-central.storage.orvane.cloud/snapshots")
                         .SetDescriptionType(UITextAppearance.Caption)
                         .SetDescriptionColor(UIThemeColor.Muted)
                     )
@@ -148,34 +152,35 @@ internal sealed class ExpanderView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateAdvancedGroup()
     {
         return DemoUI.CreateExample("Quiet form fold (UIPage.Fold)",
-            UILayout.Stack(12)
-                .SetMaxWidth(UILayoutLength.Absolute(380))
-                .AddChild(new TextInputComponent()
-                    .SetTitle("Service name")
-                    .SetValue("Billing")
-                )
-                // The quiet variant as a fold (UIPage.Fold): the name a caption, the content a stack under it.
-                .AddChild(UIPage.Fold("Advanced", false,
-                        new NumberInputComponent()
-                            .SetTitle("Request timeout")
-                            .SetSuffixText("s")
-                            .SetValue(30),
-                        new CheckboxComponent()
-                            .SetTitle("Retry on 5xx")
-                            .SetValue(true)
+            new SurfaceComponent()
+                .SetContent(UILayout.Stack(12)
+                    .AddChild(new TextInputComponent()
+                        .SetTitle("Service name")
+                        .SetValue("Billing")
                     )
-                    .ConfigureDefaultHeader(header => header.SetIcon(DemoIcons.Sliders))
-                    .SetHeaderAction(new ButtonComponent()
-                        .SetVariant(UIButtonVariant.Ghost)
-                        .SetSize(UISize.Small)
-                        .SetIcon(DemoIcons.Outline(DemoIcons.Undo))
-                        .SetTooltip("Reset defaults")
+                    // The quiet variant as a fold (UIPage.Fold): the name a caption, the content a stack under it.
+                    .AddChild(UIPage.Fold("Advanced", false,
+                            new NumberInputComponent()
+                                .SetTitle("Request timeout")
+                                .SetSuffixText("s")
+                                .SetValue(30),
+                            new CheckboxComponent()
+                                .SetTitle("Retry on 5xx")
+                                .SetValue(true)
+                        )
+                        .ConfigureDefaultHeader(header => header.SetIcon(DemoIcons.Sliders))
+                        .SetHeaderAction(new ButtonComponent()
+                            .SetVariant(UIButtonVariant.Ghost)
+                            .SetSize(UISize.Small)
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Undo))
+                            .SetTooltip("Reset defaults")
+                        )
                     )
-                )
-                .AddChild(new ButtonComponent()
-                    .SetVariant(UIButtonVariant.Primary)
-                    .SetHorizontalAlignment(UIAlignment.Start)
-                    .SetTitle("Save")
+                    .AddChild(new ButtonComponent()
+                        .SetVariant(UIButtonVariant.Primary)
+                        .SetHorizontalAlignment(UIAlignment.Start)
+                        .SetTitle("Save")
+                    )
                 )
         );
     }
@@ -188,7 +193,6 @@ internal sealed class ExpanderView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Lazy content loading (OnExpand & OnCollapse)",
             UILayout.Stack(10)
-                .SetMaxWidth(UILayoutLength.Absolute(420))
                 .AddChild(new ExpanderComponent()
                     .SetCollapsed()
                     .BindExpanded<ExpanderLoadGroupContext>(static x => x.Expanded, UIBindingScope.Relative)
@@ -247,4 +251,51 @@ internal sealed class ExpanderView : DemoComponentView, IUIViewDefinition
             context: LoadGroup
         );
     }
+
+    private static ContainerComponent CreateVariantAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Surface, chevron-free & Dark-theme expander matrix",
+            UILayout.Columns(16,
+                UILayout.Stack(10,
+                    new ExpanderComponent()
+                        .SetExpanded(true)
+                        .SetSurface(UISurfaceStyle.Tinted)
+                        .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Info))
+                        .ConfigureDefaultHeader(header => header
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Shield))
+                            .SetTitle("Tinted info expander")
+                            .SetBadgeTitle("TLS 1.3")
+                            .SetBadgeVariant(UIBadgeVariant.Info)
+                        )
+                        .SetContent(UIText.Caption("Strict mTLS", "Client certificates verified at edge ingress.")),
+                    new ExpanderComponent()
+                        .SetExpanded(false)
+                        .SetShowChevron(false)
+                        .ConfigureDefaultHeader(header => header
+                            .SetIcon(DemoIcons.Outline(DemoIcons.History))
+                            .SetTitle("Chevron-free expander (ShowChevron = false)")
+                            .SetBadgeTitle("Click header")
+                            .SetBadgeVariant(UIBadgeVariant.Surface)
+                        )
+                        .SetContent(UIText.Caption("Hidden disclosure arrow", "Header remains keyboard and pointer toggleable."))
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(10,
+                        new ExpanderComponent()
+                            .SetExpanded(true)
+                            .SetSurface(UISurfaceStyle.Surface)
+                            .ConfigureDefaultHeader(header => header
+                                .SetTitle("Dark · Framed expander")
+                                .SetDescription("eu-west backup policy")
+                            )
+                            .SetContent(UIText.Caption("Nightly snapshots", "Retained 30 days in local object storage.")),
+                        UIPage.Fold("Dark · Quiet fold", false,
+                            UIText.Caption("Quiet variant on dark", "Zero border chrome around nested controls.")
+                        )
+                    ))
+            ),
+            columns: 24
+        );
 }

@@ -17,4 +17,9 @@ public interface IMultiSelectComponent : IVisualComponent
     /// Gets whether the reader may type values of their own as chips.
     /// </summary>
     bool? AllowFreeText { get; }
+
+    /// <summary>
+    /// Gets how the field orders its chosen chips; unset is <see cref="UIMultiSelectChipOrder.Options"/>.
+    /// </summary>
+    UIMultiSelectChipOrder? ChipOrder { get; }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Layouts.WrapPanel;
 using DemoApp.Views.Base;
@@ -39,6 +40,9 @@ internal sealed class WrapPanelView : DemoComponentView, IUIViewDefinition
     // The two that need the page's width across it; the captioned tiles beside the form, both read at half the page.
     protected override IVisualComponent[] CreateExamples()
         => [CreateColumnsGroup(), CreatePlansGroup(), .. DemoUI.CreateColumns([CreateRegionsGroup()], [CreateFormGroup()])];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateMinWidthAndDarkMatrixGroup()])];
 
     /// <summary>
     /// A set of like controls in even columns: each line's room shared out, so no line staggers under the one above.
@@ -154,6 +158,12 @@ internal sealed class WrapPanelView : DemoComponentView, IUIViewDefinition
                         UIText.Caption("Asia South", "Singapore · ap-south")
                     )
                     .SetPlacement(1, 1, 8, 1)
+                )
+                .AddChild(UILayout.Stack(6,
+                        new SurfaceComponent().SetContent(new TextComponent().SetTitle("184").SetTitleType(UITextAppearance.Title).SetDescription("servers").SetDescriptionType(UITextAppearance.Caption).SetDescriptionColor(UIThemeColor.Muted)),
+                        UIText.Caption("US West", "Portland · us-west")
+                    )
+                    .SetPlacement(1, 1, 8, 1)
                 ),
             note: "Spacing 12 beside each other, LineSpacing 24 between the lines: each tile has its caption under it, and with no more air than 12 the caption would read as the next line's."
         );
@@ -165,44 +175,95 @@ internal sealed class WrapPanelView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateFormGroup()
     {
         return DemoUI.CreateExample("Two-column form fields",
-            new WrapPanelComponent()
-                .SetSpacing(16)
-                .AddChild(new TextInputComponent()
-                    .SetTitle("Server name")
-                    .SetValue("api-eu-west-3")
-                    .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
-                )
-                .AddChild(new SelectComponent()
-                    .SetTitle("Region")
-                    .SetOptions(
-                    [
-                        new OptionItem { Id = "eu-west", Title = "Europe West" },
-                        new OptionItem { Id = "eu-central", Title = "Europe Central" },
-                        new OptionItem { Id = "eu-north", Title = "Europe North" },
-                        new OptionItem { Id = "us-east", Title = "US East" },
-                        new OptionItem { Id = "ap-south", Title = "Asia South" }
-                    ])
-                    .SetValue("eu-west")
-                    .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
-                )
-                .AddChild(new SelectComponent()
-                    .SetTitle("Plan")
-                    .SetOptions(
-                    [
-                        new OptionItem { Id = "starter", Title = "Starter" },
-                        new OptionItem { Id = "standard", Title = "Standard" },
-                        new OptionItem { Id = "pro", Title = "Pro" },
-                        new OptionItem { Id = "dedicated", Title = "Dedicated" }
-                    ])
-                    .SetValue("pro")
-                    .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
-                )
-                .AddChild(new TextInputComponent()
-                    .SetTitle("Image")
-                    .SetValue("ubuntu-24.04")
-                    .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
+            new SurfaceComponent()
+                .SetPadding(UIThickness.Uniform(16))
+                .SetContent(new WrapPanelComponent()
+                    .SetSpacing(16)
+                    .SetLineSpacing(12)
+                    .AddChild(new TextInputComponent()
+                        .SetTitle("Server name")
+                        .SetValue("api-eu-west-3")
+                        .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
+                    )
+                    .AddChild(new SelectComponent()
+                        .SetTitle("Region")
+                        .SetOptions(
+                        [
+                            new OptionItem { Id = "eu-west", Title = "Europe West" },
+                            new OptionItem { Id = "eu-central", Title = "Europe Central" },
+                            new OptionItem { Id = "eu-north", Title = "Europe North" },
+                            new OptionItem { Id = "us-east", Title = "US East" },
+                            new OptionItem { Id = "ap-south", Title = "Asia South" }
+                        ])
+                        .SetValue("eu-west")
+                        .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
+                    )
+                    .AddChild(new SelectComponent()
+                        .SetTitle("Plan")
+                        .SetOptions(
+                        [
+                            new OptionItem { Id = "starter", Title = "Starter" },
+                            new OptionItem { Id = "standard", Title = "Standard" },
+                            new OptionItem { Id = "pro", Title = "Pro" },
+                            new OptionItem { Id = "dedicated", Title = "Dedicated" }
+                        ])
+                        .SetValue("pro")
+                        .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
+                    )
+                    .AddChild(new TextInputComponent()
+                        .SetTitle("Image")
+                        .SetValue("ubuntu-24.04")
+                        .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
+                    )
                 ),
             note: "Twelve columns each from the medium width, so two share a line; all twenty-four on a phone, so they stand one under another in the order they were added."
         );
     }
+
+    private static ContainerComponent CreateMinWidthAndDarkMatrixGroup()
+        => DemoUI.CreateExample("ItemMinWidth density comparison & dark-theme tile grid",
+            UILayout.Stack(16,
+                UILayout.Columns(24,
+                    DemoUI.CreateLabelled("Compact floor — SetItemMinWidth(140)",
+                        new WrapPanelComponent()
+                            .SetSpacing(8)
+                            .SetLineSpacing(8)
+                            .SetItemMinWidth(140)
+                            .AddChildren(
+                                new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(10)).SetContent(UIText.Caption("eu-west", "412 nodes")),
+                                new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(10)).SetContent(UIText.Caption("eu-central", "268 nodes")),
+                                new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(10)).SetContent(UIText.Caption("eu-north", "96 nodes")),
+                                new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(10)).SetContent(UIText.Caption("us-east", "340 nodes"))
+                            )
+                    ),
+                    DemoUI.CreateLabelled("Wide floor — SetItemMinWidth(220)",
+                        new WrapPanelComponent()
+                            .SetSpacing(8)
+                            .SetLineSpacing(8)
+                            .SetItemMinWidth(220)
+                            .AddChildren(
+                                new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(10)).SetContent(UIText.Caption("eu-west", "Amsterdam · 412 nodes")),
+                                new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(10)).SetContent(UIText.Caption("eu-central", "Frankfurt · 268 nodes")),
+                                new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(10)).SetContent(UIText.Caption("eu-north", "Stockholm · 96 nodes")),
+                                new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(10)).SetContent(UIText.Caption("us-east", "Ashburn · 340 nodes"))
+                            )
+                    )
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(new WrapPanelComponent()
+                        .SetSpacing(12)
+                        .SetItemMinWidth(160)
+                        .AddChildren(
+                            new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(12)).SetContent(UIText.Subtitle("Starter", "€6 / mo")),
+                            new SurfaceComponent().SetSurface(UISurfaceStyle.Tinted).SetBackground(UIThemeColor.FromStyle(UIColorStyle.Primary)).SetPadding(UIThickness.Uniform(12)).SetContent(UIText.Subtitle("Standard", "€18 / mo")),
+                            new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(12)).SetContent(UIText.Subtitle("Pro", "€64 / mo")),
+                            new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(12)).SetContent(UIText.Subtitle("Dedicated", "€290 / mo"))
+                        )
+                    )
+            ),
+            columns: 24
+        );
 }

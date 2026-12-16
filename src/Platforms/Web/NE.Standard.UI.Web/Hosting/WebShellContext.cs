@@ -25,6 +25,12 @@ public sealed class WebShellContext
     /// </summary>
     public required IReadOnlyList<WebAssetDescriptor> Assets { get; init; }
 
+    /// <summary>
+    /// Gets scoped add-on stylesheets and scripts whose component types appear only inside deferred templates on the page,
+    /// loaded on demand when a deferred surface opens.
+    /// </summary>
+    public IReadOnlyList<WebAssetDescriptor> DeferredAssets { get; init; } = [];
+
     public string Language { get; init; } = "en";
 
     /// <summary>Gets the document's title — the view's, translated for the page's language — or none.</summary>
@@ -101,6 +107,12 @@ public sealed class WebShellContext
     /// Gets <see cref="Metadata"/> already serialized as UTF-8, as a view's cached render keeps it; set, it is written instead.
     /// </summary>
     public ReadOnlyMemory<byte> MetadataJson { get; init; }
+
+    /// <summary>
+    /// Gets the immutable address of the view's shared baseline metadata (<c>/_ne/views/{hash}.meta.json</c>); set, the head preloads
+    /// it and the body's metadata script carries only the session's delta.
+    /// </summary>
+    public string? MetadataHref { get; init; }
 
     /// <summary>
     /// Gets the framework's own words resolved for <see cref="Language"/>, for the client to write where it draws chrome itself — see <see cref="UIStrings"/>.

@@ -4,7 +4,9 @@ using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
+using System.Text;
 using NE.Standard.UI.Web.Abstractions.Html;
+using NE.Standard.UI.Web.Abstractions.Rendering;
 
 namespace NE.Standard.UI.Web.Html;
 
@@ -120,6 +122,7 @@ internal sealed class HtmlElementBuilder : HtmlChildrenBuilder, IHtmlElementBuil
             return this;
 
         (_styles ??= []).Add(new KeyValuePair<string, string>(name, value));
+        SyncStyleHooks(name, value);
 
         return this;
     }
@@ -165,6 +168,226 @@ internal sealed class HtmlElementBuilder : HtmlChildrenBuilder, IHtmlElementBuil
         }
 
         return quote == NoQuote;
+    }
+
+    private static readonly string[] ResponsiveSuffixes = ["", "-sm", "-md", "-xl", "-xxl"];
+    private static readonly string[] ResponsiveTierNames = ["base", "sm", "md", "xl", "xxl"];
+
+    private void SyncStyleHooks(string name, string value)
+    {
+        if (string.Equals(name, "color", StringComparison.Ordinal))
+        {
+            _ = Attribute(WebAttributes.HasColor);
+            return;
+        }
+
+        if (!name.StartsWith("--ui-", StringComparison.Ordinal))
+            return;
+
+        if (TryStripTierSuffix(name.AsSpan(), out ReadOnlySpan<char> baseName))
+            _ = Attribute(WebAttributes.Responsive);
+
+        switch (baseName)
+        {
+            case "--ui-border-thickness":
+                _ = Attribute(WebAttributes.HasBorder);
+                break;
+            case "--ui-border-radius":
+                _ = Attribute(WebAttributes.HasRadius);
+                RefreshRadiusShapeAttribute();
+                break;
+            case "--ui-align-h":
+                RefreshAlignmentAttribute("--ui-align-h", WebAttributes.AlignH, centerBaseOnly: true);
+                break;
+            case "--ui-align-v":
+                RefreshAlignmentAttribute("--ui-align-v", WebAttributes.AlignV, centerBaseOnly: false);
+                break;
+            case "--ui-surface-color":
+                _ = Attribute(WebAttributes.HasSurfaceColor);
+                break;
+            case "--ui-height":
+                _ = Attribute(WebAttributes.HasHeight);
+
+                if (string.Equals(name, "--ui-height", StringComparison.Ordinal))
+                {
+                    if (value.StartsWith("var(--ui-fill-height", StringComparison.Ordinal))
+                        _ = Attribute(WebAttributes.HeightFill);
+                    else
+                        RemoveAttribute(WebAttributes.HeightFill);
+                }
+
+                break;
+            case "--ui-max-height":
+                _ = Attribute(WebAttributes.HasMaxHeight);
+                break;
+            case "--ui-padding":
+                _ = Attribute(WebAttributes.HasPadding);
+                break;
+            case "--ui-aspect-ratio":
+                _ = Attribute(WebAttributes.HasAspect);
+                break;
+            case "--ui-scrollbar-air":
+                _ = Attribute(WebAttributes.ScrollbarAir);
+                break;
+            case "--ui-container-spacing":
+                _ = Attribute(WebAttributes.HasContainerSpacing);
+                break;
+            case "--ui-items-view-padding":
+                _ = Attribute(WebAttributes.HasItemsPadding);
+                break;
+            case "--ui-slider-row-box":
+                _ = Attribute(WebAttributes.HasRowBox);
+                break;
+            case "--ui-selected-mark":
+                if (SelectionMarkToken(value) is string markToken)
+                    _ = Attribute(WebAttributes.SelectedMark, markToken);
+                else
+                    RemoveAttribute(WebAttributes.SelectedMark);
+
+                break;
+            default:
+                break;
+        }
+    }
+
+    private static bool TryStripTierSuffix(ReadOnlySpan<char> name, out ReadOnlySpan<char> baseName)
+    {
+        if (name.EndsWith("-sm", StringComparison.Ordinal) || name.EndsWith("-md", StringComparison.Ordinal) || name.EndsWith("-xl", StringComparison.Ordinal))
+        {
+            baseName = name[..^3];
+            return true;
+        }
+
+        if (name.EndsWith("-xxl", StringComparison.Ordinal))
+        {
+            baseName = name[..^4];
+            return true;
+        }
+
+        baseName = name;
+        return false;
+    }
+
+    private void RefreshRadiusShapeAttribute()
+    {
+        var hasPill = false;
+
+        for (var i = 0; i < ResponsiveSuffixes.Length; i++)
+        {
+            if (TryGetStyleValue("--ui-border-radius" + ResponsiveSuffixes[i], out var tierValue) && tierValue.Contains("999px", StringComparison.Ordinal))
+            {
+                hasPill = true;
+                break;
+            }
+        }
+
+        if (!hasPill)
+        {
+            RemoveAttribute(WebAttributes.RadiusShape);
+            return;
+        }
+
+        StringBuilder builder = new();
+
+        if (TryGetStyleValue("--ui-border-radius", out var baseValue) && baseValue.Contains("999px", StringComparison.Ordinal))
+            _ = builder.Append("pill");
+
+        for (var i = 1; i < ResponsiveSuffixes.Length; i++)
+        {
+            if (!TryGetStyleValue("--ui-border-radius" + ResponsiveSuffixes[i], out var tierValue))
+                continue;
+
+            if (builder.Length > 0)
+                _ = builder.Append(' ');
+
+            _ = builder.Append(ResponsiveTierNames[i]).Append(tierValue.Contains("999px", StringComparison.Ordinal) ? "-pill" : "-box");
+        }
+
+        if (builder.Length > 0)
+            _ = Attribute(WebAttributes.RadiusShape, builder.ToString());
+        else
+            RemoveAttribute(WebAttributes.RadiusShape);
+    }
+
+    private void RefreshAlignmentAttribute(string baseVariable, string attributeName, bool centerBaseOnly)
+    {
+        // Horizontal alignment's stylesheet hooks read only base `center` and breakpoint tiers (`runtime.less`), while vertical alignment also reads base `stretch`.
+        StringBuilder? builder = null;
+
+        if (TryGetStyleValue(baseVariable, out var baseValue) && (!centerBaseOnly || string.Equals(baseValue, "center", StringComparison.Ordinal)))
+        {
+            builder = new StringBuilder();
+            _ = builder.Append(baseValue);
+        }
+
+        for (var i = 1; i < ResponsiveSuffixes.Length; i++)
+        {
+            if (!TryGetStyleValue(baseVariable + ResponsiveSuffixes[i], out var tierValue))
+                continue;
+
+            builder ??= new StringBuilder();
+
+            if (builder.Length > 0)
+                _ = builder.Append(' ');
+
+            var tier = ResponsiveTierNames[i];
+            _ = builder.Append(tier).Append(' ').Append(tier).Append('-').Append(tierValue);
+        }
+
+        if (builder is { Length: > 0 })
+            _ = Attribute(attributeName, builder.ToString());
+        else
+            RemoveAttribute(attributeName);
+    }
+
+    private bool TryGetStyleValue(string name, out string value)
+    {
+        if (_styles is { Count: > 0 } styles)
+        {
+            for (var i = styles.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(styles[i].Key, name, StringComparison.Ordinal))
+                {
+                    value = styles[i].Value;
+                    return value.Length > 0;
+                }
+            }
+        }
+
+        value = string.Empty;
+        return false;
+    }
+
+    private static string? SelectionMarkToken(string value)
+    {
+        if (string.Equals(value, "none", StringComparison.Ordinal))
+            return "none";
+
+        if (value.StartsWith("inset 2px", StringComparison.Ordinal))
+            return "left";
+
+        if (value.StartsWith("inset -2px", StringComparison.Ordinal))
+            return "right";
+
+        if (value.StartsWith("inset 0 2px", StringComparison.Ordinal))
+            return "top";
+
+        if (value.StartsWith("inset 0 -2px", StringComparison.Ordinal))
+            return "bottom";
+
+        return null;
+    }
+
+    private void RemoveAttribute(string name)
+    {
+        if (_attributes is not { Count: > 0 } attributes)
+            return;
+
+        for (var i = attributes.Count - 1; i >= 0; i--)
+        {
+            if (string.Equals(attributes[i].Key, name, StringComparison.OrdinalIgnoreCase))
+                attributes.RemoveAt(i);
+        }
     }
 
     private static string StyleDelimiterCharacters()

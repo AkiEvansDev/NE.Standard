@@ -59,6 +59,7 @@ internal sealed class ItemsViewView : DemoComponentView, IUIViewDefinition
                 .BindVerticalScroll<ItemsViewController>(static x => x.ScrollingGroup.VerticalScroll)
                 .BindScrollSnap<ItemsViewController>(static x => x.ScrollingGroup.ScrollSnap)
                 .BindScrollAnchor<ItemsViewController>(static x => x.ScrollingGroup.ScrollAnchor)
+                .BindScrollFade<ItemsViewController>(static x => x.ScrollingGroup.ScrollFade)
                 .BindRowHoverable<ItemsViewController>(static x => x.LayoutGroup.RowHoverable)
                 .BindRowBleed<ItemsViewController>(static x => x.LayoutGroup.RowBleed)
                 .BindSelection(SelectionGroup)
@@ -95,6 +96,9 @@ internal sealed class ItemsViewView : DemoComponentView, IUIViewDefinition
 
     protected override IVisualComponent[] CreateExamples()
         => [CreateStripGroup(), .. DemoUI.CreateColumns([CreateGroupedGroup()], [CreateOrderGroup()]), CreateBoardGroup(), CreateRowMenusGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateFilterSortAndMaxWidthGroup()])];
 
     /// <summary>
     /// A row of cards that scrolls sideways and stops on a card; the host is the scroller.
@@ -410,4 +414,48 @@ internal sealed class ItemsViewView : DemoComponentView, IUIViewDefinition
         => new MenuComponent()
             .BindItems<DemoFeedItem>(static x => x.Menu, UIBindingScope.Relative)
             .OnItemClick(nameof(ItemsViewController.FeedMenuAction), UIAction.ArgCurrentItemKey("action"), UIAction.ArgParent("id", nameof(DemoFeedItem.Id)));
+
+    private static ContainerComponent CreateFilterSortAndMaxWidthGroup()
+    {
+        const string FilterId = "demo-items-view-filter";
+        const string SortId = "demo-items-view-sort";
+
+        return DemoUI.CreateExample("Client FilterBy + SortBy & centered SetContentMaxWidth",
+            UILayout.Stack(12,
+                UILayout.Row(12)
+                    .AddChild(new TextInputComponent(FilterId)
+                        .SetAppearance(UIInputAppearance.Filled)
+                        .SetTitle("Filter releases")
+                        .SetPlaceholder("Type 48 or Live")
+                        .SetWidth(UILayoutLength.Absolute(220))
+                    )
+                    .AddChild(new SelectComponent(SortId)
+                        .SetAppearance(UIInputAppearance.Filled)
+                        .SetTitle("Order")
+                        .SetWidth(UILayoutLength.Absolute(200))
+                        .SetValue("newest")
+                        .SetOptions(
+                        [
+                            new OptionItem { Id = "newest", Title = "Newest first" },
+                            new OptionItem { Id = "oldest", Title = "Oldest first" }
+                        ])
+                    ),
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetContent(new ItemsViewComponent()
+                        .SetContentMaxWidth(480)
+                        .SetRowHoverable(true)
+                        .SetSpacing(6)
+                        .SetMaxHeight(UILayoutLength.Absolute(240))
+                        .SetLoadingLook(UIItemsLoadingLook.Indicator)
+                        .FilterBy(FilterId, IInputComponent.ValueProperty, nameof(TextItem.Title))
+                        .SortBy(SortId, IInputComponent.ValueProperty, nameof(TextItem.Title), UIItemsSortDirection.Descending, UIComparisonOperator.Equal, "newest", priority: 0)
+                        .SortBy(SortId, IInputComponent.ValueProperty, nameof(TextItem.Title), UIItemsSortDirection.Ascending, UIComparisonOperator.Equal, "oldest", priority: 1)
+                        .SetItems(CreateReleases())
+                    )
+            ),
+            columns: 24,
+            note: "`FilterBy` and `SortBy` evaluate on the client with zero round trips; `SetContentMaxWidth(480)` centers the reading column while keeping the scrollbar at the surface's outer edge."
+        );
+    }
 }

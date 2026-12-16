@@ -213,6 +213,17 @@ public interface IVisualComponent : IBindableComponent
     UILoadingStyle? LoadingStyle { get; }
 
     /// <summary>
+    /// Gets the registered property key for <see cref="SurfaceLoading"/>.
+    /// </summary>
+    static UIProperty SurfaceLoadingProperty { get; } = new(nameof(SurfaceLoading));
+
+    /// <summary>
+    /// Gets whether an overlay surface rooted at this component (a dialog's content root, a side drawer's root, or a <c>FlyoutComponent</c>)
+    /// displays the non-blocking top-center three-dot loading wave.
+    /// </summary>
+    bool? SurfaceLoading { get; }
+
+    /// <summary>
     /// Gets the property bindings declared on the component.
     /// </summary>
     IReadOnlyList<UIBinding> Bindings { get; }

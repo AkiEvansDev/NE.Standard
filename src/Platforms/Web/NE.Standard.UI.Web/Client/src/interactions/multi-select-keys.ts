@@ -57,6 +57,31 @@ export function removeChosenKey(keys: readonly string[], key: string): string[] 
     return keys.includes(key) ? keys.filter(chosen => chosen !== key) : null;
 }
 
+/**
+ * Orders `keys` according to `optionKeys`, appending any free-text keys without a matching option in their existing relative order.
+ */
+export function orderChosenKeys(keys: readonly string[], optionKeys: readonly string[]): string[] {
+    if (keys.length <= 1 || optionKeys.length === 0)
+        return [...keys];
+
+    const remaining = new Set(keys);
+    const ordered: string[] = [];
+
+    for (const optionKey of optionKeys) {
+        if (remaining.delete(optionKey))
+            ordered.push(optionKey);
+    }
+
+    if (remaining.size > 0) {
+        for (const key of keys) {
+            if (remaining.has(key))
+                ordered.push(key);
+        }
+    }
+
+    return ordered;
+}
+
 // What ends a tag typed or pasted: a comma — an input method's full-width one too — or a line break.
 const TagSeparator = /[,\uFF0C\r\n]/;
 

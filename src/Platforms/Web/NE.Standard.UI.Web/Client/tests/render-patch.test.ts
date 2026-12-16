@@ -43,7 +43,7 @@ type Case = {
 };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/render-patch-corpus.json");
+const corpusPath = resolve(here, "render-patch-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as { readonly cases: readonly Case[] };
 
 assert.ok(corpus.cases.length > 0, "The render-patch corpus is empty.");

@@ -85,13 +85,22 @@ internal sealed partial class DateValueGroupContext : InputValueGroupContext
         if (Min is DateOnly min && Max is DateOnly max && min > max)
             (Min, Max) = (max, min);
 
-        if (Value is not DateOnly value)
-            return;
+        Value = ClampDate(Value);
+        EndValue = ClampDate(EndValue);
+        KeepApart(endMoved: false);
+        Value = ClampDate(Value);
+        EndValue = ClampDate(EndValue);
+    }
+
+    private DateOnly? ClampDate(DateOnly? current)
+    {
+        if (current is not DateOnly value)
+            return null;
 
         if (Min is DateOnly lower && value < lower)
-            Value = lower;
-        else if (Max is DateOnly upper && value > upper)
-            Value = upper;
+            return lower;
+
+        return Max is DateOnly upper && value > upper ? upper : value;
     }
 }
 
@@ -174,13 +183,22 @@ internal sealed partial class TimeValueGroupContext : InputValueGroupContext
         if (Min is TimeOnly min && Max is TimeOnly max && min > max)
             (Min, Max) = (max, min);
 
-        if (Value is not TimeOnly value)
-            return;
+        Value = ClampTime(Value);
+        EndValue = ClampTime(EndValue);
+        KeepApart(endMoved: false);
+        Value = ClampTime(Value);
+        EndValue = ClampTime(EndValue);
+    }
+
+    private TimeOnly? ClampTime(TimeOnly? current)
+    {
+        if (current is not TimeOnly value)
+            return null;
 
         if (Min is TimeOnly lower && value < lower)
-            Value = lower;
-        else if (Max is TimeOnly upper && value > upper)
-            Value = upper;
+            return lower;
+
+        return Max is TimeOnly upper && value > upper ? upper : value;
     }
 }
 
@@ -287,13 +305,22 @@ internal sealed partial class DateTimeValueGroupContext : InputValueGroupContext
         if (Min is DateTimeOffset min && Max is DateTimeOffset max && min > max)
             (Min, Max) = (max, min);
 
-        if (Value is not DateTimeOffset value)
-            return;
+        Value = ClampMoment(Value);
+        EndValue = ClampMoment(EndValue);
+        KeepApart(endMoved: false);
+        Value = ClampMoment(Value);
+        EndValue = ClampMoment(EndValue);
+    }
+
+    private DateTimeOffset? ClampMoment(DateTimeOffset? current)
+    {
+        if (current is not DateTimeOffset value)
+            return null;
 
         if (Min is DateTimeOffset lower && value < lower)
-            Value = lower;
-        else if (Max is DateTimeOffset upper && value > upper)
-            Value = upper;
+            return lower;
+
+        return Max is DateTimeOffset upper && value > upper ? upper : value;
     }
 }
 

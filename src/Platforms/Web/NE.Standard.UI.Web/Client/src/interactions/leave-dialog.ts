@@ -1,5 +1,6 @@
 import { ButtonDangerClass, GhostButtonClass, LeaveDialogClass, LeaveDialogKey, LeaveDialogMessageClass, LeaveDialogTitleClass, LeaveMessageId, LeavePartAttribute, LeaveTitleId, TextTypeBodyClass, TextTypeSubtitleClass } from "../addressing/dom-attributes.ts";
 import { clientStrings } from "../rendering/client-strings";
+import { syncStyleHook } from "../rendering/style-hooks";
 import { DialogEngine } from "./dialog-engine";
 import { buildPageDialog, PageDialogParts } from "./page-dialog";
 
@@ -56,6 +57,7 @@ function buildDialog(): HTMLElement {
     });
 
     surface.style.setProperty("--ui-max-width-sm", CenteredDialogWidthCap);
+    syncStyleHook(surface, "--ui-max-width-sm");
 
     const title = Parts.element("h2", `${LeaveDialogTitleClass} ${TextTypeSubtitleClass}`, "title");
     const message = Parts.element("p", `${LeaveDialogMessageClass} ${TextTypeBodyClass}`, "message");

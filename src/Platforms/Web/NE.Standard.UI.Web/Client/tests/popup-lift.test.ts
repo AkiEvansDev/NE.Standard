@@ -177,3 +177,23 @@ test("a popup under the body whose anchor stands in an open framework dialog is 
     assert.equal(picker.popoverOpen, true, "lifted again once the modal dialog over it closes");
     assert.equal(outside.popoverOpen, true);
 });
+
+test("a popup inside a ScrollFade items host (table, items view, or tree) stays in place because sibling ground-fade overlays apply no mask-image", () => {
+    const tableHost = FakeElement.of("ui-table__host ui-scroll-y--auto", { "data-ui-items-host": "", "data-ui-scroll-fade": "" });
+    const itemsHost = FakeElement.of("ui-items-view__host ui-scroll-y--auto", { "data-ui-items-host": "", "data-ui-scroll-fade": "" });
+    const treeHost = FakeElement.of("ui-tree__host ui-scroll-y--auto", { "data-ui-items-host": "", "data-ui-scroll-fade": "" });
+
+    fakeDocument.body.children.length = 0;
+
+    for (const host of [tableHost, itemsHost, treeHost]) {
+        const anchor = FakeElement.of("anchor");
+        const popup = FakeElement.of("ui-select__popup");
+
+        anchor.rect = { left: 100, top: 100, width: 120, height: 32 };
+        popup.rect = { left: 0, top: 0, width: 160, height: 120 };
+        fakeDocument.body.append(host.append(anchor.append(popup)));
+
+        placeAnchoredPopup(real(anchor), real(popup), { placement: "bottom-start" });
+        assert.equal(popup.popoverOpen, false, `${host.className} does not confine fixed descendants and must not lift popups to #top-layer`);
+    }
+});

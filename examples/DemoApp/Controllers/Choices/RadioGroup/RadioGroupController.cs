@@ -48,4 +48,32 @@ internal sealed partial class RadioGroupController() : DemoStandardController
 
     [RecursiveMember]
     public partial TextLabelGroupContext LabelGroup { get; set; } = new("Deploy target");
+
+    [RecursiveMember]
+    public partial ComputeTierRadioGroupContext TierGroup { get; set; } = new();
+
+    [UICommand]
+    public void SelectComputeTier()
+        => TierGroup.Describe();
+}
+
+/// <summary>Live compute tier choice with disabled exhausted hardware option.</summary>
+internal sealed partial class ComputeTierRadioGroupContext : DemoGroupContext
+{
+    [RecursiveMember]
+    public partial string? Tier { get; set; } = "standard";
+
+    [RecursiveMember]
+    public partial string PriceSummary { get; set; } = "Standard · 4 vCPU · 16 GB RAM · 64 € / mo";
+
+    public void Describe()
+    {
+        PriceSummary = Tier switch
+        {
+            "starter" => "Starter · 2 vCPU · 4 GB RAM · 18 € / mo",
+            "dedicated" => "Dedicated · 16 vCPU · 64 GB RAM · 240 € / mo",
+            _ => "Standard · 4 vCPU · 16 GB RAM · 64 € / mo"
+        };
+        LogEvent(PriceSummary);
+    }
 }

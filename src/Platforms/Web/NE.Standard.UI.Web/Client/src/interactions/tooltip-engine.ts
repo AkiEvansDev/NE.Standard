@@ -97,7 +97,7 @@ export function startTooltips(root: ParentNode = document): void {
     listen(host, "pointerout", onPointerOut, true);
     listen(host, "focusin", onFocusIn, true);
     listen(host, "focusout", onFocusOut, true);
-    listen(host, "scroll", onScroll, true);
+    listen(host, "scroll", onScroll, { capture: true, passive: true });
     listen(host, "pointerdown", onPointerDown, true);
     listen(host, "click", onClick, true);
     // The context menu's long press, answered with the words: its release presses nothing, caught on the window ahead of every

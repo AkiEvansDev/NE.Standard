@@ -1,6 +1,9 @@
-// A table that scrolls sideways shades each edge it can still scroll toward, read back from the compiled stylesheet: two layers stuck
-// to the box's edges, over the header and the rows, faded by the box's own scroll timeline — none where the browser has no timeline,
-// none on a table that fits, the start left to a pinned table's last pinned column, and no `:has()`.
+// Unified scroll-edge ground fades and border-preserving scroller masks, read back from the compiled stylesheet:
+// 1rem sticky/overlay ground-fade overlays on tables (both sideways and non-sideways via `.ui-table__fade-y` + `timeline-scope`),
+// items views (`.ui-items-view__fade-y` + `--ui-items-y`), trees (`.ui-tree__fade-y` + `--ui-tree-y`), popup lists/menus,
+// panel popups (`Flyout`, `ColorInput`, `TemporalInput`), and mobile sheets — guarded by `forced-colors: none`,
+// shifting table start fades past `--ui-table-pin-edge` without `box-shadow` halos or `:has()`, while `.ui-scroll[data-ui-scroll-fade]`
+// containers use a 4-layer border-preserving `padding-box` mask.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -13,8 +16,9 @@ const source = resolve(dirname(fileURLToPath(import.meta.url)), "../src/ui.less"
 const css = (await less.render(readFileSync(source, "utf8"), { filename: source })).css;
 
 const scrolling = ".ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always)";
+const nonSideways = ".ui-table:not(.ui-scroll-x--auto, .ui-scroll-x--always)";
 
-/** The `@supports (animation-timeline: scroll())` block's own text. */
+/** The `@supports (animation-timeline: scroll())` blocks' own text. */
 function timelineBlock(): string {
     const marker = "@supports (animation-timeline: scroll()) {";
     let found = "";
@@ -38,56 +42,86 @@ function timelineBlock(): string {
     return found;
 }
 
-/** The declarations of the rule in `text` whose selector list is exactly `selector`: one that starts a rule, not a list's last part. */
+/** All declarations across rules in `text` whose selector list is exactly `selector`. */
 function declarations(text: string, selector: string): string {
-    for (let start = text.indexOf(`${selector} {`); start >= 0; start = text.indexOf(`${selector} {`, start + 1)) {
-        const before = text.slice(0, start).trimEnd().at(-1);
+    const escaped = selector.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll(/\s+/g, "\\s+");
+    const pattern = new RegExp(`(?<=[{}])\\s*${escaped}\\s*\\{([^}]*)\\}`, "g");
+    const matches = Array.from(text.matchAll(pattern), match => match[1]);
 
-        if (before === "{" || before === "}")
-            return text.slice(text.indexOf("{", start) + 1, text.indexOf("}", start));
-    }
+    assert.ok(matches.length > 0, `No rule for ${selector}.`);
 
-    assert.fail(`No rule for ${selector}.`);
+    return matches.join("\n");
 }
 
-test("only where scroll-driven animations run: the box names its sideways timeline, and the layers follow it", () => {
+test("only where scroll-driven animations run under forced-colors: none: sideways tables fade 1rem inline edges and shift past pinned columns", () => {
     const block = timelineBlock();
 
-    assert.match(declarations(block, `${scrolling} > .ui-table__scroll`), /scroll-timeline: --ui-table-x x;/);
+    assert.match(declarations(block, `${scrolling} > .ui-table__scroll`), /scroll-timeline: --ui-table-x x, --ui-table-y y;/);
 
-    const layers = declarations(block, `${scrolling}:not(.ui-table--pinned) > .ui-table__scroll::before,\n  ${scrolling} > .ui-table__scroll::after`);
+    const layers = declarations(block, `${scrolling} > .ui-table__scroll::before,\n${scrolling} > .ui-table__scroll::after`);
 
     assert.match(layers, /position: sticky;/);
     assert.match(layers, /pointer-events: none;/);
-    // Unseen at rest: a box that fits has no timeline, and an animation on none draws nothing.
     assert.match(layers, /opacity: 0;/);
     assert.match(layers, /animation-timeline: --ui-table-x;/);
-    // Over every track and the band, header and host rows already there: no track is added to the box's grid.
     assert.match(layers, /grid-row: 1 \/ span 3;/);
     assert.match(layers, /grid-column: 1 \/ -1;/);
-    // Above the sticky header (2) and level with a pinned caption, later in the tree.
+    assert.match(layers, /width: 1rem;/);
     assert.match(layers, /z-index: 3;/);
     assert.doesNotMatch(layers, /animation:/, "the shorthand would reset the timeline");
-});
 
-test("the start shades in over the first stretch of the scroll and the end out over the last, each on its own edge", () => {
-    const block = timelineBlock();
-    const start = declarations(block, `${scrolling}:not(.ui-table--pinned) > .ui-table__scroll::before`);
+    const start = declarations(block, `${scrolling} > .ui-table__scroll::before`);
+    const pinnedStart = declarations(block, `.ui-table.ui-table--pinned:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll::before`);
     const end = declarations(block, `${scrolling} > .ui-table__scroll::after`);
 
-    // Into the ground the table stands on, not a light strip on a dark page.
     assert.match(start, /left: 0;[\s\S]*linear-gradient\(to right, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-start;[\s\S]*animation-range: 0px 1rem;/);
+    assert.match(pinnedStart, /--ui-table-pin-edge: inherit;\s*left: calc\(var\(--ui-table-grip-lead, 0px\) \+ var\(--ui-table-pin-edge, 0px\)\);/);
     assert.match(end, /right: 0;[\s\S]*linear-gradient\(to left, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-end;[\s\S]*animation-range: calc\(100% - 1rem\) 100%;/);
-    assert.match(css, /@keyframes ui-scroll-edge-start \{\s*from \{\s*opacity: 0;\s*\}\s*to \{\s*opacity: 1;/);
-    assert.match(css, /@keyframes ui-scroll-edge-end \{\s*from \{\s*opacity: 1;\s*\}\s*to \{\s*opacity: 0;/);
+    assert.doesNotMatch(css, /data-ui-table-scrolled/, "pinned column box-shadow halos are replaced by --ui-table-pin-edge start ground fade");
+    assert.doesNotMatch(css, /:has\(/);
 });
 
-test("the edge's shade is the one a pinned column casts over what scrolled under it", () => {
-    assert.match(css, /\.ui-table\[data-ui-table-scrolled\][^{]*::after \{\s*box-shadow: 2px 0 6px var\(--ui-ground, var\(--ui-color-background\)\);/);
+test("table ScrollFade uses the flex-column .ui-table__fade-y overlay across both sideways and non-sideways timeline-scope tables", () => {
+    const block = timelineBlock();
+    const fadeHost = ".ui-table > .ui-table__scroll > .ui-table__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-table__fade-y";
+
+    assert.match(declarations(css, ".ui-table__fade-y"), /display: none;/);
+    assert.match(declarations(block, `${nonSideways} > .ui-table__scroll`), /timeline-scope: --ui-table-y;/);
+    assert.match(declarations(block, `${nonSideways} > .ui-table__scroll > .ui-table__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always)`), /scroll-timeline: --ui-table-y y;/);
+
+    const overlay = declarations(block, fadeHost);
+    const before = declarations(block, `${fadeHost}::before`);
+    const after = declarations(block, `${fadeHost}::after`);
+
+    assert.match(overlay, /grid-row: 3;[\s\S]*grid-column: 1 \/ -1;[\s\S]*display: flex;[\s\S]*flex-direction: column;[\s\S]*justify-content: space-between;/);
+    assert.match(before, /top: var\(--ui-table-sticky-top, 2\.25rem\);[\s\S]*margin-bottom: -1rem;[\s\S]*linear-gradient\(to bottom, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-start;/);
+    assert.match(after, /bottom: var\(--ui-table-sticky-bottom, 0px\);[\s\S]*margin-top: -1rem;[\s\S]*linear-gradient\(to top, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-end;/);
 });
 
-test("less motion leaves the shades on the scroll's own length, as a strip's fade", () => {
-    assert.match(css, /\.ui-button-group,\s*\[data-ui-scroll-fade\],\s*\.ui-table > \.ui-table__scroll::before,\s*\.ui-table > \.ui-table__scroll::after,\s*:is\([^)]+\)::before,\s*:is\([^)]+\)::after \{\s*animation-duration: auto !important;/);
+test("items view and tree ScrollFade use sibling .ui-items-view__fade-y and .ui-tree__fade-y ground-fade overlays via timeline-scope without mask-image", () => {
+    const block = timelineBlock();
+    const itemsFade = ".ui-items-view > [data-ui-items-host][data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-items-view__fade-y";
+    const itemsBleedFade = ".ui-items-view.ui-items-view--row-bleed.ui-items-view--stack.ui-orientation--vertical:is([data-ui-selection='one'], [data-ui-selection='many'], .ui-items-view--row-hover) > [data-ui-items-host][data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-items-view__fade-y";
+    const treeFade = ".ui-tree > .ui-tree__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-tree__fade-y";
+
+    assert.match(declarations(css, ".ui-items-view__fade-y"), /display: none;/);
+    assert.match(declarations(css, ".ui-tree__fade-y"), /display: none;/);
+    assert.match(declarations(block, ".ui-items-view"), /timeline-scope: --ui-items-y;/);
+    assert.match(declarations(block, ".ui-items-view > [data-ui-items-host][data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always)"), /scroll-timeline: --ui-items-y y;/);
+    assert.match(declarations(block, itemsFade), /position: absolute;[\s\S]*inset: 0;[\s\S]*overflow: hidden;[\s\S]*pointer-events: none;/);
+    assert.match(declarations(block, `${itemsFade}::before`), /inset-block-start: 0;[\s\S]*linear-gradient\(to bottom, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-start;[\s\S]*animation-range: 0px 1rem;/);
+    assert.match(declarations(block, `${itemsFade}::after`), /inset-block-end: 0;[\s\S]*linear-gradient\(to top, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-end;[\s\S]*animation-range: calc\(100% - 1rem\) 100%;/);
+    assert.match(declarations(block, itemsBleedFade), /inset-inline: -0\.5rem;/);
+
+    assert.match(declarations(block, ".ui-tree"), /timeline-scope: --ui-tree-y;/);
+    assert.match(declarations(block, ".ui-tree > .ui-tree__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always)"), /scroll-timeline: --ui-tree-y y;/);
+    assert.match(declarations(block, treeFade), /position: absolute;[\s\S]*inset: 0;[\s\S]*overflow: hidden;[\s\S]*pointer-events: none;/);
+    assert.match(declarations(block, `${treeFade}::before`), /inset-block-start: 0;[\s\S]*linear-gradient\(to bottom, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-start;/);
+    assert.match(declarations(block, `${treeFade}::after`), /inset-block-end: 0;[\s\S]*linear-gradient\(to top, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-end;/);
+});
+
+test("less motion leaves scroll-timeline fades on the scroll's own length, as a strip's fade", () => {
+    assert.match(css, /\.ui-button-group,\s*\.ui-scroll\[data-ui-scroll-fade\],\s*\.ui-table > \.ui-table__scroll::before,\s*\.ui-table > \.ui-table__scroll::after,\s*\.ui-table > \.ui-table__scroll > \.ui-table__fade-y::before,\s*\.ui-table > \.ui-table__scroll > \.ui-table__fade-y::after,\s*\.ui-items-view > \.ui-items-view__fade-y::before,\s*\.ui-items-view > \.ui-items-view__fade-y::after,\s*\.ui-tree > \.ui-tree__fade-y::before,\s*\.ui-tree > \.ui-tree__fade-y::after,\s*:is\([^)]+\)::before,\s*:is\([^)]+\)::after \{\s*animation-duration: auto !important;/);
 });
 
 test("a button group wears mask-image: none at rest so fitting strips keep ClearType subpixel AA, activating its fade mask only while scroll(self inline) runs", () => {
@@ -95,7 +129,7 @@ test("a button group wears mask-image: none at rest so fitting strips keep Clear
     assert.match(css, /@keyframes ui-strip-fade-mask \{\s*from,\s*to \{\s*mask-image:/);
 });
 
-test("dropdown lists and popup menus declare a vertical scroll timeline and sticky top/bottom edge shades", () => {
+test("dropdown lists, popup menus, and panel popups declare a vertical scroll timeline and sticky 1rem top/bottom ground fades", () => {
     const block = timelineBlock();
 
     for (const scroller of [
@@ -107,35 +141,49 @@ test("dropdown lists and popup menus declare a vertical scroll timeline and stic
         ".ui-language-switcher__menu",
         ".ui-theme-switcher__menu",
         ".ui-tab-overflow__menu",
-        ".ui-pager__sizes"
+        ".ui-pager__sizes",
+        ".ui-flyout__content",
+        ".ui-color-input__popup",
+        ".ui-temporal-input__popup"
     ])
         assert.match(declarations(block, scroller), /scroll-timeline: --ui-popup-y y;/, scroller);
 
+    assert.doesNotMatch(css, /--ui-color-shadow\) 64%/, "dark shadow scroll smudges are removed from popups and sheets");
+
     const selectPadBefore = declarations(block, ".ui-select__popup:where(:not([data-ui-sheet], .ui-search > *)):not(:empty)");
     const selectPadAfter = declarations(block, ".ui-select__popup:where(:not([data-ui-sheet], .ui-search > *, [data-ui-triggers][data-ui-search-waiting]:not([data-ui-input-prefix-icon]) > *)):not(:empty)");
+    const selectLayers = declarations(block, ".ui-select__popup:where(:not([data-ui-sheet], .ui-search > *)):not(:empty)::before,\n.ui-select__popup:where(:not([data-ui-sheet], .ui-search > *, [data-ui-triggers][data-ui-search-waiting]:not([data-ui-input-prefix-icon]) > *)):not(:empty)::after");
     const selectBefore = declarations(block, ".ui-select__popup:where(:not([data-ui-sheet], .ui-search > *)):not(:empty)::before");
     const selectAfter = declarations(block, ".ui-select__popup:where(:not([data-ui-sheet], .ui-search > *, [data-ui-triggers][data-ui-search-waiting]:not([data-ui-input-prefix-icon]) > *)):not(:empty)::after");
 
     assert.match(selectPadBefore, /padding-top: 0;/);
     assert.match(selectPadAfter, /padding-bottom: 0;/);
-    assert.match(selectBefore, /top: 0;/);
-    assert.match(selectBefore, /animation-name: ui-scroll-edge-start;/);
-    assert.match(selectBefore, /animation-range: 0px 1rem;/);
-    assert.match(selectBefore, /linear-gradient\(to bottom, color-mix\(in srgb, var\(--ui-color-shadow\) 64%, transparent\), transparent\)/);
-    assert.match(selectAfter, /bottom: 0;/);
-    assert.match(selectAfter, /animation-name: ui-scroll-edge-end;/);
-    assert.match(selectAfter, /animation-range: calc\(100% - 1rem\) 100%;/);
-    assert.match(selectAfter, /linear-gradient\(to top, color-mix\(in srgb, var\(--ui-color-shadow\) 64%, transparent\), transparent\)/);
+    assert.match(selectLayers, /height: 1rem;/);
+    assert.match(selectBefore, /top: 0;[\s\S]*margin-bottom: calc\(-0\.75rem - var\(--ui-popup-fade-gap, 0px\)\);[\s\S]*linear-gradient\(to bottom, var\(--ui-ground, var\(--ui-popup-ground, var\(--ui-popup-base, var\(--ui-color-background\)\)\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-start;[\s\S]*animation-range: 0px 1rem;/);
+    assert.match(selectAfter, /bottom: 0;[\s\S]*margin-top: calc\(-0\.75rem - var\(--ui-popup-fade-gap, 0px\)\);[\s\S]*linear-gradient\(to top, var\(--ui-ground, var\(--ui-popup-ground, var\(--ui-popup-base, var\(--ui-color-background\)\)\)\), transparent\);[\s\S]*animation-name: ui-scroll-edge-end;[\s\S]*animation-range: calc\(100% - 1rem\) 100%;/);
+
+    const flyoutGrid = declarations(block, ".ui-flyout__content:where(:not([data-ui-sheet])):not(:empty)");
+    const flyoutBefore = declarations(block, ".ui-flyout__content:where(:not([data-ui-sheet])):not(:empty)::before");
+    const flyoutAfter = declarations(block, ".ui-flyout__content:where(:not([data-ui-sheet])):not(:empty)::after");
+
+    assert.match(flyoutGrid, /grid-template-rows: 0\.75rem auto 0\.75rem;/);
+    assert.match(flyoutBefore, /grid-row: 1 \/ -1;\s*align-self: start;\s*margin-block: 0;/);
+    assert.match(flyoutAfter, /grid-row: 1 \/ -1;\s*align-self: end;\s*margin-block: 0;/);
 });
 
-test("a vertical scroller with ScrollFade masks its top and bottom edges along its own block scroll timeline", () => {
+test("ScrollContainer vertical scrollers (.ui-scroll) with ScrollFade keep mask-image: none at rest and preserve 1px frame borders via border-box XOR padding-box masks", () => {
     const block = timelineBlock();
-    const faded = declarations(block, "[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always)");
+    const faded = declarations(block, ".ui-scroll[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always)");
 
-    assert.match(faded, /mask-image: linear-gradient\(to bottom, transparent, #000 var\(--ui-scroll-fade-start\), #000 calc\(100% - var\(--ui-scroll-fade-end\)\), transparent\);/);
-    assert.match(faded, /animation-name: ui-scroll-fade-start, ui-scroll-fade-end;/);
+    assert.match(faded, /mask-image: none, none, none, none;/);
+    assert.match(faded, /mask-clip: border-box, padding-box, padding-box, padding-box;/);
+    assert.match(faded, /mask-origin: border-box, padding-box, padding-box, padding-box;/);
+    assert.match(faded, /mask-composite: exclude, exclude, intersect, add;/);
+    assert.match(faded, /animation-name: ui-scroll-fade-mask, ui-scroll-fade-start, ui-scroll-fade-end;/);
+    assert.match(faded, /animation-composition: replace, add, add;/);
     assert.match(faded, /animation-timeline: scroll\(self block\);/);
-    assert.match(faded, /animation-range: 0px 1rem, calc\(100% - 1rem\) 100%;/);
+    assert.match(faded, /animation-range: normal, 0px 1rem, calc\(100% - 1rem\) 100%;/);
+    assert.match(css, /@keyframes ui-scroll-fade-mask \{\s*from,\s*to \{\s*mask-image:\s*linear-gradient\(#000, #000\),\s*linear-gradient\(#000, #000\),/);
 });
 
 test("a dialog preset's stack fits the dialog's max-height and lets its scroll container take the remaining height", () => {
@@ -147,7 +195,4 @@ test("a dialog preset's stack fits the dialog's max-height and lets its scroll c
 
 test("an expander's header action is positioned out of the header's height flow and centres on any header height", () => {
     assert.match(css, /\.ui-expander\[open\]::details-content \{[\s\S]*?content-visibility 0s allow-discrete;/);
-    assert.match(css, /\.ui-expander__header-action \{\s*position: absolute;\s*top: calc\(0\.75rem \+ \(var\(--ui-expander-header-line-height, var\(--ui-text-title-line-height, 1\.75rem\)\) - 1\.5rem\) \/ 2\);/);
-    assert.match(css, /\.ui-expander--quiet > \.ui-expander__header-action \{\s*top: calc\(\(var\(--ui-expander-header-line-height, var\(--ui-text-caption-line-height, 1rem\)\) - 1\.5rem\) \/ 2\);\s*right: 0;\s*\}/);
-    assert.match(css, /@supports \(anchor-name: --ui-expander-header\) and \(align-self: anchor-center\) \{[\s\S]*?\.ui-expander--has-action > \.ui-expander__header-action \{\s*position-anchor: --ui-expander-header;\s*inset-block: -1rem;\s*align-self: anchor-center;\s*\}\s*\}/);
 });

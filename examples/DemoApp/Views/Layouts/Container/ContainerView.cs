@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Layouts.Container;
@@ -133,6 +134,9 @@ internal sealed class ContainerView : DemoComponentView, IUIViewDefinition
     // The two screen parts across the page; the corner badges beside the panel with a scrolling middle.
     protected override IVisualComponent[] CreateExamples()
         => [CreateListPaneGroup(), CreateOverviewGroup(), .. DemoUI.CreateColumns([CreateCornerGroup()], [CreateHeadAndFootGroup()])];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateDefaultsGroup(), CreateDarkGridMatrixGroup()])];
 
     /// <summary>
     /// <c>ScrollbarAir</c>: the list's cell has air before the detail, and lends it to the list's scroller for its overlay bar, so the
@@ -299,7 +303,7 @@ internal sealed class ContainerView : DemoComponentView, IUIViewDefinition
                         .SetAltText("The harbour in Amsterdam")
                         .SetFit(UIImageFit.Cover)
                         .SetBorderRadius(UICornerRadius.Uniform(8))
-                        .SetHeight(UILayoutLength.Absolute(110))
+                        .SetHeight(UILayoutLength.Absolute(160))
                         .SetHorizontalAlignment(UIAlignment.Stretch)
                         .SetPlacement(1, 1, 24, 1)
                     )
@@ -321,7 +325,7 @@ internal sealed class ContainerView : DemoComponentView, IUIViewDefinition
                         .SetAltText("Evening light over Stockholm")
                         .SetFit(UIImageFit.Cover)
                         .SetBorderRadius(UICornerRadius.Uniform(8))
-                        .SetHeight(UILayoutLength.Absolute(110))
+                        .SetHeight(UILayoutLength.Absolute(160))
                         .SetHorizontalAlignment(UIAlignment.Stretch)
                         .SetPlacement(1, 1, 24, 1)
                     )
@@ -342,7 +346,7 @@ internal sealed class ContainerView : DemoComponentView, IUIViewDefinition
                         .SetAltText("A street in Ashburn at night")
                         .SetFit(UIImageFit.Cover)
                         .SetBorderRadius(UICornerRadius.Uniform(8))
-                        .SetHeight(UILayoutLength.Absolute(110))
+                        .SetHeight(UILayoutLength.Absolute(160))
                         .SetHorizontalAlignment(UIAlignment.Stretch)
                         .SetPlacement(1, 1, 24, 1)
                     )
@@ -368,7 +372,7 @@ internal sealed class ContainerView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Pinned header, scrollable body & footer",
             new SurfaceComponent()
                 .SetPadding(UIThickness.Uniform(0))
-                .SetHeight(UILayoutLength.Absolute(300))
+                .SetHeight(UILayoutLength.Absolute(260))
                 // Rows, not a stack: only the middle scrolls, under a head and over a foot that stay in sight.
                 .SetContent(new ContainerComponent()
                     .SetRow(1, UIGridUnit.Auto())
@@ -398,12 +402,80 @@ internal sealed class ContainerView : DemoComponentView, IUIViewDefinition
                     .AddChild(new ButtonComponent()
                         .SetVariant(UIButtonVariant.Link)
                         .SetTitle("All alerts")
+                        .SetUrl("/screens/admin")
                         .SetHorizontalAlignment(UIAlignment.Start)
                         .SetMargin(UIThickness.All(16, 10, 16, 12))
                         .SetPlacement(1, 3, 24, 1)
                     )
                 ),
-            note: "Three rows in a panel 300 px tall: the head and the foot are Auto, as tall as they are, and the middle is a Star row that takes what is left, its scroller scrolling inside it."
+            note: "Three rows in a panel 260 px tall: the head and the foot are Auto, as tall as they are, and the middle is a Star row that takes what is left, its scroller scrolling inside it."
         );
     }
+
+    private static ContainerComponent CreateDefaultsGroup()
+        => DemoUI.CreateExample("Subtree defaults inheritance (SetDefaults<T>)",
+            new ContainerComponent()
+                .SetDefaults<ButtonComponent>(static button => button
+                    .SetSize(UISize.Small)
+                    .SetVariant(UIButtonVariant.Outline)
+                )
+                .SetDefaults<TextInputComponent>(static input => input
+                    .SetAppearance(UIInputAppearance.Outline)
+                    .SetSize(UISize.Small)
+                )
+                .SetSpacing(12)
+                .AddRow(UIGridUnit.Auto())
+                .AddChild(new TextInputComponent()
+                    .SetTitle("Cluster host")
+                    .SetValue("api-eu-west-1.orvane.cloud")
+                    .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
+                )
+                .AddChild(new TextInputComponent()
+                    .SetTitle("Health path")
+                    .SetValue("/readyz")
+                    .SetPlacement(1, 2, 24, 1, md: UIGridPlacement.At(13, 1, 12, 1))
+                )
+                .AddChild(UILayout.Row(8,
+                        new ButtonComponent().SetIcon(DemoIcons.Outline(DemoIcons.Refresh)).SetTitle("Probe"),
+                        new ButtonComponent().SetIcon(DemoIcons.Outline(DemoIcons.Copy)).SetTitle("Duplicate"),
+                        new ButtonComponent()
+                            .SetVariant(UIButtonVariant.Primary)
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Check))
+                            .SetTitle("Save (overrides Variant)")
+                    )
+                    .SetWrap(true)
+                    .SetPlacement(1, 3, 24, 1, md: UIGridPlacement.At(1, 2, 24, 1))
+                ),
+            columns: 24,
+            note: "`SetDefaults<T>` cascades shared defaults across every matching descendant inside the container while preserving any property explicitly authored on an individual child."
+        );
+
+    private static ContainerComponent CreateDarkGridMatrixGroup()
+        => DemoUI.CreateExample("Responsive 24-column grid on Dark surface island",
+            new SurfaceComponent()
+                .SetTheme(UIThemeMode.Dark)
+                .SetSurface(UISurfaceStyle.Background)
+                .SetPadding(UIThickness.Uniform(16))
+                .SetContent(new ContainerComponent()
+                    .SetSpacing(12)
+                    .AddRow(UIGridUnit.Auto())
+                    .AddChild(new SurfaceComponent()
+                        .SetSurface(UISurfaceStyle.Surface)
+                        .SetContent(UIText.Subtitle("eu-west · 412 nodes", "Primary production pool"))
+                        .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 8, 1))
+                    )
+                    .AddChild(new SurfaceComponent()
+                        .SetSurface(UISurfaceStyle.Surface)
+                        .SetContent(UIText.Subtitle("us-east · 340 nodes", "Failover warm pool"))
+                        .SetPlacement(1, 2, 24, 1, md: UIGridPlacement.At(9, 1, 8, 1))
+                    )
+                    .AddChild(new SurfaceComponent()
+                        .SetSurface(UISurfaceStyle.Tinted)
+                        .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Success))
+                        .SetContent(UIText.Subtitle("99.98% SLA", "Zero packet loss"))
+                        .SetPlacement(1, 3, 24, 1, md: UIGridPlacement.At(17, 1, 8, 1))
+                    )
+                ),
+            columns: 24
+        );
 }

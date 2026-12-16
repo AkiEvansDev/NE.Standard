@@ -19,7 +19,6 @@ using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Navigation;
 using NE.Standard.UI.Abstractions.Styling.Theme;
 using NE.Standard.UI.Application;
-using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Navigation;
 using NE.Standard.UI.Shell.Hosting;
 using NE.Standard.UI.Shell.Localization;
@@ -87,6 +86,7 @@ public static partial class WebEndpointRouteBuilderExtensions
 
         ServerEndpointCore.MapServerCoreEndpoints(endpoints, group, options, mapClientViewEndpoint: options.EnableClientViewEndpoint);
         WebManifestEndpoint.Map(group);
+        WebViewMetadataEndpoint.Map(group);
         ServerEndpointCore.RequireAuthorization(group.MapGet("/{**route}", RenderAsync), options);
 
         return Task.FromResult(endpoints);
@@ -268,12 +268,12 @@ public static partial class WebEndpointRouteBuilderExtensions
         // browser gets the finished page, not an empty frame. That render is never kept, so it goes to the response as its tree.
         IHtmlContent content;
         WebRenderMetadata? metadata = null;
-        ReadOnlyMemory<byte> metadataJson = default;
+        string? metadataHref = null;
 
         if (hydration.Values is null)
         {
             content = new Utf8HtmlContent(shape.Html);
-            metadataJson = shape.MetadataJson;
+            metadataHref = WebViewMetadataEndpoint.Register(application, shape).Href;
         }
         else
         {
@@ -281,17 +281,25 @@ public static partial class WebEndpointRouteBuilderExtensions
 
             content = page.Content;
             metadata = page.Metadata;
+
+            if (metadata.Baseline is { CompactMetadataHref: { } baselineHref } baseline)
+            {
+                _ = WebViewMetadataEndpoint.Register(application, baseline);
+                metadataHref = baselineHref;
+            }
         }
 
         var painted = Stopwatch.GetTimestamp();
 
+        (IReadOnlyList<WebAssetDescriptor> eagerAssets, IReadOnlyList<WebAssetDescriptor> deferredAssets) = WebViewAssetFilter.Filter(assets.Assets, resolution, hydration.Values);
         WebEndpointOptions endpointOptions = http.RequestServices.GetRequiredService<IOptions<WebEndpointOptions>>().Value;
         WebShellContext shell = new()
         {
             ThemeMode = resolution.Session.ThemeMode,
             Theme = application.Theme,
             ThemeColors = resolution.Session.ThemeColors,
-            Assets = FilterAssetsForView(assets.Assets, resolution.View),
+            Assets = eagerAssets,
+            DeferredAssets = deferredAssets,
             Language = resolution.Session.Language,
             Title = TranslateTitle(application.Translator, resolution),
             Icon = endpointOptions.Icon ?? application.Icon,
@@ -309,7 +317,7 @@ public static partial class WebEndpointRouteBuilderExtensions
             BottomBar = WebViewRenderer.HasBottomBar(resolution.View),
             ContentFills = WebViewRenderer.ContentFills(resolution.View, hydration.Values),
             Metadata = metadata,
-            MetadataJson = metadataJson,
+            MetadataHref = metadataHref,
             StringsJson = words.StringsJson,
             TemporalJson = words.TemporalJson,
             HydrationJsonUtf8 = hydration.JsonUtf8,
@@ -321,35 +329,6 @@ public static partial class WebEndpointRouteBuilderExtensions
             http.Response.StatusCode = StatusCodes.Status404NotFound;
 
         return new ShellDocumentResult(shell, resolution, endpointOptions, metrics, logger, started, shaped, hydrated, painted);
-    }
-
-    /// <summary>Returns the assets required by <paramref name="view"/>, omitting add-on bundles whose components do not appear in the view.</summary>
-    private static IReadOnlyList<WebAssetDescriptor> FilterAssetsForView(IReadOnlyList<WebAssetDescriptor> all, CompiledView view)
-    {
-        List<WebAssetDescriptor>? filtered = null;
-
-        for (var i = 0; i < all.Count; i++)
-        {
-            WebAssetDescriptor asset = all[i];
-            var include = asset.RequiredComponentTypes is null || view.UsesAnyComponentType(asset.RequiredComponentTypes);
-
-            if (!include)
-            {
-                if (filtered is null)
-                {
-                    filtered = [with(all.Count - 1)];
-
-                    for (var j = 0; j < i; j++)
-                        filtered.Add(all[j]);
-                }
-
-                continue;
-            }
-
-            filtered?.Add(asset);
-        }
-
-        return filtered ?? all;
     }
 
     /// <summary>The view's title in the session's language: a plain key, or a key filled with the view's own arguments.</summary>
@@ -581,7 +560,7 @@ public static partial class WebEndpointRouteBuilderExtensions
         WebCachedViewRender cached = new()
         {
             Html = RenderToUtf8(render.Content),
-            MetadataJson = WebShellRenderer.SerializeMetadataToUtf8(render.Metadata),
+            MetadataJson = WebMetadataCompactSerializer.SerializeToUtf8(render.Metadata),
             InitBindingIds = initBindingIds
         };
 

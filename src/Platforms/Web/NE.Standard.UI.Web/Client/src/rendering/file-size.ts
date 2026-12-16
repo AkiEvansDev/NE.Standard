@@ -62,7 +62,7 @@ export function tileSizeText(fact: string | null, language: string): string {
 /**
  * A size as the server paints it before the page writes it — `UIFileSize.ToString`, which is what `formatFileSize` writes in English:
  * "1 byte", "45 bytes", "1.5 kB", "1,024 kB". Written here by hand, not by `Intl`, so the boot script finds the server's text whatever
- * the browser's English; both pinned by eng/Tests/Shared/file-size-corpus.json.
+ * the browser's English; both pinned by Client/tests/file-size-corpus.json.
  */
 export function serverFileSizePaint(bytes: number): string {
     if (bytes < 1024)

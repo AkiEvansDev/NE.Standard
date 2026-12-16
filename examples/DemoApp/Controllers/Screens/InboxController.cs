@@ -57,7 +57,7 @@ internal sealed partial class InboxController : UIControllerBase
     [
         Message("m1", "Today", "09:41", "Sam Ortega", "Release 482 is live", Deploys, true,
             "The health gate held for the full ten minutes and the error rate never moved. **Billing** took the new retry path from the first request. Nothing is pending for the afternoon.",
-            "The rollout pauses itself if the error rate doubles in any region — the thresholds are in [the rollout plan](https://docs.orvane.example/rollout).",
+            "The rollout pauses itself if the error rate doubles in any region — the thresholds are in [the rollout plan](/screens/article).",
             ["release-482.log", "health-gate.png"]),
         Message("m2", "Today", "08:15", "Priya Nair", "Review: retries with jitter", Reviews, true,
             "Two comments, neither blocking. The backoff cap reads as a magic number — a named constant would say why it is *thirty seconds* and not sixty. The tests are thorough.",

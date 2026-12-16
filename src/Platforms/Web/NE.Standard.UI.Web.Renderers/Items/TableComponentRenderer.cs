@@ -35,6 +35,9 @@ public class TableComponentRenderer : ItemsCollectionRendererBase
     /// <summary>The prefix of the variables the columns engine writes on the root: where a pinned column after the first sticks, in pixels.</summary>
     public const string PinVariablePrefix = "--ui-table-pin-";
 
+    /// <summary>The combined width of active pinned columns written onto <c>.ui-table__scroll</c> so the start horizontal fade begins past them.</summary>
+    public const string PinEdgeVariable = "--ui-table-pin-edge";
+
     /// <summary>The width a start grip's track takes before the first column, which the stylesheet sets while one shows; a pinned cell stands past it.</summary>
     public const string GripLeadVariable = "--ui-table-grip-lead";
 
@@ -56,6 +59,7 @@ public class TableComponentRenderer : ItemsCollectionRendererBase
     protected const string PinnedModifier = "--pinned";
     protected const string PinnedEdgeModifier = "--pinned-edge";
     private const string PinnedClassName = WebClassNames.TablePinned;
+    private const string FadeYClassName = "ui-table__fade-y";
 
     // The host's horizontal mode lands on the root as well, whose box is the scroller, and names the host's viewport.
     private static readonly WebDomOperation[] RootScrollXOperations =
@@ -584,6 +588,8 @@ public class TableComponentRenderer : ItemsCollectionRendererBase
             for (var i = 0; i < count; i++)
                 RenderRow(context, host, items[i], composite, selected, selectable, grip);
         });
+
+        RenderScrollFadeOverlay(context, parent, FadeYClassName);
     }
 
     /// <summary>What a derived table writes on the host beside the table's own — a grid's paged window; nothing here.</summary>

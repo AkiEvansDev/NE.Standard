@@ -1,0 +1,137 @@
+{
+  "comment": "The one address rule, read by UrlSafetyCorpusTests (C#: WebUrlSafety, UIRoutePath.IsLocal) and Client/tests/url-safety-corpus.test.ts (node: url-safety.ts). A picture's source is what either side writes, or null for none.",
+  "pictures": [
+    {
+      "name": "a path of this site",
+      "value": "/media/a.png",
+      "source": "/media/a.png"
+    },
+    {
+      "name": "a path relative to the page that names a folder",
+      "value": "img/x.png",
+      "source": "img/x.png"
+    },
+    {
+      "name": "a path relative to the page's own folder",
+      "value": "./x.png",
+      "source": "./x.png"
+    },
+    {
+      "name": "a path one folder up",
+      "value": "../x.png",
+      "source": "../x.png"
+    },
+    {
+      "name": "a bare file name beside the page",
+      "value": "x.png",
+      "source": "x.png"
+    },
+    {
+      "name": "a colon inside a folder's name is no scheme",
+      "value": "img/a:b.png",
+      "source": "img/a:b.png"
+    },
+    {
+      "name": "http and https",
+      "value": "https://example.test/a.png",
+      "source": "https://example.test/a.png"
+    },
+    {
+      "name": "an image data url",
+      "value": "data:image/png;base64,AAAA",
+      "source": "data:image/png;base64,AAAA"
+    },
+    {
+      "name": "another host behind two slashes",
+      "value": "//evil.test/a.png",
+      "source": null
+    },
+    {
+      "name": "another host behind a slash and a backslash",
+      "value": "/\\evil.test/a.png",
+      "source": null
+    },
+    {
+      "name": "another host behind two backslashes",
+      "value": "\\\\evil.test/a.png",
+      "source": null
+    },
+    {
+      "name": "a backslash first is no relative path",
+      "value": "\\x.png",
+      "source": null
+    },
+    {
+      "name": "a tab between two slashes is another host",
+      "value": "/\t/evil.test/a.png",
+      "source": null
+    },
+    {
+      "name": "a scheme that is not http(s) or an image's data",
+      "value": "ftp://example.test/a.png",
+      "source": null
+    },
+    {
+      "name": "a script's scheme behind a tab",
+      "value": "java\tscript:alert(1)",
+      "source": null
+    },
+    {
+      "name": "data that is no image",
+      "value": "data:text/html,hi",
+      "source": null
+    },
+    {
+      "name": "a drive letter reads as a scheme",
+      "value": "c:/x.png",
+      "source": null
+    },
+    {
+      "name": "nothing",
+      "value": "",
+      "source": null
+    }
+  ],
+  "localRoutes": [
+    {
+      "name": "the root",
+      "value": "/",
+      "local": true
+    },
+    {
+      "name": "a path with a query",
+      "value": "/screens/account?tab=1",
+      "local": true
+    },
+    {
+      "name": "another host behind two slashes",
+      "value": "//evil.example",
+      "local": false
+    },
+    {
+      "name": "a tab the parser drops, leaving another host",
+      "value": "/\t/evil.example",
+      "local": false
+    },
+    {
+      "name": "a C1 control character, refused as char.IsControl refuses it",
+      "value": "/a\u0085b",
+      "local": false
+    },
+    {
+      "name": "the last C1 control character",
+      "value": "/a\u009fb",
+      "local": false
+    },
+    {
+      "name": "the first character past the controls",
+      "value": "/a\u00a0b",
+      "local": true
+    },
+    {
+      "name": "a relative path is no return address",
+      "value": "screens/account",
+      "local": false
+    }
+  ]
+}

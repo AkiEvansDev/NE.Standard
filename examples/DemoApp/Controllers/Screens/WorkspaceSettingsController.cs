@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace DemoApp.Controllers.Screens;
@@ -37,6 +38,21 @@ internal sealed partial class WorkspaceSettingsController : UIControllerBase
 
     [RecursiveMember]
     public partial string ProfileNote { get; set; } = "Every field saves as you leave it.";
+
+    [RecursiveMember]
+    public partial UIThemeColor? BrandSwatch { get; set; } = UIThemeColor.FromColorVariant(UIThemeDefaults.DarkPalette.Primary);
+
+    [RecursiveMember]
+    public partial string DisplayNote { get; set; } = "Theme and language apply immediately in the browser.";
+
+    [RecursiveMember]
+    public partial IReadOnlyList<string>? AlertRegions { get; set; } = ["eu-west", "us-east"];
+
+    [RecursiveMember]
+    public partial DateOnly? FreezeStart { get; set; } = new(2026, 12, 24);
+
+    [RecursiveMember]
+    public partial DateOnly? FreezeEnd { get; set; } = new(2026, 12, 28);
 
     [RecursiveMember]
     public partial bool? MentionMail { get; set; } = true;
@@ -82,6 +98,10 @@ internal sealed partial class WorkspaceSettingsController : UIControllerBase
     [UICommand]
     public void SaveProfile()
         => ProfileNote = $"Saved at {Now()}.";
+
+    [UICommand]
+    public void SaveDisplay()
+        => DisplayNote = $"Accent swatch saved at {Now()}.";
 
     [UICommand]
     public void SaveNotifications()

@@ -60,7 +60,7 @@ export class ScrollAnchorEngine {
     public constructor(options: ScrollAnchorEngineOptions = {}) {
         this.root = options.root ?? document;
 
-        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
+        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), { capture: true, passive: true });
 
         for (const type of ReaderScrollEvents)
             listen(this.root, type, domEvent => letGo(domEvent), { capture: true, passive: true });

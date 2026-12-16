@@ -29,6 +29,7 @@ namespace NE.Standard.UI.Components.BuiltIns.Items;
 [UIComponentPropertyBlock(typeof(IItemsHostComponent))]
 [UIComponentPropertyBlock(typeof(IScrollableComponent))]
 [UIComponentPropertyDefault(nameof(IScrollableComponent.HorizontalScroll), nameof(DefaultHorizontalScroll))]
+[UIComponentPropertyDefault(nameof(IScrollableComponent.ScrollFade), nameof(DefaultScrollFade))]
 [UIComponentPropertyBlock(typeof(ISelectableItemsComponent))]
 [UIComponentPropertyBlock(typeof(ISelectionStyleComponent))]
 [UIComponentPropertyBlock(typeof(IRowHoverableComponent))]
@@ -39,8 +40,10 @@ namespace NE.Standard.UI.Components.BuiltIns.Items;
 public abstract partial class TableComponent<T> : RowItemsComponentBase<T, IBindableItem, DefaultRowTemplate>, IItemsHostComponent, IRegionContainerComponent, IBorderedComponent, ISurfaceStyleComponent, IScrollableComponent, ISelectableItemsComponent, ISelectionStyleComponent, IRowHoverableComponent, IDraggableRowsComponent, IDragSourceComponent, IEmptyStateComponent, IItemMoveComponent, IAccessibleNameComponent
     where T : TableComponent<T>, IUIComponentDefinition
 {
-    // Columns whose floors outrun the box scroll sideways with their header rather than being cut at its edge.
+    // Columns whose floors outrun the box scroll sideways with their header rather than being cut at its edge; rows scrolling under the
+    // header or box edge dissolve into the table's ground along `--ui-table-y` (nothing draws while the rows fit).
     private const UIScrollMode DefaultHorizontalScroll = UIScrollMode.Auto;
+    private const bool DefaultScrollFade = true;
 
     /// <summary>
     /// The key of the table's own checkbox column, shown while many rows may be chosen; not in <see cref="Columns"/>.

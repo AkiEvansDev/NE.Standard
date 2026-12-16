@@ -1,12 +1,14 @@
 // Shared pre-paint DOM pass run both incrementally as the initial HTML parser streams elements in (`boot.ts`) and synchronously on an
 // incoming document's root before `swapDocumentBody` attaches it during cross-route soft navigation (`soft-navigation-dom.ts`).
 
-import { AddressKeyAttribute, ComponentKeyAttribute, ComponentNameAttribute, FileTileClass, FileTileSizeAttribute, FileTileSizeClass, FrameworkAttributePrefix, MenuRailTiersAttribute, PageWrittenAttribute, RootAttribute, TabActionsAttribute, TabCaptionClass, TabCaptionSelectedClass, TabItemClass, TabItemLabelClass, TabItemPageClass, TabItemSelectedClass, TabKeyAttribute, TabPageAttribute, TabsClass, TabsSelectedAttribute, TabsViewClass, TimestampClass, TimestampFormatAttribute, TimestampTextClass, TooltipAttribute, TreeRootClass, TreeRowClass, WordsAttribute, WordsTextTarget, writeAttribute } from "../addressing/dom-attributes.ts";
+import { AddressKeyAttribute, ComponentKeyAttribute, ComponentNameAttribute, DrawerTemplateAttribute, FileTileClass, FileTileSizeAttribute, FileTileSizeClass, FrameworkAttributePrefix, MenuRailTiersAttribute, PageWrittenAttribute, pinnedAttribute, RootAttribute, TabActionsAttribute, TabCaptionClass, TabCaptionSelectedClass, TabItemClass, TabItemLabelClass, TabItemPageClass, TabItemSelectedClass, TabKeyAttribute, TabPageAttribute, TabsClass, TabsSelectedAttribute, TabsViewClass, TabTemplateAttribute, TimestampClass, TimestampFormatAttribute, TimestampTextClass, TooltipAttribute, TreeRootClass, TreeRowClass, WordsAttribute, WordsTextTarget, writeAttribute } from "../addressing/dom-attributes.ts";
 import { formatFileSize, serverFileSizePaint, tileSizeText } from "./file-size.ts";
 import { PageWrittenMarkSelector, paintedOfMark, readPageTemporal, readPageWrittenAttribute, serverMomentPaint } from "./first-paint-words.ts";
 import type { PaintedValue } from "./first-paint-words.ts";
+import { fitGlyphEdges, GlyphEdgeHostSelector } from "./glyph-edge.ts";
 import { fitMenuShape } from "./menu-shape.ts";
 import { fitTierClasses, TierClassSelector } from "./tier-class.ts";
+import { syncStyleHook } from "./style-hooks.ts";
 import type { TemporalLanguage } from "./temporal-format.ts";
 import { AwaitsDrawSelector, holdRegionOf } from "./region-hold.ts";
 import { declaredTheme, markThemeChoice, ThemeFieldPartSelector } from "./theme-choice.ts";
@@ -47,8 +49,10 @@ export function createPrePaintPass(doc: Document, search = "", streaming = false
     const patchesByName = readPatches();
     const temporal = readPageTemporal(doc);
 
-    if (patchesByName.size > 0)
+    if (patchesByName.size > 0) {
+        jobs.push(job(`[${DrawerTemplateAttribute}]`, element => restoreDeferredDrawerPin(element, patchesByName)));
         jobs.push(job(`[${ComponentNameAttribute}]`, element => applyPatches(element, patchesByName)));
+    }
 
     if ([...patchesByName.values()].some(patches => patches.some(patch => patch.fold !== undefined))) {
         jobs.push(job(`.${TreeRowClass}`, row => {
@@ -98,8 +102,70 @@ export function createPrePaintPass(doc: Document, search = "", streaming = false
         jobs.push(job(`[${AddressKeyAttribute}]`, element => applyAddressTab(element, query)));
     }
 
+    jobs.push(job(GlyphEdgeHostSelector, element => {
+        fitGlyphEdges(element);
+        return !streaming || doc.readyState !== "loading";
+    }));
+
     function job(selector: string, apply: (element: Element) => boolean): BootJob {
         return { selector, apply, done: new WeakSet<Element>(), pending: new Set<Element>() };
+    }
+
+    function restoreDeferredDrawerPin(templateElement: Element, byName: ReadonlyMap<string, readonly BootPatch[]>): boolean {
+        const template = templateElement as HTMLTemplateElement;
+        const fragment = template.content;
+
+        if (fragment === undefined || !("querySelector" in fragment))
+            return true;
+
+        const named = fragment.querySelector(`[${ComponentNameAttribute}]`);
+
+        if (named === null)
+            return true;
+
+        const patches = byName.get(named.getAttribute(ComponentNameAttribute) ?? "");
+
+        if (patches === undefined)
+            return true;
+
+        const pinnedLeft = pinnedAttribute("left-side");
+        const pinnedRight = pinnedAttribute("right-side");
+        const hasPinPatch = patches.some(patch =>
+            patch.root === true &&
+            patch.attributes !== undefined &&
+            (Object.hasOwn(patch.attributes, pinnedLeft) || Object.hasOwn(patch.attributes, pinnedRight))
+        );
+
+        if (!hasPinPatch)
+            return true;
+
+        const root = templateElement.closest(`[${RootAttribute}]`);
+
+        if (root === null)
+            return false;
+
+        for (const patch of patches) {
+            if (patch.root !== true || patch.attributes === undefined)
+                continue;
+
+            for (const [name, value] of Object.entries(patch.attributes)) {
+                if (isAllowedAttributeName(name))
+                    writeAttribute(root, name, value);
+            }
+        }
+
+        const win = doc.defaultView;
+
+        if (win === null || typeof win.innerWidth !== "number" || win.innerWidth >= 1280) {
+            const parent = template.parentElement;
+
+            template.replaceWith(fragment);
+
+            if (parent !== null)
+                visit(parent);
+        }
+
+        return true;
     }
 
     function applyPatches(element: Element, byName: ReadonlyMap<string, readonly BootPatch[]>): boolean {
@@ -138,8 +204,10 @@ export function createPrePaintPass(doc: Document, search = "", streaming = false
                     const style = (target as HTMLElement).style;
 
                     for (const [property, value] of Object.entries(patch.styles ?? {})) {
-                        if (property.startsWith("--") && style.getPropertyValue?.(property) !== value)
+                        if (property.startsWith("--") && style.getPropertyValue?.(property) !== value) {
                             style.setProperty(property, value);
+                            syncStyleHook(target, property);
+                        }
                     }
                 }
             }
@@ -308,8 +376,14 @@ export function createPrePaintPass(doc: Document, search = "", streaming = false
             }
 
             for (const page of strip.querySelectorAll<HTMLElement>(`[${TabPageAttribute}]`)) {
-                if (page.closest(`.${TabsClass}`) === strip)
-                    page.hidden = page.getAttribute(TabPageAttribute) !== requested;
+                if (page.closest(`.${TabsClass}`) === strip) {
+                    const own = page.getAttribute(TabPageAttribute) === requested;
+
+                    page.hidden = !own;
+
+                    if (own)
+                        unwrapDeferredTabPage(page);
+                }
             }
 
             return finished;
@@ -341,6 +415,19 @@ export function createPrePaintPass(doc: Document, search = "", streaming = false
         }
 
         return true;
+    }
+
+    function unwrapDeferredTabPage(page: Element): void {
+        for (const child of [...page.children]) {
+            if (child.localName === "template" && child.hasAttribute(TabTemplateAttribute)) {
+                const fragment = (child as HTMLTemplateElement).content;
+
+                if (fragment !== undefined) {
+                    child.replaceWith(fragment);
+                    visit(page);
+                }
+            }
+        }
     }
 
     function visit(root: Element): void {

@@ -89,11 +89,21 @@
     margin-inline-start: auto;
 }
 
+    // Shared compact button rules emitted once across every inline field action group, tab strip action group and caption header action.
+    .ui-text-input__action,
+    .ui-select__action,
+    .ui-text-area__action,
+    .ui-tabs__actions,
+    .ui-tabs__actions > .ui-tabs__tab-actions,
+    .ui-input__header-action,
+    .ui-input__header-action > .ui-stack-panel.ui-orientation--horizontal {
+        .ui-field-action-buttons();
+    }
+
     .ui-input__header-action,
     .ui-input__header-action > .ui-stack-panel.ui-orientation--horizontal {
         @ui-header-action-pad: ~"max(0px, calc(0.0625rem - var(--ui-border-width, 1px)))";
         --ui-header-action-glyph: @ui-glyph-sm;
-        .ui-field-action-buttons();
 
         > .ui-button,
         > .ui-flyout > .ui-flyout__anchor > .ui-button {
@@ -204,8 +214,8 @@
         .ui-text-nowrap();
     }
 
-    // The value reads from the trailing edge, against the caption.
-    .ui-input--title-inside .ui-field {
+    // The value reads from the trailing edge, against the caption, on the owning input's own field alone.
+    .ui-input--title-inside > :is(@{ui-input-field}) > .ui-field {
         .ui-field-value-at-end();
     }
 

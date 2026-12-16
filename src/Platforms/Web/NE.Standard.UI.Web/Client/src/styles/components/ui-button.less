@@ -189,95 +189,89 @@
         --ui-glyph-inset: @ui-space-3;
     }
 
-    .ui-glyph-ends({
-        @{ui-glyph-start}:is(@{ui-glyph-hung}),
-        @{ui-glyph-start}.ui-flyout > .ui-flyout__anchor > @{ui-glyph-hung} {
-            margin-inline-start: calc(-1 * var(--ui-glyph-inset) * var(--ui-glyph-hang-start, 1));
-            flex-shrink: 0;
-            .ui-responsive-property(max-width, --ui-max-width, calc(100% + var(--ui-glyph-inset)));
-        }
+    // `glyph-edge.ts` stamps `data-ui-glyph-hang` onto the first/last visible quiet control (or quiet flyout anchor) of each glyph-edge
+    // band before first paint and updates it across tier crossings and DOM mutations; tripled attribute specificity outranks `.ui-field-aligned`.
+    [data-ui-glyph-hang][data-ui-glyph-hang]:is([data-ui-glyph-hang="start"], [data-ui-glyph-hang="both"]) {
+        margin-inline-start: calc(-1 * var(--ui-glyph-inset) * var(--ui-glyph-hang-start, 1));
+        flex-shrink: 0;
+        .ui-responsive-property(max-width, --ui-max-width, calc(100% + var(--ui-glyph-inset)));
+    }
 
-        @{ui-glyph-end}:is(@{ui-glyph-hung}),
-        @{ui-glyph-end}.ui-flyout > .ui-flyout__anchor > @{ui-glyph-hung} {
-            .ui-glyph-hang-end();
-            flex-shrink: 0;
-            .ui-responsive-property(max-width, --ui-max-width, calc(100% + var(--ui-glyph-inset)));
-        }
-
-        @ui-seam-shown: ~":not(.ui-hidden, [hidden], [@{name}='collapsed'], .ui-language-switcher--single, [style*='--ui-margin'], .ui-tabs__tab-actions)";
-        .ui-glyph-seam-row(@ui-glyph-seam-rows; @ui-glyph-seam-0-rows; @ui-glyph-seam-2-rows; @ui-seam-shown);
-    });
+    [data-ui-glyph-hang][data-ui-glyph-hang]:is([data-ui-glyph-hang="end"], [data-ui-glyph-hang="both"]) {
+        .ui-glyph-hang-end();
+        flex-shrink: 0;
+        .ui-responsive-property(max-width, --ui-max-width, calc(100% + var(--ui-glyph-inset)));
+    }
 
     // Wrapped lines inside a 0 px or 2 px glyph-edge row keep 4 px of vertical separation without changing single-line horizontal spacing.
-    :is(@{ui-glyph-seam-panel}, @{ui-card-glyph-seam-panel}).ui-stack-panel--wrap {
+    .ui-stack-panel--wrap[data-ui-glyph-row] {
         row-gap: @ui-space-1;
     }
 
     // Inside a 0 px or 2 px glyph-edge row, two non-quiet controls step up to an 8 px pair gap, and a framed control meeting a quiet icon
     // button, switcher or quiet select adds the quiet control's inset so border-to-glyph separation matches glyph-to-glyph rhythm.
-    .ui-glyph-seam-row(@row; @row0; @row2; @shown) {
-        @{row0} > @{ui-glyph-non-quiet}@{shown} + @{ui-glyph-non-quiet}@{shown} {
+    [data-ui-glyph-seam][data-ui-glyph-seam] {
+        &[data-ui-glyph-seam="pair-0"] {
             margin-inline-start: @ui-space-2;
         }
 
-        @{row2} > @{ui-glyph-non-quiet}@{shown} + @{ui-glyph-non-quiet}@{shown} {
+        &[data-ui-glyph-seam="pair-2"] {
             margin-inline-start: calc(@ui-space-2 - @ui-list-entry-gap);
         }
 
-        @{row} > @{ui-glyph-framed}@{shown} + @{ui-glyph-hung}@{shown},
-        @{row} > @{ui-glyph-framed}@{shown} + .ui-flyout[data-ui-glyph-hung]@{shown} > .ui-flyout__anchor > @{ui-glyph-hung} {
+        &[data-ui-glyph-seam="inset"] {
             margin-inline-start: var(--ui-glyph-inset);
         }
 
-        @{row} > @{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+        &[data-ui-glyph-seam="quiet-md"] {
             margin-inline-start: calc((@ui-control-height - @ui-glyph-md-lg) / 2);
         }
 
-        @{row} > :is(.ui-button--small:not(.ui-theme-switcher), .ui-flyout[data-ui-glyph-hung="small"])@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+        &[data-ui-glyph-seam="quiet-sm"] {
             margin-inline-start: calc((@ui-button-height-sm - @ui-glyph-md) / 2);
         }
 
-        @{row} > :is(.ui-theme-switcher.ui-button--small, .ui-flyout[data-ui-glyph-hung="theme-small"])@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+        &[data-ui-glyph-seam="quiet-theme-sm"] {
             margin-inline-start: calc((@ui-button-height-sm - @ui-glyph-md-lg) / 2);
         }
 
-        @{row} > :is(.ui-button--large:not(.ui-theme-switcher), .ui-flyout[data-ui-glyph-hung="large"])@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+        &[data-ui-glyph-seam="quiet-lg"] {
             margin-inline-start: calc((@ui-button-height-lg - @ui-glyph-xl) / 2);
         }
 
-        @{row} > :is(.ui-theme-switcher.ui-button--large, .ui-flyout[data-ui-glyph-hung="theme-large"])@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+        &[data-ui-glyph-seam="quiet-theme-lg"] {
             margin-inline-start: calc((@ui-button-height-lg - @ui-glyph-md-lg) / 2);
         }
 
-        @{row} > :is(.ui-language-switcher, .ui-flyout[data-ui-glyph-hung="lang"])@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+        &[data-ui-glyph-seam="quiet-lang"] {
             margin-inline-start: @ui-space-3;
         }
 
-        @{row} > :is(.ui-language-switcher.ui-button--small, .ui-flyout[data-ui-glyph-hung="lang-small"])@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+        &[data-ui-glyph-seam="quiet-lang-sm"] {
             margin-inline-start: @ui-space-2;
         }
 
-        @{row} > :is(.ui-language-switcher.ui-button--large, .ui-flyout[data-ui-glyph-hung="lang-large"])@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+        &[data-ui-glyph-seam="quiet-lang-lg"] {
             margin-inline-start: @ui-space-4;
         }
 
-        @{row} > .ui-select--quiet@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+        &[data-ui-glyph-seam="quiet-select"] {
             margin-inline-start: @ui-space-2;
         }
 
-        @{row} > .ui-select--quiet.ui-input--small@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+        &[data-ui-glyph-seam="quiet-select-sm"] {
             margin-inline-start: @ui-field-padding-sm;
         }
 
-        @{row} > .ui-select--quiet.ui-input--large@{ui-glyph-quiet}@{shown} + @{ui-glyph-framed}@{shown} {
+        &[data-ui-glyph-seam="quiet-select-lg"] {
             margin-inline-start: @ui-space-3;
         }
     }
 
     // A panel with GlyphEdge, a horizontal row on its edge (glyph-edge.less), or an unframed layout panel holding one (`LayoutClipReachRenderer`), lets the hung box and its frame out.
-    [data-ui-id][data-ui-clip-reach="glyph"]:not([style*="--ui-border-thickness"], [style*="--ui-surface-color"], [style*="--ui-bg-image"]),
+    [data-ui-id][data-ui-clip-reach="glyph"]:not([data-ui-has-border], [data-ui-has-surface-color], [data-ui-surface-image]),
     .ui-stack-panel:is(.ui-stack-panel--glyph-start, .ui-stack-panel--glyph-end)[data-ui-id],
-    :is(@{ui-glyph-start-edge}, @{ui-glyph-end-edge}) > .ui-stack-panel.ui-orientation--horizontal[data-ui-id]:not([style*="--ui-border-thickness"], [style*="--ui-surface-color"], [style*="--ui-bg-image"]) {
+    :is(@{ui-glyph-start-edge}, @{ui-glyph-end-edge}) > .ui-stack-panel.ui-orientation--horizontal[data-ui-id]:not([data-ui-has-border], [data-ui-has-surface-color], [data-ui-surface-image]) {
         overflow-clip-margin: (unit(@ui-space-5) * 16px + @ui-keyboard-frame-reach);
     }
 

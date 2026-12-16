@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Generators\NE.Standard.UI.Generators\NE.Standard.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="..\..\src\Contracts\NE.Standard.UI.Abstractions\NE.Standard.UI.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\Core\NE.Standard.UI.Components\NE.Standard.UI.Components.csproj" />
+    <ProjectReference Include="..\..\src\Core\NE.Standard.UI\NE.Standard.UI.csproj" />
+    <!-- UITestHostFactory builds its host on the testing package's own builder. -->
+    <ProjectReference Include="..\..\src\Packages\NE.Standard.UI.Testing\NE.Standard.UI.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="$(NEStandardUITestShared)RepositoryPaths.cs" Link="RepositoryPaths.cs" />
+    <Compile Include="$(NEStandardUITestShared)RecordingLogger.cs" Link="RecordingLogger.cs" />
+    <Compile Include="$(NEStandardUITestShared)OfferedArgumentsSweep.cs" Link="OfferedArgumentsSweep.cs" />
+    <Using Include="NE.Test.Standard.UI.Shared" />
+  </ItemGroup>
+
+</Project>

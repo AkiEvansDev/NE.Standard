@@ -5,6 +5,7 @@
 import { ComponentKeyAttribute, DisabledClass, SmallGhostButtonClasses, TabOverflowEntryClass, TabOverflowEntryCurrentClass, TabOverflowMenuClass, TabOverflowMenuOpenClass } from "../addressing/dom-attributes.ts";
 import { registerRuntimeCleanup, trackObserver } from "../runtime/cleanup-scope.ts";
 import { carryPopupGround } from "./anchored-popup.ts";
+import { isMouseMove } from "./popup-focus.ts";
 import { isInert } from "./interactive-state.ts";
 import { OwnedPopups } from "./owned-popup.ts";
 import { followPointer, handleChoiceListKey, openChoiceList } from "./popup-list.ts";
@@ -391,6 +392,9 @@ class StripOverflowMenu {
     }
 
     private handlePointerMove(domEvent: PointerEvent): void {
+        if (!isMouseMove(domEvent))
+            return;
+
         const entry = domEvent.target instanceof Element ? domEvent.target.closest<HTMLElement>(`.${TabOverflowEntryClass}`) : null;
 
         if (entry !== null)

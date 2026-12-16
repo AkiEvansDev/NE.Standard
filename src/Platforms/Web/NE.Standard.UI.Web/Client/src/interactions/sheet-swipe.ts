@@ -1,14 +1,16 @@
-// A sheet's swipe down, for a list shown as a phone's sheet and a dialog's bottom sheet alike: from its handle, or — a finger — from
-// anywhere at the top of its scroll, the sheet follows the drag, closes past a third of its height or on a flick, and short of that
-// springs back. The stylesheet moves it by `--ui-sheet-drag` and drops its transition while `data-ui-sheet-dragging` is on.
+// A sheet's swipe down, for a list shown as a phone's sheet and a dialog's bottom sheet alike: from its dedicated top handle band or
+// pinned sheet header (`.ui-sheet__handle`, `.ui-sheet__back`, `.ui-search__head`), the sheet follows the drag, closes past a third of
+// its height or on a flick, and short of that springs back. The scrolling content itself carries zero non-passive `touchmove`
+// listeners so touch scrolling stays 100% on the browser's GPU compositor thread.
 
-import { SheetDraggingAttribute } from "../addressing/dom-attributes.ts";
+import { SearchHeadClass, SheetBackClass, SheetDraggingAttribute, SheetHandleClass } from "../addressing/dom-attributes.ts";
 import { FlickSpeed, followSwipe, SwipeSlop } from "./swipe-follow.ts";
 
 const DragProperty = "--ui-sheet-drag";
 
-// The band at a sheet's top its handle stands in, where the pointer's press drags too; a finger's drags from anywhere.
+// The band at a sheet's top its handle stands in, where a press drags down.
 const HandleBand = 24;
+const HeaderDragSelector = `.${SheetHandleClass}, .${SheetBackClass}, .${SearchHeadClass}`;
 
 /** How much of its height a sheet must be dragged down to close when let go slowly. */
 const CloseShare = 1 / 3;
@@ -19,23 +21,23 @@ export function swipeCloses(offset: number, height: number, speed: number): bool
 }
 
 /**
- * Lets `sheet` be swiped down, `close` running when a swipe lets it go far or fast enough; `scroller` is the box whose scroll must be
- * at its top for a drag to start, the sheet itself where it scrolls, and `handleOnly` keeps touch drags below the handle band to the
- * sheet's own controls (a colour square, a clock column). Answers the detach.
+ * Lets `sheet` be swiped down from its top handle zone or pinned header, `close` running when a swipe lets it go far or fast enough;
+ * `scroller` stays free of non-passive touch listeners so list scrolling runs natively on the compositor. Answers the detach.
  */
-export function followSwipeDown(sheet: HTMLElement, scroller: HTMLElement, close: () => void, handleOnly = false): () => void {
+export function followSwipeDown(sheet: HTMLElement, _scroller: HTMLElement, close: () => void, handleOnly = false, keepHandle = false): () => void {
     sheet.style.removeProperty(DragProperty);
     sheet.removeAttribute(SheetDraggingAttribute);
 
+    const createdHandle = ensureSheetHandle(sheet);
     const detach = followSwipe(sheet, {
         axis: "y",
         oneWay: true,
-        // A finger moving down at the top of the scroll is the sheet's, not the page's overscroll or a pull to refresh.
-        holdsTouch: true,
+        holdsTouch: false,
         begins: domEvent => {
-            const inScroller = scroller === sheet || !(domEvent.target instanceof Node) || scroller.contains(domEvent.target);
+            if (!handleOnly && domEvent.target instanceof Element && domEvent.target.closest(HeaderDragSelector) !== null)
+                return true;
 
-            return (!inScroller || scroller.scrollTop <= 0) && ((!handleOnly && domEvent.pointerType === "touch") || domEvent.clientY - sheet.getBoundingClientRect().top <= HandleBand);
+            return domEvent.clientY - sheet.getBoundingClientRect().top <= HandleBand;
         },
         start: domEvent => {
             sheet.setAttribute(SheetDraggingAttribute, "");
@@ -55,8 +57,33 @@ export function followSwipeDown(sheet: HTMLElement, scroller: HTMLElement, close
 
     return () => {
         detach();
+        if (!keepHandle)
+            createdHandle?.remove();
         sheet.removeAttribute(SheetDraggingAttribute);
     };
+}
+
+/** Ensures a `touch-action: none` handle band stands first in `sheet` (ahead of any nested `.ui-sheet__back` row). */
+function ensureSheetHandle(sheet: HTMLElement): HTMLElement | null {
+    if (typeof document === "undefined")
+        return null;
+
+    const existing = sheet.querySelector<HTMLElement>(`:scope > .${SheetHandleClass}`);
+
+    if (existing !== null) {
+        if (sheet.firstElementChild !== existing)
+            sheet.prepend(existing);
+
+        return null;
+    }
+
+    const handle = document.createElement("div");
+
+    handle.className = SheetHandleClass;
+    handle.setAttribute("aria-hidden", "true");
+    sheet.prepend(handle);
+
+    return handle;
 }
 
 /** Keeps the drag's moves on the sheet once it leaves it; a pointer the browser already let go of has nothing to capture. */

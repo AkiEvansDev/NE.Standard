@@ -263,6 +263,250 @@ internal sealed class DemoChecklistSource : UIItemSourceBase<DemoChecklist>
 /// Sources too large to send whole, read a window at a time — a list's and a table's —, a collection held whole and drawn in part,
 /// a table that pages, its page in the address, and a window of checklists whose rows write their drafts back through the source.
 /// </summary>
+/// <summary>
+/// A row in the server-aggregated ledger window: an invoice code, region, and formatted euro total.
+/// </summary>
+internal sealed partial class DemoLedgerRow : RecursiveObservable, IBindableItem
+{
+    public DemoLedgerRow(int index)
+    {
+        Id = $"inv-{index}";
+        Code = $"INV-{202600 + index}";
+        Region = (index % 4) switch
+        {
+            0 => "eu-west",
+            1 => "eu-north",
+            2 => "us-east",
+            _ => "ap-south"
+        };
+        AmountEuros = 40 + (index * 37 % 920);
+        AmountFormatted = $"{AmountEuros} €";
+    }
+
+    [RecursiveMember]
+    public partial string Id { get; set; }
+
+    [RecursiveMember]
+    public partial string Code { get; set; }
+
+    [RecursiveMember]
+    public partial string Region { get; set; }
+
+    [RecursiveMember]
+    public partial int AmountEuros { get; set; }
+
+    [RecursiveMember]
+    public partial string AmountFormatted { get; set; }
+}
+
+/// <summary>
+/// A server source demonstrating <see cref="UIItemWindow{TItem}.Aggregates"/> and <see cref="UIItemsQuery.Sorts"/> over 4,000 invoices.
+/// </summary>
+internal sealed partial class DemoLedgerSource : UIItemSourceBase<DemoLedgerRow>
+{
+    public const int TotalInvoices = 4_000;
+
+    [RecursiveMember]
+    public partial UIPhrase? Summary { get; set; } = UIPhrase.Of("demo.mechanisms.lists.aggregates.summary", ("matched", TotalInvoices), ("sum", "0"), ("avg", "0"));
+
+    protected override Task<UIItemWindow<DemoLedgerRow>> GetWindowAsync(UIItemWindowRequest request, CancellationToken cancellationToken)
+    {
+        List<DemoLedgerRow> all = [];
+        for (var i = 0; i < TotalInvoices; i++)
+        {
+            DemoLedgerRow row = new(i);
+            if (MatchesQuery(row, request.Query))
+                all.Add(row);
+        }
+
+        if (request.Query.Sorts.Length > 0)
+        {
+            UIItemSortTerm sort = request.Query.Sorts[0];
+            all.Sort((left, right) =>
+            {
+                var cmp = string.Equals(sort.ItemProperty, nameof(DemoLedgerRow.AmountEuros), StringComparison.Ordinal)
+                    ? left.AmountEuros.CompareTo(right.AmountEuros)
+                    : string.Compare(left.Code, right.Code, StringComparison.Ordinal);
+                return sort.Direction == UIItemsSortDirection.Descending ? -cmp : cmp;
+            });
+        }
+
+        long sum = 0;
+        for (var i = 0; i < all.Count; i++)
+            sum += all[i].AmountEuros;
+
+        var avg = all.Count == 0 ? 0 : (int)(sum / all.Count);
+        var sumText = sum.ToString("#,0", CultureInfo.InvariantCulture);
+        var avgText = avg.ToString("#,0", CultureInfo.InvariantCulture);
+
+        Summary = UIPhrase.Of("demo.mechanisms.lists.aggregates.summary", ("matched", all.Count), ("sum", sumText), ("avg", avgText));
+
+        var start = request.Anchor.Kind switch
+        {
+            UIItemAnchorKind.Start => 0,
+            UIItemAnchorKind.End => Math.Max(0, all.Count - request.Count),
+            UIItemAnchorKind.Offset => request.Anchor.Offset,
+            UIItemAnchorKind.Before => FindIndex(all, request.Anchor.Key!) - request.Count,
+            UIItemAnchorKind.After => FindIndex(all, request.Anchor.Key!) + 1,
+            _ => 0
+        };
+
+        start = Math.Clamp(start, 0, Math.Max(0, all.Count - 1));
+        var take = Math.Max(0, Math.Min(request.Count, all.Count - start));
+        DemoLedgerRow[] slice = [.. all.Skip(start).Take(take)];
+
+        return Task.FromResult(new UIItemWindow<DemoLedgerRow>(slice)
+        {
+            Offset = start,
+            TotalCount = all.Count,
+            HasMoreBefore = start > 0,
+            HasMoreAfter = start + take < all.Count,
+            Aggregates = new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["matched"] = all.Count,
+                ["sum"] = sum,
+                ["average"] = avg
+            }
+        });
+    }
+
+    private static bool MatchesQuery(DemoLedgerRow row, UIItemsQuery query)
+    {
+        for (var i = 0; i < query.Filters.Length; i++)
+        {
+            var term = Convert.ToString(query.Filters[i].Value, CultureInfo.InvariantCulture) ?? string.Empty;
+            if (term.Length > 0 && !row.Region.Contains(term, StringComparison.OrdinalIgnoreCase) && !row.Code.Contains(term, StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static int FindIndex(List<DemoLedgerRow> rows, string key)
+    {
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (string.Equals(rows[i].Id, key, StringComparison.Ordinal))
+                return i;
+        }
+
+        return 0;
+    }
+}
+
+/// <summary>
+/// A live feed backed by <see cref="UIItemSourceBase{TItem}"/> mutation helpers: <c>Prepend</c>, <c>Append</c>, <c>Replace</c>,
+/// <c>Remove</c> and <c>Invalidate</c>.
+/// </summary>
+internal sealed class DemoLiveFeedSource : UIItemSourceBase<DemoRowItem>
+{
+    private readonly List<DemoRowItem> _backing = [.. Enumerable.Range(1, 24).Select(static i => new DemoRowItem(i))];
+    private int _nextSequence = 100;
+    private int _edits;
+
+    protected override Task<UIItemWindow<DemoRowItem>> GetWindowAsync(UIItemWindowRequest request, CancellationToken cancellationToken)
+    {
+        var start = request.Anchor.Kind == UIItemAnchorKind.Offset ? Math.Clamp(request.Anchor.Offset, 0, Math.Max(0, _backing.Count - 1)) : 0;
+        var count = Math.Max(0, Math.Min(request.Count, _backing.Count - start));
+        DemoRowItem[] items = [.. _backing.Skip(start).Take(count)];
+
+        return Task.FromResult(new UIItemWindow<DemoRowItem>(items)
+        {
+            Offset = start,
+            TotalCount = _backing.Count,
+            HasMoreBefore = start > 0,
+            HasMoreAfter = start + count < _backing.Count
+        });
+    }
+
+    public string PrependNext()
+    {
+        DemoRowItem item = new(++_nextSequence);
+        _backing.Insert(0, item);
+        Prepend(item);
+        return item.Title;
+    }
+
+    public string AppendNext()
+    {
+        DemoRowItem item = new(++_nextSequence);
+        _backing.Add(item);
+        Append(item);
+        return item.Title;
+    }
+
+    public string? ReplaceTop()
+    {
+        if (Items.Count == 0)
+            return null;
+
+        DemoRowItem current = Items[0];
+        _edits++;
+        DemoRowItem updated = new(DemoRowItem.ParseIndex(current.Id))
+        {
+            Detail = $"Updated in place (#{_edits})"
+        };
+
+        var idx = _backing.FindIndex(x => string.Equals(x.Id, current.Id, StringComparison.Ordinal));
+        if (idx >= 0)
+            _backing[idx] = updated;
+
+        _ = Replace(updated);
+        return updated.Title;
+    }
+
+    public string? RemoveTop()
+    {
+        if (Items.Count == 0)
+            return null;
+
+        var id = Items[0].Id;
+        var title = Items[0].Title;
+        var idx = _backing.FindIndex(x => string.Equals(x.Id, id, StringComparison.Ordinal));
+        if (idx >= 0)
+        {
+            _backing.RemoveAt(idx);
+            _ = Remove(id, idx);
+        }
+
+        return title;
+    }
+
+    public void ReloadFromBacking()
+        => Invalidate();
+}
+
+/// <summary>
+/// A cursor-only stream (<c>Offset = null</c>, <c>TotalCount = null</c>) that walks forward and backward purely by item key cursors.
+/// </summary>
+internal sealed class DemoCursorSource : UIItemSourceBase<DemoRowItem>
+{
+    private const int StreamCap = 600;
+
+    protected override Task<UIItemWindow<DemoRowItem>> GetWindowAsync(UIItemWindowRequest request, CancellationToken cancellationToken)
+    {
+        var start = request.Anchor.Kind switch
+        {
+            UIItemAnchorKind.After => DemoRowItem.ParseIndex(request.Anchor.Key!) + 1,
+            UIItemAnchorKind.Before => Math.Max(0, DemoRowItem.ParseIndex(request.Anchor.Key!) - request.Count),
+            UIItemAnchorKind.End => StreamCap - request.Count,
+            _ => 0
+        };
+
+        start = Math.Clamp(start, 0, StreamCap - 1);
+        var count = Math.Max(0, Math.Min(request.Count, StreamCap - start));
+        DemoRowItem[] items = [.. Enumerable.Range(start, count).Select(static i => new DemoRowItem(i))];
+
+        return Task.FromResult(new UIItemWindow<DemoRowItem>(items)
+        {
+            Offset = null,
+            TotalCount = null,
+            HasMoreBefore = start > 0,
+            HasMoreAfter = start + count < StreamCap
+        });
+    }
+}
+
 internal sealed partial class ListsController() : DemoController
 {
     /// <summary>The paged table's page size, which the address counts its pages in.</summary>
@@ -310,11 +554,34 @@ internal sealed partial class ListsController() : DemoController
     [RecursiveMember(false)]
     public DemoRowsSource PagedRows { get; } = new();
 
+    [RecursiveMember]
+    public partial DemoGroupContext MutationsGroup { get; set; } = new();
+
+    [RecursiveMember(false)]
+    public DemoLiveFeedSource LiveFeed { get; } = new();
+
+    [RecursiveMember]
+    public partial string LedgerFilter { get; set; } = string.Empty;
+
+    [RecursiveMember]
+    public partial string LedgerSort { get; set; } = "amount-desc";
+
+    [RecursiveMember(false)]
+    public DemoLedgerSource LedgerRows { get; } = new();
+
+    [RecursiveMember(false)]
+    public DemoCursorSource CursorRows { get; } = new();
+
     /// <summary>
     /// Reads the first window here rather than leaving it to the client, so the page paints with rows in it.
     /// </summary>
     protected override async Task OnInitializeAsync(CancellationToken cancellationToken)
-        => await Rows.LoadWindowAsync(new UIItemWindowRequest(UIItemAnchor.Start, 50), cancellationToken).ConfigureAwait(false);
+    {
+        await Rows.LoadWindowAsync(new UIItemWindowRequest(UIItemAnchor.Start, 50), cancellationToken).ConfigureAwait(false);
+        await LiveFeed.LoadWindowAsync(new UIItemWindowRequest(UIItemAnchor.Start, 20), cancellationToken).ConfigureAwait(false);
+        await LedgerRows.LoadWindowAsync(new UIItemWindowRequest(UIItemAnchor.Start, 20), cancellationToken).ConfigureAwait(false);
+        await CursorRows.LoadWindowAsync(new UIItemWindowRequest(UIItemAnchor.Start, 30), cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// The page the address names, read before the page draws — on arrival, on a reload, from a copied link; a page past the end reads
@@ -377,5 +644,34 @@ internal sealed partial class ListsController() : DemoController
     {
         if (Checklists.AddComment(id) is string comment)
             ChecklistGroup.LogEvent(UIPhrase.Of("demo.mechanisms.lists.log.comment", ("checklist", id), ("count", comment.Length)));
+    }
+
+    [UICommand]
+    public void PrependFeedRow()
+        => MutationsGroup.LogEvent(UIPhrase.Of("demo.mechanisms.lists.log.prepend", ("row", LiveFeed.PrependNext())));
+
+    [UICommand]
+    public void AppendFeedRow()
+        => MutationsGroup.LogEvent(UIPhrase.Of("demo.mechanisms.lists.log.append", ("row", LiveFeed.AppendNext())));
+
+    [UICommand]
+    public void ReplaceFeedTop()
+    {
+        if (LiveFeed.ReplaceTop() is string row)
+            MutationsGroup.LogEvent(UIPhrase.Of("demo.mechanisms.lists.log.replace", ("row", row)));
+    }
+
+    [UICommand]
+    public void RemoveFeedTop()
+    {
+        if (LiveFeed.RemoveTop() is string row)
+            MutationsGroup.LogEvent(UIPhrase.Of("demo.mechanisms.lists.log.remove", ("row", row)));
+    }
+
+    [UICommand]
+    public void InvalidateFeed()
+    {
+        LiveFeed.ReloadFromBacking();
+        MutationsGroup.LogEvent(UIPhrase.Of("demo.mechanisms.lists.log.invalidate"));
     }
 }

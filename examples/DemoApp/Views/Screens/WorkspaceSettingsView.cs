@@ -72,17 +72,41 @@ internal sealed class WorkspaceSettingsView : DemoScreenView, IUIViewDefinition
     /// need no command, no binding and no save.
     /// </summary>
     private static CardComponent CreateDisplay()
-        => UICard.Create("Display", "How these pages look to you, on this device and the next.", UIForm.Row(
-            UIForm.Field(new ThemeSwitcherComponent().AsField(), "System follows the device, light or dark as it is set."),
-            UIForm.Field(new LanguageSwitcherComponent().AsField(), "The page is rewritten in place; nothing typed is lost.")
+        => UICard.Create("Display", "How these pages look to you, on this device and the next.", UILayout.Stack(14,
+            UIForm.Row(
+                UIForm.Field(new ThemeSwitcherComponent().AsField(), "System follows the device, light or dark as it is set."),
+                UIForm.Field(new LanguageSwitcherComponent().AsField(), "The page is rewritten in place; nothing typed is lost."),
+                UIForm.Field(
+                    new ColorInputComponent()
+                        .AsSwatch()
+                        .SetTitle("Workspace swatch")
+                        .BindValue<WorkspaceSettingsController>(static x => x.BrandSwatch)
+                        .OnChange(nameof(WorkspaceSettingsController.SaveDisplay)),
+                    "Accent mark for workspace notifications."
+                )
+            ),
+            UIText.Note().BindDescription<WorkspaceSettingsController>(static x => x.DisplayNote)
         ), DemoIcons.Outline(DemoIcons.LightMode));
 
-    /// <summary>A list of switches, a choice made across, and a pair of times a switch reveals.</summary>
+    /// <summary>A list of switches, a choice made across, subscribed regions, and a change-freeze date window.</summary>
     private static CardComponent CreateNotifications()
-        => UICard.Create("Notifications", "What reaches your mail, and when it stays quiet.", UILayout.Stack(16,
+        => UICard.Create("Notifications", "What reaches your mail, which regions page you, and when it stays quiet.", UILayout.Stack(16,
             CreateSwitch("Mentions", "Every time someone writes your name.", nameof(WorkspaceSettingsController.MentionMail)),
             CreateSwitch("The daily digest", "One mail with everything you missed.", nameof(WorkspaceSettingsController.DigestMail)),
             CreateSwitch("Deploys", "A release out, or rolled back.", nameof(WorkspaceSettingsController.DeployMail)),
+            new MultiSelectComponent()
+                .SetTitle("Alert regions")
+                .SetAppearance(UIInputAppearance.Filled)
+                .SetVariant(UIMultiSelectVariant.Badges)
+                .SetOptions(
+                [
+                    new OptionItem { Id = "eu-west", Title = "eu-west", BadgeColor = UIThemeColor.Info },
+                    new OptionItem { Id = "eu-north", Title = "eu-north", BadgeColor = UIThemeColor.Success },
+                    new OptionItem { Id = "us-east", Title = "us-east", BadgeColor = UIThemeColor.Primary },
+                    new OptionItem { Id = "ap-south", Title = "ap-south", BadgeColor = UIThemeColor.Warning }
+                ])
+                .BindValue<WorkspaceSettingsController>(static x => x.AlertRegions)
+                .OnChange(nameof(WorkspaceSettingsController.SaveNotifications)),
             new RadioGroupComponent()
                 .SetTitle("Send the digest")
                 .SetOrientation(UIOrientation.Horizontal)
@@ -106,6 +130,15 @@ internal sealed class WorkspaceSettingsView : DemoScreenView, IUIViewDefinition
                     .OnChange(nameof(WorkspaceSettingsController.SaveNotifications))
             )
             .ShownWhen(QuietHoursId),
+            UIPage.Fold("Scheduled change-freeze window", false,
+                new DateInputComponent()
+                    .SetTitle("Freeze period")
+                    .SetAppearance(UIInputAppearance.Filled)
+                    .SetIsRange()
+                    .BindValue<WorkspaceSettingsController>(static x => x.FreezeStart)
+                    .BindEndValue<WorkspaceSettingsController>(static x => x.FreezeEnd)
+                    .OnChange(nameof(WorkspaceSettingsController.SaveNotifications))
+            ),
             UIText.Note().BindDescription<WorkspaceSettingsController>(static x => x.NotificationsNote)
         ), DemoIcons.Outline(DemoIcons.Bell));
 

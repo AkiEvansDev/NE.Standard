@@ -35,7 +35,7 @@ public sealed class ContainerComponentRenderer : WebComponentRendererBase
     /// <summary>Marks a single-column <c>UILayout.Panes(..., stacked: true)</c> container so <c>ui-container.less</c> animates pane switches.</summary>
     public const string PanesStackedAttribute = "data-ui-panes-stacked";
 
-    private const string SpacedTarget = $":scope[style*='{SpacingVariable}'], :scope[{WebAttributes.BindingPrefix}spacing], :scope[{WebAttributes.IntoPrefix}spacing]";
+    private const string SpacedTarget = $":scope[{WebAttributes.HasContainerSpacing}], :scope[{WebAttributes.BindingPrefix}spacing], :scope[{WebAttributes.IntoPrefix}spacing]";
 
     // A track list's first paint and its one operation per variable, built once rather than per container (a row template's too).
     private static readonly ConcurrentDictionary<(string Variable, string LimitsAttribute), TrackRender> TrackRenders = new();

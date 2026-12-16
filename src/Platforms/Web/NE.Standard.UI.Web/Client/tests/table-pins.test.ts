@@ -67,12 +67,14 @@ test("pinned columns exceeding 56% of a narrow scroll viewport set data-ui-table
         pinTableColumns(real(table));
         assert.equal(table.hasAttribute("data-ui-table-unpinned"), true);
         assert.equal(table.classList.contains("ui-table--pinned"), false);
+        assert.equal(scroll.style["--ui-table-pin-edge"], undefined);
 
         scroll.rect = { left: 0, top: 0, width: 640, height: 100 };
         pinTableColumns(real(table));
         assert.equal(table.hasAttribute("data-ui-table-unpinned"), false);
         assert.equal(table.classList.contains("ui-table--pinned"), true);
         assert.equal(table.style["--ui-table-pin-1"], "120px");
+        assert.equal(scroll.style["--ui-table-pin-edge"], "260px");
     }
     finally {
         Object.assign(globalThis, { getComputedStyle: previousComputedStyle });

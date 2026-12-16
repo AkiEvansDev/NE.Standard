@@ -13,7 +13,7 @@ import type { NumberCulturePack } from "../src/rendering/number-format.ts";
 type NumberCase = { readonly name: string; readonly culture: string; readonly value: string; readonly format: string; readonly expected: string };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/number-format-corpus.json");
+const corpusPath = resolve(here, "number-format-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as {
     readonly cultures: Readonly<Record<string, NumberCulturePack>>;
     readonly cases: readonly NumberCase[];

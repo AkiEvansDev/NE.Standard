@@ -304,7 +304,14 @@ internal sealed partial class OptionKeysValueGroupContext : InputValueGroupConte
     }
 
     public void CycleValue()
-        => SetLastChange(nameof(Value), Value = NextValue(Value));
+    {
+        var next = NextValue(Value);
+
+        if (next is not null && MaxSelected is int cap && next.Length > cap)
+            next = next[..cap];
+
+        SetLastChange(nameof(Value), Value = next);
+    }
 
     // By what a step holds, not by reference: a list the field writes back is a new one.
     private string[]? NextValue(IReadOnlyList<string>? current)
@@ -318,7 +325,12 @@ internal sealed partial class OptionKeysValueGroupContext : InputValueGroupConte
     }
 
     public void CycleMaxSelected()
-        => SetLastChange(nameof(MaxSelected), MaxSelected = CycleValue(MaxSelected, null, 2, 1));
+    {
+        SetLastChange(nameof(MaxSelected), MaxSelected = CycleValue(MaxSelected, null, 2, 1));
+
+        if (MaxSelected is int cap && Value is { Count: > 0 } current && current.Count > cap)
+            Value = [.. current.Take(cap)];
+    }
 }
 
 /// <summary>
@@ -326,18 +338,33 @@ internal sealed partial class OptionKeysValueGroupContext : InputValueGroupConte
 /// </summary>
 internal partial class OptionListGroupContext : DemoGroupContext
 {
+    private readonly (string? Id, string? Group)[] _initialGroups;
     private int _added;
 
     [RecursiveMember(false)]
-    public RecursiveCollection<OptionItem> Options { get; } =
-    [
-        CreateOption("eu-west", "Amsterdam", "Europe", "Europe West · the first, opened 2019"),
-        CreateOption("us-east", "Ashburn", "Americas", "US East · opened 2021"),
-        CreateOption("ap-south", "Singapore", "Asia Pacific", "Asia South · the newest, opened 2024"),
-    ];
+    public RecursiveCollection<OptionItem> Options { get; }
 
     public OptionListGroupContext()
+        : this(
+        [
+            CreateOption("eu-west", "Amsterdam", "Europe", "Europe West · the first, opened 2019"),
+            CreateOption("us-east", "Ashburn", "Americas", "US East · opened 2021"),
+            CreateOption("ap-south", "Singapore", "Asia Pacific", "Asia South · the newest, opened 2024"),
+        ])
     {
+    }
+
+    protected OptionListGroupContext(IReadOnlyList<OptionItem> initialOptions)
+    {
+        ArgumentNullException.ThrowIfNull(initialOptions);
+
+        _initialGroups = new (string? Id, string? Group)[initialOptions.Count];
+
+        for (var i = 0; i < initialOptions.Count; i++)
+            _initialGroups[i] = (initialOptions[i].Id, initialOptions[i].Group);
+
+        Options = [.. initialOptions];
+
         AddOption("Add", AddRegion, () => Options.Count);
         AddOption("Remove", RemoveRegion, () => Options.Count);
         AddOption("Grouped", ToggleGrouped, () => Options.Count > 0 && Options[0].Group is not null);
@@ -371,6 +398,17 @@ internal partial class OptionListGroupContext : DemoGroupContext
             Options[i].Group = grouped ? null : GroupOf(Options[i].Id);
     }
 
+    private string GroupOf(string? id)
+    {
+        for (var i = 0; i < _initialGroups.Length; i++)
+        {
+            if (_initialGroups[i].Id == id && _initialGroups[i].Group is not null)
+                return _initialGroups[i].Group!;
+        }
+
+        return "Added";
+    }
+
     public void ToggleDisabledLast()
     {
         if (Options.Count == 0)
@@ -382,15 +420,6 @@ internal partial class OptionListGroupContext : DemoGroupContext
     }
 
     // One item model: a radio group draws the description under each option, a dropdown inside its list.
-    private static OptionItem CreateOption(string id, string title, string group, string description)
+    protected static OptionItem CreateOption(string id, string title, string group, string description)
         => new() { Id = id, Title = title, Group = group, Description = description };
-
-    private static string GroupOf(string? id)
-        => id switch
-        {
-            "eu-west" => "Europe",
-            "us-east" => "Americas",
-            "ap-south" => "Asia Pacific",
-            _ => "Added"
-        };
 }

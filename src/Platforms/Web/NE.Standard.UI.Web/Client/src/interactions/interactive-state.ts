@@ -42,8 +42,12 @@ export function isItemRefused(wrapper: Element, attribute: string): boolean {
 
 /** Whether the keyboard can stand on an element: laid out, not natively disabled, not inside anything inert. */
 export function isFocusable(element: Element): boolean {
+    // Cheap DOM and state checks run before `getClientRects()` so hidden or inert candidates never force a layout flush.
+    if (element.hasAttribute("hidden") || element.matches(":disabled") || element.closest("[inert], [hidden]") !== null)
+        return false;
+
     // A disabled component's root stays focusable — it says so and refuses the press; a roving list passes it over by itself.
-    return element.getClientRects().length > 0 && !element.matches(":disabled") && element.closest("[inert]") === null;
+    return element.getClientRects().length > 0;
 }
 
 /** Turns a control off the framework's way: the disabled mark and `aria-disabled`, which the refusals read, and its row's mark. */

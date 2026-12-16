@@ -215,29 +215,29 @@
         corner-shape: @ui-corner-shape;
     }
 
-    @{host}[style*="--ui-selected-mark: inset 2px"] > [data-ui-items-host] > @{row}[data-ui-selected] {
+    @{host}[data-ui-selected-mark="left"] > [data-ui-items-host] > @{row}[data-ui-selected] {
         border-radius: @ui-list-entry-radius;
         border-top-left-radius: 0;
         border-bottom-left-radius: 0;
     }
 
-    @{host}[style*="--ui-selected-mark: none"] > [data-ui-items-host] > @{row}[data-ui-selected] {
+    @{host}[data-ui-selected-mark="none"] > [data-ui-items-host] > @{row}[data-ui-selected] {
         border-radius: @ui-list-entry-radius;
     }
 
-    @{host}[style*="--ui-selected-mark: inset -2px"] > [data-ui-items-host] > @{row}[data-ui-selected] {
+    @{host}[data-ui-selected-mark="right"] > [data-ui-items-host] > @{row}[data-ui-selected] {
         border-radius: @ui-list-entry-radius;
         border-top-right-radius: 0;
         border-bottom-right-radius: 0;
     }
 
-    @{host}[style*="--ui-selected-mark: inset 0 2px"] > [data-ui-items-host] > @{row}[data-ui-selected] {
+    @{host}[data-ui-selected-mark="top"] > [data-ui-items-host] > @{row}[data-ui-selected] {
         border-radius: @ui-list-entry-radius;
         border-top-left-radius: 0;
         border-top-right-radius: 0;
     }
 
-    @{host}[style*="--ui-selected-mark: inset 0 -2px"] > [data-ui-items-host] > @{row}[data-ui-selected] {
+    @{host}[data-ui-selected-mark="bottom"] > [data-ui-items-host] > @{row}[data-ui-selected] {
         border-radius: @ui-list-entry-radius;
         border-bottom-left-radius: 0;
         border-bottom-right-radius: 0;

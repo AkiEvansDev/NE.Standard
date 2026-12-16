@@ -12,8 +12,17 @@ import { popupHolding } from "./owned-popup.ts";
 import { hasOpenPopups } from "./popup-dismissal.ts";
 import { firstFocusable, isTouchLast, liveFocusReturn, moveFocusIntoFromStart, restoreFocusTo, trapTab } from "./popup-focus.ts";
 import { followSwipeDown } from "./sheet-swipe.ts";
+import { clearSurfaceLoading, defaultSurfaceLoadingMode, notePendingOpenMode } from "./surface-loading.ts";
+import type { SurfaceLoadingMode } from "./surface-loading.ts";
 import type { ComponentIndex } from "./popup-focus.ts";
 import { findTopmostOpenDialog, isBehindModal } from "./open-dialogs.ts";
+
+export type CapturedDialogOpen = {
+    readonly key: string;
+    readonly surface: HTMLElement;
+    readonly mode: SurfaceLoadingMode;
+    readonly newlyOpened: boolean;
+};
 
 export type DialogEngineOptions = {
     readonly root?: ParentNode;
@@ -35,6 +44,7 @@ export class DialogEngine {
     private readonly swipes = new Map<string, () => void>();
     private readonly backs = new Map<string, () => void>();
     private readonly beforeCloseByKey = new Map<string, () => void>();
+    private captureStack: CapturedDialogOpen[][] | null = null;
 
     public constructor(options: DialogEngineOptions = {}) {
         this.root = options.root ?? document;
@@ -52,7 +62,7 @@ export class DialogEngine {
         return this.root instanceof HTMLElement ? this.root : document.body;
     }
 
-    public open(key: string): boolean {
+    public open(key: string, loadingMode?: SurfaceLoadingMode): boolean {
         const dialog = this.find(key);
 
         if (dialog === null) {
@@ -60,28 +70,37 @@ export class DialogEngine {
             return false;
         }
 
-        if (!dialog.hasAttribute("hidden"))
-            return true;
-
         const surface = dialog.querySelector<HTMLElement>(`.${DialogSurfaceClass}`) ?? dialog;
+        const resolvedMode = loadingMode ?? defaultSurfaceLoadingMode(surface);
+        const activeCapture = this.captureStack === null || this.captureStack.length === 0
+            ? null
+            : this.captureStack[this.captureStack.length - 1];
+
+        if (!dialog.hasAttribute("hidden")) {
+            activeCapture?.push({ key, surface, mode: resolvedMode, newlyOpened: false });
+            return true;
+        }
 
         standOnTop(dialog);
         dialog.removeAttribute("hidden");
         syncLiftedPopups();
         mountDeferredSurface(surface, this.root, () => this.onMount?.(surface, key));
+        activeCapture?.push({ key, surface, mode: resolvedMode, newlyOpened: true });
 
         // A dialog with nothing focusable in it still takes the focus on its surface, or Tab escapes back to the page behind. Its body
         // starts at the top, not where the last opening was scrolled to: the dialog is one per page, reused for every item it shows.
-        const first = firstFocusable(dialog);
+        // In `fresh` mode during a before-command open, stale fields are about to become inert, so focus waits on the surface itself.
+        const holdForFreshCommand = activeCapture !== null && resolvedMode === "fresh";
+        const first = holdForFreshCommand ? null : firstFocusable(dialog);
 
         // Opened by a finger, the surface holds the focus rather than a text field: the phone's keyboard would rise at once over the
         // dialog's own answers (its Save); a tap on the field brings it up when the reader wants it.
-        const holdOnSurface = isTouchLast() && isCaretField(first);
+        const holdOnSurface = holdForFreshCommand || (isTouchLast() && isCaretField(first));
 
         if (holdOnSurface && !surface.hasAttribute("tabindex"))
             surface.tabIndex = -1;
 
-        const previous = moveFocusIntoFromStart(surface, holdOnSurface ? surface : first);
+        const previous = moveFocusIntoFromStart(surface, first === null || holdOnSurface ? surface : first);
 
         if (previous !== null)
             this.returnFocusByKey.set(key, previous);
@@ -96,7 +115,49 @@ export class DialogEngine {
             }));
         }
 
+        const content = surface.querySelector(ComponentSelector);
+
+        if (content !== null) {
+            notePendingOpenMode(surface, loadingMode);
+            content.dispatchEvent(new Event("open", { bubbles: true }));
+        }
+
         return true;
+    }
+
+    /** Captures any dialogs opened synchronously while `run` executes (such as `before-click` interactions ahead of a command). */
+    public captureOpened<T>(run: () => T): { readonly result: T; readonly opened: readonly CapturedDialogOpen[] } {
+        const bucket: CapturedDialogOpen[] = [];
+
+        this.captureStack ??= [];
+        this.captureStack.push(bucket);
+
+        try {
+            const result = run();
+
+            return { result, opened: bucket };
+        }
+        finally {
+            this.captureStack.pop();
+
+            if (this.captureStack.length === 0)
+                this.captureStack = null;
+        }
+    }
+
+    /** Moves focus from a `"fresh"` dialog's surface to its first focusable control once fresh values have settled (non-touch only). */
+    public settleFreshFocus(key: string): void {
+        const dialog = this.find(key);
+
+        if (dialog === null || dialog.hasAttribute("hidden") || isTouchLast())
+            return;
+
+        const surface = dialog.querySelector<HTMLElement>(`.${DialogSurfaceClass}`) ?? dialog;
+
+        if (document.activeElement !== surface)
+            return;
+
+        firstFocusable(dialog)?.focus();
     }
 
     public close(key: string): boolean {
@@ -129,6 +190,7 @@ export class DialogEngine {
 
         if (closing !== null)
             restoreFocusTo(liveFocusReturn(returnFocus, this.components), closing);
+        clearSurfaceLoading(dialog.querySelector<HTMLElement>(`.${DialogSurfaceClass}`) ?? dialog);
         dialog.setAttribute("hidden", "");
         syncLiftedPopups();
 

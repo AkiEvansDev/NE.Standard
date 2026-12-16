@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Contents.Link;
 using DemoApp.Views.Base;
@@ -50,6 +51,9 @@ internal sealed class LinkView : DemoComponentView, IUIViewDefinition
     protected override IVisualComponent[] CreateExamples()
         => [.. DemoUI.CreateColumns([CreateUsesGroup()], [CreateAgainstButtonGroup()]), CreateAgainstMarkupGroup()];
 
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateAppearanceAndDarkMatrixGroup()])];
+
     /// <summary>
     /// The jobs it is given: a reference under a paragraph, an address that leaves the application, and a file.
     /// </summary>
@@ -68,20 +72,20 @@ internal sealed class LinkView : DemoComponentView, IUIViewDefinition
                     )
                     .AddChild(new LinkComponent()
                         .SetTitle("The rollout plan")
-                        .SetUrl("https://docs.orvane.example/rollout")
+                        .SetUrl("/screens/notes")
                         .SetHorizontalAlignment(UIAlignment.Start)
                     )
                     .AddChild(new LinkComponent()
                         // The glyph is what says the address is not one of this application's own pages.
                         .SetIcon(DemoIcons.Outline(DemoIcons.ExternalLink))
-                        .SetTitle("Open the incident on the status page")
-                        .SetUrl("https://status.orvane.example/incidents/4812")
+                        .SetTitle("Open the incident on the admin board")
+                        .SetUrl("/screens/admin")
                         .SetHorizontalAlignment(UIAlignment.Start)
                     )
                     .AddChild(new LinkComponent()
                         .SetIcon(DemoIcons.Outline(DemoIcons.Download))
                         .SetTitle("db-us-east-2.snapshot")
-                        .SetUrl("https://orvane.example/snapshots/db-us-east-2.snapshot")
+                        .SetUrl("/screens/files")
                         .SetHorizontalAlignment(UIAlignment.Start)
                     )
                 )
@@ -100,15 +104,17 @@ internal sealed class LinkView : DemoComponentView, IUIViewDefinition
                     .AddChild(UIText.Label("LinkComponent — an address"))
                     .AddChild(new LinkComponent()
                         .SetTitle("Read the change policy")
-                        .SetUrl("https://docs.orvane.example/changes")
+                        .SetUrl("/screens/article")
                         .SetHorizontalAlignment(UIAlignment.Start)
                     )
                     .AddChild(new SeparatorComponent())
                     .AddChild(UIText.Label("ButtonComponent, Type = Link — a command"))
                     .AddChild(UIButtons.Link("Request a change")
                         .SetHorizontalAlignment(UIAlignment.Start)
+                        .OnClick(nameof(LinkController.RequestChange))
                     )
-                )
+                ),
+            context: nameof(LinkController.CommandGroup)
         );
     }
 
@@ -121,7 +127,7 @@ internal sealed class LinkView : DemoComponentView, IUIViewDefinition
             new SurfaceComponent()
                 .SetContent(UILayout.Columns(32,
                         DemoUI.CreateLabelled("Inside the sentence", new ParagraphComponent()
-                            .SetDescription("The rollout pauses itself if the error rate doubles in any region, and the thresholds are in [the rollout plan](https://docs.orvane.example/rollout).")
+                            .SetDescription("The rollout pauses itself if the error rate doubles in any region, and the thresholds are in [the rollout plan](/screens/notes).")
                             .SetDescriptionType(UITextAppearance.Body)
                         ),
                         DemoUI.CreateLabelled("Beside it", UILayout.Stack(12,
@@ -130,7 +136,7 @@ internal sealed class LinkView : DemoComponentView, IUIViewDefinition
                                     .SetDescriptionType(UITextAppearance.Body),
                                 new LinkComponent()
                                     .SetTitle("The rollout plan")
-                                    .SetUrl("https://docs.orvane.example/rollout")
+                                    .SetUrl("/screens/notes")
                                     .SetHorizontalAlignment(UIAlignment.Start)
                             )
                         )
@@ -139,4 +145,57 @@ internal sealed class LinkView : DemoComponentView, IUIViewDefinition
             columns: 24
         );
     }
+
+    private static ContainerComponent CreateAppearanceAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Typography × color × badge & Dark-theme link matrix",
+            UILayout.Columns(16,
+                UILayout.Stack(10,
+                    new LinkComponent()
+                        .SetTitle("Subtitle link with badge")
+                        .SetTitleType(UITextAppearance.Subtitle)
+                        .SetBadgeTitle("Live")
+                        .SetBadgeVariant(UIBadgeVariant.Success)
+                        .SetUrl("/screens/admin")
+                        .SetHorizontalAlignment(UIAlignment.Start),
+                    new LinkComponent()
+                        .SetIcon(DemoIcons.Outline(DemoIcons.FileText))
+                        .SetTitle("Body link (Primary default)")
+                        .SetUrl("/screens/article")
+                        .SetHorizontalAlignment(UIAlignment.Start),
+                    new LinkComponent()
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Alert))
+                        .SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Danger))
+                        .SetTitle("Danger link · Incident post-mortem")
+                        .SetTitleColor(UIThemeColor.FromStyle(UIColorStyle.Danger))
+                        .SetUrl("/screens/notes")
+                        .SetHorizontalAlignment(UIAlignment.Start),
+                    new LinkComponent()
+                        .SetTitle("Muted caption footer link")
+                        .SetTitleType(UITextAppearance.Caption)
+                        .SetTitleColor(UIThemeColor.Muted)
+                        .SetUrl("/screens/settings")
+                        .SetHorizontalAlignment(UIAlignment.Start)
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(10,
+                        UIText.Label("Dark theme links"),
+                        new LinkComponent()
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Server))
+                            .SetTitle("Open fleet console")
+                            .SetUrl("/screens/admin")
+                            .SetHorizontalAlignment(UIAlignment.Start),
+                        new LinkComponent()
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Download))
+                            .SetTitle("Browse snapshot archive")
+                            .SetBadgeTitle("14 files")
+                            .SetBadgeVariant(UIBadgeVariant.Surface)
+                            .SetUrl("/screens/files")
+                            .SetHorizontalAlignment(UIAlignment.Start)
+                    ))
+            ),
+            columns: 24
+        );
 }

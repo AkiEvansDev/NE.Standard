@@ -6,6 +6,7 @@ using NE.Standard.UI.Components.Foundation;
 using NE.Standard.UI.Primitives.Annotations;
 using NE.Standard.UI.Primitives.Binding;
 using NE.Standard.UI.Primitives.Constants;
+using NE.Standard.UI.Primitives.Styling;
 
 namespace NE.Standard.UI.Components.BuiltIns.Layouts;
 
@@ -38,6 +39,12 @@ public abstract partial class FlyoutComponent<T>(string? id = null) : RegionCont
     /// </summary>
     [UIComponentProperty(DefaultValue = true)]
     public bool? CloseOnEscape { get; set; }
+
+    /// <summary>
+    /// Gets or sets how the flyout panel indicates loading while <c>OnOpen</c> runs.
+    /// </summary>
+    [UIComponentProperty(IsBindable = false, DefaultValue = UISurfaceLoadingMode.Subtle)]
+    public UISurfaceLoadingMode? LoadingMode { get; set; }
 
     /// <summary>
     /// Gets the anchor region the flyout is positioned relative to.

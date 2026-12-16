@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Inputs.Calendar;
 using DemoApp.Views.Base;
@@ -65,6 +66,9 @@ internal sealed class CalendarView : DemoComponentView, IUIViewDefinition
     protected override IVisualComponent[] CreateExamples()
         // The two single calendars down one half, beside the two marked ones as tall as they are: paired, the command stood alone.
         => [CreatePeriodGroup(), DemoUI.CreateHalf(CreateBoundsGroup(), CreateChangeGroup()), CreateMarkedGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateThemeComparisonGroup()])];
 
     /// <summary>One day, and a period chosen with two presses on one grid.</summary>
     private static ContainerComponent CreatePeriodGroup()
@@ -133,4 +137,35 @@ internal sealed class CalendarView : DemoComponentView, IUIViewDefinition
             context: PickGroup
         );
     }
+
+    private static ContainerComponent CreateThemeComparisonGroup()
+        => DemoUI.CreateExample("Light vs Dark island range & read-only matrix",
+            UILayout.Columns(24,
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetContent(UILayout.Stack(10,
+                        UIText.Label("Read-only marked release schedule"),
+                        new CalendarComponent()
+                            .SetTitle("August 2026 releases")
+                            .SetMarkedDays(Paydays)
+                            .SetValue(Release)
+                            .SetIsReadOnly(true)
+                    )),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(10,
+                        UIText.Label("Dark theme range calendar (MinDistance = 3)"),
+                        new CalendarComponent()
+                            .SetTitle("Maintenance freeze")
+                            .SetIsRange()
+                            .SetMinDistance(TimeSpan.FromDays(3))
+                            .SetMarkedDays(Paydays)
+                            .SetValue(Release.AddDays(-4))
+                            .SetEndValue(Release)
+                    ))
+            ),
+            columns: 24
+        );
 }

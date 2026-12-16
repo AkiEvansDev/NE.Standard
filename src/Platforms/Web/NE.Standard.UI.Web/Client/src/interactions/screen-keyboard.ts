@@ -25,6 +25,7 @@ export function isKeyboardUp(reading: ScreenKeyboardReading): boolean {
 export class ScreenKeyboardEngine {
     private width = 0;
     private tallest = 0;
+    private frame = 0;
 
     public constructor() {
         const viewport = window.visualViewport;
@@ -33,16 +34,44 @@ export class ScreenKeyboardEngine {
             return;
 
         listen(viewport, "resize", () => this.update());
-        listen(document, "focusin", () => this.update(), true);
+        listen(document, "focusin", () => this.handleFocusChange(), true);
         // After the focus has landed: one field to the next is no keyboard going down.
-        listen(document, "focusout", () => queueMicrotask(() => this.update()), true);
+        listen(document, "focusout", () => queueMicrotask(() => this.handleFocusChange()), true);
         this.update();
+    }
+
+    private handleFocusChange(): void {
+        // Non-typing targets (buttons, dialog surfaces, list options) cannot keep the keyboard up and skip synchronous viewport layout reads.
+        if (!takesTyping(document.activeElement)) {
+            if (document.documentElement.hasAttribute(KeyboardUpAttribute))
+                document.documentElement.removeAttribute(KeyboardUpAttribute);
+
+            return;
+        }
+
+        if (typeof window.requestAnimationFrame !== "function") {
+            this.update();
+            return;
+        }
+
+        if (this.frame !== 0)
+            return;
+
+        this.frame = window.requestAnimationFrame(() => {
+            this.frame = 0;
+            this.update();
+        });
     }
 
     private update(): void {
         const viewport = window.visualViewport;
 
         if (viewport === null || viewport === undefined)
+            return;
+
+        const typing = takesTyping(document.activeElement);
+
+        if (!typing && this.tallest > 0 && !document.documentElement.hasAttribute(KeyboardUpAttribute))
             return;
 
         // A turn of the phone is another window: the tallest is measured afresh.
@@ -53,7 +82,7 @@ export class ScreenKeyboardEngine {
 
         this.tallest = Math.max(this.tallest, viewport.height);
 
-        const up = isKeyboardUp({ height: viewport.height, tallest: this.tallest, typing: takesTyping(document.activeElement) });
+        const up = isKeyboardUp({ height: viewport.height, tallest: this.tallest, typing });
 
         if (up !== document.documentElement.hasAttribute(KeyboardUpAttribute))
             document.documentElement.toggleAttribute(KeyboardUpAttribute, up);

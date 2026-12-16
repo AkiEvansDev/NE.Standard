@@ -93,8 +93,30 @@ public sealed class WebRenderMetadata
     internal bool UsesBaseline
         => _mutable is null && _baseline is not null;
 
+    internal WebRenderMetadataBaseline? Baseline
+        => _mutable is null ? _baseline : null;
+
     internal WebRenderMetadataBaseline? ActiveBaseline
         => _mutable is null && _delta is not null ? _baseline : null;
+
+    internal IReadOnlyList<WebRenderPropertyDefinitionMetadata> GetDeltaPropertyDefinitions()
+    {
+        if (_mutable is not null || _baseline is null || _delta?.AddedUsedPropertyIds is not { Count: > 0 } addedIds)
+            return [];
+
+        WebRenderPropertyDefinitionMetadata[] all = _baseline.AllPropertyDefinitions;
+        List<WebRenderPropertyDefinitionMetadata> added = [with(addedIds.Count)];
+
+        for (var i = 0; i < all.Length; i++)
+        {
+            WebRenderPropertyDefinitionMetadata definition = all[i];
+
+            if (addedIds.Contains(definition.PropertyId))
+                added.Add(definition);
+        }
+
+        return added;
+    }
 
     internal IReadOnlyList<WebRenderItemValuesMetadata>? DeltaItemValues
         => _delta?.AddedItemValues;
@@ -931,7 +953,7 @@ public sealed class WebRenderMetadata
             _mutable.ExposedProperties[i].Validate();
     }
 
-    internal WebRenderMetadataBaseline ToBaseline(ReadOnlyMemory<byte> metadataJson, int propertyDefinitionsEndOffset = 0, int itemValuesCloseBracketOffset = 0, int wordsCloseBracketOffset = 0)
+    internal WebRenderMetadataBaseline ToBaseline(ReadOnlyMemory<byte> metadataJson, int propertyDefinitionsEndOffset = 0, int itemValuesCloseBracketOffset = 0, int wordsCloseBracketOffset = 0, ReadOnlyMemory<byte> compactMetadataJson = default, string? compactMetadataHash = null, string? compactMetadataHref = null)
     {
         if (_mutable is null && _delta is not null)
             _ = EnsureMutable();
@@ -1012,6 +1034,9 @@ public sealed class WebRenderMetadata
         return new WebRenderMetadataBaseline
         {
             MetadataJson = metadataJson,
+            CompactMetadataJson = compactMetadataJson,
+            CompactMetadataHash = compactMetadataHash,
+            CompactMetadataHref = compactMetadataHref,
             PropertyDefinitionsEndOffset = propertyDefinitionsEndOffset,
             ItemValuesCloseBracketOffset = itemValuesCloseBracketOffset,
             WordsCloseBracketOffset = wordsCloseBracketOffset,

@@ -643,7 +643,7 @@ export function toSelectionMark(token: string | null): string {
     }
 }
 
-// Mirrors `BadgeRenderer.BadgeTitleFit`, both held to eng/Tests/Shared/badge-fit-corpus.json: the attribute that says a badge has text
+// Mirrors `BadgeRenderer.BadgeTitleFit`, both held to Client/tests/badge-fit-corpus.json: the attribute that says a badge has text
 // also says how much room it wants. Two cells fit a circle: a narrow character is one, an East Asian wide one or an emoji two.
 export function toBadgeTitleFit(value: unknown): string {
     const text = value === null || value === undefined ? "" : String(value).trim();

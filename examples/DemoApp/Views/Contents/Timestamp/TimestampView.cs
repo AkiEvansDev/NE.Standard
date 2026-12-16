@@ -60,6 +60,9 @@ internal sealed class TimestampView : DemoComponentView, IUIViewDefinition
         // The five ways beside the feed and the record stacked, as tall together: paired, the record stood alone in a row of its own.
         => [CreateStampGroup(), DemoUI.CreateHalf(CreateFeedGroup(), CreateRecordGroup())];
 
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateTypographyAndDarkMatrixGroup()])];
+
     /// <summary>
     /// One value of the controller's, written five ways; a press stamps it again and every one follows.
     /// </summary>
@@ -194,4 +197,27 @@ internal sealed class TimestampView : DemoComponentView, IUIViewDefinition
             note: "Fixed moments in UTC, each shown where you are: the incident opened at 09:14 UTC, whatever your clock says it was."
         );
     }
+
+    private static ContainerComponent CreateTypographyAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Typography × semantic color & Dark-theme timestamp matrix",
+            UILayout.Columns(16,
+                UILayout.Stack(10,
+                    new TimestampComponent().SetValue(Opened).SetTextType(UITextAppearance.Subtitle),
+                    new TimestampComponent().SetValue(Opened).SetTextType(UITextAppearance.Body).SetColor(UIThemeColor.FromStyle(UIColorStyle.Primary)),
+                    new TimestampComponent().SetValue(Resolved).SetFormat(UITimestampFormat.Time).SetTextType(UITextAppearance.Caption).SetColor(UIThemeColor.FromStyle(UIColorStyle.Success)),
+                    new TimestampComponent().SetValue(Resolved.AddHours(6)).SetFormat(UITimestampFormat.DateTime).SetTextType(UITextAppearance.Caption).SetColor(UIThemeColor.FromStyle(UIColorStyle.Warning)),
+                    new TimestampComponent().SetValue(Opened).SetFormat(UITimestampFormat.Date).SetTextType(UITextAppearance.Overline).SetColor(UIThemeColor.Muted)
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(10,
+                        UIText.Label("Dark theme audit timestamps"),
+                        UILayout.Ends(UIText.Caption("Incident opened"), new TimestampComponent().SetValue(Opened).SetTextType(UITextAppearance.Caption).SetColor(UIThemeColor.Muted)),
+                        UILayout.Ends(UIText.Caption("Mitigation live"), new TimestampComponent().SetValue(Resolved).SetFormat(UITimestampFormat.Time).SetTextType(UITextAppearance.Caption).SetColor(UIThemeColor.FromStyle(UIColorStyle.Success)))
+                    ))
+            ),
+            columns: 24
+        );
 }

@@ -73,6 +73,8 @@ type WindowState = {
     skeletonTile: number | null;
     // Set when initial reveal ran while hidden at 0×0 so the first non-zero ResizeObserver frame places the viewport.
     unrevealed: boolean;
+    // Set once the server has confirmed the source is empty so resize/reconsider passes do not re-fetch an empty window until data changes.
+    settledEmpty: boolean;
     stopSize: (() => void) | null;
 };
 
@@ -94,7 +96,7 @@ export class ItemsWindowEngine {
         this.options = options;
         this.root = options.root ?? document;
 
-        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
+        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), { capture: true, passive: true });
 
         if (typeof window !== "undefined")
             listen(window, "resize", () => this.handleWindowResize());
@@ -129,8 +131,15 @@ export class ItemsWindowEngine {
         this.layout(host);
 
         if (countItems(host) === 0) {
+            if (!fresh && !state.pending)
+                state.settledEmpty = false;
+            else if (fresh && readWindowNumber(host, WindowTotalAttribute) === 0 && !readWindowFlag(host, WindowMoreBeforeAttribute) && !readWindowFlag(host, WindowMoreAfterAttribute)) {
+                state.settledEmpty = true;
+                return;
+            }
+
             // A read asked before the connection dropped still waits to go: a second would clear `pending` under the other.
-            if (!state.pending)
+            if (!state.pending && !state.settledEmpty)
                 void this.requestAsync(host, emptyAnchor(host), 0, null, false);
 
             return;
@@ -269,18 +278,22 @@ export class ItemsWindowEngine {
 
             this.layout(host);
 
+            const state = this.getState(host);
+
+            state.settledEmpty = false;
+
             // A window with a read in flight is where the viewer was; following it would undo their scroll, and the read realigns.
-            if (this.getState(host).pending)
+            if (state.pending)
                 continue;
 
             // Emptied by a set no command answered (the source let its window go from a job's write): only a command's answer decides
             // again after it, so nothing else would ask for the window the viewer stands at. The read's own answer lands while pending.
             if (countItems(host) === 0 && changed.some(element => host.contains(element))) {
-                this.getState(host).refilled = false;
+                state.refilled = false;
                 void this.requestAsync(host, emptyAnchor(host), 0, null, false);
             }
-            else if (this.getState(host).refilled) {
-                this.getState(host).refilled = false;
+            else if (state.refilled) {
+                state.refilled = false;
                 this.revealWindow(host);
             }
             else
@@ -314,15 +327,21 @@ export class ItemsWindowEngine {
     public refilled(host: Element): void {
         const state = this.states.get(host);
 
-        if (state !== undefined && !state.pending) {
-            forgetSizes(state);
-            state.refilled = true;
+        if (state !== undefined) {
+            state.settledEmpty = false;
+
+            if (!state.pending) {
+                forgetSizes(state);
+                state.refilled = true;
+            }
         }
     }
 
-    /** Decides again for every host, after something other than the viewer moved a viewport with no scroll event to hear. */
-    public reconsider(): void {
-        for (const host of this.hosts()) {
+    /** Decides again for every host (or only hosts inside `scope`), after something other than the viewer moved a viewport with no scroll event to hear. */
+    public reconsider(scope?: ParentNode): void {
+        const targets = scope === undefined ? this.hosts() : this.hostsIn(scope);
+
+        for (const host of targets) {
             this.noteShownRow(host);
             this.considerRequest(host);
         }
@@ -338,6 +357,15 @@ export class ItemsWindowEngine {
 
     private hosts(): Element[] {
         return [...this.root.querySelectorAll(WindowedHostSelector)];
+    }
+
+    private hostsIn(scope: ParentNode): Element[] {
+        const found = [...scope.querySelectorAll(WindowedHostSelector)];
+
+        if (scope instanceof Element && scope.matches(WindowedHostSelector))
+            found.unshift(scope);
+
+        return found;
     }
 
     private syncCandidates(changed: readonly Element[]): Iterable<Element> {
@@ -458,7 +486,9 @@ export class ItemsWindowEngine {
         const items = itemElements(host);
 
         if (items.length === 0) {
-            void this.requestAsync(host, emptyAnchor(host), 0, null, false);
+            if (!state.settledEmpty)
+                void this.requestAsync(host, emptyAnchor(host), 0, null, false);
+
             return;
         }
 
@@ -558,6 +588,8 @@ export class ItemsWindowEngine {
         // edge, with a wheel that raises no scroll there, would otherwise ask for nothing more.
         const cursor = readWindowNumber(host, WindowOffsetAttribute) === null;
 
+        let succeeded = false;
+
         try {
             await this.options.requestWindow({
                 componentId,
@@ -568,6 +600,7 @@ export class ItemsWindowEngine {
                 count: this.windowSize(host),
                 extend
             });
+            succeeded = true;
         }
         catch (error) {
             logWarn("reading an item window failed.", { componentId, anchor, error });
@@ -575,6 +608,7 @@ export class ItemsWindowEngine {
         }
         finally {
             state.pending = false;
+            state.settledEmpty = succeeded && countItems(host) === 0;
             host.removeAttribute(WindowPendingAttribute);
             owner?.removeAttribute(WindowPendingAttribute);
             host.removeAttribute("aria-busy");
@@ -694,6 +728,7 @@ export class ItemsWindowEngine {
                 skeletonRow: 0,
                 skeletonTile: null,
                 unrevealed: false,
+                settledEmpty: false,
                 stopSize: null
             };
             this.states.set(host, state);

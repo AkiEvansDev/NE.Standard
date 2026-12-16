@@ -6,6 +6,8 @@ import type { DomRegistry, EffectRunner, FormValues, PressedForm } from "../addr
 import type { CommandDispatcher } from "../transport/command-dispatcher.ts";
 import type { EventCatalog } from "../extensions/events.ts";
 import type { MetadataIndex, UICommandRequest } from "../metadata/metadata-index.ts";
+import type { CapturedDialogOpen } from "../interactions/dialog-engine.ts";
+import { beginSurfaceCommandLoading } from "../interactions/surface-loading.ts";
 import { isBehindEventBoundary } from "./event-boundary.ts";
 import { CommandTurns } from "./command-turns.ts";
 import type { CommandTurn } from "./command-turns.ts";
@@ -60,6 +62,11 @@ export type EventPipelineOptions = {
     readonly interactionEngine: PipelineInteractions;
     readonly eventCatalog: EventCatalog;
     readonly effects: EffectRunner;
+    readonly dialogs?: {
+        captureOpened<T>(run: () => T): { readonly result: T; readonly opened: readonly CapturedDialogOpen[] };
+        close(key: string): boolean;
+        settleFreshFocus(key: string): void;
+    };
     readonly events?: Iterable<EventRegistration>;
 
     readonly validationEngine?: PipelineValidation;
@@ -451,18 +458,39 @@ export class EventPipeline {
         if (this.options.dispatcher.isPending(commandRequest))
             return Refused;
 
-        this.options.interactionEngine.applyEvent({
-            name: `before-${eventName}`,
-            componentId: context.componentId,
-            dynamicParameters: context.dynamicParameters,
-            domEvent: context.domEvent
-        });
+        const applyBefore = (): void => {
+            this.options.interactionEngine.applyEvent({
+                name: `before-${eventName}`,
+                componentId: context.componentId,
+                dynamicParameters: context.dynamicParameters,
+                domEvent: context.domEvent
+            });
+        };
+        const openedDialogs = this.options.dialogs !== undefined
+            ? this.options.dialogs.captureOpened(applyBefore).opened
+            : (applyBefore(), []);
+        const loadingDelay = this.options.isReattaching?.() === true ? 0 : PendingDelayMilliseconds;
+        const openedLoaders = openedDialogs.map(entry => ({
+            entry,
+            end: beginSurfaceCommandLoading(entry.surface, entry.mode, loadingDelay)
+        }));
+        const settleOpenedLoaders = (succeeded: boolean): void => {
+            for (const { entry, end } of openedLoaders) {
+                end();
+
+                if (!succeeded && entry.mode === "fresh" && entry.newlyOpened)
+                    this.options.dialogs?.close(entry.key);
+                else if (succeeded && entry.mode === "fresh")
+                    this.options.dialogs?.settleFreshFocus(entry.key);
+            }
+        };
 
         const dispatched = this.options.dispatcher.dispatchAsync(commandRequest, raisedAt);
 
         turn.done();
 
         const result = await dispatched.catch(error => {
+            settleOpenedLoaders(false);
             // Still ended: a spinner the press began must not outlive a command the lost connection took with it.
             this.applyAfterEvent(eventName, context);
 
@@ -470,6 +498,7 @@ export class EventPipeline {
         });
 
         if ((settlesValue || settledComponents !== undefined) && result.refused === true) {
+            settleOpenedLoaders(false);
             this.applyAfterEvent(eventName, context);
 
             if (form !== null)
@@ -481,6 +510,7 @@ export class EventPipeline {
         // After the change set, which the transport applied before the result came back: an effect that focuses or scrolls needs the DOM those changes produced.
         this.options.effects.applyAll(result.command?.effects, this.options.dom);
         this.options.afterEffects?.();
+        settleOpenedLoaders(result.command?.success !== false);
 
         this.applyAfterEvent(eventName, context);
 

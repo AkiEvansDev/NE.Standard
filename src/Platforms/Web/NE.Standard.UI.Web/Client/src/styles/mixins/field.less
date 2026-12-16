@@ -7,14 +7,13 @@
 
 // Mixins rather than rules on ui-input.less's shared list, which imports after each field's own file and would override its differences.
 
-// Steps borders, control marks and nested controls/popups off a Filled track or field box (`--ui-field-rest`).
+// Steps borders, control marks and nested controls off a Filled track or field box (`--ui-field-rest`).
 .ui-field-lifted-edges() {
     --ui-color-border: var(--ui-field-border, var(--ui-page-border));
     --ui-color-mark: var(--ui-field-mark, var(--ui-page-mark));
 
     :where(&) > :where(:not(.ui-field-box, .ui-button-group, .ui-color-input__tabs)) {
         --ui-surface-fill: var(--ui-field-rest);
-        --ui-popup-ground: color-mix(in srgb, var(--ui-field-rest) 92%, var(--ui-color-on-surface) 8%);
         --ui-field-ground-share: 8%;
         --ui-field-border: color-mix(in srgb, var(--ui-field-rest) 84%, var(--ui-color-on-surface) 16%);
         --ui-field-mark: color-mix(in srgb, var(--ui-field-rest) 78%, var(--ui-color-on-surface) 22%);
@@ -28,7 +27,6 @@
 
     :where(&) > :where(:not(.ui-field-box, .ui-button-group, .ui-color-input__tabs)) {
         --ui-surface-fill: inherit;
-        --ui-popup-ground: inherit;
         --ui-field-ground-share: inherit;
         --ui-field-border: inherit;
         --ui-field-mark: inherit;
@@ -136,17 +134,14 @@
     }
 }
 
-// A group of the author's buttons at a field's end (a text input's row, a text area's box), each sized like the adornments. A flyout
-// among them opens from its anchor, a button compacted as the others are.
-.ui-field-actions() {
+// Layout box of an inline field action group without duplicating the 140-line button rules across every input stylesheet.
+.ui-field-actions-box() {
     display: inline-flex;
     flex: 0 0 auto;
     align-items: center;
     // Half a step into the field's padding, as a wash touching the corner reads stuck.
     margin-right: -@ui-space-1;
     cursor: default;
-
-    .ui-field-action-buttons();
     // Each group on its side of the field, as the markup also puts it (FieldActionsRenderer); the order matters for a pair alone,
     // whose two groups stand across the field from each other beside it (ui-input.less).
     order: 1;
@@ -157,6 +152,13 @@
         margin-right: 0;
         margin-left: -@ui-space-1;
     }
+}
+
+// A group of the author's buttons at a field's end (a text input's row, a text area's box), each sized like the adornments. A flyout
+// among them opens from its anchor, a button compacted as the others are.
+.ui-field-actions() {
+    .ui-field-actions-box();
+    .ui-field-action-buttons();
 }
 
 // A group's own buttons, a flyout's anchor among them, each as a field's action.
@@ -288,14 +290,14 @@
 
         // Explicitly coloured ghost labels/icons ignore the inherited button colour change, so brighten them on hover/active.
         @media @{ui-can-hover} {
-            &@{ui-button-live}:hover > .ui-button__content:is([class*="ui-color--"]:not(.ui-color--default), [style*="color"]),
-            &@{ui-button-live}:hover > .ui-button__content > .ui-text__icon:is([class*="ui-color--"]:not(.ui-color--default), [style*="color"]) {
+            &@{ui-button-live}:hover > .ui-button__content:is([class*="ui-color--"]:not(.ui-color--default), [data-ui-has-color]),
+            &@{ui-button-live}:hover > .ui-button__content > .ui-text__icon:is([class*="ui-color--"]:not(.ui-color--default), [data-ui-has-color]) {
                 .ui-brighten-hover();
             }
         }
 
-        &@{ui-button-live}:active > .ui-button__content:is([class*="ui-color--"]:not(.ui-color--default), [style*="color"]),
-        &@{ui-button-live}:active > .ui-button__content > .ui-text__icon:is([class*="ui-color--"]:not(.ui-color--default), [style*="color"]) {
+        &@{ui-button-live}:active > .ui-button__content:is([class*="ui-color--"]:not(.ui-color--default), [data-ui-has-color]),
+        &@{ui-button-live}:active > .ui-button__content > .ui-text__icon:is([class*="ui-color--"]:not(.ui-color--default), [data-ui-has-color]) {
             .ui-brighten-hover();
         }
     }

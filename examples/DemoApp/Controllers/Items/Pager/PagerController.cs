@@ -111,11 +111,19 @@ internal sealed partial class PagerController() : DemoStandardController
     [RecursiveMember(false)]
     public DemoFleetSource Narrow { get; } = new(812);
 
+    [RecursiveMember(false)]
+    public DemoFleetSource TableFleet { get; } = new(360);
+
+    [RecursiveMember(false)]
+    public DemoFleetSource DarkFleet { get; } = new(120);
+
     /// <summary>Reads each first page here rather than leaving it to the client, so the page paints with its rows.</summary>
     protected override async Task OnInitializeAsync(CancellationToken cancellationToken)
     {
         await Preview.LoadWindowAsync(new UIItemWindowRequest(UIItemAnchor.Start, 5), cancellationToken).ConfigureAwait(false);
         await Cards.LoadWindowAsync(new UIItemWindowRequest(UIItemAnchor.Start, 8), cancellationToken).ConfigureAwait(false);
         await Narrow.LoadWindowAsync(new UIItemWindowRequest(UIItemAnchor.Start, 20), cancellationToken).ConfigureAwait(false);
+        await TableFleet.LoadWindowAsync(new UIItemWindowRequest(UIItemAnchor.Start, 10), cancellationToken).ConfigureAwait(false);
+        await DarkFleet.LoadWindowAsync(new UIItemWindowRequest(UIItemAnchor.Start, 6), cancellationToken).ConfigureAwait(false);
     }
 }

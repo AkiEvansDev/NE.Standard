@@ -39,7 +39,7 @@ namespace NE.Standard.UI.Client;
 internal sealed record UIClientWrite(UIPropertyAddress Address, object? Value);
 
 /// <summary>What an effect or bound change leaves the page to do once the act that brought it is done.</summary>
-internal sealed record UIClientReaction(UIComponentId? DialogClosed = null, ClientEffect? Setting = null, IReadOnlyDictionary<string, object?>? NavigateInPlace = null, bool HasNavigateInPlace = false, UINavigationRequest? FallbackOrigin = null, IReadOnlyList<UIClientWrite>? DeferredWrites = null);
+internal sealed record UIClientReaction(UIComponentId? DialogOpened = null, UIComponentId? DialogClosed = null, ClientEffect? Setting = null, IReadOnlyDictionary<string, object?>? NavigateInPlace = null, bool HasNavigateInPlace = false, UINavigationRequest? FallbackOrigin = null, IReadOnlyList<UIClientWrite>? DeferredWrites = null);
 
 /// <summary>The server's refusal of a field's value, shown until a value it takes replaces it or the controller gives that property again.</summary>
 internal sealed record UIClientRefusal(UIPhrase Message, UIValidationSeverity Severity, UIProperty Property, bool Content = false);
@@ -1286,6 +1286,10 @@ public sealed partial class UIClientPage
             if (reaction.DeferredWrites is { Count: > 0 } deferredWrites)
             {
                 await SendValuesAsync(deferredWrites, cancellationToken).ConfigureAwait(false);
+            }
+            else if (reaction.DialogOpened is UIComponentId openedRoot)
+            {
+                _ = await DispatchCoreAsync(openedRoot, [], EventNames.Open, [], cancellationToken).ConfigureAwait(false);
             }
             else if (reaction.DialogClosed is UIComponentId root)
             {

@@ -5,7 +5,7 @@
 // their owned popup's (`OwnedPopupsOptions.sheetOnPhone`); the look is ui-sheet.less's.
 
 // `node --test` loads this module as it is: `.ts` on the value imports.
-import { PopupLiftedAttribute, SelectListClass, SheetAttribute, SheetBackClass, SheetBackMarkClass, SheetCoveredAttribute, SheetScrimClass, SheetScrimLeavingAttribute } from "../addressing/dom-attributes.ts";
+import { PopupLiftedAttribute, SelectListClass, SheetAttribute, SheetBackClass, SheetBackMarkClass, SheetCoveredAttribute, SheetHandleClass, SheetScrimClass, SheetScrimLeavingAttribute } from "../addressing/dom-attributes.ts";
 import { isSheet, liftIntoTopLayer, lowerIntoPlace } from "./anchored-popup.ts";
 import { BackRankSheet, pushBackLayer } from "./back-watcher.ts";
 import { focusAsLastInput, trapTab } from "./popup-focus.ts";
@@ -97,7 +97,7 @@ export function presentSheet(popup: HTMLElement, opening: SheetOpening): void {
         parent,
         opening,
         hidden: [],
-        detachSwipe: followSwipeDown(popup, scroller, () => closeOutward(popup), opening.handleSwipeOnly === true),
+        detachSwipe: followSwipeDown(popup, scroller, () => closeOutward(popup), opening.handleSwipeOnly === true, true),
         detachBack: pushBackLayer(BackRankSheet, () => opening.close(), { element: popup })
     };
 
@@ -245,7 +245,7 @@ export function hideAround(popup: Element): HTMLElement[] {
 
     for (let node: Element = popup; node.parentElement !== null && node !== document.body; node = node.parentElement) {
         for (const sibling of node.parentElement.children) {
-            if (sibling === node || sibling === scrim || !(sibling instanceof HTMLElement) || sibling.getAttribute("aria-hidden") === "true")
+            if (sibling === node || sibling === scrim || !(sibling instanceof HTMLElement) || isInertOrHiddenSibling(sibling) || sibling.getAttribute("aria-hidden") === "true")
                 continue;
 
             sibling.setAttribute("aria-hidden", "true");
@@ -254,6 +254,12 @@ export function hideAround(popup: Element): HTMLElement[] {
     }
 
     return hidden;
+}
+
+function isInertOrHiddenSibling(element: HTMLElement): boolean {
+    const tag = element.localName;
+
+    return element.hasAttribute("hidden") || tag === "script" || tag === "template" || tag === "style" || tag === "link";
 }
 
 /** Gives the page back to a screen reader before the keyboard goes back to it: a sheet's and the nested ones' over it. */
@@ -337,6 +343,7 @@ export function unmarkSheet(popup: HTMLElement): void {
     popup.style.removeProperty("min-height");
     popup.style.removeProperty("--ui-sheet-drag");
     popup.querySelector(`:scope > .${SheetBackClass}`)?.remove();
+    popup.querySelector(`:scope > .${SheetHandleClass}`)?.remove();
 }
 
 /**

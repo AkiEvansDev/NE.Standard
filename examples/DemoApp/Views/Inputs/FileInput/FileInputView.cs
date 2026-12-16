@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Inputs.FileInput;
 using DemoApp.Views.Base;
@@ -15,6 +16,9 @@ internal sealed class FileInputView : DemoComponentView, IUIViewDefinition
     private const string FileGroup = nameof(FileInputController.FileGroup);
     private const string LabelGroup = nameof(FileInputController.LabelGroup);
     private const string BorderGroup = nameof(FileInputController.BorderGroup);
+    private const string ReviewFormId = "demo-file-input-review-form";
+    private const string ComposerBoxId = "demo-file-input-drop-host";
+    private const string ShelfPickerId = "demo-file-input-shelf";
     private const long Megabyte = 1024 * 1024;
 
     public static string ViewKey => "demo.inputs.file-input";
@@ -54,9 +58,12 @@ internal sealed class FileInputView : DemoComponentView, IUIViewDefinition
 
     protected override IVisualComponent[] CreateExamples()
         => [
-            .. DemoUI.CreateColumns([CreateFieldsGroup(), CreateSizeLimitGroup()], [CreateFormGroup()]),
+            .. DemoUI.CreateColumns([CreateFieldsGroup(), CreateSizeLimitGroup()], [CreateFormGroup(), CreateShelfGroup()]),
             CreateTilesGroup()
         ];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateAppearanceMatrixGroup()])];
 
     /// <summary>
     /// Single-file MIME/extension filters (<c>SetAccept</c>) and multi-file selection (<c>SetMultiple(true)</c>) on inline fields.
@@ -127,25 +134,80 @@ internal sealed class FileInputView : DemoComponentView, IUIViewDefinition
                 .SetContent(UILayout.Stack(12)
                     .AddChild(new TextInputComponent()
                         .SetAppearance(UIInputAppearance.Filled)
+                        .SetFormId(ReviewFormId)
                         .SetTitle("Document title")
                         .SetValue("Rollback plan")
+                        .Required("Enter a document title.", UIValidationTrigger.Submit)
                     )
                     .AddChild(new FileInputComponent()
                         .SetAppearance(UIInputAppearance.Filled)
+                        .SetFormId(ReviewFormId)
                         .SetTitle("Attachment")
                         .SetIcon(DemoIcons.File)
                         .SetAccept(".md,.pdf")
                         .SetPlaceholder("Markdown or PDF, up to 2 MB")
                         .SetMaxFileSize(2 * Megabyte)
-                        .Required("A file is required.")
+                        .Required("A file is required.", UIValidationTrigger.Submit)
                     )
                 )
                 .SetFooter(UILayout.Row(8)
-                    .AddChild(UIButtons.Primary("Attach"))
-                    .AddChild(UIButtons.Ghost("Cancel"))
-                )
+                    .AddChild(UIButtons.Primary("Attach").OnSubmit(ReviewFormId, nameof(FileInputController.SubmitReviewAttachment)))
+                    .AddChild(UIButtons.Ghost("Reset").InteractOn(EventNames.Click, new DiscardFormEffect(ReviewFormId)))
+                ),
+            context: nameof(FileInputController.ReviewFormGroup)
         );
     }
+
+    private static ContainerComponent CreateShelfGroup()
+        => DemoUI.CreateExample("External picker trigger (Shelf + OpenPickerEffect + SetDropTargetId)",
+            new SurfaceComponent(ComposerBoxId)
+                .SetSurface(UISurfaceStyle.Surface)
+                .SetContent(UILayout.Stack(10,
+                    new TextAreaComponent()
+                        .SetAppearance(UIInputAppearance.Filled)
+                        .SetTitle("Incident comment (drop files anywhere on this card)")
+                        .SetRows(2)
+                        .SetPlaceholder("Describe what changed, or drag files onto this surface…"),
+                    new FileInputComponent(ShelfPickerId)
+                        .SetVariant(UIFileInputVariant.Shelf)
+                        .SetAccessibleName("Comment attachments")
+                        .SetMultiple(true)
+                        .SetDropTargetId(ComposerBoxId),
+                    UILayout.Row(8)
+                        .AddChild(new ButtonComponent()
+                            .SetVariant(UIButtonVariant.Outline)
+                            .SetSize(UISize.Small)
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Upload))
+                            .SetTitle("Attach files…")
+                            .InteractOn(EventNames.Click, new OpenPickerEffect(ShelfPickerId))
+                        )
+                )),
+            note: "`UIFileInputVariant.Shelf` stays zero-height until files are picked via `OpenPickerEffect` or dropped onto `SetDropTargetId`."
+        );
+
+    private static ContainerComponent CreateAppearanceMatrixGroup()
+        => DemoUI.CreateExample("Appearance × size matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(12,
+                    new FileInputComponent().SetAppearance(UIInputAppearance.Filled).SetSize(UISize.Small).SetTitle("Filled · Small").SetPlaceholder("Choose bundle"),
+                    new FileInputComponent().SetAppearance(UIInputAppearance.Filled).SetSize(UISize.Medium).SetTitle("Filled · Medium").SetPlaceholder("Choose bundle"),
+                    new FileInputComponent().SetAppearance(UIInputAppearance.Outline).SetSize(UISize.Medium).SetTitle("Outline · Medium").SetPlaceholder("Choose bundle"),
+                    new FileInputComponent().SetAppearance(UIInputAppearance.Outline).SetSize(UISize.Large).SetTitle("Outline · Large").SetPlaceholder("Choose bundle"),
+                    new FileInputComponent().SetAppearance(UIInputAppearance.Underline).SetTitle("Underline · Medium").SetPlaceholder("Choose bundle"),
+                    new FileInputComponent().SetAppearance(UIInputAppearance.Ghost).SetTitle("Ghost · Inline").SetPlaceholder("Choose bundle")
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Dark theme island"),
+                        new FileInputComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled").SetPlaceholder("Choose bundle"),
+                        new FileInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline").SetPlaceholder("Choose bundle")
+                    ))
+            ),
+            columns: 24
+        );
 
     /// <summary>
     /// Multi-file square tile dropzone (<c>UIFileInputVariant.Tiles</c>) with thumbnails for images, file-type glyphs for documents,

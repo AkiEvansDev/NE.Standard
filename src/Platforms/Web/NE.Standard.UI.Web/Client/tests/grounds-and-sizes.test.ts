@@ -72,7 +72,7 @@ test("a themed element's muted words lift on a filled ground as every other part
 });
 
 test("a key-value list with no edge drops its rows' inset on its default Surface, and keeps it on a fill of its own", () => {
-    const selector = ".ui-key-value-action.ui-border--none:not(.ui-surface--surface, .ui-surface--tinted, [style*=\"--ui-surface-color\"], .ui-key-value-action--row-hover) .ui-key-value-action__row";
+    const selector = ".ui-key-value-action.ui-border--none:not(.ui-surface--surface, .ui-surface--tinted, [data-ui-has-surface-color], .ui-key-value-action--row-hover) .ui-key-value-action__row";
 
     assert.ok(css.includes(`\n${selector},`), "the inset rule does not match a list on Surface Background, which every list carries");
     assert.doesNotMatch(css, /\.ui-border--none:not\([^)]*\.ui-surface--background/, "Surface Background still counts as an edge");
@@ -123,7 +123,7 @@ test("a popup is never wider than the window less the margin its placement keeps
 });
 
 test("a list on Background takes its holder's ground rather than painting the page's, unless it has a colour or a theme of its own", () => {
-    const list = declarations(":is(.ui-key-value-action, .ui-table__scroll, .ui-tree).ui-surface--background:not([data-ui-theme], [data-ui-theme]:not(:root) *, [style*=\"--ui-surface-color\"])") ?? "";
+    const list = declarations(":is(.ui-key-value-action, .ui-table__scroll, .ui-tree).ui-surface--background:not([data-ui-theme], [data-ui-theme]:not(:root) *, [data-ui-has-surface-color])") ?? "";
 
     assert.match(list, /background-color: transparent;/);
     assert.match(list, /--ui-ground: inherit;/);

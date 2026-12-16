@@ -128,12 +128,16 @@ internal sealed partial class TableColumnsGroupContext : DemoGroupContext
     [RecursiveMember]
     public partial UIScrollMode? VerticalScroll { get; set; }
 
+    [RecursiveMember]
+    public partial bool ScrollFade { get; set; } = true;
+
     public TableColumnsGroupContext()
     {
         AddOption(nameof(ResizableColumns), ToggleResizableColumns, () => ResizableColumns);
         AddOption(nameof(ReorderableColumns), ToggleReorderableColumns, () => ReorderableColumns);
         AddOption(nameof(HorizontalScroll), CycleHorizontalScroll, () => HorizontalScroll);
         AddOption(nameof(VerticalScroll), CycleVerticalScroll, () => VerticalScroll);
+        AddOption(nameof(ScrollFade), ToggleScrollFade, () => ScrollFade);
     }
 
     // The widths a viewer drags are kept in the browser under the table's name, not here.
@@ -149,6 +153,9 @@ internal sealed partial class TableColumnsGroupContext : DemoGroupContext
     // Read against the preview's height cap: with Auto the rows scroll under the header, which stays put.
     public void CycleVerticalScroll()
         => SetLastChange(nameof(VerticalScroll), VerticalScroll = CycleEnum(VerticalScroll));
+
+    public void ToggleScrollFade()
+        => SetLastChange(nameof(ScrollFade), ScrollFade = !ScrollFade);
 }
 
 /// <summary>
@@ -284,6 +291,9 @@ internal sealed partial class TableController() : DemoStandardController
     [RecursiveMember]
     public partial TableRolloutGroupContext GripGroup { get; set; } = new();
 
+    [RecursiveMember]
+    public partial TableBulkAndWaveGroupContext WaveGroup { get; set; } = new();
+
     [UICommand]
     public void MoveRow(string id, int index)
         => ItemsGroup.MoveRow(id, index);
@@ -303,4 +313,100 @@ internal sealed partial class TableController() : DemoStandardController
     [UICommand]
     public void MoveGripRow(string id, int index)
         => GripGroup.Move(id, index);
+
+    [UICommand]
+    public void RestartBulkSelected()
+        => WaveGroup.RestartSelected();
+
+    [UICommand]
+    public void ClearBulkSelection()
+        => WaveGroup.ClearSelection();
+
+    [UICommand]
+    public void DropIntoProductionWave(UIDrop drop)
+        => WaveGroup.Transfer(drop, toProduction: true);
+
+    [UICommand]
+    public void DropIntoStagingQueue(UIDrop drop)
+        => WaveGroup.Transfer(drop, toProduction: false);
+}
+
+/// <summary>Live bulk selection actions and cross-table drag-and-drop between staging and production rollout waves.</summary>
+internal sealed partial class TableBulkAndWaveGroupContext : DemoGroupContext
+{
+    public const string StagingTableId = "table-wave-staging";
+    public const string ProductionTableId = "table-wave-production";
+    public const string DragKind = "rollout-service";
+
+    [RecursiveMember]
+    public partial IReadOnlyList<string>? SelectedKeys { get; set; } = ["billing", "dns"];
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<DemoDeploymentRow> Fleet { get; } = [.. DemoDeploymentRow.CreateDeployments().GetRange(0, 6)];
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<DemoDeploymentRow> StagingRows { get; } = [.. DemoDeploymentRow.CreateDeployments().GetRange(0, 3)];
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<DemoDeploymentRow> ProductionRows { get; } = [.. DemoDeploymentRow.CreateDeployments().GetRange(3, 3)];
+
+    public void RestartSelected()
+    {
+        IReadOnlyList<string> keys = SelectedKeys ?? [];
+        if (keys.Count == 0)
+        {
+            LogEvent("Select one or more services first");
+            return;
+        }
+
+        for (var i = 0; i < Fleet.Count; i++)
+        {
+            for (var k = 0; k < keys.Count; k++)
+            {
+                if (string.Equals(Fleet[i].Id, keys[k], StringComparison.Ordinal))
+                {
+                    Fleet[i].Status = "Healthy";
+                    Fleet[i].StatusVariant = UIBadgeVariant.Success;
+                }
+            }
+        }
+
+        LogEvent($"Restarted {keys.Count} selected service(s)");
+    }
+
+    public void ClearSelection()
+    {
+        SelectedKeys = [];
+        LogEvent("Cleared bulk selection");
+    }
+
+    public void Transfer(UIDrop drop, bool toProduction)
+    {
+        RecursiveCollection<DemoDeploymentRow> source = toProduction ? StagingRows : ProductionRows;
+        RecursiveCollection<DemoDeploymentRow> target = toProduction ? ProductionRows : StagingRows;
+        if (!string.Equals(drop.Source, toProduction ? StagingTableId : ProductionTableId, StringComparison.Ordinal))
+            return;
+
+        var at = Math.Clamp(drop.Index ?? target.Count, 0, target.Count);
+        foreach (var key in drop.Keys)
+        {
+            var idx = -1;
+            for (var i = 0; i < source.Count; i++)
+            {
+                if (string.Equals(source[i].Id, key, StringComparison.Ordinal))
+                {
+                    idx = i;
+                    break;
+                }
+            }
+
+            if (idx < 0)
+                continue;
+
+            DemoDeploymentRow row = source[idx];
+            source.RemoveAt(idx);
+            target.Insert(Math.Min(at++, target.Count), row);
+            LogEvent($"Moved {row.Service} to {(toProduction ? "Production wave" : "Staging queue")}");
+        }
+    }
 }

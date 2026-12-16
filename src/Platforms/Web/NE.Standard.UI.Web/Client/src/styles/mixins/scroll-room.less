@@ -11,7 +11,7 @@
 
 // What bounds a scroller by its own size: a Height, a MaxHeight or a Fill on its root, at any tier. One without grows with its rows
 // unless an outer box bounds it.
-@ui-scroll-bound: ~'[style*="--ui-height"], [style*="--ui-max-height"]';
+@ui-scroll-bound: ~"[data-ui-has-height], [data-ui-has-max-height]";
 @ui-scrollers-y-unbounded: ~":is(.ui-items-view:not(@{ui-scroll-bound}) > :is(.ui-items-view__host, [data-ui-items-host]), .ui-tree:not(@{ui-scroll-bound}) > .ui-tree__host, .ui-scroll:not(@{ui-scroll-bound})):is(.ui-scroll-y--auto, .ui-scroll-y--always)";
 
 // Keeps the room down the box's right side, where an upright bar stands.

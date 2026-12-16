@@ -157,6 +157,9 @@ internal sealed partial class TextAreaController() : DemoStandardController
     [RecursiveMember]
     public partial DemoGroupContext TriggersGroup { get; set; } = new();
 
+    [RecursiveMember]
+    public partial MarkdownDraftGroupContext MarkdownGroup { get; set; } = new();
+
     [UICommand]
     public void PostComment()
         => CommentsGroup.Post();
@@ -172,4 +175,43 @@ internal sealed partial class TextAreaController() : DemoStandardController
     [UICommand]
     public void ClickTriggerToken(string trigger, string key)
         => TriggersGroup.LogEvent($"{trigger}{key} clicked");
+
+    [UICommand]
+    public void UpdateMarkdownStats()
+        => MarkdownGroup.Refresh();
+
+    [UICommand]
+    public void ToggleMarkdownPreview()
+        => MarkdownGroup.TogglePreview();
+}
+
+/// <summary>Live character/line counter and toggleable Markdown preview over a <c>TextAreaComponent</c>.</summary>
+internal sealed partial class MarkdownDraftGroupContext : DemoGroupContext
+{
+    private const string InitialBody = "**Incident #4812**: Elevated latency in `eu-west`.\n- Drained canary node\n- Restored p95 to 16 ms";
+
+    [RecursiveMember]
+    public partial string? Body { get; set; } = InitialBody;
+
+    [RecursiveMember]
+    public partial string Stats { get; set; } = ComputeStats(InitialBody);
+
+    [RecursiveMember]
+    public partial UIVisibility PreviewVisibility { get; set; } = UIVisibility.Visible;
+
+    public void Refresh()
+        => Stats = ComputeStats(Body);
+
+    public void TogglePreview()
+    {
+        PreviewVisibility = PreviewVisibility == UIVisibility.Visible ? UIVisibility.Collapsed : UIVisibility.Visible;
+        LogEvent(PreviewVisibility == UIVisibility.Visible ? "Markdown preview shown" : "Markdown preview hidden");
+    }
+
+    private static string ComputeStats(string? text)
+    {
+        var value = text ?? string.Empty;
+        var lines = value.Length == 0 ? 1 : value.Split('\n').Length;
+        return $"{value.Length} chars · {lines} {(lines == 1 ? "line" : "lines")}";
+    }
 }

@@ -51,6 +51,7 @@ internal sealed class TreeView : DemoComponentView, IUIViewDefinition
             .BindDraggable<TreeController>(static x => x.EditingGroup.Draggable)
             .BindHorizontalScroll<TreeController>(static x => x.ScrollingGroup.HorizontalScroll)
             .BindVerticalScroll<TreeController>(static x => x.ScrollingGroup.VerticalScroll)
+            .BindScrollFade<TreeController>(static x => x.ScrollingGroup.ScrollFade)
             .BindSelection(SelectionGroup)
             .OnItemMoveWithItemKey(nameof(TreeController.MovePreviewNode))
             .OnItemRemoveWithItemKey(nameof(TreeController.RemovePreviewNode))
@@ -71,8 +72,11 @@ internal sealed class TreeView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        // The bucket beside the two short trees stacked, as tall together; the notes across the page, beside their actions.
-        => [CreateFilesGroup(), CreateTransferGroup(), DemoUI.CreateHalf(CreateSettingsGroup(), CreateLazyGroup()), CreateNotesGroup()];
+        // The bucket beside the two short trees stacked, as tall together; then cross-tree transfer and single-click notes across the page.
+        => [CreateFilesGroup(), DemoUI.CreateHalf(CreateSettingsGroup(), CreateLazyGroup()), CreateTransferGroup(), CreateNotesGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateIndentAndThemeMatrixGroup()])];
 
     /// <summary>
     /// A folder and a file open different menus: the kind names the node template, and the template carries the menu. Enter
@@ -214,12 +218,16 @@ internal sealed class TreeView : DemoComponentView, IUIViewDefinition
                     .SetDraggable(true)
                     .OnItemClickWithItemKey(nameof(TreeController.OpenNote))
                     .OnItemMoveWithItemKey(nameof(TreeController.MoveNote)),
-                new TextComponent()
-                    .BindTitle<TreeController>(static x => x.NotesGroup.OpenTitle)
-                    .AsBody()
-                    .BindDescription<TreeController>(static x => x.NotesGroup.OpenText)
-                    .SetDescriptionColor(UIThemeColor.Muted)
-                    .SetWrapMode(UITextWrapMode.Wrap)
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetVerticalAlignment(UIAlignment.Start)
+                    .SetContent(new TextComponent()
+                        .BindTitle<TreeController>(static x => x.NotesGroup.OpenTitle)
+                        .AsBody()
+                        .BindDescription<TreeController>(static x => x.NotesGroup.OpenText)
+                        .SetDescriptionColor(UIThemeColor.Muted)
+                        .SetWrapMode(UITextWrapMode.Wrap)
+                    )
             ),
             note: "Press a note: the command opens it beside the tree and its answer shows a notification. A folder is never chosen: a press on it only folds it, so the chosen row is always the open note. Drag a note between two others or onto a folder, or move it with Alt and an arrow — Up and Down among its neighbours, Left out of its folder, Right into the folder above: the move carries the place, and the controller puts it there. Clear the notes and the tree shows its empty template; bring them back and it goes.",
             context: NotesGroup,
@@ -265,6 +273,34 @@ internal sealed class TreeView : DemoComponentView, IUIViewDefinition
                 .OnItemUnfoldWithItemKey(nameof(TreeController.LoadChildren)),
             note: "Every folder here starts empty and claims children; the first unfold asks the controller, which adds them, and the next folder down does the same.",
             context: LazyGroup
+        );
+    }
+
+    private static ContainerComponent CreateIndentAndThemeMatrixGroup()
+    {
+        TreeNode[] sample =
+        [
+            new() { Id = "cluster", Title = "eu-west-prod", Icon = DemoIcons.Outline(DemoIcons.Cloud), Expanded = true },
+            new() { Id = "api", ParentId = "cluster", Title = "api-gateway", Icon = DemoIcons.Outline(DemoIcons.Server), BadgeTitle = "12", BadgeVariant = UIBadgeVariant.Success },
+            new() { Id = "db", ParentId = "cluster", Title = "db-primary", Icon = DemoIcons.Outline(DemoIcons.Server), BadgeTitle = "WAL", BadgeVariant = UIBadgeVariant.Info }
+        ];
+
+        return DemoUI.CreateExample("Indent × chevron & dark-theme explorer matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(12,
+                    DemoUI.CreateLabelled("Compact indent (12 px) · chevrons shown", new TreeComponent().SetIndent(12).SetSurface(UISurfaceStyle.Surface).SetItems(sample)),
+                    DemoUI.CreateLabelled("Wide indent (28 px) · ShowChevron = false", new TreeComponent().SetIndent(28).SetShowChevron(false).SetSurface(UISurfaceStyle.Surface).SetItems(sample))
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(10,
+                        UIText.Label("Dark theme explorer (SetTheme)"),
+                        new TreeComponent().SetSurface(UISurfaceStyle.Surface).SetRowHoverable(true).SetItems(sample)
+                    ))
+            ),
+            columns: 24
         );
     }
 }

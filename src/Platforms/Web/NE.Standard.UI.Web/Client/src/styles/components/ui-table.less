@@ -5,6 +5,7 @@
 @import "../mixins/interactive.less";
 @import "../mixins/responsive.less";
 @import "../mixins/row-grip.less";
+@import "../mixins/scroll-fade.less";
 @import "../mixins/scroll-room.less";
 @import "../mixins/selected.less";
 @import "../mixins/table.less";
@@ -38,10 +39,15 @@
     --ui-table-outer-wash: var(--ui-row-wash, transparent);
     --ui-table-outer-cursor-wash: var(--ui-row-cursor-wash, transparent);
     --ui-table-sized-columns: initial;
-    .ui-table-column-variables(0);
 
     display: flex;
     flex-direction: column;
+}
+
+// Nested tables (such as inside a detail band) reset inherited column order and pin offsets from an enclosing table without imposing
+// 128 custom-property writes on outer tables.
+:where(.ui-table .ui-table) {
+    .ui-table-column-variables(0);
 }
 
 // One grid for the table: header and host are subgrids, so a caption and its column share a track; resized widths layer over it.
@@ -65,7 +71,7 @@
     --ui-row-cursor-wash: transparent;
 }
 
-    .ui-table__scroll:is(.ui-surface--surface, .ui-surface--tinted, [style*="--ui-surface-color"]) {
+    .ui-table__scroll:is(.ui-surface--surface, .ui-surface--tinted, [data-ui-has-surface-color]) {
         --ui-table-outer-wash: transparent;
         --ui-table-outer-cursor-wash: transparent;
         .ui-responsive-property(border-width, --ui-border-thickness, ~"var(--ui-border-width, 1px)");
@@ -84,6 +90,10 @@
 
     .ui-table__scroll > .ui-table__host {
         grid-row: 3;
+    }
+
+    .ui-table__fade-y {
+        display: none;
     }
 
     // While a non-sideways host scrolls on its own, the header and a totals row keep its classic scrollbar's gutter, or the last caption
@@ -129,48 +139,93 @@
         background-image: linear-gradient(var(--ui-table-outer-cursor-wash, transparent), var(--ui-table-outer-cursor-wash, transparent)), linear-gradient(var(--ui-table-outer-wash, transparent), var(--ui-table-outer-wash, transparent));
     }
 
-// A box that scrolls sideways shades each edge it can still scroll toward, while it can: the overlay bar stands hidden where nothing
-// hovers (core/scrollbar.less), and on a phone nothing said the table scrolls. Two layers stuck to the box's edges over the header and
-// the rows, faded by the box's own scroll as a strip's ends are (ui-button-group.less), so a table that fits shows none and no engine
-// writes them; where scroll-driven animations are missing, none. A pinned table's start is its last pinned column's shadow (below).
-// Grid items spanning every track, not a strip's mask: a mask would fade the box's frame too, and a popup a cell opens.
+// Sideways-scrolling tables fade both inline edges into the table's own ground along `--ui-table-x` (`1rem`), shifting the start fade
+// past any active pinned columns (`--ui-table-pin-edge`). Vertical `ScrollFade` (enabled by default on tables and data grids) uses a
+// flex-column `.ui-table__fade-y` overlay in row 3 across both sideways and non-sideways (`timeline-scope: --ui-table-y`) tables so
+// sticky top/bottom fades never fall into subgrid track traps or `mask-image`.
 @supports (animation-timeline: scroll()) {
-    .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll {
-        scroll-timeline: --ui-table-x x;
-    }
+    @media (forced-colors: none) {
+        .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll {
+            scroll-timeline: --ui-table-x x, --ui-table-y y;
+        }
 
-    // A package's band, the header and the host's rows: three rows already there, so no track is added; a totals row under them keeps
-    // its own ground, sticking over them a step above (4, ui-data-grid.less). Not the shorthand, which would reset the timeline; `auto`
-    // duration, a scroll's length.
-    .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always):not(.ui-table--pinned) > .ui-table__scroll::before,
-    .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll::after {
-        content: "";
-        position: sticky;
-        z-index: 3;
-        grid-row: 1 / span 3;
-        grid-column: 1 / -1;
-        width: @ui-space-5;
-        pointer-events: none;
-        opacity: 0;
-        animation-timing-function: linear;
-        animation-fill-mode: both;
-        animation-timeline: --ui-table-x;
-    }
+        .ui-table:not(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll {
+            timeline-scope: --ui-table-y;
+        }
 
-    .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always):not(.ui-table--pinned) > .ui-table__scroll::before {
-        justify-self: start;
-        left: 0;
-        background: linear-gradient(to right, @ui-table-edge-shadow, transparent);
-        animation-name: ui-scroll-edge-start;
-        animation-range: 0px @ui-scroll-edge-ramp;
-    }
+        .ui-table:not(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll > .ui-table__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always) {
+            scroll-timeline: --ui-table-y y;
+        }
 
-    .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll::after {
-        justify-self: end;
-        right: 0;
-        background: linear-gradient(to left, @ui-table-edge-shadow, transparent);
-        animation-name: ui-scroll-edge-end;
-        animation-range: ~"calc(100% - @{ui-scroll-edge-ramp}) 100%";
+        // Band, header and host rows: three tracks already present; a sticky totals footer (row 4, z-index 4) stands above.
+        .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll::before,
+        .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll::after {
+            .ui-scroll-fade-layer(--ui-table-x; 3);
+            grid-row: 1 / span 3;
+            grid-column: 1 / -1;
+            width: @ui-scroll-edge-ramp;
+        }
+
+        .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll::before {
+            justify-self: start;
+            left: 0;
+            .ui-scroll-fade-edge(right; @ui-table-edge-shadow);
+        }
+
+        .ui-table.ui-table--pinned:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll::before {
+            --ui-table-pin-edge: inherit;
+            left: calc(var(--ui-table-grip-lead, 0px) + var(--ui-table-pin-edge, 0px));
+        }
+
+        .ui-table:is(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll::after {
+            justify-self: end;
+            right: 0;
+            .ui-scroll-fade-edge(left; @ui-table-edge-shadow);
+        }
+
+        .ui-table > .ui-table__scroll > .ui-table__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-table__fade-y {
+            --ui-table-sticky-top: inherit;
+            --ui-table-sticky-bottom: inherit;
+            grid-row: 3;
+            grid-column: 1 / -1;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+
+        .ui-table > .ui-table__scroll > .ui-table__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-table__fade-y::before,
+        .ui-table > .ui-table__scroll > .ui-table__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-table__fade-y::after {
+            .ui-scroll-fade-layer(--ui-table-y; 2);
+            display: block;
+            flex: 0 0 auto;
+            width: 100%;
+            height: @ui-scroll-edge-ramp;
+        }
+
+        .ui-table > .ui-table__scroll > .ui-table__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-table__fade-y::before {
+            --ui-table-sticky-top: inherit;
+            top: var(--ui-table-sticky-top, 2.25rem);
+            margin-bottom: -@ui-scroll-edge-ramp;
+            .ui-scroll-fade-edge(bottom; @ui-table-edge-shadow);
+        }
+
+        .ui-table.ui-table--no-header > .ui-table__scroll > .ui-table__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-table__fade-y::before,
+        .ui-table:not(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll > .ui-table__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-table__fade-y::before {
+            top: 0;
+        }
+
+        .ui-table > .ui-table__scroll > .ui-table__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-table__fade-y::after {
+            --ui-table-sticky-bottom: inherit;
+            bottom: var(--ui-table-sticky-bottom, 0px);
+            margin-top: -@ui-scroll-edge-ramp;
+            .ui-scroll-fade-edge(top; @ui-table-edge-shadow);
+        }
+
+        .ui-table:not(.ui-scroll-x--auto, .ui-scroll-x--always) > .ui-table__scroll > .ui-table__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-table__fade-y::after {
+            bottom: 0;
+        }
     }
 }
 
@@ -422,7 +477,7 @@
         box-shadow: none;
     }
 
-    // The last pinned column ends in a line, and in a shadow once something has scrolled under it.
+    // The last pinned column ends in a 1 px border; scrolled data columns dissolve beside it through `.ui-table__scroll::before`.
     .ui-table__cell--pinned-edge::after,
     .ui-table__header-cell--pinned-edge::after {
         content: "";
@@ -433,12 +488,6 @@
         width: 1px;
         background: var(--ui-color-border);
         pointer-events: none;
-        transition: box-shadow @ui-motion-fast @ui-motion-ease;
-    }
-
-    .ui-table[data-ui-table-scrolled]:not([data-ui-table-unpinned]) > .ui-table__scroll > * > :is(.ui-table__cell--pinned-edge, .ui-table__header-cell--pinned-edge)::after,
-    .ui-table[data-ui-table-scrolled]:not([data-ui-table-unpinned]) > .ui-table__scroll > [data-ui-items-host] > .ui-table__row > .ui-table__cell--pinned-edge::after {
-        box-shadow: 2px 0 6px @ui-table-edge-shadow;
     }
 
 // On a narrow viewport where the pinned columns exceed 56 % of the scroll box, sticky pinning steps aside so data columns can scroll.
@@ -729,7 +778,7 @@
         grid-column: 1;
     }
 
-    @{ui-table-gripped-start} > .ui-table__scroll > :not([data-ui-items-host])::before {
+    @{ui-table-gripped-start} > .ui-table__scroll > :not([data-ui-items-host], .ui-table__fade-y)::before {
         content: "";
         grid-row: 1;
         grid-column: 1;
@@ -744,7 +793,7 @@
         .ui-table-pinned-ground();
     }
 
-    @{ui-table-gripped-start}.ui-table--pinned > .ui-table__scroll > :not([data-ui-items-host])::before {
+    @{ui-table-gripped-start}.ui-table--pinned > .ui-table__scroll > :not([data-ui-items-host], .ui-table__fade-y)::before {
         position: sticky;
         left: 0;
         z-index: 3;

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Navigation.Tabs;
 using DemoApp.Views.Base;
@@ -106,6 +107,9 @@ internal sealed class TabsView : DemoComponentView, IUIViewDefinition
     protected override IVisualComponent[] CreateExamples()
         // The comparison across the page, its two strips side by side, where at half the page it stood alone in its row.
         => [.. DemoUI.CreateColumns([CreateSettingsGroup(), CreateActionsGroup()], [CreateCountGroup(), CreateModeSwitchGroup()]), CreateAgainstViewGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateAddressAndSelectionMatrixGroup()])];
 
     /// <summary>
     /// A settings page too long for a column, cut into the three questions it asks.
@@ -332,4 +336,33 @@ internal sealed class TabsView : DemoComponentView, IUIViewDefinition
             columns: 24
         );
     }
+
+    private static ContainerComponent CreateAddressAndSelectionMatrixGroup()
+        => DemoUI.CreateExample("Nested query-synced tabs (SetAddressKey) & SelectionStyle matrix",
+            UILayout.Columns(24,
+                new SurfaceComponent()
+                    .SetContent(UILayout.Stack(10,
+                        UIText.Label("Query-synced inner strip (SetAddressKey(\"section\"))"),
+                        new TabsComponent()
+                            .SetAddressKey("section")
+                            .AddTab("overview", new TabCaptionComponent().SetIcon(DemoIcons.Outline(DemoIcons.LayoutDashboard)).SetTitle("Overview"), UIText.Note("URL keeps `?tab=styles` on the outer page and adds `&section=...` when you switch here."))
+                            .AddTab("traffic", new TabCaptionComponent().SetIcon(DemoIcons.Outline(DemoIcons.Refresh)).SetTitle("Traffic").SetBadgeTitle("Live").SetBadgeVariant(UIBadgeVariant.Success), UIText.Note("14,200 req/s across eu-west and eu-north."))
+                            .AddTab("quotas", new TabCaptionComponent().SetIcon(DemoIcons.Outline(DemoIcons.Sliders)).SetTitle("Quotas"), UIText.Note("8 of 24 dedicated nodes allocated."))
+                    )),
+                UILayout.Stack(14,
+                    DemoUI.CreateLabelled("Accent bottom mark (UISelectionStyle.Marked)", new SurfaceComponent().SetContent(new TabsComponent()
+                        .SetSelectionStyle(UISelectionStyle.Marked(UISelectionMark.Bottom, UIThemeColor.Accent))
+                        .AddTab("a", "Overview", UIText.Note("Accent underline mark."))
+                        .AddTab("b", "Logs", UIText.Note("Streaming replica logs."))
+                    )),
+                    DemoUI.CreateLabelled("Primary tinted ground (UISelectionStyle.Ground)", new SurfaceComponent().SetContent(new TabsComponent()
+                        .SetSelectionStyle(UISelectionStyle.Ground(UIThemeColor.Primary))
+                        .AddTab("a", "Production", UIText.Note("Filled ground selection pill."))
+                        .AddTab("b", "Staging", UIText.Note("Canary environment."))
+                    ))
+                )
+            ),
+            columns: 24,
+            note: "Multiple `TabsComponent` strips on one page bind distinct query parameters (`tab` and `section`) without colliding."
+        );
 }

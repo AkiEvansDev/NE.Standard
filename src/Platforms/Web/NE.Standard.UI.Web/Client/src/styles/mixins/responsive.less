@@ -45,23 +45,25 @@
     .ui-responsive-fence(@variable);
 }
 
-// Fences a tier's inline value to its width band: `!important` below its breakpoint, the only thing outranking an inline property,
-// or the widest tier written would win at every width.
+// Fences a tier's inline value to its width band on elements carrying `[data-ui-r]`: `!important` below its breakpoint, the only
+// thing outranking an inline property, while elements with no responsive tier overrides skip all `@media` `!important` matching.
 .ui-responsive-fence(@variable) {
-    @media (max-width: (@ui-breakpoint-sm - 0.02px)) {
-        @{variable}-sm: initial !important;
-    }
+    &:where([data-ui-r]) {
+        @media (max-width: (@ui-breakpoint-sm - 0.02px)) {
+            @{variable}-sm: initial !important;
+        }
 
-    @media (max-width: (@ui-breakpoint-md - 0.02px)) {
-        @{variable}-md: initial !important;
-    }
+        @media (max-width: (@ui-breakpoint-md - 0.02px)) {
+            @{variable}-md: initial !important;
+        }
 
-    @media (max-width: (@ui-breakpoint-xl - 0.02px)) {
-        @{variable}-xl: initial !important;
-    }
+        @media (max-width: (@ui-breakpoint-xl - 0.02px)) {
+            @{variable}-xl: initial !important;
+        }
 
-    @media (max-width: (@ui-breakpoint-xxl - 0.02px)) {
-        @{variable}-xxl: initial !important;
+        @media (max-width: (@ui-breakpoint-xxl - 0.02px)) {
+            @{variable}-xxl: initial !important;
+        }
     }
 }
 
@@ -97,46 +99,45 @@
     .ui-responsive-layout-initial(~"-xl");
     .ui-responsive-layout-initial(~"-xxl");
 
-    @media (max-width: (@ui-breakpoint-sm - 0.02px)) {
-        .ui-responsive-layout-tier(sm);
-    }
+    &:where([data-ui-r]) {
+        @media (max-width: (@ui-breakpoint-sm - 0.02px)) {
+            .ui-responsive-layout-tier(sm);
+        }
 
-    @media (max-width: (@ui-breakpoint-md - 0.02px)) {
-        .ui-responsive-layout-tier(md);
-    }
+        @media (max-width: (@ui-breakpoint-md - 0.02px)) {
+            .ui-responsive-layout-tier(md);
+        }
 
-    @media (max-width: (@ui-breakpoint-xl - 0.02px)) {
-        .ui-responsive-layout-tier(xl);
-    }
+        @media (max-width: (@ui-breakpoint-xl - 0.02px)) {
+            .ui-responsive-layout-tier(xl);
+        }
 
-    @media (max-width: (@ui-breakpoint-xxl - 0.02px)) {
-        .ui-responsive-layout-tier(xxl);
+        @media (max-width: (@ui-breakpoint-xxl - 0.02px)) {
+            .ui-responsive-layout-tier(xxl);
+        }
     }
 }
 
-// Layout, padding and border tiers reset and fenced on `[data-ui-id]` in four consolidated `@media` blocks instead of 52 separate ones.
-.ui-responsive-root-reset() {
-    .ui-responsive-layout-initial();
+.ui-responsive-root-tier-initial() {
     .ui-responsive-layout-initial(~"-sm");
     .ui-responsive-layout-initial(~"-md");
     .ui-responsive-layout-initial(~"-xl");
     .ui-responsive-layout-initial(~"-xxl");
-    --ui-padding: initial;
     --ui-padding-sm: initial;
     --ui-padding-md: initial;
     --ui-padding-xl: initial;
     --ui-padding-xxl: initial;
-    --ui-border-thickness: initial;
     --ui-border-thickness-sm: initial;
     --ui-border-thickness-md: initial;
     --ui-border-thickness-xl: initial;
     --ui-border-thickness-xxl: initial;
-    --ui-border-radius: initial;
     --ui-border-radius-sm: initial;
     --ui-border-radius-md: initial;
     --ui-border-radius-xl: initial;
     --ui-border-radius-xxl: initial;
+}
 
+.ui-responsive-root-fences() {
     @media (max-width: (@ui-breakpoint-sm - 0.02px)) {
         .ui-responsive-layout-tier(sm);
         --ui-padding-sm: initial !important;
@@ -163,6 +164,19 @@
         --ui-padding-xxl: initial !important;
         --ui-border-thickness-xxl: initial !important;
         --ui-border-radius-xxl: initial !important;
+    }
+}
+
+// Layout, padding and border tiers reset and fenced on `[data-ui-id]` in four consolidated `@media` blocks instead of 52 separate ones.
+.ui-responsive-root-reset() {
+    .ui-responsive-layout-initial();
+    --ui-padding: initial;
+    --ui-border-thickness: initial;
+    --ui-border-radius: initial;
+    .ui-responsive-root-tier-initial();
+
+    &:where([data-ui-r]) {
+        .ui-responsive-root-fences();
     }
 }
 

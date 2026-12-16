@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Actions;
 using DemoApp.Controllers.Base;
 using DemoApp.Views.Base;
@@ -74,6 +75,9 @@ internal sealed class ThemeSwitcherView : DemoComponentView, IUIViewDefinition
     // The head across the page, as a head is; the sidebar's foot beside the form, the two about as tall.
     protected override IVisualComponent[] CreateExamples()
         => [CreateHeadGroup(), CreateSidebarGroup(), CreateSettingsGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateVariantAndSizeMatrixGroup()])];
 
     /// <summary>The button where a reader looks for it: at the end of the panel's top bar, among the bar's other icons.</summary>
     private static ContainerComponent CreateHeadGroup()
@@ -160,4 +164,20 @@ internal sealed class ThemeSwitcherView : DemoComponentView, IUIViewDefinition
             note: "AsField() draws the switcher as a form's field: its caption (\"Theme\" unless set), a box in the form's appearance, Filled unless set, and the list of Light, Dark and System. The current choice is the page's to show, and a choice switches as the button does — no command, no binding, no save."
         );
     }
+
+    private static ContainerComponent CreateVariantAndSizeMatrixGroup()
+        => DemoUI.CreateExample("Button variants × sizes & AsField appearances",
+            UILayout.Columns(16,
+                UILayout.Row(10,
+                    new ThemeSwitcherComponent().SetButtonVariant(UIButtonVariant.Primary).SetSize(UISize.Small).SetTooltip("Primary · Small"),
+                    new ThemeSwitcherComponent().SetButtonVariant(UIButtonVariant.Outline).SetSize(UISize.Medium).SetTooltip("Outline · Medium"),
+                    new ThemeSwitcherComponent().SetButtonVariant(UIButtonVariant.Ghost).SetSize(UISize.Large).SetTooltip("Ghost · Large")
+                ).SetWrap(true),
+                UILayout.Stack(12,
+                    new ThemeSwitcherComponent().AsField().SetMaxWidth(UILayoutLength.Absolute(260)),
+                    new ThemeSwitcherComponent().AsField().SetFieldVariant(UIInputAppearance.Outline).SetMaxWidth(UILayoutLength.Absolute(260))
+                )
+            ),
+            columns: 24
+        );
 }

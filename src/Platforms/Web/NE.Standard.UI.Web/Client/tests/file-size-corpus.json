@@ -1,0 +1,30 @@
+{
+  "$comment": "A file's size in bytes as the server paints it before the page writes it, read by UIFileSizeParityTests (C#, UIFileSize.ToString) and Client/tests/file-size.test.ts (node, serverFileSizePaint, and formatFileSize in English, which must write the same so an English page never changes): bytes spelled out below 1024, then kB, MB and GB, each 1024 of the one before and picked by the size before it is rounded, one decimal at most, a half rounded up, thousands grouped by a comma.",
+  "cases": [
+    { "bytes": 0, "expected": "0 bytes" },
+    { "bytes": 1, "expected": "1 byte" },
+    { "bytes": 2, "expected": "2 bytes" },
+    { "bytes": 45, "expected": "45 bytes" },
+    { "bytes": 1000, "expected": "1,000 bytes" },
+    { "bytes": 1023, "expected": "1,023 bytes" },
+    { "bytes": 1024, "expected": "1 kB" },
+    { "bytes": 1126, "expected": "1.1 kB" },
+    { "bytes": 1280, "expected": "1.3 kB" },
+    { "bytes": 1536, "expected": "1.5 kB" },
+    { "bytes": 1792, "expected": "1.8 kB" },
+    { "bytes": 1945, "expected": "1.9 kB" },
+    { "bytes": 14336, "expected": "14 kB" },
+    { "bytes": 102297, "expected": "99.9 kB" },
+    { "bytes": 1048575, "expected": "1,024 kB" },
+    { "bytes": 1048576, "expected": "1 MB" },
+    { "bytes": 1572864, "expected": "1.5 MB" },
+    { "bytes": 2097151, "expected": "2 MB" },
+    { "bytes": 1073741823, "expected": "1,024 MB" },
+    { "bytes": 1073741824, "expected": "1 GB" },
+    { "bytes": 2147483648, "expected": "2 GB" },
+    { "bytes": 5000000000, "expected": "4.7 GB" },
+    { "bytes": 1099511627776, "expected": "1,024 GB" },
+    { "bytes": 3298534883328, "expected": "3,072 GB" },
+    { "bytes": 1125899906842624, "expected": "1,048,576 GB" }
+  ]
+}

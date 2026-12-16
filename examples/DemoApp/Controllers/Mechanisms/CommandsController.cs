@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using DemoApp.Controllers.Base;
+using NE.Standard.UI.Shell.Controllers;
 
 namespace DemoApp.Controllers.Mechanisms;
 
@@ -184,6 +185,89 @@ internal sealed partial class AddressGroupContext : DemoGroupContext
         => UIPhrase.Of("demo.mechanisms.commands.address.step", ("step", step));
 }
 
+/// <summary>Bounded background concurrency (<c>MaxConcurrent = 3</c>): active and completed runs updated through <c>Context.InvokeAsync</c>.</summary>
+internal sealed partial class ParallelGroupContext : DemoGroupContext
+{
+    private int _active;
+    private int _completed;
+
+    [RecursiveMember]
+    public partial UIPhrase? ActiveLine { get; set; } = UIPhrase.Of("demo.mechanisms.commands.parallel.active", ("active", 0));
+
+    [RecursiveMember]
+    public partial UIPhrase? CompletedLine { get; set; } = UIPhrase.Of("demo.mechanisms.commands.parallel.done", ("done", 0));
+
+    public int Begin()
+    {
+        _active++;
+        ActiveLine = UIPhrase.Of("demo.mechanisms.commands.parallel.active", ("active", _active));
+        return _active;
+    }
+
+    public void Complete()
+    {
+        _active = Math.Max(0, _active - 1);
+        _completed++;
+        ActiveLine = UIPhrase.Of("demo.mechanisms.commands.parallel.active", ("active", _active));
+        CompletedLine = UIPhrase.Of("demo.mechanisms.commands.parallel.done", ("done", _completed));
+    }
+}
+
+/// <summary>A command with <c>ShowsPending = false</c>: the view reflects the wait in its own status badge rather than on the button.</summary>
+internal sealed partial class SilentGroupContext : DemoGroupContext
+{
+    private int _pings;
+
+    [RecursiveMember]
+    public partial UIPhrase? Status { get; set; } = UIPhrase.Of("demo.mechanisms.commands.silent.idle");
+
+    [RecursiveMember]
+    public partial UIBadgeVariant StatusVariant { get; set; } = UIBadgeVariant.Surface;
+
+    public void Begin()
+    {
+        Status = UIPhrase.Of("demo.mechanisms.commands.silent.checking");
+        StatusVariant = UIBadgeVariant.Info;
+    }
+
+    public void End()
+    {
+        _pings++;
+        Status = UIPhrase.Of("demo.mechanisms.commands.silent.ready", ("pings", _pings));
+        StatusVariant = UIBadgeVariant.Success;
+    }
+}
+
+/// <summary>A domain exception intercepted by <see cref="CommandsController.HandleRuntimeExceptionAsync"/> into structured UI state.</summary>
+internal sealed partial class RecoveryGroupContext : DemoGroupContext
+{
+    private int _caught;
+
+    [RecursiveMember]
+    public partial UIPhrase? State { get; set; } = UIPhrase.Of("demo.mechanisms.commands.recovery.idle");
+
+    [RecursiveMember]
+    public partial UIBadgeVariant StateVariant { get; set; } = UIBadgeVariant.Surface;
+
+    public void RecordIntercepted(string commandName)
+    {
+        _caught++;
+        State = UIPhrase.Of("demo.mechanisms.commands.recovery.caught", ("caught", _caught));
+        StateVariant = UIBadgeVariant.Warning;
+        LogEvent(UIPhrase.Of("demo.mechanisms.commands.log.intercepted", ("command", commandName)));
+    }
+}
+
+/// <summary>Domain exception intercepted by <see cref="CommandsController.HandleRuntimeExceptionAsync"/>.</summary>
+public sealed class ReleaseWindowClosedException : Exception
+{
+    public ReleaseWindowClosedException() { }
+
+    public ReleaseWindowClosedException(string message) : base(message) { }
+
+    public ReleaseWindowClosedException(string message, Exception innerException) : base(message, innerException) { }
+}
+
 /// <summary>
 /// What a button does that a property cannot describe: waits, repeat presses, progress, failure, effects and the address.
 /// </summary>
@@ -235,6 +319,15 @@ internal sealed partial class CommandsController() : DemoController
 
     [RecursiveMember]
     public partial AddressGroupContext AddressGroup { get; set; } = new();
+
+    [RecursiveMember]
+    public partial ParallelGroupContext ParallelGroup { get; set; } = new();
+
+    [RecursiveMember]
+    public partial SilentGroupContext SilentGroup { get; set; } = new();
+
+    [RecursiveMember]
+    public partial RecoveryGroupContext RecoveryGroup { get; set; } = new();
 
     /// <summary>The address the page arrived at, or went back or forward to: the state is read from it, whichever it was.</summary>
     protected override Task OnNavigatedAsync(UINavigationRequest navigation, CancellationToken cancellationToken)
@@ -294,9 +387,15 @@ internal sealed partial class CommandsController() : DemoController
         BusyGroup.Busy = true;
         BusyGroup.LogEvent(UIPhrase.Of("demo.mechanisms.commands.log.busy-on"));
 
-        await Task.Delay(2000, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await Task.Delay(2000, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            BusyGroup.Busy = false;
+        }
 
-        BusyGroup.Busy = false;
         BusyGroup.LogEvent(UIPhrase.Of("demo.mechanisms.commands.log.busy-off"));
     }
 
@@ -317,9 +416,14 @@ internal sealed partial class CommandsController() : DemoController
         SelfOffGroup.Add();
         SelfOffGroup.LogEvent(UIPhrase.Of("demo.mechanisms.commands.log.guarded"));
 
-        await Task.Delay(1500, cancellationToken).ConfigureAwait(false);
-
-        SelfOffGroup.Enabled = true;
+        try
+        {
+            await Task.Delay(1500, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            SelfOffGroup.Enabled = true;
+        }
     }
 
     /// <summary>
@@ -475,5 +579,72 @@ internal sealed partial class CommandsController() : DemoController
         _ = await Context.Downloads
             .DownloadAsync(Context.Handle, "provisioning-report.csv", "text/csv", content, cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>Allows up to three concurrent background runs per runtime; a fourth press while three are running is refused by the server.</summary>
+    [UICommand(ConcurrencyMode = UICommandConcurrencyMode.Background, MaxConcurrent = 3)]
+    public async Task ProbeRegionsAsync(CancellationToken cancellationToken)
+    {
+        await Context.Runtime.InvokeAsync(() =>
+        {
+            var active = ParallelGroup.Begin();
+            ParallelGroup.LogEvent(UIPhrase.Of("demo.mechanisms.commands.log.parallel-start", ("active", active)));
+        }, cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            await Task.Delay(1600, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await Context.Runtime.InvokeAsync(() =>
+            {
+                ParallelGroup.Complete();
+                ParallelGroup.LogEvent(UIPhrase.Of("demo.mechanisms.commands.log.parallel-done"));
+            }, CancellationToken.None).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Opts out of the button's automatic delayed pending mark because the status badge beside it reports the check itself.</summary>
+    [UICommand(ShowsPending = false)]
+    public async Task PingQuietlyAsync(CancellationToken cancellationToken)
+    {
+        SilentGroup.Begin();
+        SilentGroup.LogEvent(UIPhrase.Of("demo.mechanisms.commands.log.silent-start"));
+
+        try
+        {
+            await Task.Delay(1200, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            SilentGroup.End();
+        }
+
+        SilentGroup.LogEvent(UIPhrase.Of("demo.mechanisms.commands.log.silent-done"));
+    }
+
+    /// <summary>Throws a domain exception that <see cref="HandleRuntimeExceptionAsync"/> turns into recovery state and a warning toast.</summary>
+    [UICommand]
+    public void FailIntercepted()
+    {
+        RecoveryGroup.LogEvent(UIPhrase.Of("demo.mechanisms.commands.log.recovery-throw"));
+        throw new ReleaseWindowClosedException("Deploy window closed at 18:00 UTC.");
+    }
+
+    public override Task<RuntimeExceptionResult> HandleRuntimeExceptionAsync(RuntimeExceptionContext context, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        if (context.Exception is ReleaseWindowClosedException)
+        {
+            RecoveryGroup.RecordIntercepted(context.Operation);
+            return Task.FromResult(RuntimeExceptionResult.CommandResult(UICommandResult.Ok(
+            [
+                new ShowNotificationEffect(UIPhrase.Of("demo.mechanisms.commands.toast.intercepted"), UIColorStyle.Warning)
+            ])));
+        }
+
+        return base.HandleRuntimeExceptionAsync(context, cancellationToken);
     }
 }

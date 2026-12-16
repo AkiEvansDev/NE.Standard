@@ -135,6 +135,7 @@ internal sealed partial class UIViewCompilationContext(Type? controllerType = nu
             Modal = dialog.Modal,
             CloseOnBackdrop = dialog.CloseOnBackdrop,
             CloseOnEscape = dialog.CloseOnEscape,
+            LoadingMode = dialog.LoadingMode,
             AccessibleName = dialog.AccessibleName,
             TitleComponentId = dialog.TitleId is null ? null : ResolveDialogTitle(dialog, dialog.TitleId)
         });

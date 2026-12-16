@@ -1,7 +1,7 @@
 // How a value becomes the page's words: a phrase looked up and filled, a plain string on a translatable property or an author's
 // `{text}` looked up only where it could be a key, a moment written as a timestamp writes its own, a file size as a file tile writes
 // its own, anything else as it is. The client's half of the server's UIWords and ITranslator.Translate, both pinned by
-// eng/Tests/Shared/words-format-corpus.json.
+// Client/tests/words-format-corpus.json.
 
 // `node --test` loads this module as it is: `.ts` on the value imports.
 import type { AuthorText, Phrase } from "../metadata/metadata-types.ts";

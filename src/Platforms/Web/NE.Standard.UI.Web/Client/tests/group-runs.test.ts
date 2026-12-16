@@ -20,7 +20,7 @@ type CorpusCase = {
 };
 
 // The same cases WindowGroupsRenderTests holds the server's first paint to.
-const corpusPath = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../../eng/Tests/Shared/group-runs-corpus.json");
+const corpusPath = resolve(dirname(fileURLToPath(import.meta.url)), "group-runs-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as { readonly cases: readonly CorpusCase[] };
 
 function row(key: string, group: string | null): FakeElement {

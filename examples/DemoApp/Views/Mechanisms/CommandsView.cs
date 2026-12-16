@@ -22,22 +22,36 @@ internal sealed class CommandsView : DemoMechanismView, IUIViewDefinition
     protected override string Header => "demo.mechanisms.commands.header";
     protected override string HeaderDescription => "demo.mechanisms.commands.description";
 
-    // Read across, two to a row: the wait, a second press, long work, a failure, answers that are not state, the address. The three
-    // short answers stack beside the background job, as tall as they are together.
+    // Organised into two query-synced tabs: core lifecycle, effects and address state first, then advanced concurrency and failure handling.
     protected override void DrawContent(WrapPanelComponent container)
-        => _ = container.AddChildren(
-            CreateWaitGroup(),
-            CreateBusyGroup(),
-            CreateRepeatGroup(),
-            CreateSelfOffGroup(),
-            CreateDecisionGroup(),
-            CreateProgressGroup(),
-            CreateThrowGroup(),
-            CreateRefuseGroup(),
-            CreateBackgroundGroup(),
-            DemoUI.CreateHalf(CreateNavigateGroup(), CreateDownloadGroup(), CreateAnnounceGroup()),
-            CreateAddressGroup()
-        );
+    {
+        TabsComponent tabs = new TabsComponent()
+            .SetAddressKey("tab")
+            .SetPlacement(1, 1, 24, 1)
+            .AddTab("execution", Words + "tab.execution", DemoUI.CreateTabPanel(
+            [
+                CreateWaitGroup(),
+                CreateBusyGroup(),
+                CreateRepeatGroup(),
+                CreateSelfOffGroup(),
+                CreateDecisionGroup(),
+                CreateProgressGroup(),
+                CreateBackgroundGroup(),
+                DemoUI.CreateHalf(CreateNavigateGroup(), CreateDownloadGroup()),
+                CreateAnnounceGroup(),
+                CreateAddressGroup()
+            ]))
+            .AddTab("concurrency", Words + "tab.concurrency", DemoUI.CreateTabPanel(
+            [
+                CreateParallelGroup(),
+                CreateSilentGroup(),
+                CreateThrowGroup(),
+                CreateRefuseGroup(),
+                CreateRecoveryGroup()
+            ]));
+
+        _ = container.AddChild(tabs);
+    }
 
     private static ContainerComponent CreateWaitGroup()
         => DemoUI.CreateExample(Words + "wait.title",
@@ -194,6 +208,7 @@ internal sealed class CommandsView : DemoMechanismView, IUIViewDefinition
     private static ContainerComponent CreateAddressGroup()
         => DemoUI.CreateExample(Words + "address.title",
             UILayout.Row(12)
+                .SetWrap(true)
                 .AddChild(new SelectComponent()
                     .SetAppearance(UIInputAppearance.Filled)
                     .SetWidth(UILayoutLength.Absolute(160))
@@ -217,7 +232,6 @@ internal sealed class CommandsView : DemoMechanismView, IUIViewDefinition
                     .BindTitle<AddressGroupContext>(static x => x.StepLine, UIBindingScope.Relative)
                 ),
             note: Words + "address.note",
-            columns: 24,
             context: nameof(CommandsController.AddressGroup),
             controller: [DemoCode.Of<AddressGroupContext>(), DemoCode.Of<CommandsController>(nameof(CommandsController.AddressGroup), "OnNavigatedAsync", nameof(CommandsController.ChoosePlan), nameof(CommandsController.NextStep), "Query")],
             words: true
@@ -288,6 +302,71 @@ internal sealed class CommandsView : DemoMechanismView, IUIViewDefinition
             note: Words + "announce.note",
             context: nameof(CommandsController.AnnounceGroup),
             controller: [DemoCode.Of<CommandsController>(nameof(CommandsController.AnnounceGroup), nameof(CommandsController.SaveQuietly))],
+            words: true
+        );
+
+    private static ContainerComponent CreateParallelGroup()
+        => DemoUI.CreateExample(Words + "parallel.title",
+            UILayout.Row(12)
+                .AddChild(new ButtonComponent()
+                    .SetVariant(UIButtonVariant.Primary)
+                    .SetIcon(DemoIcons.Outline(DemoIcons.Refresh))
+                    .SetTitle("demo.mechanisms.commands.parallel.probe")
+                    .OnClick(nameof(CommandsController.ProbeRegionsAsync))
+                )
+                .AddChild(new BadgeComponent()
+                    .SetVerticalAlignment(UIAlignment.Center)
+                    .SetVariant(UIBadgeVariant.Info)
+                    .BindTitle<ParallelGroupContext>(static x => x.ActiveLine, UIBindingScope.Relative)
+                )
+                .AddChild(new BadgeComponent()
+                    .SetVerticalAlignment(UIAlignment.Center)
+                    .SetVariant(UIBadgeVariant.Surface)
+                    .BindTitle<ParallelGroupContext>(static x => x.CompletedLine, UIBindingScope.Relative)
+                ),
+            note: Words + "parallel.note",
+            context: nameof(CommandsController.ParallelGroup),
+            controller: [DemoCode.Of<ParallelGroupContext>(), DemoCode.Of<CommandsController>(nameof(CommandsController.ParallelGroup), nameof(CommandsController.ProbeRegionsAsync))],
+            words: true
+        );
+
+    private static ContainerComponent CreateSilentGroup()
+        => DemoUI.CreateExample(Words + "silent.title",
+            UILayout.Row(12)
+                .AddChild(new ButtonComponent()
+                    .SetVariant(UIButtonVariant.Ghost)
+                    .SetIcon(DemoIcons.Outline(DemoIcons.Clock))
+                    .SetTitle("demo.mechanisms.commands.silent.ping")
+                    .OnClick(nameof(CommandsController.PingQuietlyAsync))
+                )
+                .AddChild(new BadgeComponent()
+                    .SetVerticalAlignment(UIAlignment.Center)
+                    .BindTitle<SilentGroupContext>(static x => x.Status, UIBindingScope.Relative)
+                    .BindVariant<SilentGroupContext>(static x => x.StatusVariant, UIBindingScope.Relative)
+                ),
+            note: Words + "silent.note",
+            context: nameof(CommandsController.SilentGroup),
+            controller: [DemoCode.Of<SilentGroupContext>(), DemoCode.Of<CommandsController>(nameof(CommandsController.SilentGroup), nameof(CommandsController.PingQuietlyAsync))],
+            words: true
+        );
+
+    private static ContainerComponent CreateRecoveryGroup()
+        => DemoUI.CreateExample(Words + "recovery.title",
+            UILayout.Row(12)
+                .AddChild(new ButtonComponent()
+                    .SetVariant(UIButtonVariant.Outline)
+                    .SetTitle("demo.mechanisms.commands.throw.release")
+                    .OnClick(nameof(CommandsController.FailIntercepted))
+                )
+                .AddChild(new BadgeComponent()
+                    .SetVerticalAlignment(UIAlignment.Center)
+                    .BindTitle<RecoveryGroupContext>(static x => x.State, UIBindingScope.Relative)
+                    .BindVariant<RecoveryGroupContext>(static x => x.StateVariant, UIBindingScope.Relative)
+                ),
+            note: Words + "recovery.note",
+            columns: 24,
+            context: nameof(CommandsController.RecoveryGroup),
+            controller: [DemoCode.Of<RecoveryGroupContext>(), DemoCode.Of<CommandsController>(nameof(CommandsController.RecoveryGroup), nameof(CommandsController.FailIntercepted), nameof(CommandsController.HandleRuntimeExceptionAsync))],
             words: true
         );
 }

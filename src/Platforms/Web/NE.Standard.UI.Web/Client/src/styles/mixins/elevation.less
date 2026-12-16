@@ -24,6 +24,15 @@
     box-shadow: 0 8px 24px var(--ui-color-shadow), 0 2px 6px var(--ui-color-shadow);
 }
 
+// Level 3 cast away from a docked edge (a submenu sharing its parent popup's border), so none of the blur falls back over the parent.
+.ui-elevation-3-docked(right) {
+    box-shadow: 16px 8px 24px -8px var(--ui-color-shadow), 4px 2px 6px -2px var(--ui-color-shadow);
+}
+
+.ui-elevation-3-docked(left) {
+    box-shadow: -16px 8px 24px -8px var(--ui-color-shadow), -4px 2px 6px -2px var(--ui-color-shadow);
+}
+
 .ui-elevation-4() {
     box-shadow: 0 16px 48px var(--ui-color-shadow), 0 4px 12px var(--ui-color-shadow);
 }

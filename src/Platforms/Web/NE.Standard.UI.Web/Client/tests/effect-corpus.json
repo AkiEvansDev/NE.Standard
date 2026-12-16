@@ -1,0 +1,422 @@
+{
+  "comment": "Every built-in client effect as the server writes it, each field set; written by ClientEffectCorpusTests (C#), read by Client/tests/effect-corpus.test.ts (node).",
+  "cases": [
+    {
+      "name": "a navigation",
+      "effect": {
+        "kind": "Navigate",
+        "request": {
+          "route": "/notes",
+          "parameters": {
+            "tab": "files",
+            "page": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "a navigation back",
+      "effect": {
+        "kind": "NavigateBack",
+        "fallback": "/notes"
+      }
+    },
+    {
+      "name": "a focus",
+      "effect": {
+        "kind": "Focus",
+        "target": {
+          "id": 7,
+          "dynamicParameters": [
+            "row-1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a scroll into view",
+      "effect": {
+        "kind": "ScrollTo",
+        "behavior": "Smooth",
+        "block": "Center",
+        "target": {
+          "id": 7,
+          "dynamicParameters": [
+            "row-1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a scroll to an item",
+      "effect": {
+        "kind": "ScrollToItem",
+        "key": "m5",
+        "block": "Center",
+        "behavior": "Smooth",
+        "target": {
+          "id": 7,
+          "dynamicParameters": [
+            "row-1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a dialog opened",
+      "effect": {
+        "kind": "OpenDialog",
+        "dialogKey": "details",
+        "loadingMode": "Fresh"
+      }
+    },
+    {
+      "name": "a dialog opened from a source value",
+      "effect": {
+        "kind": "OpenDialog",
+        "dialogKey": "",
+        "loadingMode": "Fresh",
+        "source": {
+          "id": 7,
+          "dynamicParameters": [
+            "row-1"
+          ]
+        },
+        "dialogKeys": {
+          "persona": "details"
+        }
+      }
+    },
+    {
+      "name": "a dialog closed by the viewer",
+      "effect": {
+        "kind": "CloseDialog",
+        "dialogKey": "details",
+        "raisesClose": true
+      }
+    },
+    {
+      "name": "a notification",
+      "effect": {
+        "kind": "ShowNotification",
+        "message": {
+          "text": "Saved."
+        },
+        "tone": "Warning",
+        "action": {
+          "title": {
+            "text": "Undo"
+          },
+          "variant": "Surface",
+          "id": "offer-1"
+        },
+        "durationMs": 8000
+      }
+    },
+    {
+      "name": "an announcement",
+      "effect": {
+        "kind": "Announce",
+        "message": {
+          "text": "Saved."
+        },
+        "politeness": "Assertive"
+      }
+    },
+    {
+      "name": "a download",
+      "effect": {
+        "kind": "DownloadFile",
+        "requestPath": "/files/report.pdf",
+        "fileName": "report.pdf"
+      }
+    },
+    {
+      "name": "a scroll",
+      "effect": {
+        "kind": "Scroll",
+        "position": "Offset",
+        "axis": "Horizontal",
+        "offset": 120,
+        "behavior": "Auto",
+        "target": {
+          "id": 7,
+          "dynamicParameters": [
+            "row-1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a theme",
+      "effect": {
+        "kind": "SetTheme",
+        "mode": "Dark",
+        "stored": true
+      }
+    },
+    {
+      "name": "the reader's colours",
+      "effect": {
+        "kind": "SetThemeColors",
+        "colors": {
+          "lightPrimary": "Flare/None/0/255",
+          "lightAccent": "Photon/None/0/255",
+          "darkPrimary": "Flare/None/0/255",
+          "darkAccent": "Photon/None/0/255"
+        }
+      }
+    },
+    {
+      "name": "the reader's colours a session holds",
+      "effect": {
+        "kind": "SetThemeColors",
+        "colors": {
+          "lightPrimary": "Flare/None/0/255",
+          "lightAccent": "Photon/None/0/255",
+          "darkPrimary": "Flare/None/0/255",
+          "darkAccent": "Photon/None/0/255"
+        },
+        "css": ":root{--ui-primary:#000}"
+      }
+    },
+    {
+      "name": "a language",
+      "effect": {
+        "kind": "SetLanguage",
+        "language": "ru"
+      }
+    },
+    {
+      "name": "a language a session holds",
+      "effect": {
+        "kind": "SetLanguage",
+        "language": "ru",
+        "href": "/_ui/words/ru"
+      }
+    },
+    {
+      "name": "an item renamed",
+      "effect": {
+        "kind": "RenameItem",
+        "key": "readme",
+        "target": {
+          "id": 7,
+          "dynamicParameters": [
+            "row-1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a literal copied",
+      "effect": {
+        "kind": "CopyToClipboard",
+        "text": "copied",
+        "target": null
+      }
+    },
+    {
+      "name": "a value copied",
+      "effect": {
+        "kind": "CopyToClipboard",
+        "text": null,
+        "target": {
+          "id": 7,
+          "dynamicParameters": [
+            "row-1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a literal inserted",
+      "effect": {
+        "kind": "InsertText",
+        "text": "hello",
+        "itemKey": false,
+        "itemValue": false,
+        "target": {
+          "id": 7,
+          "dynamicParameters": [
+            "row-1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a row's key inserted",
+      "effect": {
+        "kind": "InsertText",
+        "text": null,
+        "itemKey": true,
+        "itemValue": false,
+        "target": {
+          "id": 7,
+          "dynamicParameters": [
+            "row-1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a row's value inserted",
+      "effect": {
+        "kind": "InsertText",
+        "text": null,
+        "itemKey": false,
+        "itemValue": true,
+        "target": {
+          "id": 7,
+          "dynamicParameters": [
+            "row-1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a form discarded",
+      "effect": {
+        "kind": "DiscardForm",
+        "formId": "editor"
+      }
+    },
+    {
+      "name": "a picker opened",
+      "effect": {
+        "kind": "OpenPicker",
+        "target": {
+          "id": 7,
+          "dynamicParameters": [
+            "row-1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a field expanded",
+      "effect": {
+        "kind": "ExpandField",
+        "target": {
+          "id": 7,
+          "dynamicParameters": [
+            "row-1"
+          ]
+        }
+      }
+    },
+    {
+      "name": "a leave asked about",
+      "effect": {
+        "kind": "ConfirmLeave",
+        "target": "/target"
+      }
+    },
+    {
+      "name": "an address replaced",
+      "effect": {
+        "kind": "ReplaceAddress",
+        "parameters": {
+          "tab": "files",
+          "page": 2
+        }
+      }
+    },
+    {
+      "name": "an address pushed",
+      "effect": {
+        "kind": "PushAddress",
+        "parameters": {
+          "tab": "files",
+          "page": 2
+        }
+      }
+    },
+    {
+      "name": "a notification permission asked",
+      "effect": {
+        "kind": "RequestNotificationPermission"
+      }
+    },
+    {
+      "name": "a system notification",
+      "effect": {
+        "kind": "ShowSystemNotification",
+        "title": {
+          "text": "New reply"
+        },
+        "body": {
+          "text": "From Ann"
+        },
+        "tag": "chat:42",
+        "icon": "/icon.png",
+        "address": "/threads/7",
+        "addressTitle": {
+          "text": "Open thread"
+        },
+        "silent": true,
+        "requireInteraction": true,
+        "action": {
+          "title": {
+            "text": "Undo"
+          },
+          "variant": "Surface",
+          "id": "offer-1"
+        },
+        "when": "Always",
+        "fallback": "None"
+      }
+    },
+    {
+      "name": "pictures given",
+      "effect": {
+        "kind": "ShowImage",
+        "images": [
+          {
+            "source": "/images/a.jpg",
+            "caption": {
+              "text": "A"
+            },
+            "altText": {
+              "text": "The first"
+            }
+          },
+          {
+            "source": "/images/b.jpg",
+            "caption": {
+              "text": "B"
+            },
+            "altText": {
+              "text": "The second"
+            }
+          }
+        ],
+        "startIndex": 1,
+        "target": null,
+        "rows": false
+      }
+    },
+    {
+      "name": "pictures among rows",
+      "effect": {
+        "kind": "ShowImage",
+        "images": [],
+        "startIndex": 0,
+        "target": {
+          "id": 7,
+          "dynamicParameters": [
+            "row-1"
+          ]
+        },
+        "rows": true
+      }
+    },
+    {
+      "name": "a development report",
+      "effect": {
+        "kind": "DevelopmentReport",
+        "message": "A command's effect named nothing."
+      }
+    }
+  ]
+}

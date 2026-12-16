@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Contents.Image;
 using DemoApp.Views.Base;
@@ -56,9 +57,11 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        // The banner beside the two short groups stacked, as tall together: paired, the faces stood alone in a row of their own. The
-        // lightbox is a band under them: its two ways side by side.
-        => [CreateBannerGroup(), DemoUI.CreateHalf(CreateGridGroup(), CreateAvatarGroup()), CreateLightboxGroup()];
+        // Two matched rows of two: banner beside the four-tile grid, then avatars beside the client lightbox.
+        => DemoUI.CreateColumns([CreateBannerGroup(), CreateAvatarGroup()], [CreateGridGroup(), CreateLightboxGroup()]);
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateFitAndShapeMatrixGroup()])];
 
     /// <summary>
     /// A banner: a box the layout decided, filled by a picture that was never that shape, so <c>Cover</c>.
@@ -69,7 +72,6 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
             new CardComponent()
                 .SetSurface(UISurfaceStyle.Surface)
                 .SetPadding(UIThickness.Uniform(0))
-                .SetWidth(UILayoutLength.Absolute(340))
                 .SetContent(new StackPanelComponent()
                     .SetOrientation(UIOrientation.Vertical)
                     .AddChild(new ImageComponent()
@@ -78,7 +80,7 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
                         // The card's own radius, on the two corners the picture actually touches.
                         .SetBorderRadius(UICornerRadius.Top(8))
                         .SetFit(UIImageFit.Cover)
-                        .SetHeight(UILayoutLength.Absolute(140))
+                        .SetHeight(UILayoutLength.Absolute(160))
                         .SetHorizontalAlignment(UIAlignment.Stretch)
                     )
                     .AddChild(new ParagraphComponent()
@@ -94,20 +96,19 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
     }
 
     /// <summary>
-    /// Four pictures of four shapes in four identical boxes, where only <c>Cover</c> keeps the grid a grid.
+    /// Four uniform square cells — three distinct aspect ratios plus one missing-image fallback — keeping one level row.
     /// </summary>
     private static ContainerComponent CreateGridGroup()
     {
         return DemoUI.CreateExample("Uniform thumbnail grid & missing-image fallback",
             new ContainerComponent()
                 .SetWidth(UILayoutLength.Fill())
-                .SetSpacing(8)
-                .AddChild(CreateTile(0).SetPlacement(1, 1, 8, 1, md: UIGridPlacement.At(1, 1, 6, 1)))
-                .AddChild(CreateTile(1).SetPlacement(9, 1, 8, 1, md: UIGridPlacement.At(7, 1, 6, 1)))
-                .AddChild(CreateTile(2).SetPlacement(17, 1, 8, 1, md: UIGridPlacement.At(13, 1, 6, 1)))
-                .AddChild(CreateTile(3).SetPlacement(1, 2, 8, 1, md: UIGridPlacement.At(19, 1, 6, 1)))
-                .AddChild(CreateTile(DemoImages.Missing, "A picture that no longer loads").SetPlacement(9, 2, 8, 1, md: UIGridPlacement.At(1, 2, 6, 1))),
-            note: "Two landscapes and two portraits in fluid `UIAspectRatio.Square` grid cells: Cover fills each box and crops what is left over, where Contain would leave every tile bands of its own. A picture that fails keeps its box and shows a picture's glyph on the wash; `SetIconFallback` names another glyph."
+                .SetSpacing(12)
+                .AddChild(CreateTile(0).SetPlacement(1, 1, 12, 1, md: UIGridPlacement.At(1, 1, 6, 1)))
+                .AddChild(CreateTile(1).SetPlacement(13, 1, 12, 1, md: UIGridPlacement.At(7, 1, 6, 1)))
+                .AddChild(CreateTile(2).SetPlacement(1, 2, 12, 1, md: UIGridPlacement.At(13, 1, 6, 1)))
+                .AddChild(CreateTile(DemoImages.Missing, "A picture that no longer loads").SetPlacement(13, 2, 12, 1, md: UIGridPlacement.At(19, 1, 6, 1))),
+            note: "Landscapes and portraits in fluid `UIAspectRatio.Square` grid cells: Cover fills each box and crops what is left over, where Contain would leave every tile bands of its own. A picture that fails keeps its box and shows a picture's glyph on the wash; `SetIconFallback` names another glyph."
         );
     }
 
@@ -129,45 +130,46 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateAvatarGroup()
     {
         return DemoUI.CreateExample("Circular avatars (UIShape.Circle)",
-            UILayout.Stack(12)
-                .SetWidth(UILayoutLength.Absolute(340))
-                .AddChild(new StackPanelComponent()
-                    .SetOrientation(UIOrientation.Horizontal)
-                    .SetSpacing(12)
-                    .AddChild(new ImageComponent()
-                        .SetSource(DemoImages.Avatar)
-                        .SetAltText("Robin Hale")
-                        .SetShape(UIShape.Circle)
-                        .SetWidth(UILayoutLength.Absolute(40))
+            new SurfaceComponent()
+                .SetContent(UILayout.Stack(12)
+                    .AddChild(new StackPanelComponent()
+                        .SetOrientation(UIOrientation.Horizontal)
+                        .SetSpacing(12)
+                        .AddChild(new ImageComponent()
+                            .SetSource(DemoImages.Avatar)
+                            .SetAltText("Robin Hale")
+                            .SetShape(UIShape.Circle)
+                            .SetWidth(UILayoutLength.Absolute(40))
+                        )
+                        .AddChild(new TextComponent()
+                            .SetTitle("Robin Hale")
+                            .SetDescription("Admin")
+                            .SetDescriptionType(UITextAppearance.Caption)
+                            .SetDescriptionColor(UIThemeColor.Muted)
+                            .SetVerticalAlignment(UIAlignment.Center)
+                        )
                     )
-                    .AddChild(new TextComponent()
-                        .SetTitle("Robin Hale")
-                        .SetDescription("Admin")
-                        .SetDescriptionType(UITextAppearance.Caption)
-                        .SetDescriptionColor(UIThemeColor.Muted)
-                        .SetVerticalAlignment(UIAlignment.Center)
+                    // A portrait photograph: the circle takes the middle of it.
+                    .AddChild(new StackPanelComponent()
+                        .SetOrientation(UIOrientation.Horizontal)
+                        .SetSpacing(12)
+                        .AddChild(new ImageComponent()
+                            .SetSource(DemoImages.NightStreet)
+                            .SetAltText("Alex Warren")
+                            .SetShape(UIShape.Circle)
+                            .SetWidth(UILayoutLength.Absolute(40))
+                        )
+                        .AddChild(new TextComponent()
+                            .SetTitle("Alex Warren")
+                            .SetDescription("Admin")
+                            .SetDescriptionType(UITextAppearance.Caption)
+                            .SetDescriptionColor(UIThemeColor.Muted)
+                            .SetVerticalAlignment(UIAlignment.Center)
+                        )
                     )
-                )
-                // A portrait photograph: the circle takes the middle of it.
-                .AddChild(new StackPanelComponent()
-                    .SetOrientation(UIOrientation.Horizontal)
-                    .SetSpacing(12)
-                    .AddChild(new ImageComponent()
-                        .SetSource(DemoImages.NightStreet)
-                        .SetAltText("Alex Warren")
-                        .SetShape(UIShape.Circle)
-                        .SetWidth(UILayoutLength.Absolute(40))
-                    )
-                    .AddChild(new TextComponent()
-                        .SetTitle("Alex Warren")
-                        .SetDescription("Admin")
-                        .SetDescriptionType(UITextAppearance.Caption)
-                        .SetDescriptionColor(UIThemeColor.Muted)
-                        .SetVerticalAlignment(UIAlignment.Center)
-                    )
-                )
-                .AddChild(CreateFacelessRow(null, "Jordan Lee", "No picture yet"))
-                .AddChild(CreateFacelessRow(DemoImages.Missing, "Casey Moore", "A picture that no longer loads")),
+                    .AddChild(CreateFacelessRow(null, "Jordan Lee", "No picture yet"))
+                    .AddChild(CreateFacelessRow(DemoImages.Missing, "Casey Moore", "A picture that no longer loads"))
+                ),
             note: "A round picture with no picture — none given, or one that fails — shows the person's glyph on a neutral circle, with no visibility binding in the controller; `SetIconFallback` names another glyph."
         );
     }
@@ -198,15 +200,14 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateLightboxGroup()
     {
         return DemoUI.CreateExample("Client lightbox (OnClickShowImage & ShowImageEffect)",
-            UILayout.Row(24)
-                .SetWrap(true)
+            UILayout.Stack(16)
                 .AddChild(DemoUI.CreateLabelled("One picture: the image's own", new ImageComponent()
                     .SetSource(DemoImages.SunsetRuins)
                     .SetAltText("Europe North's banner")
                     .SetFit(UIImageFit.Cover)
                     .SetBorderRadius(UICornerRadius.Uniform(8))
                     .SetWidth(UILayoutLength.Absolute(260))
-                    .SetHeight(UILayoutLength.Absolute(146))
+                    .SetHeight(UILayoutLength.Absolute(120))
                     .OnClickShowImage()
                     )
                 )
@@ -220,7 +221,6 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
                     .AddChild(CreateThumbnail(3))
                     )
                 ),
-            columns: 24,
             note: "OnClickShowImage() makes an image (or a surface holding one) pressable and shows it full size; ShowImageEffect with a set and an index shows the set from that one, walked by the arrows at the picture's foot, ← and → or a swipe. A press beside the picture or Escape closes it. In a list, OnClickShowImage(amongRows: true) walks the pictures of the rows drawn — the Chat screen's photos."
         );
     }
@@ -237,4 +237,54 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
             .SetWidth(UILayoutLength.Absolute(68))
             .SetHeight(UILayoutLength.Absolute(68))
             .InteractOn(EventNames.Click, new ShowImageEffect(Gallery, index));
+
+    private static ContainerComponent CreateFitAndShapeMatrixGroup()
+        => DemoUI.CreateExample("UIImageFit × CornerRadius × Circle & Dark-theme gallery matrix",
+            UILayout.Stack(16,
+                UILayout.Columns(16,
+                    DemoUI.CreateLabelled("Cover · radius 0 px", CreateMatrixImage(UIImageFit.Cover, 0)),
+                    DemoUI.CreateLabelled("Contain · radius 12 px", CreateMatrixImage(UIImageFit.Contain, 12)),
+                    DemoUI.CreateLabelled("Fill · radius 20 px", CreateMatrixImage(UIImageFit.Fill, 20)),
+                    DemoUI.CreateLabelled("UIShape.Circle · 96 px",
+                        new ImageComponent()
+                            .SetSource(DemoImages.HarbourSky)
+                            .SetAltText("Circular harbour preview")
+                            .SetShape(UIShape.Circle)
+                            .SetWidth(UILayoutLength.Absolute(96))
+                    )
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Row(12,
+                        new ImageComponent()
+                            .SetSource(DemoImages.NightStreet)
+                            .SetAltText("Night street on dark")
+                            .SetFit(UIImageFit.Cover)
+                            .SetBorderRadius(UICornerRadius.Uniform(8))
+                            .SetWidth(UILayoutLength.Absolute(180))
+                            .SetHeight(UILayoutLength.Absolute(104))
+                            .OnClickShowImage(),
+                        new ImageComponent()
+                            .SetSource(DemoImages.MeteorShore)
+                            .SetAltText("Meteor shore on dark")
+                            .SetFit(UIImageFit.Cover)
+                            .SetBorderRadius(UICornerRadius.Uniform(8))
+                            .SetWidth(UILayoutLength.Absolute(180))
+                            .SetHeight(UILayoutLength.Absolute(104))
+                            .OnClickShowImage()
+                    ).SetWrap(true))
+            ),
+            columns: 24
+        );
+
+    private static ImageComponent CreateMatrixImage(UIImageFit fit, double radius)
+        => new ImageComponent()
+            .SetSource(DemoImages.SunsetRuins)
+            .SetAltText($"Sunset fit {fit}")
+            .SetFit(fit)
+            .SetBorderRadius(UICornerRadius.Uniform(radius))
+            .SetWidth(UILayoutLength.Fill())
+            .SetHeight(UILayoutLength.Absolute(104));
 }

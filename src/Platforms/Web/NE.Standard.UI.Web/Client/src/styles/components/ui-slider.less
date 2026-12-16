@@ -21,7 +21,7 @@
 
 // Side by side with a field box (RowFieldBox, inferred by UIViewCompilationContext): the track band grows to that box's height in
 // those tiers so the track centres on sibling inputs while stacked sliders keep their compact 1.25rem / 1.5rem / 2rem row.
-.ui-slider:not(.ui-orientation--vertical) > .ui-slider__row[style*="--ui-slider-row-box"] {
+.ui-slider:not(.ui-orientation--vertical) > .ui-slider__row[data-ui-has-row-box] {
     --ui-field-box-small: @ui-control-height-sm;
     --ui-field-box-medium: @ui-control-height;
     --ui-field-box-large: @ui-control-height-lg;

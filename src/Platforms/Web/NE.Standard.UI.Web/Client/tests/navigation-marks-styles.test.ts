@@ -61,7 +61,8 @@ test("a check or a chevron keeps beside a word at the entry's end by the entry's
 test("a menu's Surface names the ground of the popup it fills by the popup's mark", () => {
     assert.match(declarations(":is(.ui-context-menu, .ui-split-button__menu)[data-ui-menu-surface=\"background\"]") ?? "", /--ui-popup-ground: var\(--ui-color-background\);/);
     assert.match(declarations(":is(.ui-context-menu, .ui-split-button__menu)[data-ui-menu-surface=\"surface\"]") ?? "", /--ui-popup-ground: var\(--ui-color-surface\);/);
-    assert.match(declarations(":is(.ui-context-menu, .ui-split-button__menu)[data-ui-menu-surface=\"tinted\"]") ?? "", /--ui-popup-ground: color-mix/);
+    assert.match(declarations(":is(.ui-context-menu, .ui-split-button__menu)[data-ui-menu-surface=\"tinted\"]") ?? "", /--ui-popup-ground: color-mix[\s\S]*--ui-popup-border: color-mix/);
+    assert.match(declarations(":is(.ui-context-menu, .ui-split-button__menu, .ui-flyout__content, .ui-menu__submenu[data-ui-menu-flyout], .ui-surface > .ui-menu:only-child, .ui-collapsible > .ui-collapsible__content > .ui-menu:only-child) .ui-menu__submenu[data-ui-menu-flyout]:where(:not([data-ui-sheet]))[data-ui-placement^=\"right\"]") ?? "", /box-shadow: 16px 8px 24px -8px var\(--ui-color-shadow\), 4px 2px 6px -2px var\(--ui-color-shadow\);/);
 });
 
 test("along a bar a caption's or a rule's row takes its own width by the row's mark", () => {

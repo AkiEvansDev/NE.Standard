@@ -10,7 +10,7 @@ import { observeComponents } from "./dom-mutations.ts";
 import { isInert, isReadOnly } from "./interactive-state.ts";
 import { isComposing, isPlainKey } from "./keyboard-shortcut.ts";
 import { OwnedPopups } from "./owned-popup.ts";
-import { focusAsLastInput, focusByPointer } from "./popup-focus.ts";
+import { focusAsLastInput, focusByPointer, isMouseMove } from "./popup-focus.ts";
 import { applyRovingTabIndex } from "./roving-focus.ts";
 import { activeNavAction, activeTimeUnit, applyPeriodPreview, applyRovingDay, applyTimeColumnKey, centreTimeColumns, centredTimeCell, chooseCalendarDay, createCalendarState, element, fitTimeColumns, followPointerInDial, moveByKey, moveMonthFocus, navigateCalendar, pressedEnd, readCalendarOffer, renderCalendar, renderFooter, renderPeriodCaption, renderTimePane, restoreTimeFocus, startOfMonth } from "./temporal-calendar.ts";
 import type { CalendarState } from "./temporal-calendar.ts";
@@ -137,7 +137,7 @@ export class TemporalPickerEngine {
         listen(this.root, "pointermove", domEvent => this.handlePointerMove(domEvent), true);
 
         // A clock column is a dial: what a scroll brings to its middle is chosen. Capture, because scroll does not bubble.
-        listen(this.root, "scroll", domEvent => this.handleColumnScroll(domEvent), true);
+        listen(this.root, "scroll", domEvent => this.handleColumnScroll(domEvent), { capture: true, passive: true });
 
         // Capture, because blur does not bubble.
         listen(this.root, "blur", domEvent => this.handleFieldBlur(domEvent), true);
@@ -386,6 +386,9 @@ export class TemporalPickerEngine {
     }
 
     private handlePointerMove(domEvent: Event): void {
+        if (!isMouseMove(domEvent))
+            return;
+
         const entry = domEvent.target instanceof Element ? domEvent.target.closest<HTMLElement>(`[${TemporalDayAttribute}], .${TemporalInputTimeCellClass}`) : null;
         const picker = this.calendarFor(entry);
 

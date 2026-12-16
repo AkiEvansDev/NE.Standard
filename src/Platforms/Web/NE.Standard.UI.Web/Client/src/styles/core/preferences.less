@@ -10,14 +10,14 @@
 // Every loading ring on the page, by its wearer: the one thing both answers below keep.
 @ui-loading-rings: ~".ui-spinner__ring, .ui-tree__loading-ring, .ui-progress--circular:not([aria-valuenow]) .ui-progress__ring, @{ui-loading-ringed}::before, @{ui-pending-ringed}::before, @{ui-pending-veiled}::before, .ui-tab-item.ui-loading > .ui-tab-item__caption::before, .ui-tab-item[data-ui-pending] > .ui-tab-item__caption::before, .ui-button.ui-loading[data-ui-text-icon] .ui-text__icon::before, .ui-button[data-ui-pending][data-ui-text-icon] .ui-text__icon::before, .ui-loading[data-ui-input-prefix-icon] .ui-input__affix-icon--prefix::before, [data-ui-triggers][data-ui-search-waiting][data-ui-input-prefix-icon] .ui-input__affix-icon--prefix::before, [data-ui-triggers][data-ui-search-waiting]:not([data-ui-input-prefix-icon]) > .ui-select__popup::after, .ui-search__field[data-ui-search-waiting] > .ui-search__glyph::before, .ui-file-tile.ui-loading > .ui-file-tile__glyph::after, @{ui-window-indicator}";
 
-// Every loading indicator wearing the three-dot wave (`UILoadingStyle.Dots`).
-@ui-loading-dots: ~".ui-spinner@{ui-dots-wearer} > .ui-spinner__ring, @{ui-loading-ringed}@{ui-dots-wearer}::before, @{ui-pending-ringed}@{ui-dots-wearer}::before, @{ui-pending-veiled}@{ui-dots-wearer}::before, .ui-button.ui-loading[data-ui-text-icon]@{ui-dots-wearer} .ui-text__icon::before, .ui-button[data-ui-pending][data-ui-text-icon]@{ui-dots-wearer} .ui-text__icon::before";
+// Every loading indicator wearing the three-dot wave (`UILoadingStyle.Dots` and the overlay surface loader).
+@ui-loading-dots: ~".ui-surface-loader__dot, .ui-spinner@{ui-dots-wearer} > .ui-spinner__ring, @{ui-loading-ringed}@{ui-dots-wearer}::before, @{ui-pending-ringed}@{ui-dots-wearer}::before, @{ui-pending-veiled}@{ui-dots-wearer}::before, .ui-button.ui-loading[data-ui-text-icon]@{ui-dots-wearer} .ui-text__icon::before, .ui-button[data-ui-pending][data-ui-text-icon]@{ui-dots-wearer} .ui-text__icon::before";
 
 // The rows an action bar stands over, as each host's `.ui-row-bar()` call names them.
 @ui-bar-rows: ~".ui-items-view > [data-ui-items-host] > .ui-items-view__item[data-ui-row-bar], .ui-table > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-row-bar], .ui-tree > [data-ui-items-host] > .ui-tree__row[data-ui-row-bar]";
 
-// Barless popup lists and menus whose sticky top and bottom shades follow the list's scroll timeline.
-@ui-popup-scroll-lists: ~".ui-select__popup, .ui-search > .ui-select__popup > .ui-select__list, .ui-context-menu, .ui-split-button__menu, .ui-menu__submenu[data-ui-menu-flyout], .ui-language-switcher__menu, .ui-theme-switcher__menu, .ui-tab-overflow__menu, .ui-pager__sizes";
+// Popup lists, menus, panel popups, and phone sheets whose sticky top and bottom ground fades follow the popup's scroll timeline.
+@ui-popup-scroll-lists: ~".ui-select__popup, .ui-search > .ui-select__popup > .ui-select__list, .ui-context-menu, .ui-split-button__menu, .ui-menu__submenu[data-ui-menu-flyout], .ui-language-switcher__menu, .ui-theme-switcher__menu, .ui-tab-overflow__menu, .ui-pager__sizes, .ui-flyout__content, .ui-color-input__popup, .ui-temporal-input__popup, [data-ui-sheet][popover], [data-ui-sheet][popover] > .ui-sheet__handle";
 
 // Movement goes, its end state stays. On every element, a package's too, so none keeps a guard of its own; a script's own animation
 // asks rendering/motion.ts, since this reaches no Web Animation.
@@ -54,9 +54,15 @@
     // pin them at their end state. A popup's room for the overlay bar needs no exception: one value from end to end
     // (mixins/scroll-room.less).
     .ui-button-group,
-    [data-ui-scroll-fade],
+    .ui-scroll[data-ui-scroll-fade],
     .ui-table > .ui-table__scroll::before,
     .ui-table > .ui-table__scroll::after,
+    .ui-table > .ui-table__scroll > .ui-table__fade-y::before,
+    .ui-table > .ui-table__scroll > .ui-table__fade-y::after,
+    .ui-items-view > .ui-items-view__fade-y::before,
+    .ui-items-view > .ui-items-view__fade-y::after,
+    .ui-tree > .ui-tree__fade-y::before,
+    .ui-tree > .ui-tree__fade-y::after,
     :is(@{ui-popup-scroll-lists})::before,
     :is(@{ui-popup-scroll-lists})::after {
         animation-duration: auto !important;
@@ -311,7 +317,7 @@
     // A splitter's, resize edge's, pane grip's or sheet's handle is a pseudo-element's ground: text colour at rest, selection colour while live.
     .ui-grid-splitter::before,
     .ui-pane-container__grip::before,
-    [data-ui-sheet][popover]::before,
+    [data-ui-sheet][popover] > .ui-sheet__handle::before,
     .ui-dialog[data-ui-dialog-placement="bottom"]:is([data-ui-dialog-close-backdrop], [data-ui-dialog-close-escape]) > .ui-dialog__surface::before {
         forced-color-adjust: none;
         background: CanvasText;

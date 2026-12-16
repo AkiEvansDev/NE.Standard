@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Layouts.PaneContainer;
 using DemoApp.Views.Base;
@@ -91,6 +92,9 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
     protected override IVisualComponent[] CreateExamples()
         => [CreateBoardGroup(), CreateKeptGroup(), .. DemoUI.CreateColumns([CreateWallGroup()], [CreateOverviewGroup()])];
 
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateDarkCommandCenterGroup()])];
+
     /// <summary>
     /// Four panes in a square and no bars: a pane trades places across, down or corner to corner, and the layout is the browser's.
     /// </summary>
@@ -124,8 +128,8 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
 
     /// <summary>
     /// A document and a 240 px outline beside it that keeps its size: carried to the other side, the outline stays as narrow and the
-    /// document as wide, where a pane without the option would take the size of the place it lands in. On a phone the outline stands
-    /// under the document.
+    /// document as wide, where a pane without the option would take the size of the place it lands in. On a phone the container keeps
+    /// its 480 px minimum width inside a horizontal scroller so the side-by-side relationship stays readable.
     /// </summary>
     private static ContainerComponent CreateKeptGroup()
     {
@@ -247,4 +251,22 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
             context: OverviewGroup
         );
     }
+
+    private static ContainerComponent CreateDarkCommandCenterGroup()
+        => DemoUI.CreateExample("Dark-theme command center board",
+            new SurfaceComponent()
+                .SetTheme(UIThemeMode.Dark)
+                .SetSurface(UISurfaceStyle.Background)
+                .SetPadding(UIThickness.Uniform(16))
+                .SetContent(new PaneContainerComponent("demo-panes-dark-matrix")
+                    .SetRow(1, UIGridUnit.Star())
+                    .AddRow(UIGridUnit.Star())
+                    .SetSpacing(8)
+                    .SetHeight(UILayoutLength.Absolute(240))
+                    .AddPane("topology", UIGridPlacement.At(1, 1, 12, 2), BoardPane("Cluster topology", "eu-west · 12 healthy pods"))
+                    .AddPane("latency", UIGridPlacement.At(13, 1, 12, 1), BoardPane("p99 latency", "14.2 ms · nominal"))
+                    .AddPane("events", UIGridPlacement.At(13, 2, 12, 1), BoardPane("Recent events", "TLS certificate renewed"))
+                ),
+            columns: 24
+        );
 }

@@ -4,6 +4,7 @@
 @import "../mixins/interactive.less";
 @import "../mixins/loading-ring.less";
 @import "../mixins/responsive.less";
+@import "../mixins/scroll-fade.less";
 @import "../mixins/scroll-room.less";
 @import "../mixins/selected.less";
 @import "../mixins/text.less";
@@ -15,6 +16,7 @@
 .ui-tree {
     .ui-selected-scope();
 
+    position: relative;
     display: flex;
     flex-direction: column;
     .ui-authored-border(0; var(--ui-radius-row); var(--ui-color-border));
@@ -30,6 +32,26 @@
 
 .ui-tree > template {
     display: none !important;
+}
+
+.ui-tree__fade-y {
+    display: none;
+}
+
+@supports (animation-timeline: scroll()) {
+    @media (forced-colors: none) {
+        .ui-tree {
+            timeline-scope: --ui-tree-y;
+        }
+
+        .ui-tree > .ui-tree__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always) {
+            scroll-timeline: --ui-tree-y y;
+        }
+
+        .ui-tree > .ui-tree__host[data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-tree__fade-y {
+            .ui-scroll-fade-overlay(--ui-tree-y);
+        }
+    }
 }
 
 .ui-tree__host {

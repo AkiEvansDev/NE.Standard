@@ -14,6 +14,6 @@ internal sealed class PresetsHeadersView : PresetsViewBase, IUIViewDefinition
             .AddChild(CreateHeaderGroup())
             .AddChild(CreateLeadingHeaderGroup())
             .AddChild(CreatePaneHeaderGroup())
-            .AddChildren(DemoUI.CreateColumns([CreateFoldGroup(), CreateStripGroup()], [CreateBoundHeaderGroup(), CreateHeadingGroup()]));
+            .AddChildren(DemoUI.CreateColumns([CreateBoundHeaderGroup(), CreateFoldGroup()], [CreateStripGroup(), CreateHeadingGroup()]));
     }
 }

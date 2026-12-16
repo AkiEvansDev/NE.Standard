@@ -35,7 +35,7 @@ public enum UIPluralCategory
 /// <remarks>
 /// The rules of CLDR 48 (<c>plurals.xml</c>), over the operands n, i and v read off the number's shortest invariant text, so 1.5
 /// has one visible fraction digit and 1.0 none. Twin of the client's <c>plural-rules.ts</c>, both pinned by
-/// <c>eng/Tests/Shared/plural-corpus.json</c>.
+/// <c>Client/tests/plural-corpus.json</c>.
 /// </remarks>
 public static class UIPluralRules
 {

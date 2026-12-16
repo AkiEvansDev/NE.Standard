@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Items.Pager;
 using DemoApp.Views.Base;
@@ -21,6 +22,8 @@ internal sealed class PagerView : DemoComponentView, IUIViewDefinition
     private const string PreviewListId = "pager-preview-list";
     private const string CardsId = "pager-cards";
     private const string NarrowId = "pager-narrow";
+    private const string TableId = "pager-fleet-table";
+    private const string DarkListId = "pager-dark-list";
 
     public static string ViewKey => "demo.items.pager";
 
@@ -69,7 +72,10 @@ internal sealed class PagerView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        => [CreateCardsGroup(), CreateNarrowGroup()];
+        => [CreateCardsGroup(), CreatePagedTableGroup(), CreateNarrowGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateDarkPagerGroup()])];
 
     /// <summary>
     /// A page of cards: the wrap lays out the window, and the pager under it turns it; the sizes are the viewer's to choose.
@@ -137,4 +143,51 @@ internal sealed class PagerView : DemoComponentView, IUIViewDefinition
             note: "`SetMode(UIPagerMode.Compact)`. On a phone every pager is compact, whatever its mode says."
         );
     }
+
+    private static ContainerComponent CreatePagedTableGroup()
+        => DemoUI.CreateExample("Paged TableComponent with page-size selector (10 / 20 / 50)",
+            UILayout.Stack(10)
+                .AddChild(new TableComponent(TableId)
+                    .BindSource<PagerController>(static x => x.TableFleet)
+                    .SetWindowSize(10)
+                    .SetPaging(true)
+                    .SetStriped(true)
+                    .SetHorizontalScroll(UIScrollMode.Auto)
+                    .AddTextColumn("Host", nameof(TextItem.Title), UIGridUnit.Absolute(180))
+                    .AddTextColumn("Placement & CPU", nameof(TextItem.Description))
+                    .AddColumn("State", new TextComponent()
+                        .BindBadgeTitle<TextItem>(static x => x.BadgeTitle, UIBindingScope.Relative)
+                        .BindBadgeVariant<TextItem>(static x => x.BadgeVariant, UIBindingScope.Relative),
+                        UIGridUnit.Absolute(130)
+                    )
+                )
+                .AddChild(new PagerComponent()
+                    .SetTarget(TableId)
+                    .SetPageSizes([10, 20, 50])
+                    .SetHorizontalAlignment(UIAlignment.End)
+                ),
+            columns: 24,
+            note: "A `PagerComponent` targets a `TableComponent` identically to an `ItemsViewComponent`; switching page size requests a fresh window of 10, 20 or 50 servers."
+        );
+
+    private static ContainerComponent CreateDarkPagerGroup()
+        => DemoUI.CreateExample("Dark theme island & page-size toolbar",
+            new SurfaceComponent()
+                .SetTheme(UIThemeMode.Dark)
+                .SetSurface(UISurfaceStyle.Background)
+                .SetPadding(UIThickness.Uniform(16))
+                .SetContent(UILayout.Stack(12,
+                    new ItemsViewComponent(DarkListId)
+                        .BindSource<PagerController>(static x => x.DarkFleet)
+                        .SetWindowSize(6)
+                        .SetPaging(true)
+                        .SetSpacing(4)
+                        .SetTemplate(ServerRow()),
+                    new PagerComponent()
+                        .SetTarget(DarkListId)
+                        .SetPageSizes([6, 12, 24])
+                        .SetHorizontalAlignment(UIAlignment.End)
+                )),
+            columns: 24
+        );
 }

@@ -67,6 +67,7 @@ import { ShortcutEngine, viewShortcutsOf } from "../interactions/shortcut-engine
 import { SideDrawerEngine } from "../interactions/side-drawer-engine";
 import { clearLaterSplitMenus, setLaterSplitMenus, SplitButtonEngine } from "../interactions/split-button-engine";
 import { StepsEngine } from "../interactions/steps-engine";
+import { OpenEvent, startSurfaceBusyObserver } from "../interactions/surface-loading";
 import { SurfacePressEngine } from "../interactions/surface-press-engine";
 import { TableColumns, TableColumnsEngine } from "../interactions/table-columns-engine";
 import type { AddressQuerySync } from "../interactions/tab-address-key";
@@ -102,6 +103,7 @@ import { VisibleKeyEngine } from "../items/visible-key-engine";
 import { logWarn } from "../metadata/logger";
 import { MetadataIndex } from "../metadata/metadata-index";
 import { clientStrings, ClientWords } from "../rendering/client-strings";
+import { GlyphEdgeEngine } from "../rendering/glyph-edge";
 import { applyIconValue } from "../rendering/icon-value";
 import { numberFormatting } from "../rendering/number-format";
 import { seriesColors } from "../rendering/series-colors";
@@ -263,7 +265,8 @@ const ComponentEngines: readonly ComponentEngineEntry[] = [
     ["action bar", ({ root, dom }) => new ActionBarEngine({ root, dom })],
     // Ahead of menu group: side drawer restores data-ui-pinned-<side> on the root (including after soft navigation) and
     // collapsible restores a menu's fold, so MenuGroupEngine fits menu shapes against both.
-    ["side drawer", ({ root }) => new SideDrawerEngine({ root })],
+    ["side drawer", ({ root, mountSurface }) => new SideDrawerEngine({ root, onMount: mountSurface })],
+    ["glyph edges", ({ root }) => new GlyphEdgeEngine({ root })],
     ["collapsible", ({ root }) => new CollapsibleEngine({ root }), ["standard.collapsible-panel", "standard.expander", "standard.menu", "standard.accordion"]],
     ["menu group", ({ root }) => new MenuGroupEngine({ root }), ["standard.menu"]],
     ["menu search", ({ root }) => new MenuSearchEngine({ root }), ["standard.menu"]],
@@ -336,8 +339,8 @@ export function startCoreComponentEngines(
     }
 
     if (metadata.allowsCoreEngine(["standard.tabs", "standard.tabs-view"])) {
-        record(startEngine("tabs", ({ root, address }) => {
-            tabs = new TabsEngine({ root, address });
+        record(startEngine("tabs", ({ root, address, mountSurface }) => {
+            tabs = new TabsEngine({ root, address, onMount: mountSurface });
             return tabs;
         }, coreContext));
     }
@@ -409,6 +412,7 @@ function registerBuiltInPipelineEvents(
     eventPipeline.addEvent(FieldEnterEvent.name, FieldEnterEvent.registration);
     // A search's query waits for its answer, its field's glyph a ring past a moment.
     eventPipeline.addEvent(SearchEvent.name, SearchEvent.registration);
+    eventPipeline.addEvent(OpenEvent.name, OpenEvent.registration);
     eventPipeline.addEvent(TriggerSearchEvent.name, TriggerSearchEvent.registration);
     eventPipeline.addEvent(TriggerSelectEvent.name, TriggerSelectEvent.registration);
     eventPipeline.addEvent(TriggerClickEvent.name, TriggerClickEvent.registration);
@@ -417,6 +421,7 @@ function registerBuiltInPipelineEvents(
         if (dispose !== null)
             engineDisposers.push(dispose);
     };
+    record(startSurfaceBusyObserver(engineContext.root));
 
     // After the pipeline, whose events the view's own chords are, and after every engine's keydown, so one that took the key wins.
     record(startEngine("shortcuts", ({ root, dom }) => new ShortcutEngine({
@@ -657,6 +662,7 @@ export function createEventPipelineAndWindows(
         interactionEngine,
         eventCatalog: extensions.events,
         effects,
+        dialogs: engineContext.dialogs,
         events,
         validationEngine,
         valueBinding,

@@ -64,8 +64,17 @@ internal sealed partial class SearchValueGroupContext : InputValueGroupContext
         ("eu-west", "Amsterdam", "Europe"),
         ("eu-central", "Frankfurt", "Europe"),
         ("eu-north", "Stockholm", "Europe"),
+        ("eu-south", "Milan", "Europe"),
+        ("uk-south", "London", "Europe"),
         ("us-east", "Ashburn", "Americas"),
+        ("us-central", "Chicago", "Americas"),
+        ("us-west", "Portland", "Americas"),
+        ("ca-central", "Montreal", "Americas"),
+        ("sa-east", "São Paulo", "Americas"),
         ("ap-south", "Singapore", "Asia Pacific"),
+        ("ap-northeast", "Tokyo", "Asia Pacific"),
+        ("ap-southeast", "Sydney", "Asia Pacific"),
+        ("me-central", "Dubai", "Middle East"),
     ];
 
     [RecursiveMember]
@@ -134,7 +143,16 @@ internal sealed partial class SearchListContext : RecursiveObservable
         new("panel", "Panel", "4 replicas · eu-west", "Healthy", UIBadgeVariant.Success, DemoIcons.LayoutDashboard),
         new("dns", "DNS", "2 replicas · eu-west", "Degraded", UIBadgeVariant.Warning, DemoIcons.Search),
         new("mail-relay", "Mail Relay", "1 replica · us-east", "Paused", UIBadgeVariant.Surface, DemoIcons.Mail),
-        new("metrics", "Metrics", "3 replicas · us-east", "Healthy", UIBadgeVariant.Success, DemoIcons.FileText)
+        new("metrics", "Metrics", "3 replicas · us-east", "Healthy", UIBadgeVariant.Success, DemoIcons.FileText),
+        new("status-page", "Status Page", "2 replicas · us-east", "Healthy", UIBadgeVariant.Success, DemoIcons.Bell),
+        new("scheduler", "Scheduler", "1 replica · ap-south", "Healthy", UIBadgeVariant.Success, DemoIcons.Clock),
+        new("audit-log", "Audit Log", "2 replicas · ap-south", "Failing", UIBadgeVariant.Danger, DemoIcons.History),
+        new("identity", "Identity", "6 replicas · eu-central", "Healthy", UIBadgeVariant.Success, DemoIcons.UserRound),
+        new("edge-router", "Edge Router", "16 replicas · global", "Healthy", UIBadgeVariant.Success, DemoIcons.Navigation),
+        new("object-storage", "Object Storage", "8 replicas · eu-north", "Healthy", UIBadgeVariant.Success, DemoIcons.Server),
+        new("registry", "Container Registry", "4 replicas · us-central", "Healthy", UIBadgeVariant.Success, DemoIcons.Link),
+        new("secrets-vault", "Secrets Vault", "3 replicas · uk-south", "Healthy", UIBadgeVariant.Success, DemoIcons.Shield),
+        new("webhook-relay", "Webhook Relay", "2 replicas · ap-northeast", "Degraded", UIBadgeVariant.Warning, DemoIcons.Refresh)
     ];
 
     [RecursiveMember]

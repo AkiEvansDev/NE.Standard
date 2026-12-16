@@ -154,7 +154,7 @@ export class WebUIRuntime {
     public constructor(options: WebUIRuntimeOptions = {}) {
         this.options = options;
         this.root = options.root ?? document;
-        this.metadata = new MetadataIndex(readWebUIMetadata(this.root));
+        this.metadata = new MetadataIndex(options.metadata ?? readWebUIMetadata(this.root));
         this.hydration = readHydration(this.root);
         this.renderSequence = this.hydration?.sequence ?? null;
         this.pageId = this.hydration?.pageId ?? null;
@@ -204,8 +204,8 @@ export class WebUIRuntime {
                 if (restored > 0)
                     logDebug(`${restored} unsaved value(s) carried over the reload were put back on lazy surface mount.`);
 
-                this.windows.mountIn(surface);
-                this.windows.reconsider();
+                this.windows?.mountIn(surface);
+                this.windows?.reconsider(surface);
             };
 
             this.dialogs = new DialogEngine({

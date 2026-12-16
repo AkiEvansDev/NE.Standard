@@ -48,7 +48,7 @@ public sealed class LanguageSwitcherComponentRenderer : WebComponentRendererBase
     public const string ChoiceClassName = WebClassNames.LanguageSwitcherChoice;
 
     /// <summary>A switcher with one language to offer, which has nothing to switch and is not shown.</summary>
-    public const string SingleClassName = "ui-language-switcher--single";
+    public const string SingleClassName = WebClassNames.LanguageSwitcherSingle;
 
     // A language's own name is the same on every page, and a culture lookup is not free.
     private static readonly ConcurrentDictionary<string, string> NativeNames = new(StringComparer.Ordinal);
@@ -58,7 +58,7 @@ public sealed class LanguageSwitcherComponentRenderer : WebComponentRendererBase
     // A span, not a button: a button may not contain the press and the list's own buttons.
     protected override string ElementName => "span";
 
-    protected override string ClassName => "ui-language-switcher";
+    protected override string ClassName => WebClassNames.LanguageSwitcher;
 
     protected override (string ElementName, string ClassName) ResolveRoot(WebRenderContext context)
         => SwitcherChromeRenderer.IsField(context) ? (ElementName, SwitcherChromeRenderer.FieldClassName) : base.ResolveRoot(context);

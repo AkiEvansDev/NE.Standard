@@ -1,7 +1,7 @@
 // A table's columns sized, hidden and ordered by the viewer: client-only state, laid over the authored order as a permutation.
 
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
-import { ColumnLimitsAttribute, ScrollXAlwaysClass, ScrollXAutoClass, SelectionAttribute, TableCaptionClass, TableCellHiddenAttribute, TableCellLastAttribute, TableClass, TableColumnAttribute, TableDraggingAttribute, TableDropAttribute, TableFixedAttribute, TableHeaderCellClass, TableHeaderCellPinnedClass, TableHiddenAttribute, TableHostClass, TableLastAttribute, TableReorderableClass, TableReorderingAttribute, TableResizerClass, TableRowClass, TableScrollbarAttribute, TableScrollClass as ScrollClass, TableScrolledAttribute, TableSelectAllAttribute, writeAttribute } from "../addressing/dom-attributes.ts";
+import { ColumnLimitsAttribute, ScrollXAlwaysClass, ScrollXAutoClass, SelectionAttribute, TableCaptionClass, TableCellHiddenAttribute, TableCellLastAttribute, TableClass, TableColumnAttribute, TableDraggingAttribute, TableDropAttribute, TableFixedAttribute, TableHeaderCellClass, TableHeaderCellPinnedClass, TableHiddenAttribute, TableHostClass, TableLastAttribute, TableReorderableClass, TableReorderingAttribute, TableResizerClass, TableRowClass, TableScrollbarAttribute, TableScrollClass as ScrollClass, TableSelectAllAttribute, writeAttribute } from "../addressing/dom-attributes.ts";
 import { onTierChange } from "../rendering/responsive-tier.ts";
 import { OnceWarner } from "../metadata/logger.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
@@ -135,7 +135,6 @@ export class TableColumnsEngine {
 
         listen(this.root, "keydown", domEvent => this.handleKeyDown(domEvent as KeyboardEvent), true);
         listen(this.root, "dblclick", domEvent => this.handleDoubleClick(domEvent), true);
-        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
 
         // The edge overhangs the next caption and is its own caption's child: a package's caption wash stays off under it by this mark.
         // A spanning row detail stands on its own ground inside its row, so the row's hover wash stays off while the pointer is inside it.
@@ -520,18 +519,6 @@ export class TableColumnsEngine {
     /** Writes where each pinned column after the first sticks: the laid-out widths before it, read after every change to them. */
     private pin(table: HTMLElement): void {
         pinTableColumns(table);
-    }
-
-    /** A table scrolled sideways says so on its root, for the shadow under its last pinned column; the box inside it is the scroller. */
-    private handleScroll(domEvent: Event): void {
-        const scroll = domEvent.target;
-
-        if (!(scroll instanceof HTMLElement) || !scroll.classList.contains(ScrollClass))
-            return;
-
-        const table = scroll.closest<HTMLElement>(`.${TableClass}`);
-
-        table?.toggleAttribute(TableScrolledAttribute, scroll.scrollLeft > 0);
     }
 
     private handleKeyDown(domEvent: Event): void {

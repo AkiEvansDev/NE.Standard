@@ -18,7 +18,7 @@ internal sealed class PagesView : DemoMechanismView, IUIViewDefinition
     protected override string HeaderDescription => "demo.mechanisms.pages.description";
 
     protected override void DrawContent(WrapPanelComponent container)
-        => _ = container.AddChildren(CreateCopiesGroup(), CreateTopicGroup(), CreateUserGroup());
+        => _ = container.AddChildren(CreateCopiesGroup(), CreateTopicGroup(), CreateUserGroup(), CreateViewersGroup());
 
     private static ContainerComponent CreateCopiesGroup()
         => DemoUI.CreateExample(Words + "copies.title",
@@ -94,6 +94,12 @@ internal sealed class PagesView : DemoMechanismView, IUIViewDefinition
                     .SetTitle("demo.mechanisms.pages.user.notify")
                     .OnClick(nameof(PagesController.NotifyAccountAsync))
                 )
+                .AddChild(new ButtonComponent()
+                    .SetVariant(UIButtonVariant.Ghost)
+                    .SetIcon(DemoIcons.Outline(DemoIcons.Send))
+                    .SetTitle("demo.mechanisms.pages.user.smart")
+                    .OnClick(nameof(PagesController.NotifyUserSmartAsync))
+                )
                 .AddChild(new LinkComponent()
                     .SetVerticalAlignment(UIAlignment.Center)
                     .SetTitle("demo.mechanisms.pages.user.sign-in")
@@ -101,7 +107,43 @@ internal sealed class PagesView : DemoMechanismView, IUIViewDefinition
                 ),
             note: Words + "user.note",
             context: nameof(PagesController.UserGroup),
-            controller: [DemoCode.Of<PagesController>(nameof(PagesController.UserGroup), nameof(PagesController.NotifyAccountAsync))],
+            controller: [DemoCode.Of<PagesController>(nameof(PagesController.UserGroup), nameof(PagesController.NotifyAccountAsync), nameof(PagesController.NotifyUserSmartAsync))],
+            words: true
+        );
+
+    private static ContainerComponent CreateViewersGroup()
+        => DemoUI.CreateExample(Words + "viewers.title",
+            UILayout.Stack(12)
+                .AddChild(UILayout.Row(12)
+                    .AddChild(new SelectComponent()
+                        .SetAppearance(UIInputAppearance.Filled)
+                        .SetTitle(Words + "viewers.audience")
+                        .SetWidth(UILayoutLength.Absolute(180))
+                        .SetOptions(
+                        [
+                            new OptionItem { Id = "Visible", Title = Words + "viewers.visible" },
+                            new OptionItem { Id = "Connected", Title = Words + "viewers.connected" },
+                            new OptionItem { Id = "All", Title = Words + "viewers.all" }
+                        ])
+                        .BindValue<ViewersPagesGroupContext>(static x => x.Audience, UIBindingScope.Relative)
+                    )
+                    .AddChild(new ButtonComponent()
+                        .SetVariant(UIButtonVariant.Primary)
+                        .SetVerticalAlignment(UIAlignment.End)
+                        .SetMargin(UIThickness.All(0, 0, 0, 2))
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Send))
+                        .SetTitle("demo.mechanisms.pages.topic.wave")
+                        .OnClick(nameof(PagesController.WaveToAudienceAsync))
+                    )
+                )
+                .AddChild(new BadgeComponent()
+                    .SetHorizontalAlignment(UIAlignment.Start)
+                    .SetVariant(UIBadgeVariant.Surface)
+                    .BindTitle<ViewersPagesGroupContext>(static x => x.Lifecycle, UIBindingScope.Relative)
+                ),
+            note: Words + "viewers.note",
+            context: nameof(PagesController.ViewersGroup),
+            controller: [DemoCode.Of<ViewersPagesGroupContext>(), DemoCode.Of<PagesController>(nameof(PagesController.ViewersGroup), nameof(PagesController.WaveToAudienceAsync), "OnVisibilityChangedAsync", "OnDetachedAsync")],
             words: true
         );
 }

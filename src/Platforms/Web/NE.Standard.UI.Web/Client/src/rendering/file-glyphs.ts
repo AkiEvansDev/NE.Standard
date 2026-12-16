@@ -1,6 +1,6 @@
 // Which `ne-` glyph a file's square shows: the extension decides first, since a browser's type for a file is guessed from it anyway
 // and guesses wrong (`.ts` as a video), the MIME type where the extension says nothing, a blank page for anything else. The
-// server's `UIFileGlyphs.For` is the same table; eng/Tests/Shared/file-glyph-corpus.json holds the two to one answer.
+// server's `UIFileGlyphs.For` is the same table; Client/tests/file-glyph-corpus.json holds the two to one answer.
 
 const Pdf = "ne-picture-as-pdf";
 const Text = "ne-text-snippet";

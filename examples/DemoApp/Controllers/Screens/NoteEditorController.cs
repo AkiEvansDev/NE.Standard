@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -19,9 +21,15 @@ internal sealed partial class NoteEditorController : UIControllerBase
 
     private static readonly PathSegment TitleSegment = PathSegment.ForProperty(nameof(Title));
     private static readonly PathSegment BodySegment = PathSegment.ForProperty(nameof(Body));
+    private static readonly PathSegment TagsSegment = PathSegment.ForProperty(nameof(Tags));
+    private static readonly PathSegment PublishAtSegment = PathSegment.ForProperty(nameof(PublishAt));
+    private static readonly string[] DefaultTags = ["release", "eu-west"];
+    private static readonly DateTimeOffset DefaultPublishAt = new(2026, 9, 12, 10, 0, 0, TimeSpan.Zero);
 
     private string _keptTitle = FirstTitle;
     private string _keptBody = FirstBody;
+    private string[] _keptTags = DefaultTags;
+    private DateTimeOffset? _keptPublishAt = DefaultPublishAt;
 
     // Where the reader was going when the dialog asked; the dialog's two leaving answers go there.
     private string? _leaveTarget;
@@ -49,6 +57,28 @@ internal sealed partial class NoteEditorController : UIControllerBase
         }
     } = FirstBody;
 
+    [RecursiveMember(false)]
+    public IReadOnlyList<string>? Tags
+    {
+        get;
+        set
+        {
+            if (SetRecursiveProperty(ref field, value, TagsSegment))
+                Weigh();
+        }
+    } = DefaultTags;
+
+    [RecursiveMember(false)]
+    public DateTimeOffset? PublishAt
+    {
+        get;
+        set
+        {
+            if (SetRecursiveProperty(ref field, value, PublishAtSegment))
+                Weigh();
+        }
+    } = DefaultPublishAt;
+
     [RecursiveMember]
     public partial string Status { get; set; } = "Saved. Type in the note, then leave the page any way you like.";
 
@@ -73,7 +103,11 @@ internal sealed partial class NoteEditorController : UIControllerBase
     /// <summary>The page holds unsaved work while the draft differs from what is kept, and says so.</summary>
     private void Weigh()
     {
-        HoldsUnsavedWork = !string.Equals(Title ?? string.Empty, _keptTitle, StringComparison.Ordinal) || !string.Equals(Body ?? string.Empty, _keptBody, StringComparison.Ordinal);
+        IReadOnlyList<string> currentTags = Tags ?? [];
+        HoldsUnsavedWork = !string.Equals(Title ?? string.Empty, _keptTitle, StringComparison.Ordinal)
+            || !string.Equals(Body ?? string.Empty, _keptBody, StringComparison.Ordinal)
+            || !currentTags.SequenceEqual(_keptTags, StringComparer.Ordinal)
+            || PublishAt != _keptPublishAt;
         Status = HoldsUnsavedWork ? "Unsaved changes: every way off the page asks now." : "Saved.";
     }
 
@@ -87,6 +121,8 @@ internal sealed partial class NoteEditorController : UIControllerBase
     {
         _keptTitle = Title ?? string.Empty;
         _keptBody = Body ?? string.Empty;
+        _keptTags = [.. Tags ?? []];
+        _keptPublishAt = PublishAt;
         HoldsUnsavedWork = false;
         Status = $"Saved at {DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture)}.";
     }
@@ -96,6 +132,8 @@ internal sealed partial class NoteEditorController : UIControllerBase
     {
         Title = _keptTitle;
         Body = _keptBody;
+        Tags = [.. _keptTags];
+        PublishAt = _keptPublishAt;
         Status = "The changes were let go.";
     }
 

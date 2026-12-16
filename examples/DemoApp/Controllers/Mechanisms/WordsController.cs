@@ -32,8 +32,11 @@ internal sealed partial class MomentWordsGroupContext : DemoGroupContext
 /// </summary>
 internal sealed partial class WordsController : DemoController
 {
+    private static readonly long[] SampleByteSizes = [512, 1_572_864, 2_576_980_378];
+
     private int _files = 1;
     private int _rows;
+    private int _sizeIndex = 1;
 
     /// <summary>A translatable value a command sets: the key travels, the page shows its words.</summary>
     [RecursiveMember]
@@ -62,6 +65,10 @@ internal sealed partial class WordsController : DemoController
 
     [RecursiveMember]
     public partial MomentWordsGroupContext MomentGroup { get; set; } = new();
+
+    /// <summary>A phrase carrying a <see cref="UIFileSize"/> slot, formatted in the active language's units and decimal mark.</summary>
+    [RecursiveMember]
+    public partial UIPhrase? ArchiveLine { get; set; } = ArchivePhrase(SampleByteSizes[1]);
 
     [UICommand]
     public void ShowCards()
@@ -147,4 +154,14 @@ internal sealed partial class WordsController : DemoController
 
         return UICommandResult.Ok([new ShowNotificationEffect(UIPhrase.Of("demo.timestamp.backed-up", ("at", new UIMoment(DateTimeOffset.UtcNow, UITimestampFormat.Time))), UIColorStyle.Success)]);
     }
+
+    [UICommand]
+    public void CycleArchiveSize()
+    {
+        _sizeIndex = (_sizeIndex + 1) % SampleByteSizes.Length;
+        ArchiveLine = ArchivePhrase(SampleByteSizes[_sizeIndex]);
+    }
+
+    private static UIPhrase ArchivePhrase(long bytes)
+        => UIPhrase.Of("demo.language.archive-size", ("name", "snapshot-eu-west.tar.zst"), ("size", new UIFileSize(bytes)));
 }

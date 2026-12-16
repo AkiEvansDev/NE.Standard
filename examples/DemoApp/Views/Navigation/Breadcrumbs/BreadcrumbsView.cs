@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Navigation.Breadcrumbs;
 using DemoApp.Views.Base;
@@ -43,6 +44,9 @@ internal sealed class BreadcrumbsView : DemoComponentView, IUIViewDefinition
 
     protected override IVisualComponent[] CreateExamples()
         => DemoUI.CreateColumns([CreateBrowserGroup(), CreatePageHeaderGroup()], [CreateAgainstLinksGroup(), CreateRecordGroup()]);
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateSeparatorMatrixGroup()])];
 
     /// <summary>
     /// A folder browser where the trail and the list are one state, so a step carries a command, not an address.
@@ -90,10 +94,10 @@ internal sealed class BreadcrumbsView : DemoComponentView, IUIViewDefinition
                 .SetContent(UILayout.Stack(12)
                     .AddChild(new BreadcrumbsComponent().SetItems(
                     [
-                        new BreadcrumbItem { Id = "settings", Title = "Settings", Icon = DemoIcons.Outline(DemoIcons.Settings), Url = "https://orvane.example/settings" },
-                        new BreadcrumbItem { Id = "accounts", Title = "Accounts", Url = "https://orvane.example/settings/accounts" },
-                        new BreadcrumbItem { Id = "copperline", Title = "Copperline Retail", Url = "https://orvane.example/settings/accounts/copperline" },
-                        new BreadcrumbItem { Id = "members", Title = "Members", Url = "https://orvane.example/settings/accounts/copperline/members" },
+                        new BreadcrumbItem { Id = "settings", Title = "Settings", Icon = DemoIcons.Outline(DemoIcons.Settings), Url = "/screens/settings" },
+                        new BreadcrumbItem { Id = "accounts", Title = "Accounts", Url = "/screens/account" },
+                        new BreadcrumbItem { Id = "copperline", Title = "Copperline Retail", Url = "/screens/admin" },
+                        new BreadcrumbItem { Id = "members", Title = "Members", Url = "/screens/admin" },
                         new BreadcrumbItem { Id = "invitations", Title = "Invitations" }
                         ])
                     )
@@ -122,20 +126,20 @@ internal sealed class BreadcrumbsView : DemoComponentView, IUIViewDefinition
                         .SetOrientation(UIOrientation.Horizontal)
                         .SetSpacing(16)
                         .AddChild(new LinkComponent()
-                            .SetTitle("Services")
-                            .SetUrl("https://orvane.example/services")
+                            .SetTitle("Catalogue")
+                            .SetUrl("/screens/catalogue")
                             .SetTitleType(UITextAppearance.Body)
                             .SetHorizontalAlignment(UIAlignment.Start)
                         )
                         .AddChild(new LinkComponent()
-                            .SetTitle("Panel")
-                            .SetUrl("https://orvane.example/services/panel")
+                            .SetTitle("Files")
+                            .SetUrl("/screens/files")
                             .SetTitleType(UITextAppearance.Body)
                             .SetHorizontalAlignment(UIAlignment.Start)
                         )
                         .AddChild(new LinkComponent()
-                            .SetTitle("Deploys")
-                            .SetUrl("https://orvane.example/services/panel/deploys")
+                            .SetTitle("Admin")
+                            .SetUrl("/screens/admin")
                             .SetTitleType(UITextAppearance.Body)
                             .SetHorizontalAlignment(UIAlignment.Start)
                         )
@@ -144,8 +148,8 @@ internal sealed class BreadcrumbsView : DemoComponentView, IUIViewDefinition
                     .AddChild(UIText.Label("A trail — one place, and the way back"))
                     .AddChild(new BreadcrumbsComponent().SetItems(
                     [
-                        new BreadcrumbItem { Id = "services", Title = "Services", Url = "https://orvane.example/services" },
-                        new BreadcrumbItem { Id = "panel", Title = "Panel", Url = "https://orvane.example/services/panel" },
+                        new BreadcrumbItem { Id = "services", Title = "Services", Url = "/screens/catalogue" },
+                        new BreadcrumbItem { Id = "panel", Title = "Panel", Url = "/screens/admin" },
                         new BreadcrumbItem { Id = "deploys", Title = "Deploys" }
                         ])
                     )
@@ -165,8 +169,8 @@ internal sealed class BreadcrumbsView : DemoComponentView, IUIViewDefinition
                 .SetContent(UILayout.Stack(12)
                     .AddChild(new BreadcrumbsComponent().SetItems(
                     [
-                        new BreadcrumbItem { Id = "customers", Title = "Customers", Icon = DemoIcons.Outline(DemoIcons.Groups), Url = "https://orvane.example/customers" },
-                        new BreadcrumbItem { Id = "copperline", Title = "Copperline Retail", Url = "https://orvane.example/customers/copperline" },
+                        new BreadcrumbItem { Id = "customers", Title = "Customers", Icon = DemoIcons.Outline(DemoIcons.Groups), Url = "/screens/admin" },
+                        new BreadcrumbItem { Id = "copperline", Title = "Copperline Retail", Url = "/screens/checkout" },
                         new BreadcrumbItem { Id = "invoice", Title = "Invoice #4812", BadgeTitle = "Overdue", BadgeVariant = UIBadgeVariant.Danger }
                         ])
                     )
@@ -179,4 +183,24 @@ internal sealed class BreadcrumbsView : DemoComponentView, IUIViewDefinition
                 )
         );
     }
+
+    private static ContainerComponent CreateSeparatorMatrixGroup()
+        => DemoUI.CreateExample("Separator, spacing & badge matrix",
+            UILayout.Stack(14,
+                DemoUI.CreateLabelled("Default chevron separator", new BreadcrumbsComponent().SetItems(CreateMatrixSample())),
+                DemoUI.CreateLabelled("Slash separator (\"/\")", new BreadcrumbsComponent().SetSeparator("/").SetItems(CreateMatrixSample())),
+                DemoUI.CreateLabelled("Arrow separator (\"→\") · wider spacing (12 px)", new BreadcrumbsComponent().SetSeparator("→").SetSpacing(12).SetItems(CreateMatrixSample())),
+                DemoUI.CreateLabelled("Middle-dot separator (\"·\") · compact spacing (4 px)", new BreadcrumbsComponent().SetSeparator("·").SetSpacing(4).SetItems(CreateMatrixSample()))
+            ),
+            columns: 24,
+            note: "All ancestor steps point to live application routes; the leaf step renders non-interactive current-location text and optional status badge."
+        );
+
+    private static BreadcrumbItem[] CreateMatrixSample()
+        =>
+        [
+            new BreadcrumbItem { Id = "root", Title = "Orvane Cloud", Icon = DemoIcons.Outline(DemoIcons.Cloud), Url = "/screens/admin" },
+            new BreadcrumbItem { Id = "region", Title = "eu-west", Url = "/screens/settings" },
+            new BreadcrumbItem { Id = "service", Title = "api-gateway", BadgeTitle = "Live", BadgeVariant = UIBadgeVariant.Success }
+        ];
 }

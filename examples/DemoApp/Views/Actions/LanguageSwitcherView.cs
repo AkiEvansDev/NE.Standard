@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Actions;
 using DemoApp.Controllers.Base;
 using DemoApp.Views.Base;
@@ -77,6 +78,9 @@ internal sealed class LanguageSwitcherView : DemoComponentView, IUIViewDefinitio
     protected override IVisualComponent[] CreateExamples()
         => [CreateHeadGroup(), CreateSignInGroup(), CreateSettingsGroup()];
 
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateDisplayAndSizeMatrixGroup()])];
+
     /// <summary>Two languages: the public status page's head, where a press goes straight to the other one.</summary>
     private static ContainerComponent CreateHeadGroup()
     {
@@ -85,7 +89,7 @@ internal sealed class LanguageSwitcherView : DemoComponentView, IUIViewDefinitio
                 .SetSurface(UISurfaceStyle.Surface)
                 .SetPadding(UIThickness.All(16, 8, 16, 8))
                 .SetContent(UILayout.Ends(
-                    UIText.Body("Orvane status", "status.orvane.example"),
+                    UIText.Body("Orvane status", "status.orvane.cloud"),
                     new LanguageSwitcherComponent()
                         .SetLanguages(["en", "zh-Hans"])
                         .SetTooltip("Switch the language")
@@ -114,7 +118,7 @@ internal sealed class LanguageSwitcherView : DemoComponentView, IUIViewDefinitio
                     )
                 )
                 .SetFooter(UILayout.Ends(
-                    UIButtons.Link("status.orvane.example"),
+                    UIButtons.Link("Fleet status").SetUrl("/screens/admin"),
                     new LanguageSwitcherComponent()
                         .SetDisplay(UILanguageDisplay.Name)
                         .SetIcon(DemoIcons.Outline(DemoIcons.Region))
@@ -158,4 +162,20 @@ internal sealed class LanguageSwitcherView : DemoComponentView, IUIViewDefinitio
             note: "AsField() draws the switcher as a form's field: its caption (\"Language\" unless set), a box in the form's appearance, Filled unless set, and the list, whatever the number of languages. The current choice is the session's, and a choice switches as the button does — no command, no binding, no save."
         );
     }
+
+    private static ContainerComponent CreateDisplayAndSizeMatrixGroup()
+        => DemoUI.CreateExample("Code vs Name display × ButtonVariant & AsField variants",
+            UILayout.Columns(16,
+                UILayout.Row(10,
+                    new LanguageSwitcherComponent().SetButtonVariant(UIButtonVariant.Outline).SetSize(UISize.Small).SetDisplay(UILanguageDisplay.Code),
+                    new LanguageSwitcherComponent().SetButtonVariant(UIButtonVariant.Outline).SetSize(UISize.Medium).SetDisplay(UILanguageDisplay.Name),
+                    new LanguageSwitcherComponent().SetButtonVariant(UIButtonVariant.Primary).SetSize(UISize.Large).SetDisplay(UILanguageDisplay.Name)
+                ).SetWrap(true),
+                UILayout.Stack(12,
+                    new LanguageSwitcherComponent().AsField().SetMaxWidth(UILayoutLength.Absolute(260)),
+                    new LanguageSwitcherComponent().AsField().SetFieldVariant(UIInputAppearance.Outline).SetMaxWidth(UILayoutLength.Absolute(260))
+                )
+            ),
+            columns: 24
+        );
 }

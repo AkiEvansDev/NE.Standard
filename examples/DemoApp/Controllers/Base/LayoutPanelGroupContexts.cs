@@ -88,11 +88,15 @@ internal sealed partial class ScrollGroupContext : DemoGroupContext
     [RecursiveMember]
     public partial UIScrollSnapMode? ScrollSnap { get; set; }
 
+    [RecursiveMember]
+    public partial bool ScrollFade { get; set; }
+
     public ScrollGroupContext()
     {
         AddOption(nameof(HorizontalScroll), CycleHorizontalScroll, () => HorizontalScroll);
         AddOption(nameof(VerticalScroll), CycleVerticalScroll, () => VerticalScroll);
         AddOption(nameof(ScrollSnap), CycleScrollSnap, () => ScrollSnap);
+        AddOption(nameof(ScrollFade), ToggleScrollFade, () => ScrollFade);
     }
 
     // Auto is a bar when the content needs one, Always is a bar that is always there, Disabled cuts the content.
@@ -105,6 +109,9 @@ internal sealed partial class ScrollGroupContext : DemoGroupContext
     // Proximity stops on a tile's edge when the scroll ended near one; Mandatory never stops between two.
     public void CycleScrollSnap()
         => SetLastChange(nameof(ScrollSnap), ScrollSnap = CycleEnum(ScrollSnap));
+
+    public void ToggleScrollFade()
+        => SetLastChange(nameof(ScrollFade), ScrollFade = !ScrollFade);
 }
 
 /// <summary>

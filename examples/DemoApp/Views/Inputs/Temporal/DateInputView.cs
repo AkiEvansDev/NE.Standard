@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Inputs.Temporal;
 using DemoApp.Views.Base;
@@ -23,6 +24,7 @@ internal sealed class DateInputView : DemoComponentView, IUIViewDefinition
     private static readonly DateOnly Release = new(2026, 8, 12);
     private static readonly DateOnly QuarterStart = new(2026, 7, 1);
     private static readonly DateOnly QuarterEnd = new(2026, 9, 30);
+    private static readonly DateOnly[] ReleaseWindows = [new(2026, 8, 4), new(2026, 8, 12), new(2026, 8, 20), new(2026, 8, 28)];
 
     public static string ViewKey => "demo.inputs.date-input";
 
@@ -68,6 +70,9 @@ internal sealed class DateInputView : DemoComponentView, IUIViewDefinition
     protected override IVisualComponent[] CreateExamples()
         => [.. DemoUI.CreateColumns([CreateUsesGroup()], [CreateFormatGroup()]), CreateCalendarGroup(), CreateLanguageGroup()];
 
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateAppearanceMatrixGroup()])];
+
     /// <summary>
     /// A period is one field with two ends, chosen on one calendar, rather than two fields kept in step by hand.
     /// </summary>
@@ -95,6 +100,8 @@ internal sealed class DateInputView : DemoComponentView, IUIViewDefinition
                     .SetIcon(DemoIcons.History)
                     .SetValue(QuarterEnd)
                     .SetMin(Release)
+                    .SetMarkedDays(ReleaseWindows)
+                    .SetShowClearButton()
                 )
         );
     }
@@ -208,4 +215,28 @@ internal sealed class DateInputView : DemoComponentView, IUIViewDefinition
             note: "Switch the language in the header: the unset fields keep the framework's `yyyy-MM-dd`, `HH:mm` and `yyyy-MM-dd HH:mm` on a 24-hour clock and are drawn again with their placeholders in the new language's letters (`дд.ММ.гггг` in Russian) and their pickers' names in its words; the fields that name `en-US` show that culture's `M/d/yyyy`, `h:mm tt` and `M/d/yyyy h:mm tt` and its English names whatever the page speaks. `ConfigureTemporal(o => o.FollowCulture = true)` would give every field its language's own pattern, and `HourCycle` one clock for all; this demo leaves both unset."
         );
     }
+
+    private static ContainerComponent CreateAppearanceMatrixGroup()
+        => DemoUI.CreateExample("Appearance × size × clearable & marked-days matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(12,
+                    new DateInputComponent().SetAppearance(UIInputAppearance.Filled).SetSize(UISize.Small).SetTitle("Filled · Small").SetValue(Release).SetMarkedDays(ReleaseWindows),
+                    new DateInputComponent().SetAppearance(UIInputAppearance.Filled).SetSize(UISize.Medium).SetTitle("Filled · Medium + Clear").SetValue(Release).SetShowClearButton(),
+                    new DateInputComponent().SetAppearance(UIInputAppearance.Outline).SetSize(UISize.Medium).SetTitle("Outline · Range").SetIsRange().SetValue(QuarterStart).SetEndValue(Release),
+                    new DateInputComponent().SetAppearance(UIInputAppearance.Outline).SetSize(UISize.Large).SetTitle("Outline · Large").SetValue(Release),
+                    new DateInputComponent().SetAppearance(UIInputAppearance.Underline).SetTitle("Underline · Medium").SetValue(Release),
+                    new DateInputComponent().SetAppearance(UIInputAppearance.Ghost).SetTitle("Ghost · Inline").SetValue(Release)
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Dark theme island"),
+                        new DateInputComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled").SetValue(Release).SetMarkedDays(ReleaseWindows),
+                        new DateInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline Range").SetIsRange().SetValue(QuarterStart).SetEndValue(Release)
+                    ))
+            ),
+            columns: 24
+        );
 }

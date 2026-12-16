@@ -224,6 +224,47 @@ internal sealed partial class ProgressGroupContext : DemoGroupContext
     public partial UIPhrase? Published { get; set; } = UIPhrase.Of("demo.overlays.dialog.progress.none");
 }
 
+/// <summary>Validated <c>UIDialogs.Form</c> creating a firewall rule with a <c>SelectComponent</c> popup inside the modal dialog.</summary>
+internal sealed partial class RuleFormGroupContext : DemoGroupContext
+{
+    [RecursiveMember]
+    public partial string? Pattern { get; set; } = "/api/v2/*";
+
+    [RecursiveMember]
+    public partial string? Action { get; set; } = "throttle";
+
+    [RecursiveMember]
+    public partial UIPhrase? SavedRule { get; set; } = UIPhrase.Of("demo.overlays.dialog.rule.saved", ("pattern", "/api/v2/*"), ("action", "throttle"));
+}
+
+/// <summary>Lazy inspection dialog populated via <c>UIDialog.OnOpen</c> + <c>BindSurfaceLoading</c>.</summary>
+internal sealed partial class LazyDialogGroupContext : DemoGroupContext
+{
+    private int _loads;
+
+    [RecursiveMember]
+    public partial bool Loading { get; set; }
+
+    [RecursiveMember]
+    public partial UIPhrase? Diagnostics { get; set; } = UIPhrase.Of("demo.overlays.dialog.lazy.waiting");
+
+    public void Complete()
+    {
+        _loads++;
+        Diagnostics = UIPhrase.Of("demo.overlays.dialog.lazy.loaded", ("run", _loads), ("time", DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture)));
+    }
+}
+
+/// <summary>Stacked dialog-over-dialog and <c>Bottom</c> sheet state.</summary>
+internal sealed partial class StackedDialogGroupContext : DemoGroupContext
+{
+    [RecursiveMember]
+    public partial string? Environment { get; set; } = "eu-west";
+
+    [RecursiveMember]
+    public partial UIPhrase? ClusterLine { get; set; } = UIPhrase.Of("demo.overlays.dialog.stack.state", ("env", "eu-west"));
+}
+
 internal sealed partial class DialogTestController() : DemoController
 {
     private const string Words = "demo.overlays.dialog.";
@@ -234,6 +275,11 @@ internal sealed partial class DialogTestController() : DemoController
     internal const string FiltersKey = "overlay-dialog-filters";
     internal const string DetailsKey = "overlay-dialog-details";
     internal const string ProgressKey = "overlay-dialog-progress";
+    internal const string RuleFormKey = "overlay-dialog-rule-form";
+    internal const string LazyKey = "overlay-dialog-lazy";
+    internal const string StackParentKey = "overlay-dialog-stack-parent";
+    internal const string StackConfirmKey = "overlay-dialog-stack-confirm";
+    internal const string BottomSheetKey = "overlay-dialog-bottom";
 
     [RecursiveMember]
     public partial ConfirmGroupContext ConfirmGroup { get; set; } = new();
@@ -249,6 +295,15 @@ internal sealed partial class DialogTestController() : DemoController
 
     [RecursiveMember]
     public partial ProgressGroupContext ProgressGroup { get; set; } = new();
+
+    [RecursiveMember]
+    public partial RuleFormGroupContext RuleGroup { get; set; } = new();
+
+    [RecursiveMember]
+    public partial LazyDialogGroupContext LazyGroup { get; set; } = new();
+
+    [RecursiveMember]
+    public partial StackedDialogGroupContext StackGroup { get; set; } = new();
 
     [UICommand]
     public UICommandResult AskBeforeDelete()
@@ -354,5 +409,50 @@ internal sealed partial class DialogTestController() : DemoController
         ProgressGroup.LogEvent(UIPhrase.Of(Words + "log.published"));
 
         return UICommandResult.Ok([new ShowNotificationEffect(UIPhrase.Of(Words + "toast.published"), UIColorStyle.Success)]);
+    }
+
+    [UICommand]
+    public UICommandResult SaveRule()
+    {
+        if (string.IsNullOrWhiteSpace(RuleGroup.Pattern))
+            return UICommandResult.Ok();
+
+        var pattern = RuleGroup.Pattern.Trim();
+        var action = RuleGroup.Action ?? "allow";
+        RuleGroup.SavedRule = UIPhrase.Of(Words + "rule.saved", ("pattern", pattern), ("action", action));
+        RuleGroup.LogEvent(RuleGroup.SavedRule);
+
+        return UICommandResult.Ok([new CloseDialogEffect(RuleFormKey), new ShowNotificationEffect(RuleGroup.SavedRule, UIColorStyle.Success)]);
+    }
+
+    [UICommand]
+    public async Task LoadDiagnosticsAsync(CancellationToken cancellationToken)
+    {
+        LazyGroup.Loading = true;
+        try
+        {
+            await Task.Delay(500, cancellationToken).ConfigureAwait(false);
+            LazyGroup.Complete();
+            LazyGroup.LogEvent(UIPhrase.Of(Words + "lazy.log"));
+        }
+        finally
+        {
+            LazyGroup.Loading = false;
+        }
+    }
+
+    [UICommand]
+    public UICommandResult ConfirmClusterReset()
+    {
+        var env = StackGroup.Environment ?? "eu-west";
+        StackGroup.ClusterLine = UIPhrase.Of(Words + "stack.reset-done", ("env", env));
+        StackGroup.LogEvent(StackGroup.ClusterLine);
+
+        return UICommandResult.Ok(
+        [
+            new CloseDialogEffect(StackConfirmKey),
+            new CloseDialogEffect(StackParentKey),
+            new ShowNotificationEffect(StackGroup.ClusterLine, UIColorStyle.Warning)
+        ]);
     }
 }

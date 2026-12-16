@@ -1,0 +1,24 @@
+{
+  "$comment": "A component's own size and its margin's sums as CSS: WebCssValues.ResponsiveSize / ThicknessSum (C#, LayoutSizeParityTests) and the responsiveWidth/Height and responsiveThicknessHorizontal/Vertical converters (node, Client/tests/fill-size.test.ts). Fill is the room the stylesheet leaves once the margins on that axis are out; Auto writes nothing, so the stylesheet's default stands. A padding (WebCssValues.Padding, responsivePadding) takes each side at least the overlay bar's room where its box keeps it, and across a capped column's inset.",
+  "sizes": [
+    { "kind": "Fill", "value": -1, "axis": "horizontal", "css": "var(--ui-fill-width, 100%)" },
+    { "kind": "Fill", "value": -1, "axis": "vertical", "css": "var(--ui-fill-height, 100%)" },
+    { "kind": "Absolute", "value": 240, "axis": "horizontal", "css": "240px" },
+    { "kind": "Absolute", "value": 12.5, "axis": "vertical", "css": "12.5px" },
+    { "kind": "Absolute", "value": 0, "axis": "vertical", "css": "0px" },
+    { "kind": "Auto", "value": -1, "axis": "horizontal", "css": "" },
+    { "kind": "Auto", "value": -1, "axis": "vertical", "css": "" }
+  ],
+  "thicknessSums": [
+    { "left": 8, "top": 4, "right": 12, "bottom": 6, "axis": "horizontal", "css": "20px" },
+    { "left": 8, "top": 4, "right": 12, "bottom": 6, "axis": "vertical", "css": "10px" },
+    { "left": 0, "top": 0, "right": 0, "bottom": 0, "axis": "horizontal", "css": "0px" },
+    { "left": 0.5, "top": 0.1, "right": 0.25, "bottom": 0.2, "axis": "horizontal", "css": "0.75px" },
+    { "left": 0.5, "top": 0.1, "right": 0.25, "bottom": 0.2, "axis": "vertical", "css": "0.30000000000000004px" }
+  ],
+  "paddings": [
+    { "left": 16, "top": 8, "right": 16, "bottom": 8, "css": "8px max(16px, var(--ui-scroll-room-right), var(--ui-scroll-cap)) max(8px, var(--ui-scroll-room-x)) max(16px, var(--ui-scroll-cap))" },
+    { "left": 0, "top": 0, "right": 0, "bottom": 0, "css": "0px max(0px, var(--ui-scroll-room-right), var(--ui-scroll-cap)) max(0px, var(--ui-scroll-room-x)) max(0px, var(--ui-scroll-cap))" },
+    { "left": 0.5, "top": 2, "right": 12.25, "bottom": 0, "css": "2px max(12.25px, var(--ui-scroll-room-right), var(--ui-scroll-cap)) max(0px, var(--ui-scroll-room-x)) max(0.5px, var(--ui-scroll-cap))" }
+  ]
+}

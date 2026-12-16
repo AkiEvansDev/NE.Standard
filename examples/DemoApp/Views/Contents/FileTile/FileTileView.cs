@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Contents.FileTile;
 using DemoApp.Views.Base;
@@ -52,6 +53,9 @@ internal sealed class FileTileView : DemoComponentView, IUIViewDefinition
 
     protected override IVisualComponent[] CreateExamples()
         => DemoUI.CreateColumns([CreateAttachmentsGroup(), CreateExportGroup()], [CreateDownloadsGroup(), CreateUploadGroup()]);
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateMimeAndDarkMatrixGroup()])];
 
     /// <summary>The files sent with a message, under its words: a press on one opens it.</summary>
     private static ContainerComponent CreateAttachmentsGroup()
@@ -183,4 +187,27 @@ internal sealed class FileTileView : DemoComponentView, IUIViewDefinition
             context: UploadGroup
         );
     }
+
+    private static ContainerComponent CreateMimeAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Extension/MIME glyph matrix, disabled state & Dark-theme shelf",
+            UILayout.Columns(16,
+                UILayout.Row(8,
+                    new FileTileComponent().SetFileName("architecture.pdf").SetFileSize(842_000),
+                    new FileTileComponent().SetFileName("release-2.5.tar.gz").SetFileSize(48_200_000),
+                    new FileTileComponent().SetFileName("latency-eu.csv").SetFileSize(124_000),
+                    new FileTileComponent().SetFileName("schema.sql").SetFileSize(18_400),
+                    new FileTileComponent().SetFileName("flamegraph.png").SetContentType("image/png").SetFileSize(512_000),
+                    new FileTileComponent().SetFileName("quarantined.bin").SetFileSize(4_096).SetEnabled(false)
+                ).SetWrap(true),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Row(8,
+                        new FileTileComponent().SetFileName("postmortem-4812.md").SetFileSize(16_384).SetClickable(true),
+                        new FileTileComponent().SetFileName("heap-snapshot.json").SetFileSize(6_291_456).SetClickable(true)
+                    ).SetWrap(true))
+            ),
+            columns: 24
+        );
 }

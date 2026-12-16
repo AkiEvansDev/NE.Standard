@@ -656,7 +656,7 @@ export class RowsViewCache {
         this.keysOf = keysOf;
 
         // A scroll moves every box read.
-        listen(root, "scroll", () => this.drop(), true);
+        listen(root, "scroll", () => this.drop(), { capture: true, passive: true });
     }
 
     /** The host's rows as last read, or as they stand where the host is another or something moved them since. */

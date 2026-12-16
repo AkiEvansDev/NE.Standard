@@ -29,25 +29,39 @@ internal sealed class ValuesView : DemoMechanismView, IUIViewDefinition
     protected override string Header => "demo.mechanisms.values.header";
     protected override string HeaderDescription => "demo.mechanisms.values.description";
 
-    // Read across, two to a row: when a value is sent, then the rules and their words, then bounds — the two short ones stacked beside
-    // the list, as tall as they are together. The filter's long list stands beside the three severities, about as tall.
+    // Organised into three query-synced tabs: when a value is sent, the rules and their words, and numeric/temporal bounds.
     protected override void DrawContent(WrapPanelComponent container)
-        => _ = container.AddChildren(
-            CreateChangeGroup(),
-            CreateTrimGroup(),
-            CreatePreviewGroup(),
-            CreateOnSubmitGroup(),
-            CreateFilterGroup(),
-            CreateSeverityGroup(),
-            CreateTriggersGroup(),
-            CreateSubmitGroup(),
-            CreateServerGroup(),
-            CreateUnderFormGroup(),
-            CreateRowMarksGroup(),
-            CreateRowRulesGroup(),
-            CreateBesideListGroup(),
-            DemoUI.CreateHalf(CreateNumberBoundsGroup(), CreateDayBoundsGroup())
-        );
+    {
+        TabsComponent tabs = new TabsComponent()
+            .SetAddressKey("tab")
+            .SetPlacement(1, 1, 24, 1)
+            .AddTab("sending", Words + "tab.sending", DemoUI.CreateTabPanel(
+            [
+                CreateChangeGroup(),
+                CreateTrimGroup(),
+                CreatePreviewGroup(),
+                CreateOnSubmitGroup(),
+                CreateFilterGroup()
+            ]))
+            .AddTab("rules", Words + "tab.rules", DemoUI.CreateTabPanel(
+            [
+                CreateSeverityGroup(),
+                CreateTriggersGroup(),
+                CreateSubmitGroup(),
+                CreateServerGroup(),
+                CreateUnderFormGroup(),
+                CreateRowMarksGroup(),
+                CreateRowRulesGroup(),
+                CreateBesideListGroup()
+            ]))
+            .AddTab("bounds", Words + "tab.bounds", DemoUI.CreateTabPanel(
+            [
+                CreateNumberBoundsGroup(),
+                CreateDayBoundsGroup()
+            ]));
+
+        _ = container.AddChild(tabs);
+    }
 
     private static ContainerComponent CreateChangeGroup()
         => DemoUI.CreateExample(Words + "change.title",
@@ -76,20 +90,24 @@ internal sealed class ValuesView : DemoMechanismView, IUIViewDefinition
 
     private static ContainerComponent CreateFilterGroup()
         => DemoUI.CreateExample(Words + "filter.title",
-            UILayout.Stack(12)
-                .AddChild(new TextInputComponent()
+            UILayout.Columns(24,
+                new TextInputComponent()
                     .SetAppearance(UIInputAppearance.Filled)
                     .SetTitle("demo.mechanisms.values.filter.field")
                     .SetSearch("demo.mechanisms.values.filter.placeholder")
                     .SetDebounceMilliseconds(250)
+                    .SetVerticalAlignment(UIAlignment.Start)
                     .BindValue<FilterGroupContext>(static x => x.Query, UIBindingScope.Relative)
-                    .OnChange(nameof(ValuesController.Filter))
-                )
-                .AddChild(new ItemsViewComponent()
-                    .SetSpacing(4)
-                    .BindItems<FilterGroupContext>(static x => x.Services, UIBindingScope.Relative)
-                ),
+                    .OnChange(nameof(ValuesController.Filter)),
+                new SurfaceComponent()
+                    .SetPadding(UIThickness.All(16, 12, 16, 12))
+                    .SetContent(new ItemsViewComponent()
+                        .SetSpacing(4)
+                        .BindItems<FilterGroupContext>(static x => x.Services, UIBindingScope.Relative)
+                    )
+            ),
             note: Words + "filter.note",
+            columns: 24,
             context: nameof(ValuesController.FilterGroup),
             controller: [DemoCode.Of<FilterGroupContext>(), DemoCode.Of<ValuesController>(nameof(ValuesController.FilterGroup), nameof(ValuesController.Filter))],
             words: true

@@ -9,6 +9,7 @@ using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.BuiltIns.Navigation;
+using NE.Standard.UI.Primitives.Binding;
 using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Primitives.Styling;
@@ -399,5 +400,12 @@ public static class UIDialogs
 
         // The question stays written: a path in its place would turn every written question into one naming nothing.
         return Confirm(key, Title(key, question, null), BoundLine(descriptionPath), confirmTitle, confirmCommand, confirmVariant, cancelCommand, middle);
+    }
+
+    /// <summary>Binds a dialog surface's non-blocking top-center three-dot loading wave to a boolean expression on <typeparamref name="TSource"/>.</summary>
+    public static UIDialog BindSurfaceLoading<TSource>(this UIDialog dialog, Expression<Func<TSource, object?>> path, UIBindingScope scope = UIBindingScope.Root)
+    {
+        ArgumentNullException.ThrowIfNull(dialog);
+        return dialog.BindSurfaceLoading(PresetBindings.Path(path), scope);
     }
 }

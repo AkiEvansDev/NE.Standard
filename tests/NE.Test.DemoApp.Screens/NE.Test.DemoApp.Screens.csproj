@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+
+  <!-- What an application's own test project references: the application and the testing package, no platform. In the mirror,
+       DemoApp consumes the framework from the feed, so this project consumes NE.Standard.UI.Testing the same way. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\examples\DemoApp\DemoApp.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(InMonorepo)' == 'true'">
+    <ProjectReference Include="..\..\src\Packages\NE.Standard.UI.Testing\NE.Standard.UI.Testing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(InMonorepo)' != 'true'">
+    <PackageReference Include="NE.Standard.UI.Testing" Version="$(CoreVersion)" />
+  </ItemGroup>
+
+</Project>

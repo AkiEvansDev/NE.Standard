@@ -6,6 +6,7 @@ import { BindPositionAttribute, ColumnLimitsAttribute, ContainerClass, GridSplit
 import { currentResponsiveTier, onTierChange, resolveTier, responsiveTiers, responsiveVariable } from "../rendering/responsive-tier.ts";
 import type { ResponsiveTier } from "../rendering/responsive-tier.ts";
 import { fitTierClasses } from "../rendering/tier-class.ts";
+import { syncResponsiveStyleHook } from "../rendering/style-hooks.ts";
 import { OnceWarner } from "../metadata/logger.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
 import { ClientStore } from "../state/client-store.ts";
@@ -282,6 +283,8 @@ export class GridSplitterEngine {
             else
                 container.style.removeProperty(variable);
         }
+
+        syncResponsiveStyleHook(container);
     }
 
     /** Whether a viewer division applies at `tier` without an intervening authored track change or axis switch. */

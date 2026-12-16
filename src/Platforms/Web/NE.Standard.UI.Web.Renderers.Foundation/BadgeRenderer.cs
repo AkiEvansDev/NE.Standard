@@ -315,7 +315,7 @@ public static class BadgeRenderer
 
     // Two cells fit a circle without touching its edge: a narrow character is one, an East Asian wide one or an emoji two, so two
     // digits make a circle and two ideographs do not. Mirrored by `toBadgeTitleFit` in web-dom-converters.ts, both held to
-    // eng/Tests/Shared/badge-fit-corpus.json.
+    // Client/tests/badge-fit-corpus.json.
     private static string? BadgeTitleFit(string text)
         => CountCells(text.Trim(), CompactCells + 1) is > 0 and <= CompactCells ? "compact" : null;
 

@@ -92,12 +92,32 @@ internal abstract class PresetsViewBase : DemoView
                 )
             ), DemoIcons.Outline(DemoIcons.Server), UIColumnWidth.Reading) with { CloseOnBackdrop = false }).OnClose(nameof(PresetsController.DialogClosed)),
             UIDialogs.BoundCreate(PresetsController.BoundCreateKey, nameof(PresetsController.ServerTitle), UILayout.Stack(16,
-                UIText.Paragraph("The title is the controller's: each opening names the next server, and the dialog is named by it."),
+                UIText.Paragraph("The title is the controller's: each opening names the next server, and the dialog is named by it. Toggle surface loading to see BindSurfaceLoading's non-blocking three-dot wave."),
                 UIButtons.Pair(
-                    UIDialogs.CloseButton(PresetsController.BoundCreateKey, UIStandardAction.Close),
-                    UIButtons.Primary(UIStandardAction.Open).OnClickLiteral(nameof(PresetsController.SaveDialog), new KeyValuePair<string, object?>("key", PresetsController.BoundCreateKey))
+                    UIButtons.Outline("Toggle surface wave").OnClick(nameof(PresetsController.ToggleDialogBusy)),
+                    UIDialogs.CloseButton(PresetsController.BoundCreateKey, UIStandardAction.Close)
                 )
-            ), DemoIcons.Outline(DemoIcons.Server), UIColumnWidth.Form),
+            ), DemoIcons.Outline(DemoIcons.Server), UIColumnWidth.Form)
+            .BindSurfaceLoading<PresetsController>(static x => x.DialogSurfaceBusy),
+            UIDialogs.BoundFill<PresetsController>(PresetsController.BoundFillKey, static x => x.ServerTitle,
+                new TextAreaComponent()
+                    .SetAccessibleName("server.conf")
+                    .SetAppearance(UIInputAppearance.Outline)
+                    .SetValue("listen 443 ssl http2;\nproxy_read_timeout 30s;\n"),
+                DemoIcons.Outline(DemoIcons.FileText),
+                UIColumnWidth.Wide
+            )
+            .OnClose(nameof(PresetsController.DialogClosed)),
+            new UIDialog
+            {
+                Key = PresetsController.StaticContentKey,
+                TitleId = UIDialogs.TitleId(PresetsController.StaticContentKey),
+                Placement = UIDialogPlacement.Right,
+                Content = UIDialogs.Content(PresetsController.StaticContentKey, "Server facts", UILayout.Stack(16,
+                    UIDetails.List(("Region", "eu-west"), ("Plan", "Pro"), ("Backups", "Nightly")),
+                    UIText.Note("UIDialogs.Content pairs a static header with a scroll-faded body inside a custom-placed sheet.")
+                ), DemoIcons.Outline(DemoIcons.Server))
+            }.OnClose(nameof(PresetsController.DialogClosed)),
             new UIDialog
             {
                 Key = PresetsController.BoundContentKey,
@@ -107,6 +127,18 @@ internal abstract class PresetsViewBase : DemoView
                     UIDetails.List(("Region", "eu-west"), ("Plan", "Pro"), ("Uptime", "41 days")),
                     UIText.Note("A sheet, laid out by the dialog itself, headed by the controller's name for it.")
                 ), DemoIcons.Outline(DemoIcons.Server))
+            }.OnClose(nameof(PresetsController.DialogClosed)),
+            new UIDialog
+            {
+                Key = PresetsController.StaticHeaderKey,
+                TitleId = UIDialogs.TitleId(PresetsController.StaticHeaderKey),
+                Content = UILayout.Stack(16,
+                    UIDialogs.Header(PresetsController.StaticHeaderKey, "TLS certificate", DemoIcons.Outline(DemoIcons.Shield),
+                        UIIconButtons.Copy().SetSize(UISize.Small).OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "copy-static-cert"))
+                    ),
+                    UIDetails.List(("Subject", "*.orvane.cloud"), ("Issuer", "Orvane Trust CA"), ("TLS", "1.3")),
+                    UIText.Note("UIDialogs.Header builds the standalone title row and close button with a static phrase.")
+                )
             }.OnClose(nameof(PresetsController.DialogClosed)),
             new UIDialog
             {
@@ -189,21 +221,31 @@ internal abstract class PresetsViewBase : DemoView
 
     protected static ContainerComponent CreateLabelledGroup()
         => DemoUI.CreateExample("Labelled",
-            UILayout.Row(32,
-                UIPage.Labelled("Monthly revenue", UIText.Title("€68.9k")),
-                UIPage.Labelled("Servers", UIText.Title("214")),
-                UIPage.Labelled("Region", new BadgeComponent().SetVariant(UIBadgeVariant.Surface).SetTitle("eu-west"))
-            ),
-            note: "A component under an overline label: a value, a sample, a control with no title of its own. The label keeps one line; wrap: true lets a label that is a sentence run on."
+            new SurfaceComponent()
+                .SetPadding(UIThickness.All(20, 16, 20, 16))
+                .SetContent(UILayout.Columns(24,
+                    UIPage.Labelled("Monthly revenue", UIText.Title("€68.9k")),
+                    UIPage.Labelled("Servers", UIText.Title("214")),
+                    UIPage.Labelled("Region", new BadgeComponent().SetVariant(UIBadgeVariant.Surface).SetTitle("eu-west"))
+                )),
+            note: "A component under an overline label: a value, a sample, a control with no title of its own. The label keeps one line; wrap: true lets a label that is a sentence run on.",
+            columns: 24
         );
 
     protected static ContainerComponent CreateCardGroup()
-        => DemoUI.CreateExample("Card",
-            UICard.Create("api-eu-west-1", "Pro · 4 vCPU · 16 GB · 240 GB, running for 41 days in Amsterdam since the last restart.",
-                UIDetails.List(("CPU", "42 %"), ("Memory", "61 %"), ("Requests a minute", "1,280")),
-                DemoIcons.Outline(DemoIcons.Server)
+        => DemoUI.CreateExample("Card and BoundCreate",
+            UILayout.Stack(16,
+                UICard.Create("api-eu-west-1", "Pro · 4 vCPU · 16 GB · 240 GB, running for 41 days in Amsterdam since the last restart.",
+                    UIDetails.List(("CPU", "42 %"), ("Memory", "61 %"), ("Requests a minute", "1,280")),
+                    DemoIcons.Outline(DemoIcons.Server)
+                ),
+                UICard.BoundCreate<PresetsController>(static x => x.ReleaseTitle, static x => x.ReleaseLine,
+                    UIDetails.List(("Environment", "production"), ("Region", "eu-west")),
+                    DemoIcons.Outline(DemoIcons.Replicas),
+                    UIIconButtons.Refresh().SetSize(UISize.Small).OnClick(nameof(PresetsController.Scale))
+                )
             ),
-            note: "A card with its name, an optional line and an optional icon in the default header, and one component as its content. The line is prose and wraps; the name keeps one line."
+            note: "UICard.Create sets a static header; UICard.BoundCreate binds the card's title and wrapping description to the controller, with optional trailing header actions."
         );
 
     protected static ContainerComponent CreateBannerGroup()
@@ -254,17 +296,17 @@ internal abstract class PresetsViewBase : DemoView
         );
 
     protected static ContainerComponent CreateFoldGroup()
-        => DemoUI.CreateExample("Fold",
+        => DemoUI.CreateExample("Fold and BoundFold",
             UILayout.Stack(12,
                 UIPage.Fold("Health check", true,
                     new TextInputComponent().SetTitle("Probe path").SetValue("/healthz"),
                     new NumberInputComponent().SetTitle("Every, in seconds").SetValue(30)
                 ),
-                UIPage.Fold("Firewall rules", false,
+                UIPage.BoundFold<PresetsController>(static x => x.FoldTitle, false,
                     UIDetails.List(("22/tcp", "Staff VPN only"), ("443/tcp", "Anyone"), ("5432/tcp", "eu-west servers"))
                 )
             ),
-            note: "A part folded under its name, the collapsible sibling of Section: the quiet expander — a muted caption with the chevron after it, no card — over the content in a stack, open or folded to begin with."
+            note: "A part folded under its name, the collapsible sibling of Section: the quiet expander over the content in a stack. BoundFold binds the summary title to the controller (Scale rewrites its count)."
         );
 
     protected static ContainerComponent CreateBoundHeaderGroup()
@@ -344,12 +386,19 @@ internal abstract class PresetsViewBase : DemoView
         );
 
     protected static ContainerComponent CreateStatusGroup()
-        => DemoUI.CreateExample("Status",
-            UIPage.Status(DemoIcons.Outline(DemoIcons.Lock), UIColorStyle.Warning, "Not for this account", "The billing pages need the Finance role, which this account does not have.",
-                UIButtons.Ghost("Back to the dashboard"),
-                UIButtons.Primary("Sign in as someone else")
+        => DemoUI.CreateExample("Status and BoundStatus",
+            UILayout.Columns(16, UIAlignment.Start,
+                UIPage.Status(DemoIcons.Outline(DemoIcons.Lock), UIColorStyle.Warning, "Not for this account", "The billing pages need the Finance role, which this account does not have.",
+                    UIButtons.Ghost("Back to the dashboard").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "status-back")),
+                    UIButtons.Primary("Sign in as someone else").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "status-signin"))
+                ),
+                UIPage.BoundStatus<PresetsController>(DemoIcons.Outline(DemoIcons.Server), UIColorStyle.Info, static x => x.StatusTitle, static x => x.StatusLine,
+                    UIButtons.Outline("Cycle status").OnClick(nameof(PresetsController.CycleStatus))
+                )
             ),
-            note: "A page's state standing in for all of it — not found, refused, failed: the tone's mark (or one of your own) on a faint disc, the centred words, the ways on under them, the safe one first. The framework's own not-found and error pages are drawn alike."
+            note: "A page's state standing in for all of it — not found, refused, failed — and BoundStatus with its title and prose bound to the controller.",
+            columns: 24,
+            context: nameof(PresetsController.ActionsGroup)
         );
 
     protected static ContainerComponent CreateColumnGroup()
@@ -457,12 +506,13 @@ internal abstract class PresetsViewBase : DemoView
             UIForm.Composer(
                 new TextAreaComponent()
                     .SetPlaceholder("Write a message")
+                    .BindValue<PresetsController>(static x => x.ComposerDraft)
                     .AddLeadingAction(UIIconButtons.Attach().InteractOn(EventNames.Click, new OpenPickerEffect("presets-composer-files")))
-                    .AddTrailingAction(UIIconButtons.Send()),
+                    .AddTrailingAction(UIIconButtons.Send().OnClick(nameof(PresetsController.SendComposer))),
                 new FileInputComponent("presets-composer-files").SetMaxFileSize(5 * 1024 * 1024),
                 UIText.Quote("Robin Hale", "Can you take the Friday slot too?", closeCommand: nameof(PresetsController.DropQuote))
             ),
-            note: "A messenger's composer panel: a calm surface that shows no focus ring of its own, a shelf above the text that appears once a file is chosen or dropped anywhere on the panel, any reply or edit quote banners above the field, and a ghost text area that grows to six rows with its actions on one row beside the words by default (on a phone, either fold extra tools into a More ⋯ menu or call SetActionsBelow(UIResponsiveTier.Md) without inField to place all buttons including Send on a row below the text).",
+            note: "A messenger's composer panel: a calm surface that shows no focus ring of its own, a shelf above the text that appears once a file is chosen or dropped anywhere on the panel, any reply or edit quote banners above the field, and a ghost text area that grows to six rows with its actions on one row beside the words by default.",
             columns: 24,
             context: nameof(PresetsController.QuoteGroup)
         );
@@ -587,36 +637,59 @@ internal abstract class PresetsViewBase : DemoView
         );
 
     protected static ContainerComponent CreateStackedPanesGroup()
-        => DemoUI.CreateExample("Panes (stacked)",
-            UIPage.Column(UIColumnWidth.Form,
+        => DemoUI.CreateExample("Panes (splitter & stacked)",
+            UILayout.Stack(20,
                 UILayout.Panes<PresetsController>(
                     new MenuComponent()
                         .SetItems(
                         [
                             new MenuItem { Id = "api-eu-west-1", Title = "api-eu-west-1", Icon = DemoIcons.Outline(DemoIcons.Server) },
-                            new MenuItem { Id = "db-us-east-2", Title = "db-us-east-2", Icon = DemoIcons.Outline(DemoIcons.Server) }
+                            new MenuItem { Id = "db-us-east-2", Title = "db-us-east-2", Icon = DemoIcons.Outline(DemoIcons.Server) },
+                            new MenuItem { Id = "worker-ap-south-1", Title = "worker-ap-south-1", Icon = DemoIcons.Outline(DemoIcons.Server) }
                         ])
-                        .OnItemClickWithItemKey(nameof(PresetsController.ShowStackedServer)),
+                        .OnItemClickWithItemKey(nameof(PresetsController.ShowResizableServer)),
                     UILayout.Stack(12,
-                        UIPage.BoundHeader<PresetsController>(UIHeaderSize.Pane, UIIconButtons.Back().OnClick(nameof(PresetsController.BackToStackedServers)), static x => x.OpenStackedServer),
-                        UIText.Paragraph().BindDescription<PresetsController>(static x => x.OpenStackedServerLine)
+                        UIPage.BoundHeader<PresetsController>(UIHeaderSize.Pane, UIIconButtons.Back().OnClick(nameof(PresetsController.BackToResizableServers)).ShownBelow(UIResponsiveTier.Md), static x => x.OpenResizableServer),
+                        UIText.Paragraph().BindDescription<PresetsController>(static x => x.OpenResizableServerLine)
                     ),
-                    static x => x.StackedServerPanes,
-                    stacked: true
+                    static x => x.ResizableServerPanes,
+                    UIPage.Empty(DemoIcons.Outline(DemoIcons.Server), "Pick a server", "Drag the vertical splitter to resize the list pane."),
+                    splitter: true
+                )
+                .SetHeight(UILayoutLength.Absolute(180)),
+                UIPage.Column(UIColumnWidth.Form,
+                    UILayout.Panes<PresetsController>(
+                        new MenuComponent()
+                            .SetItems(
+                            [
+                                new MenuItem { Id = "api-eu-west-1", Title = "api-eu-west-1", Icon = DemoIcons.Outline(DemoIcons.Server) },
+                                new MenuItem { Id = "db-us-east-2", Title = "db-us-east-2", Icon = DemoIcons.Outline(DemoIcons.Server) }
+                            ])
+                            .OnItemClickWithItemKey(nameof(PresetsController.ShowStackedServer)),
+                        UILayout.Stack(12,
+                            UIPage.BoundHeader<PresetsController>(UIHeaderSize.Pane, UIIconButtons.Back().OnClick(nameof(PresetsController.BackToStackedServers)), static x => x.OpenStackedServer),
+                            UIText.Paragraph().BindDescription<PresetsController>(static x => x.OpenStackedServerLine)
+                        ),
+                        static x => x.StackedServerPanes,
+                        stacked: true
+                    )
                 )
             ),
-            note: "With stacked: true on both UIPanesState and UILayout.Panes, the list and its detail switch in one column at every breakpoint — for narrow side drawers and dialogs.",
+            note: "With splitter: true, a draggable GridSplitter stands between the list and detail from md up, bound to UIPanesState.ListWidth; with stacked: true, list and detail switch in one column at every breakpoint.",
             columns: 24
         );
 
     protected static ContainerComponent CreatePanesVisibilityGroup()
         => DemoUI.CreateExample("Panes visibilities",
-            UILayout.Stack(8,
-                UIText.Body("The list").SetVisibility(UILayout.PanesListVisibility(detailInFront: true)),
-                UIText.Body("The detail").SetVisibility(UILayout.PanesDetailVisibility(detailInFront: true)),
-                UIText.Body("The placeholder").SetVisibility(UILayout.PanesPlaceholderVisibility(chosen: true))
-            ),
-            note: "PanesListVisibility, PanesDetailVisibility and PanesPlaceholderVisibility: the visibilities a UIPanesState holds, for a part of the page that follows a pane — a header over the list. Here the detail is in front and something is chosen: below md the detail alone shows, from md the list beside it, and the placeholder stays hidden."
+            new SurfaceComponent()
+                .SetPadding(UIThickness.All(16, 12, 16, 12))
+                .SetContent(UILayout.Stack(8,
+                    UIText.Body("The list").SetVisibility(UILayout.PanesListVisibility(detailInFront: true)),
+                    UIText.Body("The detail").SetVisibility(UILayout.PanesDetailVisibility(detailInFront: true)),
+                    UIText.Body("The placeholder").SetVisibility(UILayout.PanesPlaceholderVisibility(chosen: true))
+                )),
+            note: "PanesListVisibility, PanesDetailVisibility and PanesPlaceholderVisibility: the visibilities a UIPanesState holds, for a part of the page that follows a pane — a header over the list. Here the detail is in front and something is chosen: below md the detail alone shows, from md the list beside it, and the placeholder stays hidden.",
+            columns: 24
         );
 
     protected static ContainerComponent CreateRolesGroup()
@@ -689,13 +762,15 @@ internal abstract class PresetsViewBase : DemoView
         );
 
     protected static ContainerComponent CreatePersonGroup()
-        => DemoUI.CreateExample("Person",
-            UILayout.Row(32,
+        => DemoUI.CreateExample("Person and BoundPerson",
+            UILayout.Row(28,
                 UIText.Person(DemoImages.Avatar, "Robin Hale", "Admin · on call this week"),
                 UIText.Person(null, "Mika Laine", "Viewer", UISize.Small),
-                UIText.Person(DemoImages.Avatar, UILayout.Row(8, UIText.Body("Grace Kim"), new BadgeComponent().SetVariant(UIBadgeVariant.Success).SetTitle("On call")))
+                UIText.Person(DemoImages.Avatar, UILayout.Row(8, UIText.Body("Grace Kim"), new BadgeComponent().SetVariant(UIBadgeVariant.Success).SetTitle("On call"))),
+                UIText.BoundPerson<PresetsController>(static x => x.PersonAvatar, static x => x.PersonName, static x => x.PersonRole),
+                UIButtons.Outline("Next on-call").SetSize(UISize.Small).OnClick(nameof(PresetsController.CyclePerson))
             ),
-            note: "A person as a list's row or a byline shows one: the round picture (the person glyph where there is none), the name in the body's role and a muted caption beside it. Medium is 40 px, Small 32; BoundPerson takes the paths, as a chat's row does, and an overload takes words of your own.",
+            note: "A person as a list's row or a byline shows one: Medium is 40 px, Small 32; BoundPerson binds avatar, name and caption paths to the controller.",
             columns: 24
         );
 
@@ -703,55 +778,58 @@ internal abstract class PresetsViewBase : DemoView
         => DemoUI.CreateExample("Primary … Link: the seven variants",
             UILayout.Stack(12,
                 UILayout.Row(8,
-                    UIButtons.Primary("Deploy"),
-                    UIButtons.Surface("Edit cap"),
-                    UIButtons.Accent("Upgrade", DemoIcons.Outline(DemoIcons.Bolt)),
-                    UIButtons.Outline("Export", DemoIcons.Outline(DemoIcons.Download)),
-                    UIButtons.Ghost("Not now"),
-                    UIButtons.Danger("Delete server", DemoIcons.Outline(DemoIcons.FolderRemove)),
-                    UIButtons.Link("View plan")
+                    UIButtons.Primary("Deploy").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Deploy")),
+                    UIButtons.Surface("Edit cap").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Edit cap")),
+                    UIButtons.Accent("Upgrade", DemoIcons.Outline(DemoIcons.Bolt)).OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Upgrade")),
+                    UIButtons.Outline("Export", DemoIcons.Outline(DemoIcons.Download)).OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Export")),
+                    UIButtons.Ghost("Not now").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Not now")),
+                    UIButtons.Danger("Delete server", DemoIcons.Outline(DemoIcons.FolderRemove)).OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Delete server")),
+                    UIButtons.Link("View plan").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "View plan"))
                 ),
                 UILayout.Row(8,
-                    UIButtons.Primary(UIStandardAction.Save),
-                    UIButtons.Surface(UIStandardAction.Edit, glyph: true),
-                    UIButtons.Outline(UIStandardAction.Download, glyph: true),
-                    UIButtons.Ghost(UIStandardAction.Cancel),
-                    UIButtons.Ghost(UIStandardAction.Delete, glyph: true)
+                    UIButtons.Primary(UIStandardAction.Save).OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Save")),
+                    UIButtons.Surface(UIStandardAction.Edit, glyph: true).OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Edit")),
+                    UIButtons.Outline(UIStandardAction.Download, glyph: true).OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Download")),
+                    UIButtons.Ghost(UIStandardAction.Cancel).OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Cancel")),
+                    UIButtons.Ghost(UIStandardAction.Delete, glyph: true).OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Delete"))
                 )
             ),
-            note: "A ButtonComponent of that type, with an optional icon; or a standard action in the framework's words and, where asked, its glyph — Delete in the danger colour, filled on a filled type."
+            note: "A ButtonComponent of that type, with an optional icon; or a standard action in the framework's words and, where asked, its glyph — Delete in the danger colour, filled on a filled type.",
+            context: nameof(PresetsController.ActionsGroup)
         );
 
     protected static ContainerComponent CreatePairGroup()
         => DemoUI.CreateExample("Pair",
             UIButtons.Pair(
-                UIButtons.Ghost("Keep it"),
-                UIButtons.Danger("Delete db-us-east-2")
+                UIButtons.Ghost("Keep it").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Keep it")),
+                UIButtons.Danger("Delete db-us-east-2").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Delete db-us-east-2"))
             ),
             note: "The pair at a form's foot: the safe answer first, the committing one last, both pushed to the far edge.",
-            columns: 24
+            columns: 24,
+            context: nameof(PresetsController.ActionsGroup)
         );
 
     protected static ContainerComponent CreateToolbarGroup()
         => DemoUI.CreateExample("Icon and Toolbar",
             UILayout.Stack(12,
                 UIButtons.Toolbar(
-                    UIButtons.Icon(DemoIcons.Outline(DemoIcons.Undo), "Undo"),
-                    UIButtons.Icon(DemoIcons.Outline(DemoIcons.Refresh), "Refresh"),
-                    UIButtons.Icon(DemoIcons.Outline(DemoIcons.Filter), "Filter"),
-                    UIButtons.Icon(DemoIcons.Outline(DemoIcons.MoreVertical), "More"),
+                    UIButtons.Icon(DemoIcons.Outline(DemoIcons.Undo), "Undo").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Undo")),
+                    UIButtons.Icon(DemoIcons.Outline(DemoIcons.Refresh), "Refresh").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Refresh")),
+                    UIButtons.Icon(DemoIcons.Outline(DemoIcons.Filter), "Filter").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Filter")),
+                    UIButtons.Icon(DemoIcons.Outline(DemoIcons.MoreVertical), "More").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "More")),
                     UIButtons.Icon(UIStandardAction.Send.Icon, UIStandardAction.Send.Title)
                         .BindIcon<PresetsController>(static x => x.SendIcon)
                         .BindTooltip<PresetsController>(static x => x.SendTooltip)
                         .OnClick(nameof(PresetsController.ToggleSend))
                 ),
                 UIButtons.Toolbar(
-                    UIButtons.Ghost("Start"),
-                    UIButtons.Ghost("Stop"),
-                    UIButtons.Ghost("Restart", DemoIcons.Outline(DemoIcons.Refresh))
+                    UIButtons.Ghost("Start").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Start")),
+                    UIButtons.Ghost("Stop").OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Stop")),
+                    UIButtons.Ghost("Restart", DemoIcons.Outline(DemoIcons.Refresh)).OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "Restart"))
                 )
             ),
-            note: "Icon: an icon-only ghost button whose tooltip is its only name, so it is required; a glyph and a name the controller holds are bound on the button it returns, the written ones their fallback — the last one turns Send into Stop and back. Toolbar: a row of buttons with a toolbar's tight spacing, from the near edge, the first one's glyph or quiet words on it."
+            note: "Icon: an icon-only ghost button whose tooltip is its only name, so it is required; a glyph and a name the controller holds are bound on the button it returns, the written ones their fallback — the last one turns Send into Stop and back. Toolbar: a row of buttons with a toolbar's tight spacing, from the near edge, the first one's glyph or quiet words on it.",
+            context: nameof(PresetsController.ActionsGroup)
         );
 
     protected static ContainerComponent CreateIconButtonsGroup()
@@ -845,13 +923,16 @@ internal abstract class PresetsViewBase : DemoView
         );
 
     protected static ContainerComponent CreateDialogsGroup()
-        => DemoUI.CreateExample("Create, Fill, Content, Header, Confirm, Form",
+        => DemoUI.CreateExample("Create, Fill, Content, Header, Confirm, Form, BindSurfaceLoading",
             UILayout.Row(8,
                 UIButtons.Ghost("UIDialogs.Create", DemoIcons.Outline(DemoIcons.Edit)).OnClick(nameof(PresetsController.OpenCreate)),
                 UIButtons.Ghost("UIDialogs.Fill", DemoIcons.Outline(DemoIcons.FileText)).OnClick(nameof(PresetsController.OpenFill)),
+                UIButtons.Ghost("UIDialogs.BoundFill", DemoIcons.Outline(DemoIcons.FileText)).OnClick(nameof(PresetsController.OpenBoundFill)),
                 UIButtons.Ghost("Create … with { }", DemoIcons.Outline(DemoIcons.Server)).OnClick(nameof(PresetsController.OpenContent)),
                 UIButtons.Ghost("UIDialogs.BoundCreate", DemoIcons.Outline(DemoIcons.Server)).OnClick(nameof(PresetsController.OpenBoundCreate)),
+                UIButtons.Ghost("UIDialogs.Content", DemoIcons.Outline(DemoIcons.Server)).OnClick(nameof(PresetsController.OpenStaticContent)),
                 UIButtons.Ghost("UIDialogs.BoundContent", DemoIcons.Outline(DemoIcons.Server)).OnClick(nameof(PresetsController.OpenBoundContent)),
+                UIButtons.Ghost("UIDialogs.Header", DemoIcons.Outline(DemoIcons.Shield)).OnClick(nameof(PresetsController.OpenStaticHeader)),
                 UIButtons.Ghost("UIDialogs.BoundHeader", DemoIcons.Outline(DemoIcons.Shield)).OnClick(nameof(PresetsController.OpenHeader)),
                 UIButtons.Ghost("UIDialogs.Confirm", DemoIcons.Outline(DemoIcons.Alert)).OnClick(nameof(PresetsController.OpenConfirm)),
                 UIButtons.Ghost("Confirm with a middle answer", DemoIcons.Outline(DemoIcons.FileText)).OnClick(nameof(PresetsController.OpenLeave)),
@@ -859,7 +940,7 @@ internal abstract class PresetsViewBase : DemoView
                 UIButtons.Ghost("UIDialogs.Form", DemoIcons.Outline(DemoIcons.Edit)).OnClick(nameof(PresetsController.OpenForm)),
                 UIButtons.Ghost("UIDialogs.BoundForm", DemoIcons.Outline(DemoIcons.Server)).OnClick(nameof(PresetsController.OpenBoundForm))
             ),
-            note: "Create is the whole dialog, named by its title, its content in a named column (UIColumnWidth), the rest set with `with { … }` — the second keeps its fields from a press on the backdrop; BoundCreate takes its title from the controller and is still named by it. Content, BoundContent and Header, BoundHeader are the parts, for a dialog laid out or set otherwise — a sheet, a certificate; the header's × closes the dialog as Escape does and raises OnClose. Confirm asks a question answered by Cancel and one committing button, a middle answer between where given; BoundConfirm takes the words under its question from the controller, kept as written. Form is a form: its title, line, fields — joined to the dialog's form, so Enter presses its primary and the press judges their rules first — and the standard Cancel beside its primary, a form's column wide, closed by Cancel or Escape and not by the backdrop; BoundForm takes its title and line from the controller. CloseButton is the Cancel, Close or Done that closes a dialog as the viewer does. The code is the dialogs as the view declares them.",
+            note: "Create, BoundCreate, Fill and BoundFill build complete modal or full-height dialogs; Content, BoundContent, Header and BoundHeader compose custom sheets and headers; BindSurfaceLoading adds a non-blocking surface wave (see UIDialogs.BoundCreate); Confirm, BoundConfirm, Form and BoundForm handle confirmations and validated forms.",
             columns: 24,
             context: nameof(PresetsController.DialogsGroup),
             code: CreatePresetDialogs().Code
@@ -867,20 +948,25 @@ internal abstract class PresetsViewBase : DemoView
 
     protected static ContainerComponent CreateToneGroup()
         => DemoUI.CreateExample("Info, Success, Warning, Danger",
-            UILayout.Stack(12,
-                UIMessage.Info(null, "Saved drafts are kept for 30 days, then deleted."),
-                UIMessage.Success("Payment received", "INV-2026-0412 is paid; the receipt went to billing@bramble.example."),
-                UIMessage.Warning("Your trial ends in 3 days", "Billing starts on the 14th.", UIButtons.Outline("Upgrade")),
-                UIMessage.Danger("2 errors in the form below", "The postcode and the VAT number were not accepted.", dismissible: true),
-                UIMessage.Info("Dark mode is here", "Pick it under Settings, or keep following the system.", dismissCommand: nameof(PresetsController.DismissNews))
-                    .BindVisibility<PresetsController>(static x => x.NewsVisibility)
+            UILayout.Columns(16,
+                UILayout.Stack(12,
+                    UIMessage.Info(null, "Saved drafts are kept for 30 days, then deleted."),
+                    UIMessage.Success("Payment received", "INV-2026-0412 is paid; the receipt went to billing@bramble.example."),
+                    UIMessage.Warning("Your trial ends in 3 days", "Billing starts on the 14th.", UIButtons.Outline("Upgrade"))
+                ),
+                UILayout.Stack(12,
+                    UIMessage.Danger("2 errors in the form below", "The postcode and the VAT number were not accepted.", dismissible: true),
+                    UIMessage.Info("Dark mode is here", "Pick it under Settings, or keep following the system.", dismissCommand: nameof(PresetsController.DismissNews))
+                        .BindVisibility<PresetsController>(static x => x.NewsVisibility)
+                )
             ),
-            note: "A title, a body or both; an optional action at the bottom end and an optional ×, which hides the message on the page at once and, given a dismiss command, runs it — the last one is gone for good, the controller holding its Visibility. Info and Success are a status to a screen reader, Warning and Danger an alert."
+            note: "A title, a body or both; an optional action at the bottom end and an optional ×, which hides the message on the page at once and, given a dismiss command, runs it — the last one is gone for good, the controller holding its Visibility. Info and Success are a status to a screen reader, Warning and Danger an alert.",
+            columns: 24
         );
 
     protected static ContainerComponent CreateMessageCreateGroup()
         => DemoUI.CreateExample("Create",
-            UILayout.Stack(12,
+            UILayout.Columns(16,
                 UIMessage.Create(UIColorStyle.Info, "Maintenance on Sunday", "eu-central's databases restart between 02:00 and 03:00 UTC.", icon: DemoIcons.Outline(DemoIcons.Calendar)),
                 UIMessage.BoundCreate(UIColorStyle.Success,
                     nameof(PresetsController.CheckTitle),
@@ -889,20 +975,28 @@ internal abstract class PresetsViewBase : DemoView
                 ),
                 UIMessage.Create(UIColorStyle.Warning, null, new ParagraphComponent().SetDescription("Billing moves to the 14th of each month: **nothing to do**, the [plan page](/design/presets) says the rest."))
             ),
-            note: "The tone as an argument and an icon in place of its mark; BoundCreate takes the title and the body from the controller, as its own words drawn plain, for words that change — Check now rewrites them; a body beyond words — a link, an emphasis — is a paragraph of your own."
+            note: "The tone as an argument and an icon in place of its mark; BoundCreate takes the title and the body from the controller, as its own words drawn plain, for words that change — Check now rewrites them; a body beyond words — a link, an emphasis — is a paragraph of your own.",
+            columns: 24
         );
 
     protected static ContainerComponent CreateDetailsListGroup()
         => DemoUI.CreateExample("List",
-            UIDetails.List(("Plan", "Pro"), ("Region", "Europe West"), ("Seats", "12"), ("Billed", "Monthly")),
-            note: "A key-value list without the action column or a border of its own — an order's summary, a record's facts — for a card or a surface to hold."
+            new SurfaceComponent()
+                .SetPadding(UIThickness.All(16, 12, 16, 12))
+                .SetContent(UIDetails.List(("Plan", "Pro"), ("Region", "Europe West"), ("Seats", "12"), ("Billed", "Monthly"))),
+            note: "A key-value list without the action column or a border of its own — an order's summary, a record's facts — for a card or a surface to hold.",
+            columns: 8
         );
 
     protected static ContainerComponent CreateDetailsRowGroup()
         => DemoUI.CreateExample("Row, bound",
-            UIDetails.List().BindItems<PresetsController>(static x => x.ServerFacts),
+            new SurfaceComponent()
+                .SetPadding(UIThickness.All(16, 12, 16, 12))
+                .SetContent(UIDetails.List().BindItems<PresetsController>(static x => x.ServerFacts)),
             note: "For values that change, the items bound and each row built with UIDetails.Row on the controller: Resize rewrites the plan and the price in place.",
+            columns: 8,
             context: nameof(PresetsController.DetailsGroup),
+            controlsBelow: true,
             initControls: controls => DemoUI.InitControls(controls, new Dictionary<string, string>
             {
                 ["Resize"] = nameof(PresetsController.Resize)
@@ -910,14 +1004,18 @@ internal abstract class PresetsViewBase : DemoView
         );
 
     protected static ContainerComponent CreateSumsGroup()
-        => DemoUI.CreateExample("Amount and Total",
-            UILayout.Stack(8,
-                UIDetails.Amount("Subtotal", nameof(PresetsController.SubtotalLine)),
-                UIDetails.BoundAmount(nameof(PresetsController.VatLabel), nameof(PresetsController.VatLine)),
-                new SeparatorComponent(),
-                UIDetails.BoundTotal(nameof(PresetsController.TotalLabel), nameof(PresetsController.TotalLine))
-            ),
-            note: "The sums over a total, bound to what the controller keeps: the name muted at the start, the amount at the far end as wide as it is, one line at every width; the total both in the subtitle role. BoundAmount and BoundTotal take the name from the controller too, as the VAT's rate and the total's here."
+        => DemoUI.CreateExample("Amount, Total and BoundTotal",
+            new SurfaceComponent()
+                .SetPadding(UIThickness.All(16, 12, 16, 12))
+                .SetContent(UILayout.Stack(8,
+                    UIDetails.Amount("Subtotal", nameof(PresetsController.SubtotalLine)),
+                    UIDetails.BoundAmount(nameof(PresetsController.VatLabel), nameof(PresetsController.VatLine)),
+                    new SeparatorComponent(),
+                    UIDetails.Total("Total (fixed label)", nameof(PresetsController.TotalLine)),
+                    UIDetails.BoundTotal(nameof(PresetsController.TotalLabel), nameof(PresetsController.TotalLine))
+                )),
+            note: "The sums over a total, bound to what the controller keeps: Amount and Total take a written phrase, while BoundAmount and BoundTotal bind the label to the controller too.",
+            columns: 8
         );
 
     protected static ContainerComponent CreateShownGroup()
@@ -939,22 +1037,27 @@ internal abstract class PresetsViewBase : DemoView
         );
 
     protected static ContainerComponent CreateEnabledGroup()
-        => DemoUI.CreateExample("EnabledWhen, and a comparison",
+        => DemoUI.CreateExample("EnabledWhen, DisabledWhen, and a comparison",
             UILayout.Stack(16,
                 new CheckboxComponent("presets-terms").SetTitle("I accept the terms"),
                 UIButtons.Primary("Subscribe").EnabledWhen("presets-terms").SetHorizontalAlignment(UIAlignment.Start),
+                new SwitchComponent("presets-freeze").SetTitle("Freeze production writes"),
+                UIButtons.Outline("Run migration").DisabledWhen("presets-freeze").SetHorizontalAlignment(UIAlignment.Start),
                 new NumberInputComponent("presets-seats").SetTitle("Servers").SetRange(1, 40).SetValue(4),
                 UIText.Note("Over 20 servers, Dedicated costs less a seat than Pro.").ShownWhen("presets-seats", IInputComponent.ValueProperty, UIComparisonOperator.Greater, 20)
             ),
-            note: "Subscribe enabled while the box is ticked; the note shown while the number is over 20 — the overload that names the property and the comparison."
+            note: "Subscribe is enabled while the box is ticked (EnabledWhen); Run migration is disabled while freeze is on (DisabledWhen); the note appears above 20 servers."
         );
 
     protected static ContainerComponent CreateResponsiveGroup()
         => DemoUI.CreateExample("ShownBelow, ShownFrom",
-            UILayout.Stack(12,
-                UIText.Note("Shown below the medium width: a phone's Back, the list's own title over a pane.").ShownBelow(UIResponsiveTier.Md),
-                UIText.Note("Shown from the medium width: what has room beside the list.").ShownFrom(UIResponsiveTier.Md)
-            ),
-            note: "One of the two lines at any width: ShownBelow hides a part from the tier up, ShownFrom below it. Narrow the window past 768 px and they swap."
+            new SurfaceComponent()
+                .SetPadding(UIThickness.All(16, 12, 16, 12))
+                .SetContent(UILayout.Stack(12,
+                    UIText.Note("Shown below the medium width: a phone's Back, the list's own title over a pane.").ShownBelow(UIResponsiveTier.Md),
+                    UIText.Note("Shown from the medium width: what has room beside the list.").ShownFrom(UIResponsiveTier.Md)
+                )),
+            note: "One of the two lines at any width: ShownBelow hides a part from the tier up, ShownFrom below it. Narrow the window past 768 px and they swap.",
+            columns: 24
         );
 }

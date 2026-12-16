@@ -1,0 +1,18 @@
+{
+  "$comment": "A grid track as the three ports of its syntax hold it: a UIGridUnit as the wire carries it (unit by name, value, minValue, maxValue), the CSS the server writes on first paint (WebCssValues.GridUnit) and a live patch writes (the client's gridUnitCss converter), and the track a splitter reads back from that CSS (grid-tracks.ts parseGridTracks), which it writes back the same (formatGridTracks). Read by WebCssValuesGridUnitTests (C#) and Client/tests/grid-track-corpus.test.ts (node).",
+  "cases": [
+    { "name": "a star", "unit": { "unit": "Star", "value": 1 }, "css": "minmax(0, 1fr)", "track": { "kind": "star", "value": 1 } },
+    { "name": "a weighted star", "unit": { "unit": "Star", "value": 2 }, "css": "minmax(0, 2fr)", "track": { "kind": "star", "value": 2 } },
+    { "name": "a fractional star", "unit": { "unit": "Star", "value": 1.5 }, "css": "minmax(0, 1.5fr)", "track": { "kind": "star", "value": 1.5 } },
+    { "name": "a star of no weight takes one", "unit": { "unit": "Star", "value": 0 }, "css": "minmax(0, 1fr)", "track": { "kind": "star", "value": 1 } },
+    { "name": "a star's floor is the minmax floor", "unit": { "unit": "Star", "value": 2, "minValue": 160 }, "css": "minmax(160px, 2fr)", "track": { "kind": "star", "value": 2, "min": 160 } },
+    { "name": "a star's ceiling is the splitter's, not the layout's", "unit": { "unit": "Star", "value": 1, "maxValue": 400 }, "css": "minmax(0, 1fr)", "track": { "kind": "star", "value": 1 } },
+    { "name": "a fixed track", "unit": { "unit": "Absolute", "value": 220 }, "css": "220px", "track": { "kind": "px", "value": 220 } },
+    { "name": "a fractional fixed track", "unit": { "unit": "Absolute", "value": 120.5 }, "css": "120.5px", "track": { "kind": "px", "value": 120.5 } },
+    { "name": "a fixed track is its pixels whatever its bounds", "unit": { "unit": "Absolute", "value": 220, "minValue": 160, "maxValue": 420 }, "css": "220px", "track": { "kind": "px", "value": 220 } },
+    { "name": "a content track", "unit": { "unit": "Auto" }, "css": "auto", "track": { "kind": "auto", "value": 0 } },
+    { "name": "a content track's floor", "unit": { "unit": "Auto", "minValue": 80 }, "css": "minmax(80px, auto)", "track": { "kind": "auto", "value": 0, "min": 80 } },
+    { "name": "a content track's floor wins over its ceiling", "unit": { "unit": "Auto", "minValue": 80, "maxValue": 300 }, "css": "minmax(80px, auto)", "track": { "kind": "auto", "value": 0, "min": 80 } },
+    { "name": "a content track's ceiling alone is fit-content", "unit": { "unit": "Auto", "maxValue": 300 }, "css": "fit-content(300px)", "track": { "kind": "auto", "value": 0, "max": 300 } }
+  ]
+}

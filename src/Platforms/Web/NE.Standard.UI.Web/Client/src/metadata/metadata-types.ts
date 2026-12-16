@@ -461,7 +461,7 @@ export type ScrollPositionName = "Start" | "End" | "Offset" | "PageBack" | "Page
 
 export type ScrollAxisName = "Horizontal" | "Vertical";
 
-type ClientEffectTarget = {
+export type ClientEffectTarget = {
     readonly id?: IdValue;
     readonly dynamicParameters?: readonly unknown[];
 };
@@ -543,8 +543,13 @@ export type ConfirmLeaveClientEffect = ClientEffect & {
     readonly target?: string;
 };
 
+type SurfaceLoadingModeName = "Subtle" | "Fresh";
+
 export type DialogClientEffect = ClientEffect & {
     readonly dialogKey?: string;
+    readonly loadingMode?: SurfaceLoadingModeName | number;
+    readonly source?: ClientEffectTarget;
+    readonly dialogKeys?: Readonly<Record<string, string>>;
     /** A close that is the viewer's own (an × in the dialog), raising the dialog's close as Escape does. */
     readonly raisesClose?: boolean;
 };

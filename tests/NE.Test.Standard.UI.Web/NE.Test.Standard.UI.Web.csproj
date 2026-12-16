@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="11.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Core\NE.Standard.UI.Client\NE.Standard.UI.Client.csproj" />
+    <ProjectReference Include="..\..\src\Platforms\Server\NE.Standard.UI.Server\NE.Standard.UI.Server.csproj" />
+    <ProjectReference Include="..\..\src\Platforms\Web\NE.Standard.UI.Web.Abstractions\NE.Standard.UI.Web.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\Platforms\Web\NE.Standard.UI.Web.Renderers\NE.Standard.UI.Web.Renderers.csproj" />
+    <ProjectReference Include="..\..\src\Platforms\Web\NE.Standard.UI.Web\NE.Standard.UI.Web.csproj" />
+    <ProjectReference Include="..\..\src\Generators\NE.Standard.UI.Generators\NE.Standard.UI.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="$(NEStandardUITestShared)RepositoryPaths.cs" Link="RepositoryPaths.cs" />
+    <Compile Include="$(NEStandardUITestShared)WebTestHostStart.cs" Link="WebTestHostStart.cs" />
+    <Compile Include="$(NEStandardUITestShared)TempDirectory.cs" Link="TempDirectory.cs" />
+    <Compile Include="$(NEStandardUITestShared)RecordingLogger.cs" Link="RecordingLogger.cs" />
+    <Compile Include="$(NEStandardUITestShared)RenderedView.cs" Link="RenderedView.cs" />
+    <Using Include="NE.Test.Standard.UI.Shared" />
+  </ItemGroup>
+
+</Project>

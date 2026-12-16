@@ -88,7 +88,7 @@ public sealed class CardComponentRenderer : SurfaceRendererBase
             {
                 _ = header.Element("div", action =>
                 {
-                    _ = action.Class("ui-card__header-action");
+                    _ = action.Class(WebClassNames.CardHeaderAction);
 
                     RenderRegion(context, action, RegionNames.HeaderAction);
                 });
@@ -96,7 +96,7 @@ public sealed class CardComponentRenderer : SurfaceRendererBase
         });
     }
 
-    private const string HeaderContentClassName = "ui-card__header--content";
+    private const string HeaderContentClassName = WebClassNames.CardHeaderWithContent;
     private const string HeaderActionClassName = "ui-card__header--action";
 
     // Only the card's own header text says: another component in the region carries no operation that would keep the mark current.

@@ -87,6 +87,7 @@ export class UpdateProcessor {
 
     // The hosts whose rows the set being applied changed, read again by the registry once the set is in; null between sets.
     private changedHosts: Set<Element> | null = null;
+    private needsFormPrune = false;
 
     /** The rows the reader moved ahead of their commands, put where the server says once the answers are in. */
     public readonly moves = new PendingMoves({
@@ -123,9 +124,10 @@ export class UpdateProcessor {
         if (!this.projections.isEmpty)
             onNotCarried((record, propertyName) => this.projections.check(record, propertyName));
 
-        this.scanWaitingSurfaces(this.dom.root, false);
+        this.refreshWaitingSurfaces();
     }
 
+    /** Rebuilds the set of component IDs still waiting inside unmounted deferred `<template>` fragments. */
     private refreshWaitingSurfaces(): void {
         this.waitingDialogComponents.clear();
         this.waitingDialogSinks.clear();
@@ -133,7 +135,7 @@ export class UpdateProcessor {
     }
 
     /** Records components and collection sinks inside closed dialog and flyout templates (including nested item templates) so updates arriving before first open are held. */
-    private scanWaitingSurfaces(subtree: ParentNode, insideDeferred = false): void {
+    private scanWaitingSurfaces(subtree: ParentNode, insideDeferred: boolean): void {
         if (insideDeferred) {
             for (const element of subtree.querySelectorAll(ComponentSelector)) {
                 const componentId = readComponentId(element);
@@ -267,6 +269,16 @@ export class UpdateProcessor {
      */
     public mountDialogSurface(surface: Element): void {
         this.refreshWaitingSurfaces();
+        this.dom.invalidate(surface);
+        this.itemsRenderer.populateMountedSurface?.(surface);
+        registerRenderedRows(surface, this.metadata, this.itemsRenderer, this.projections);
+
+        const hydratedHosts = this.hydrateMountedHosts(surface, true);
+
+        if (hydratedHosts) {
+            this.dom.invalidate(surface);
+            flushRootMutations(this.dom.root);
+        }
 
         const mountedIds = new Set<number>();
 
@@ -277,20 +289,6 @@ export class UpdateProcessor {
                 mountedIds.add(componentId);
         }
 
-        this.dom.invalidate(surface);
-        this.itemsRenderer.populateMountedSurface?.(surface);
-        registerRenderedRows(surface, this.metadata, this.itemsRenderer, this.projections);
-        this.hydrateMountedHosts(surface, true);
-
-        for (const element of surface.querySelectorAll(ComponentSelector)) {
-            const componentId = readComponentId(element);
-
-            if (componentId > 0)
-                mountedIds.add(componentId);
-        }
-
-        this.dom.invalidate(surface);
-        flushRootMutations(this.dom.root);
         this.propertyPatchEngine.replayComponents(mountedIds);
 
         for (const componentId of mountedIds) {
@@ -326,8 +324,9 @@ export class UpdateProcessor {
         }
     }
 
-    private hydrateMountedHosts(container: Element, syncUntouched: boolean): void {
+    private hydrateMountedHosts(container: Element, syncUntouched: boolean): boolean {
         const done = new Set<Element>();
+        let mutated = false;
 
         for (let host = nextHost(container, done); host !== null; host = nextHost(container, done)) {
             done.add(host);
@@ -344,6 +343,7 @@ export class UpdateProcessor {
                 : waitingShared ?? this.held.get(owner.componentId);
 
             if (items !== undefined) {
+                mutated = true;
                 this.refillHost(host, { componentId: owner.componentId, dynamicParameters: owner.dynamicParameters, items });
 
                 if (syncUntouched && !this.waitingDialogComponents.has(owner.componentId) && !this.rowMenus.holds(owner.componentId)) {
@@ -363,11 +363,15 @@ export class UpdateProcessor {
                 for (const row of getRealItemElements(host)) {
                     const rowKey = row.getAttribute(ComponentKeyAttribute);
 
-                    if (rowKey !== null && (this.held.getRow(submenuId, [...owner.dynamicParameters, rowKey])?.length ?? 0) > 0)
+                    if (rowKey !== null && (this.held.getRow(submenuId, [...owner.dynamicParameters, rowKey])?.length ?? 0) > 0) {
+                        mutated = true;
                         this.mountRowSubmenu(row, rowKey, owner.componentId);
+                    }
                 }
             }
         }
+
+        return mutated;
     }
 
     /**
@@ -512,6 +516,7 @@ export class UpdateProcessor {
 
         this.touched = touched;
         this.changedHosts = changedHosts;
+        this.needsFormPrune = false;
 
         try {
             // Each host's rules, empty state and groups once, after the set's last change to it rather than after each.
@@ -525,6 +530,11 @@ export class UpdateProcessor {
         // After the held syncs, which may have drawn an empty state of components.
         for (const host of changedHosts)
             this.dom.invalidate(host);
+
+        if (this.needsFormPrune) {
+            this.needsFormPrune = false;
+            pruneUnusedFormOwners();
+        }
 
         if (focused !== null)
             handFocusOnIfHidden(focused);
@@ -620,7 +630,12 @@ export class UpdateProcessor {
                 this.state.forgetRows(refill.componentId, refill.dynamicParameters, redrawn);
             }
             else {
+                const hadForms = host.querySelector("[form]") !== null;
+
                 reconcileHostRows(host, refill, { metadata: this.metadata, templates: this.itemsTemplates, renderer: this.itemsRenderer }, this.state, (componentId, dynamicParameters, keys) => this.forgetHeldRows(componentId, dynamicParameters, keys));
+
+                if (hadForms)
+                    this.noteFormOwnerRemoval();
 
                 // A window sent whole: its engine decides whether the row sizes it measured still hold.
                 if (resolveHostMode(host) === "windowed") {
@@ -845,19 +860,40 @@ export class UpdateProcessor {
             case "Insert":
                 applyCollectionInsert(host, componentId, update.items ?? [], context);
                 break;
-            case "Remove":
+            case "Remove": {
+                const hadForms = host.querySelector("[form]") !== null;
+
                 applyCollectionRemove(host, update.items ?? [], update.trimmed === true);
+
+                if (hadForms)
+                    this.noteFormOwnerRemoval();
+
                 break;
-            case "Replace":
+            }
+            case "Replace": {
+                const hadForms = host.querySelector("[form]") !== null;
+
                 applyCollectionReplace(host, componentId, update.items ?? [], context);
+
+                if (hadForms)
+                    this.noteFormOwnerRemoval();
+
                 break;
+            }
             case "Move":
                 applyCollectionMove(host, update.moves ?? []);
                 break;
-            case "Reset":
+            case "Reset": {
+                const hadForms = host.querySelector("[form]") !== null;
+
                 host.replaceChildren();
                 resetSourceOrder(host);
+
+                if (hadForms)
+                    this.noteFormOwnerRemoval();
+
                 break;
+            }
             default:
                 logWarn("collection update action is not supported.", update);
                 break;
@@ -880,8 +916,13 @@ export class UpdateProcessor {
         // Only the host's subtree, read on the registry's next lookup: a change set of many updates reads the page once, not once each.
         if (drawn || this.changedHosts === null)
             this.dom.invalidate(host);
+    }
 
-        pruneUnusedFormOwners();
+    private noteFormOwnerRemoval(): void {
+        if (this.changedHosts !== null)
+            this.needsFormPrune = true;
+        else
+            pruneUnusedFormOwners();
     }
 
     /** A row's index in its host's whole collection: a virtualized host's values, a windowed one's rows past its offset. */

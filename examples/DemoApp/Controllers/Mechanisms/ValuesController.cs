@@ -109,9 +109,6 @@ internal sealed partial class UnderFormGroupContext : DemoGroupContext
 
     [RecursiveMember]
     public partial string? Port { get; set; }
-
-    [RecursiveMember]
-    public partial string? Email { get; set; }
 }
 
 /// <summary>A row whose editor carries the controller's message: a line under the open field, a dot beside the closed row's value.</summary>

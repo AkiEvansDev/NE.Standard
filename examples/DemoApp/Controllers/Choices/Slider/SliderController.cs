@@ -30,13 +30,23 @@ internal sealed partial class SliderValueGroupContext : InputValueGroupContext
     public void CycleEndValue()
         => SetLastChange(nameof(EndValue), EndValue = CycleValue(EndValue, 70m, 100m, 20m, null));
 
-    /// <summary>Keeps both handles inside <paramref name="bounds"/> and at least <see cref="SliderBoundsGroupContext.MinDistance"/> apart.</summary>
+    /// <summary>Keeps both handles snapped to <see cref="SliderBoundsGroupContext.Step"/>, inside <paramref name="bounds"/>, and at least <see cref="SliderBoundsGroupContext.MinDistance"/> apart.</summary>
     public void Normalize(SliderBoundsGroupContext bounds, bool endMoved)
     {
         bounds.NormalizeOrder();
-        Value = Clamp(Value, bounds);
-        EndValue = Clamp(EndValue, bounds);
+        Value = Clamp(Snap(Value, bounds), bounds);
+        EndValue = Clamp(Snap(EndValue, bounds), bounds);
         KeepApart(bounds, endMoved);
+    }
+
+    private static decimal? Snap(decimal? value, SliderBoundsGroupContext bounds)
+    {
+        if (value is not decimal current || bounds.Step is not decimal step || step <= 0m)
+            return value;
+
+        var origin = bounds.Min ?? 0m;
+        var steps = Math.Round((current - origin) / step, MidpointRounding.AwayFromZero);
+        return origin + (steps * step);
     }
 
     private static decimal? Clamp(decimal? value, SliderBoundsGroupContext bounds)
@@ -164,6 +174,9 @@ internal sealed partial class SliderController() : DemoStandardController
     [RecursiveMember]
     public partial TextLabelGroupContext LabelGroup { get; set; } = new("Replicas");
 
+    [RecursiveMember]
+    public partial SyncedCanaryGroupContext SyncedGroup { get; set; } = new();
+
     protected override Task OnOptionCycledAsync(string group, string id, CancellationToken cancellationToken)
     {
         if (group is nameof(ValueGroup) or nameof(BoundsGroup))
@@ -171,4 +184,11 @@ internal sealed partial class SliderController() : DemoStandardController
 
         return Task.CompletedTask;
     }
+}
+
+/// <summary>Shared canary traffic percentage bound two-way to both a <c>SliderComponent</c> and a <c>NumberInputComponent</c>.</summary>
+internal sealed partial class SyncedCanaryGroupContext : DemoGroupContext
+{
+    [RecursiveMember]
+    public partial decimal? Share { get; set; } = 35;
 }

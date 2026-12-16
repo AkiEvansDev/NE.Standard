@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Actions;
 using DemoApp.Controllers.Base;
 using DemoApp.Views.Base;
@@ -73,8 +74,10 @@ internal sealed class SplitButtonView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        // The two one-line groups down one half, beside the list the controller keeps; the fields across the page, outlined as a settings form.
-        => [DemoUI.CreateHalf(CreateVariantsGroup(), CreateToolbarGroup()), CreateTargetsGroup(), CreateFieldGroup()];
+        => [.. DemoUI.CreateColumns([CreateVariantsGroup()], [CreateTargetsGroup()]), CreateToolbarGroup(), CreateFieldGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateModeAndDarkMatrixGroup()])];
 
     /// <summary>
     /// The shape the control exists for: one obvious action, and the less common ways of doing the same thing behind it.
@@ -162,6 +165,7 @@ internal sealed class SplitButtonView : DemoComponentView, IUIViewDefinition
                         ])
                     )
                 ),
+            columns: 24,
             note: "In Menu mode the whole button is the opener and the divider goes; the chevron is the only sign of the list."
         );
     }
@@ -197,26 +201,21 @@ internal sealed class SplitButtonView : DemoComponentView, IUIViewDefinition
     /// </summary>
     private static ContainerComponent CreateFieldGroup()
     {
-        UIResponsive<UILayoutLength> fieldWidth = UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), sm: UILayoutLength.Absolute(460));
-
         return DemoUI.CreateExample("Split button paired with an input",
-            UILayout.Row(32)
-                .AddChild(new TextInputComponent()
+            UILayout.Columns(24,
+                new TextInputComponent()
                     .SetAppearance(UIInputAppearance.Outline)
                     .SetTitle("API key")
-                    .SetWidth(fieldWidth)
                     .SetValue("orv_live_4f9c…d21e")
                     .SetIsReadOnly(true)
                     .SetTrailingAction(new ButtonComponent()
                         .SetVariant(UIButtonVariant.Ghost)
                         .SetIcon(DemoIcons.Outline(DemoIcons.Refresh))
                         .SetTooltip("Generate a new key")
-                    )
-                )
-                .AddChild(new TextInputComponent()
+                    ),
+                new TextInputComponent()
                     .SetAppearance(UIInputAppearance.Outline)
                     .SetTitle("Assignee")
-                    .SetWidth(fieldWidth)
                     .SetValue("Grace Kim")
                     .SetTrailingAction(new SplitButtonComponent()
                         .SetMode(UISplitButtonMode.Menu)
@@ -229,9 +228,60 @@ internal sealed class SplitButtonView : DemoComponentView, IUIViewDefinition
                             new MenuItem { Id = "clear", Title = "Unassign" }
                         ])
                     )
-                ),
+            ),
             columns: 24,
             note: "The field lays the control in its row and dresses it as an adornment: whatever Size a split button is given, among a field's actions it stands as tall as a plain one, so the row stays level with the text. The clipboard example on the Text input page is the other one."
         );
     }
+
+    private static ContainerComponent CreateModeAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Split vs Menu mode × Size & Dark-theme matrix",
+            UILayout.Stack(16,
+                UILayout.Row(10,
+                    new SplitButtonComponent()
+                        .SetSize(UISize.Small)
+                        .SetTitle("Small Split")
+                        .SetItems(CreateEntries()),
+                    new SplitButtonComponent()
+                        .SetSize(UISize.Medium)
+                        .SetVariant(UIButtonVariant.Outline)
+                        .SetTitle("Medium Outline")
+                        .SetItems(CreateEntries()),
+                    new SplitButtonComponent()
+                        .SetSize(UISize.Large)
+                        .SetMode(UISplitButtonMode.Menu)
+                        .SetVariant(UIButtonVariant.Ghost)
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Sliders))
+                        .SetTitle("Large Menu")
+                        .SetItems(CreateEntries()),
+                    new SplitButtonComponent()
+                        .SetMode(UISplitButtonMode.Menu)
+                        .SetVariant(UIButtonVariant.Outline)
+                        .SetShowChevron(false)
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Settings))
+                        .SetTooltip("Chevron-free overflow menu")
+                        .SetItems(CreateEntries())
+                ).SetWrap(true),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Row(10,
+                        new SplitButtonComponent()
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Upload))
+                            .SetTitle("Dark Primary Split")
+                            .SetItems(CreateEntries()),
+                        new SplitButtonComponent()
+                            .SetVariant(UIButtonVariant.Outline)
+                            .SetMode(UISplitButtonMode.Menu)
+                            .SetTitle("Dark Menu")
+                            .SetItems(CreateEntries()),
+                        new SplitButtonComponent()
+                            .SetVariant(UIButtonVariant.Danger)
+                            .SetTitle("Dark Danger")
+                            .SetItems(CreateEntries())
+                    ).SetWrap(true))
+            ),
+            columns: 24
+        );
 }

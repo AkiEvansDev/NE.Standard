@@ -1,0 +1,592 @@
+{
+    "cultures":  {
+                     "en-US":  {
+                                   "decimalSeparator":  ".",
+                                   "groupSeparator":  ",",
+                                   "groupSizes":  [
+                                                      3
+                                                  ],
+                                   "negativeSign":  "-",
+                                   "negativePattern":  1,
+                                   "decimalDigits":  2,
+                                   "currencySymbol":  "$",
+                                   "currencyDecimalSeparator":  ".",
+                                   "currencyGroupSeparator":  ",",
+                                   "currencyGroupSizes":  [
+                                                              3
+                                                          ],
+                                   "currencyDecimalDigits":  2,
+                                   "currencyPositivePattern":  0,
+                                   "currencyNegativePattern":  0,
+                                   "percentSymbol":  "%",
+                                   "percentDecimalSeparator":  ".",
+                                   "percentGroupSeparator":  ",",
+                                   "percentGroupSizes":  [
+                                                             3
+                                                         ],
+                                   "percentDecimalDigits":  2,
+                                   "percentPositivePattern":  1,
+                                   "percentNegativePattern":  1
+                               },
+                     "de-DE":  {
+                                   "decimalSeparator":  ",",
+                                   "groupSeparator":  ".",
+                                   "groupSizes":  [
+                                                      3
+                                                  ],
+                                   "negativeSign":  "-",
+                                   "negativePattern":  1,
+                                   "decimalDigits":  2,
+                                   "currencySymbol":  "€",
+                                   "currencyDecimalSeparator":  ",",
+                                   "currencyGroupSeparator":  ".",
+                                   "currencyGroupSizes":  [
+                                                              3
+                                                          ],
+                                   "currencyDecimalDigits":  2,
+                                   "currencyPositivePattern":  3,
+                                   "currencyNegativePattern":  8,
+                                   "percentSymbol":  "%",
+                                   "percentDecimalSeparator":  ",",
+                                   "percentGroupSeparator":  ".",
+                                   "percentGroupSizes":  [
+                                                             3
+                                                         ],
+                                   "percentDecimalDigits":  2,
+                                   "percentPositivePattern":  0,
+                                   "percentNegativePattern":  0
+                               },
+                     "en-IN":  {
+                                   "decimalSeparator":  ".",
+                                   "groupSeparator":  ",",
+                                   "groupSizes":  [
+                                                      3,
+                                                      2
+                                                  ],
+                                   "negativeSign":  "-",
+                                   "negativePattern":  1,
+                                   "decimalDigits":  2,
+                                   "currencySymbol":  "₹",
+                                   "currencyDecimalSeparator":  ".",
+                                   "currencyGroupSeparator":  ",",
+                                   "currencyGroupSizes":  [
+                                                              3,
+                                                              2
+                                                          ],
+                                   "currencyDecimalDigits":  2,
+                                   "currencyPositivePattern":  2,
+                                   "currencyNegativePattern":  12,
+                                   "percentSymbol":  "%",
+                                   "percentDecimalSeparator":  ".",
+                                   "percentGroupSeparator":  ",",
+                                   "percentGroupSizes":  [
+                                                             3,
+                                                             2
+                                                         ],
+                                   "percentDecimalDigits":  2,
+                                   "percentPositivePattern":  1,
+                                   "percentNegativePattern":  1
+                               },
+                     "ch":  {
+                                "decimalSeparator":  ".",
+                                "groupSeparator":  "\u0027",
+                                "groupSizes":  [
+                                                   3
+                                               ],
+                                "negativeSign":  "−",
+                                "negativePattern":  2,
+                                "decimalDigits":  2,
+                                "currencySymbol":  "CHF",
+                                "currencyDecimalSeparator":  ".",
+                                "currencyGroupSeparator":  "\u0027",
+                                "currencyGroupSizes":  [
+                                                           3
+                                                       ],
+                                "currencyDecimalDigits":  2,
+                                "currencyPositivePattern":  2,
+                                "currencyNegativePattern":  14,
+                                "percentSymbol":  "%",
+                                "percentDecimalSeparator":  ".",
+                                "percentGroupSeparator":  "\u0027",
+                                "percentGroupSizes":  [
+                                                          3
+                                                      ],
+                                "percentDecimalDigits":  1,
+                                "percentPositivePattern":  3,
+                                "percentNegativePattern":  7
+                            },
+                     "flat":  {
+                                  "decimalSeparator":  ".",
+                                  "groupSeparator":  ",",
+                                  "groupSizes":  [
+                                                     3,
+                                                     0
+                                                 ],
+                                  "negativeSign":  "-",
+                                  "negativePattern":  0,
+                                  "decimalDigits":  2,
+                                  "currencySymbol":  "$",
+                                  "currencyDecimalSeparator":  ".",
+                                  "currencyGroupSeparator":  ",",
+                                  "currencyGroupSizes":  [
+                                                             3,
+                                                             0
+                                                         ],
+                                  "currencyDecimalDigits":  2,
+                                  "currencyPositivePattern":  1,
+                                  "currencyNegativePattern":  4,
+                                  "percentSymbol":  "%",
+                                  "percentDecimalSeparator":  ".",
+                                  "percentGroupSeparator":  ",",
+                                  "percentGroupSizes":  [
+                                                            0
+                                                        ],
+                                  "percentDecimalDigits":  0,
+                                  "percentPositivePattern":  2,
+                                  "percentNegativePattern":  5
+                              }
+                 },
+    "cases":  [
+                  {
+                      "name":  "01 en-US 1234567.891 N2",
+                      "culture":  "en-US",
+                      "value":  "1234567.891",
+                      "format":  "N2",
+                      "expected":  "1,234,567.89"
+                  },
+                  {
+                      "name":  "02 en-US -1234.5 N0",
+                      "culture":  "en-US",
+                      "value":  "-1234.5",
+                      "format":  "N0",
+                      "expected":  "-1,235"
+                  },
+                  {
+                      "name":  "03 en-US 0.5 F1",
+                      "culture":  "en-US",
+                      "value":  "0.5",
+                      "format":  "F1",
+                      "expected":  "0.5"
+                  },
+                  {
+                      "name":  "04 en-US 2.675 F2",
+                      "culture":  "en-US",
+                      "value":  "2.675",
+                      "format":  "F2",
+                      "expected":  "2.68"
+                  },
+                  {
+                      "name":  "05 en-US -2.675 F",
+                      "culture":  "en-US",
+                      "value":  "-2.675",
+                      "format":  "F",
+                      "expected":  "-2.68"
+                  },
+                  {
+                      "name":  "06 en-US 1234.5 C",
+                      "culture":  "en-US",
+                      "value":  "1234.5",
+                      "format":  "C",
+                      "expected":  "$1,234.50"
+                  },
+                  {
+                      "name":  "07 en-US -1234.5 C0",
+                      "culture":  "en-US",
+                      "value":  "-1234.5",
+                      "format":  "C0",
+                      "expected":  "($1,235)"
+                  },
+                  {
+                      "name":  "08 en-US 0.256 P",
+                      "culture":  "en-US",
+                      "value":  "0.256",
+                      "format":  "P",
+                      "expected":  "25.60%"
+                  },
+                  {
+                      "name":  "09 en-US -0.05 P1",
+                      "culture":  "en-US",
+                      "value":  "-0.05",
+                      "format":  "P1",
+                      "expected":  "-5.0%"
+                  },
+                  {
+                      "name":  "10 en-US 42 D5",
+                      "culture":  "en-US",
+                      "value":  "42",
+                      "format":  "D5",
+                      "expected":  "00042"
+                  },
+                  {
+                      "name":  "11 en-US -7 D",
+                      "culture":  "en-US",
+                      "value":  "-7",
+                      "format":  "D",
+                      "expected":  "-7"
+                  },
+                  {
+                      "name":  "12 en-US 1234.5 plain",
+                      "culture":  "en-US",
+                      "value":  "1234.5",
+                      "format":  "",
+                      "expected":  "1234.5"
+                  },
+                  {
+                      "name":  "13 en-US -0.25 plain",
+                      "culture":  "en-US",
+                      "value":  "-0.25",
+                      "format":  "",
+                      "expected":  "-0.25"
+                  },
+                  {
+                      "name":  "14 en-US 0 N",
+                      "culture":  "en-US",
+                      "value":  "0",
+                      "format":  "N",
+                      "expected":  "0.00"
+                  },
+                  {
+                      "name":  "15 en-US 999.995 N2",
+                      "culture":  "en-US",
+                      "value":  "999.995",
+                      "format":  "N2",
+                      "expected":  "1,000.00"
+                  },
+                  {
+                      "name":  "16 de-DE 1234567.891 N2",
+                      "culture":  "de-DE",
+                      "value":  "1234567.891",
+                      "format":  "N2",
+                      "expected":  "1.234.567,89"
+                  },
+                  {
+                      "name":  "17 de-DE -1234.5 C",
+                      "culture":  "de-DE",
+                      "value":  "-1234.5",
+                      "format":  "C",
+                      "expected":  "-1.234,50 €"
+                  },
+                  {
+                      "name":  "18 de-DE 0.256 P",
+                      "culture":  "de-DE",
+                      "value":  "0.256",
+                      "format":  "P",
+                      "expected":  "25,60 %"
+                  },
+                  {
+                      "name":  "19 de-DE -0.256 P0",
+                      "culture":  "de-DE",
+                      "value":  "-0.256",
+                      "format":  "P0",
+                      "expected":  "-26 %"
+                  },
+                  {
+                      "name":  "20 de-DE 1234.5 plain",
+                      "culture":  "de-DE",
+                      "value":  "1234.5",
+                      "format":  "",
+                      "expected":  "1234,5"
+                  },
+                  {
+                      "name":  "21 de-DE -98765.4321 N3",
+                      "culture":  "de-DE",
+                      "value":  "-98765.4321",
+                      "format":  "N3",
+                      "expected":  "-98.765,432"
+                  },
+                  {
+                      "name":  "22 en-IN 123456789 N0",
+                      "culture":  "en-IN",
+                      "value":  "123456789",
+                      "format":  "N0",
+                      "expected":  "12,34,56,789"
+                  },
+                  {
+                      "name":  "23 en-IN 1234567.5 C",
+                      "culture":  "en-IN",
+                      "value":  "1234567.5",
+                      "format":  "C",
+                      "expected":  "₹ 12,34,567.50"
+                  },
+                  {
+                      "name":  "24 en-IN -5 C",
+                      "culture":  "en-IN",
+                      "value":  "-5",
+                      "format":  "C",
+                      "expected":  "₹ -5.00"
+                  },
+                  {
+                      "name":  "25 en-IN 12345.678 N1",
+                      "culture":  "en-IN",
+                      "value":  "12345.678",
+                      "format":  "N1",
+                      "expected":  "12,345.7"
+                  },
+                  {
+                      "name":  "26 en-IN -1234567 N0",
+                      "culture":  "en-IN",
+                      "value":  "-1234567",
+                      "format":  "N0",
+                      "expected":  "-12,34,567"
+                  },
+                  {
+                      "name":  "27 ch -1234567.891 N2",
+                      "culture":  "ch",
+                      "value":  "-1234567.891",
+                      "format":  "N2",
+                      "expected":  "− 1\u0027234\u0027567.89"
+                  },
+                  {
+                      "name":  "28 ch -1234.5 C",
+                      "culture":  "ch",
+                      "value":  "-1234.5",
+                      "format":  "C",
+                      "expected":  "(CHF 1\u0027234.50)"
+                  },
+                  {
+                      "name":  "29 ch 1234.5 C",
+                      "culture":  "ch",
+                      "value":  "1234.5",
+                      "format":  "C",
+                      "expected":  "CHF 1\u0027234.50"
+                  },
+                  {
+                      "name":  "30 ch 0.256 P",
+                      "culture":  "ch",
+                      "value":  "0.256",
+                      "format":  "P",
+                      "expected":  "% 25.6"
+                  },
+                  {
+                      "name":  "31 ch -0.256 P",
+                      "culture":  "ch",
+                      "value":  "-0.256",
+                      "format":  "P",
+                      "expected":  "−% 25.6"
+                  },
+                  {
+                      "name":  "32 flat -1234567.891 N2",
+                      "culture":  "flat",
+                      "value":  "-1234567.891",
+                      "format":  "N2",
+                      "expected":  "(1234,567.89)"
+                  },
+                  {
+                      "name":  "33 flat 1234567 C",
+                      "culture":  "flat",
+                      "value":  "1234567",
+                      "format":  "C",
+                      "expected":  "1234,567.00$"
+                  },
+                  {
+                      "name":  "34 flat -1234567 C",
+                      "culture":  "flat",
+                      "value":  "-1234567",
+                      "format":  "C",
+                      "expected":  "(1234,567.00$)"
+                  },
+                  {
+                      "name":  "35 flat 1234.5 P",
+                      "culture":  "flat",
+                      "value":  "1234.5",
+                      "format":  "P",
+                      "expected":  "%123450"
+                  },
+                  {
+                      "name":  "36 flat -1234.5 P",
+                      "culture":  "flat",
+                      "value":  "-1234.5",
+                      "format":  "P",
+                      "expected":  "123450-%"
+                  },
+                  {
+                      "name":  "37 en-US 12345678901234.56 N2",
+                      "culture":  "en-US",
+                      "value":  "12345678901234.56",
+                      "format":  "N2",
+                      "expected":  "12,345,678,901,234.56"
+                  },
+                  {
+                      "name":  "38 en-US -12345678901234.56 F1",
+                      "culture":  "en-US",
+                      "value":  "-12345678901234.56",
+                      "format":  "F1",
+                      "expected":  "-12345678901234.6"
+                  },
+                  {
+                      "name":  "39 en-US 1000000000000000000000 N0",
+                      "culture":  "en-US",
+                      "value":  "1000000000000000000000",
+                      "format":  "N0",
+                      "expected":  "1,000,000,000,000,000,000,000"
+                  },
+                  {
+                      "name":  "40 en-US 1000000000000000000000 plain",
+                      "culture":  "en-US",
+                      "value":  "1000000000000000000000",
+                      "format":  "",
+                      "expected":  "1000000000000000000000"
+                  },
+                  {
+                      "name":  "41 en-US 123456789012345 D",
+                      "culture":  "en-US",
+                      "value":  "123456789012345",
+                      "format":  "D",
+                      "expected":  "123456789012345"
+                  },
+                  {
+                      "name":  "42 en-US 150000000000000000000 D",
+                      "culture":  "en-US",
+                      "value":  "150000000000000000000",
+                      "format":  "D",
+                      "expected":  "150000000000000000000"
+                  },
+                  {
+                      "name":  "43 en-US 0.00000015 plain",
+                      "culture":  "en-US",
+                      "value":  "0.00000015",
+                      "format":  "",
+                      "expected":  "0.00000015"
+                  },
+                  {
+                      "name":  "44 en-US 0.00000015 F7",
+                      "culture":  "en-US",
+                      "value":  "0.00000015",
+                      "format":  "F7",
+                      "expected":  "0.0000002"
+                  },
+                  {
+                      "name":  "45 en-US 9.995 N2",
+                      "culture":  "en-US",
+                      "value":  "9.995",
+                      "format":  "N2",
+                      "expected":  "10.00"
+                  },
+                  {
+                      "name":  "46 en-US 12345678901234.56 P",
+                      "culture":  "en-US",
+                      "value":  "12345678901234.56",
+                      "format":  "P",
+                      "expected":  "1,234,567,890,123,456.00%"
+                  },
+                  {
+                      "name":  "47 en-US 2.5 D3",
+                      "culture":  "en-US",
+                      "value":  "2.5",
+                      "format":  "D3",
+                      "expected":  "003"
+                  },
+                  {
+                      "name":  "48 en-US -2.5 D",
+                      "culture":  "en-US",
+                      "value":  "-2.5",
+                      "format":  "D",
+                      "expected":  "-3"
+                  },
+                  {
+                      "name":  "49 de-DE -1000000000000000000000 D25",
+                      "culture":  "de-DE",
+                      "value":  "-1000000000000000000000",
+                      "format":  "D25",
+                      "expected":  "-0001000000000000000000000"
+                  },
+                  {
+                      "name":  "50 de-DE -0.00000015 P7",
+                      "culture":  "de-DE",
+                      "value":  "-0.00000015",
+                      "format":  "P7",
+                      "expected":  "-0,0000150 %"
+                  },
+                  {
+                      "name":  "51 en-IN 12345678901234.56 N2",
+                      "culture":  "en-IN",
+                      "value":  "12345678901234.56",
+                      "format":  "N2",
+                      "expected":  "1,23,45,67,89,01,234.56"
+                  },
+                  {
+                      "name":  "52 ch 12345678901234.56 C",
+                      "culture":  "ch",
+                      "value":  "12345678901234.56",
+                      "format":  "C",
+                      "expected":  "CHF 12'345'678'901'234.56"
+                  },
+                  {
+                      "name":  "53 flat 1000000000000000000000 P",
+                      "culture":  "flat",
+                      "value":  "1000000000000000000000",
+                      "format":  "P",
+                      "expected":  "%100000000000000000000000"
+                  },
+                  {
+                      "name":  "54 en-US -0.4 N0",
+                      "culture":  "en-US",
+                      "value":  "-0.4",
+                      "format":  "N0",
+                      "expected":  "0"
+                  },
+                  {
+                      "name":  "55 en-US -0.04 F1",
+                      "culture":  "en-US",
+                      "value":  "-0.04",
+                      "format":  "F1",
+                      "expected":  "0.0"
+                  },
+                  {
+                      "name":  "56 en-US -0.4 D",
+                      "culture":  "en-US",
+                      "value":  "-0.4",
+                      "format":  "D",
+                      "expected":  "0"
+                  },
+                  {
+                      "name":  "57 en-US 1e30 N0",
+                      "culture":  "en-US",
+                      "value":  "1e30",
+                      "format":  "N0",
+                      "expected":  "1,000,000,000,000,000,000,000,000,000,000"
+                  },
+                  {
+                      "name":  "58 en-US 1e30 P0",
+                      "culture":  "en-US",
+                      "value":  "1e30",
+                      "format":  "P0",
+                      "expected":  "100,000,000,000,000,000,000,000,000,000,000%"
+                  },
+                  {
+                      "name":  "59 de-DE -2.5e29 C",
+                      "culture":  "de-DE",
+                      "value":  "-2.5e29",
+                      "format":  "C",
+                      "expected":  "-250.000.000.000.000.000.000.000.000.000,00 €"
+                  },
+                  {
+                      "name":  "60 en-US -2.5e29 D",
+                      "culture":  "en-US",
+                      "value":  "-2.5e29",
+                      "format":  "D",
+                      "expected":  "-250000000000000000000000000000"
+                  },
+                  {
+                      "name":  "61 en-US 1e30 plain",
+                      "culture":  "en-US",
+                      "value":  "1e30",
+                      "format":  "",
+                      "expected":  "1000000000000000000000000000000"
+                  },
+                  {
+                      "name":  "62 de-DE 1.5e-30 plain",
+                      "culture":  "de-DE",
+                      "value":  "1.5e-30",
+                      "format":  "",
+                      "expected":  "0,0000000000000000000000000000015"
+                  },
+                  {
+                      "name":  "63 en-US 1.5e-30 N2",
+                      "culture":  "en-US",
+                      "value":  "1.5e-30",
+                      "format":  "N2",
+                      "expected":  "0.00"
+                  }
+              ]
+}

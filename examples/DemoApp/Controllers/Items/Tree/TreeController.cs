@@ -250,10 +250,14 @@ internal sealed partial class TreeScrollingGroupContext : DemoGroupContext
     [RecursiveMember]
     public partial UIScrollMode? VerticalScroll { get; set; }
 
+    [RecursiveMember]
+    public partial bool ScrollFade { get; set; }
+
     public TreeScrollingGroupContext()
     {
         AddOption(nameof(HorizontalScroll), CycleHorizontalScroll, () => HorizontalScroll);
         AddOption(nameof(VerticalScroll), CycleVerticalScroll, () => VerticalScroll);
+        AddOption(nameof(ScrollFade), ToggleScrollFade, () => ScrollFade);
     }
 
     public void CycleHorizontalScroll()
@@ -262,6 +266,9 @@ internal sealed partial class TreeScrollingGroupContext : DemoGroupContext
     // Read against the preview's height cap: with Auto the rows scroll inside the tree.
     public void CycleVerticalScroll()
         => SetLastChange(nameof(VerticalScroll), VerticalScroll = CycleEnum(VerticalScroll));
+
+    public void ToggleScrollFade()
+        => SetLastChange(nameof(ScrollFade), ScrollFade = !ScrollFade);
 }
 
 /// <summary>

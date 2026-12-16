@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Inputs.ImageInput;
 using DemoApp.Views.Base;
@@ -61,35 +62,31 @@ internal sealed class ImageInputView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        // The four appearances are the options' Image section, on the preview's inline row; here each field wears its place's own.
-        // The crop and the shelf as two halves of a row: across the page each left most of its row empty.
-        => [CreateCoverGroup(), .. DemoUI.CreateColumns([CreateProfileGroup()], [CreateInlineGroup()]), DemoUI.CreateHalf(CreateCropGroup()), DemoUI.CreateHalf(CreateShelfGroup())];
+        // Cover across the top, then two balanced pairs (Avatar | Inline, Removable | Shelf), closed by the full-width crop studio.
+        => [CreateCoverGroup(), .. DemoUI.CreateColumns([CreateProfileGroup(), CreateRemovableGroup()], [CreateInlineGroup(), CreateShelfGroup()]), CreateCropGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateFitMatrixGroup()])];
 
     /// <summary>
     /// A cover picture over the width of its column: a drop area while empty, the picture itself once it has one.
     /// </summary>
     private static ContainerComponent CreateCoverGroup()
     {
-        UIResponsive<UILayoutLength> coverWidth = UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), sm: UILayoutLength.Absolute(480));
-
         return DemoUI.CreateExample("Cover dropzone (filled & empty)",
-            UILayout.Row(24)
-                // Two to a row at the page's width: at 520 each the second wrapped under the first.
-                .AddChild(new ImageInputComponent()
+            UILayout.Columns(24,
+                new ImageInputComponent()
                     .SetTitle("Chosen")
-                    .SetWidth(coverWidth)
                     .SetHeight(UILayoutLength.Absolute(180))
                     .SetValue(DemoImages.HarbourSky)
-                    .SetFit(UIImageFit.Cover)
-                )
-                .AddChild(new ImageInputComponent()
+                    .SetFit(UIImageFit.Cover),
+                new ImageInputComponent()
                     .SetTitle("Nothing chosen yet")
-                    .SetWidth(coverWidth)
                     .SetHeight(UILayoutLength.Absolute(180))
                     .SetPlaceholder("Drop a picture here")
                     .SetBadgeTitle("optional")
                     .SetBadgeVariant(UIBadgeVariant.Info)
-                ),
+            ),
             columns: 24,
             note: "The same control either way: empty it is the drop area, filled it is the picture — nothing appears or disappears when a file is chosen."
         );
@@ -233,8 +230,51 @@ internal sealed class ImageInputView : DemoComponentView, IUIViewDefinition
                 .SetMultiple(true)
                 .SetTitle("Incident screenshots")
                 .SetPlaceholder("Drop screenshots here, or pick them"),
-            columns: 24,
             note: "SetMultiple(true) turns the picture variant into a shelf; bind SelectionIds to read the pictures back, and clear it to empty the shelf."
         );
     }
+
+    private static ContainerComponent CreateRemovableGroup()
+        => DemoUI.CreateExample("Server clear & restore photo",
+            new SurfaceComponent()
+                .SetContent(UILayout.Row(16)
+                    .AddChild(new ImageInputComponent()
+                        .SetVariant(UIImageInputVariant.Avatar)
+                        .SetTooltip("Change profile photo")
+                        .BindValue<RemovableAvatarGroupContext>(static x => x.Photo, UIBindingScope.Relative)
+                        .BindSelectionId<RemovableAvatarGroupContext>(static x => x.SelectionId, UIBindingScope.Relative)
+                    )
+                    .AddChild(UILayout.Row(8)
+                        .SetVerticalAlignment(UIAlignment.Center)
+                        .AddChild(UIButtons.Outline("Remove photo").SetSize(UISize.Small).OnClick(nameof(ImageInputController.ClearRemovableAvatar)))
+                        .AddChild(UIButtons.Ghost("Restore").SetSize(UISize.Small).OnClick(nameof(ImageInputController.RestoreRemovableAvatar)))
+                    )
+                ),
+            context: nameof(ImageInputController.RemovableGroup),
+            note: "Clearing `Value` and `SelectionId` on the controller returns the avatar to its placeholder glyph immediately."
+        );
+
+    private static ContainerComponent CreateFitMatrixGroup()
+        => DemoUI.CreateExample("UIImageFit comparison & Inline appearance matrix",
+            UILayout.Stack(20,
+                UILayout.Row(16)
+                    .AddChild(CreateFitSample("Cover (fills & crops)", UIImageFit.Cover))
+                    .AddChild(CreateFitSample("Contain (letterboxed)", UIImageFit.Contain))
+                    .AddChild(CreateFitSample("Fill (stretches)", UIImageFit.Fill))
+                    .AddChild(CreateFitSample("None (natural)", UIImageFit.None)),
+                UILayout.Columns(24,
+                    new ImageInputComponent().SetVariant(UIImageInputVariant.Inline).SetAppearance(UIInputAppearance.Filled).SetTitle("Inline · Filled").SetValue(DemoImages.HarbourSky),
+                    new ImageInputComponent().SetVariant(UIImageInputVariant.Inline).SetAppearance(UIInputAppearance.Outline).SetTitle("Inline · Outline").SetValue(DemoImages.NightStreet)
+                )
+            ),
+            columns: 24
+        );
+
+    private static ImageInputComponent CreateFitSample(string title, UIImageFit fit)
+        => new ImageInputComponent()
+            .SetTitle(title)
+            .SetFit(fit)
+            .SetWidth(UILayoutLength.Absolute(200))
+            .SetHeight(UILayoutLength.Absolute(120))
+            .SetValue(DemoImages.HarbourSky);
 }

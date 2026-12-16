@@ -28,6 +28,7 @@ public sealed class TreeComponentRenderer : ItemsCollectionRendererBase
     private const string HostClassName = "ui-tree__host";
     private const string FoldedClassName = WebClassNames.TreeRowFolded;
     private const string NodeClassName = WebClassNames.TreeNodeWrapper;
+    private const string FadeYClassName = "ui-tree__fade-y";
 
     // The client mirror of RenderRow below: the row template as the row's identity, the node's face in one slot chosen by kind.
     private static readonly WebRenderItemsCompositeMetadata CompositeItem = new()
@@ -108,6 +109,8 @@ public sealed class TreeComponentRenderer : ItemsCollectionRendererBase
             for (var i = 0; i < items.Count; i++)
                 RenderRow(context, host, items[i], placed, selected, selectable);
         });
+
+        RenderScrollFadeOverlay(context, root, FadeYClassName);
     }
 
     /// <summary>Where a placed node stands: its level, whether it is on screen, and whether it is unfolded as authored.</summary>

@@ -7,14 +7,18 @@
 // A search is a select whose open list carries its field: the popup a column of the field over the listbox, and only the listbox
 // scrolls, so the field stays at the top however far the options go. The field's room comes on top of a select's list.
 .ui-search > .ui-select__popup {
-    gap: @ui-space-1;
+    gap: 0;
     max-height: min(18.75rem, calc(100dvh - 2 * @ui-popup-viewport-margin));
+    padding-bottom: 0;
     overflow: hidden;
 }
 
 .ui-search > .ui-select__popup > .ui-select__list {
     display: flex;
-    .ui-popup-list-shades(0px; ~"[data-ui-sheet] > *"; ~"[data-ui-sheet] > *");
+    margin-right: -@ui-space-1;
+    margin-left: -@ui-space-1;
+    padding: @ui-space-1;
+    .ui-popup-list-shades(@ui-space-1);
     .ui-entry-list();
     flex: 1 1 auto;
     min-height: 0;
@@ -96,7 +100,7 @@
 }
 
 // The field reads from its start, whatever a caption inside the closed field does with the value it shows.
-.ui-input--title-inside .ui-search__field > .ui-search__input {
+.ui-search.ui-input--title-inside > .ui-search__field > .ui-search__input {
     flex: 1 1 auto;
     width: auto;
     margin-inline-start: 0;

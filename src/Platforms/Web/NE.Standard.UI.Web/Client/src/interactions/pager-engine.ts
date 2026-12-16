@@ -19,6 +19,7 @@ import type { ClientStringKey } from "../rendering/client-strings.ts";
 import { observeComponents } from "./dom-mutations.ts";
 import { componentStates, isInert } from "./interactive-state.ts";
 import { isPlainKey } from "./keyboard-shortcut.ts";
+import { isMouseMove } from "./popup-focus.ts";
 import { OwnedPopups } from "./owned-popup.ts";
 import { followPointer, handleChoiceListKey, openChoiceList } from "./popup-list.ts";
 import { applyRovingTabIndex, moveRovingFocus, isRovingCandidate, resolveRovingTarget } from "./roving-focus.ts";
@@ -345,6 +346,9 @@ export class PagerEngine {
 
     /** The pointer moves the open list's current size, as in a native menu, so the arrows go on from it. */
     private handlePointerMove(domEvent: Event): void {
+        if (!isMouseMove(domEvent))
+            return;
+
         const choice = domEvent.target instanceof Element ? domEvent.target.closest<HTMLElement>(`.${PagerSizeChoiceClass}`) : null;
 
         const size = choice?.closest<HTMLElement>(`.${PagerSizeClass}`) ?? null;

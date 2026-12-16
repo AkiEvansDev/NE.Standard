@@ -12,7 +12,7 @@ import { applyIconValue, isIconClassName, toIconClassName, toIconSourceCss } fro
 type CorpusCase = { readonly name: string; readonly value: string; readonly class: string; readonly url: string };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/icon-value-corpus.json");
+const corpusPath = resolve(here, "icon-value-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as { readonly cases: readonly CorpusCase[] };
 
 assert.ok(corpus.cases.length > 0, "The icon-value corpus is empty.");

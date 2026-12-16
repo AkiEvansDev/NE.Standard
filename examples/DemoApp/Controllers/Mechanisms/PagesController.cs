@@ -54,6 +54,32 @@ internal sealed partial class TopicPagesGroupContext : DemoGroupContext
         => UIPhrase.Of("demo.mechanisms.pages.topic.heard", ("count", count));
 }
 
+/// <summary>Audience targeting (<see cref="UIViewers"/>) and page visibility/detach lifecycle counters.</summary>
+internal sealed partial class ViewersPagesGroupContext : DemoGroupContext
+{
+    private int _visibilityChanges;
+    private int _detaches;
+
+    [RecursiveMember]
+    public partial string Audience { get; set; } = "Visible";
+
+    [RecursiveMember]
+    public partial UIPhrase? Lifecycle { get; set; } = UIPhrase.Of("demo.mechanisms.pages.viewers.lifecycle", ("vis", 0), ("det", 0));
+
+    public void RecordVisibilityChange(bool visible)
+    {
+        _visibilityChanges++;
+        Lifecycle = UIPhrase.Of("demo.mechanisms.pages.viewers.lifecycle", ("vis", _visibilityChanges), ("det", _detaches));
+        LogEvent(UIPhrase.Of(visible ? "demo.mechanisms.pages.log.visible" : "demo.mechanisms.pages.log.hidden"));
+    }
+
+    public void RecordDetached()
+    {
+        _detaches++;
+        Lifecycle = UIPhrase.Of("demo.mechanisms.pages.viewers.lifecycle", ("vis", _visibilityChanges), ("det", _detaches));
+    }
+}
+
 /// <summary>
 /// Work handed to other pages: a wave posted to a topic every open copy of this page subscribed to, and a notice posted to every
 /// page of the signed-in account, whatever its route.
@@ -74,6 +100,9 @@ internal sealed partial class PagesController : DemoController
 
     [RecursiveMember]
     public partial DemoGroupContext UserGroup { get; set; } = new();
+
+    [RecursiveMember]
+    public partial ViewersPagesGroupContext ViewersGroup { get; set; } = new();
 
     protected override Task OnInitializeAsync(CancellationToken cancellationToken)
     {
@@ -154,5 +183,61 @@ internal sealed partial class PagesController : DemoController
         ).ConfigureAwait(false);
 
         UserGroup.LogEvent(UIPhrase.Of("demo.mechanisms.pages.log.notified", ("count", posted)));
+    }
+
+    /// <summary>Uses <see cref="IUINotifier"/> so one browser session either shows a fallback toast on screen or sounds one OS alert off screen.</summary>
+    [UICommand]
+    public async Task NotifyUserSmartAsync(CancellationToken cancellationToken)
+    {
+        if (Context.Handle.Session.UserId is not string userId)
+        {
+            UserGroup.LogEvent(UIPhrase.Of("demo.mechanisms.pages.log.sign-in"));
+            return;
+        }
+
+        ShowSystemNotificationEffect effect = new(UIPhrase.Of("demo.mechanisms.pages.user.smart-title"), UIPhrase.Of("demo.mechanisms.pages.user.notice"))
+        {
+            Address = "/mechanisms/pages"
+        };
+
+        var delivered = await Context.Services.GetRequiredService<IUINotifier>().NotifyUserAsync(userId, effect, cancellationToken).ConfigureAwait(false);
+        UserGroup.LogEvent(UIPhrase.Of("demo.mechanisms.pages.log.notified", ("count", delivered)));
+    }
+
+    /// <summary>Broadcasts a wave filtered by <see cref="UIViewers"/> (<c>Visible</c>, <c>Connected</c>, or <c>All</c>).</summary>
+    [UICommand]
+    public async Task WaveToAudienceAsync(CancellationToken cancellationToken)
+    {
+        UIViewers viewers = ViewersGroup.Audience switch
+        {
+            "All" => UIViewers.All,
+            "Connected" => UIViewers.Connected,
+            _ => UIViewers.Visible
+        };
+
+        var posted = await Context.Services.GetRequiredService<IUIBroadcast>().PostAsync<PagesController>(
+            WaveTopic,
+            other =>
+            {
+                other.HearWave(this);
+                return Task.CompletedTask;
+            },
+            viewers,
+            cancellationToken
+        ).ConfigureAwait(false);
+
+        ViewersGroup.LogEvent(UIPhrase.Of("demo.mechanisms.pages.log.waved", ("count", posted)));
+    }
+
+    protected override Task OnVisibilityChangedAsync(bool wasVisible, CancellationToken cancellationToken)
+    {
+        ViewersGroup.RecordVisibilityChange(HasVisibleViewers);
+        return Task.CompletedTask;
+    }
+
+    protected override Task OnDetachedAsync(CancellationToken cancellationToken)
+    {
+        ViewersGroup.RecordDetached();
+        return Task.CompletedTask;
     }
 }

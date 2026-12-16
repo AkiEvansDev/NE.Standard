@@ -223,6 +223,8 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
                 _ = target.Attribute(LoadingStyleAttribute, WebCssValues.LoadingStyle(style));
         }, LoadingStyleOperations);
 
+        RenderFlagAttribute(context, html, IVisualComponent.SurfaceLoadingProperty, WebAttributes.SurfaceBusy, propertyOwnerTypeKey: VisualComponentPropertyOwnerTypeKey);
+
         // Off, the menu stays in the tree and the engine refuses the right-click; on a host with rows, every row's.
         _ = RenderProperty<bool?>(context, html, VisualComponentPropertyOwnerTypeKey, IVisualComponent.ShowContextMenuProperty, static (target, value) =>
         {
@@ -288,7 +290,6 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
         UIComponentNode node = context.Node;
 
         _ = html.Attribute(WebAttributes.Id, node.ComponentId.Value.ToString(CultureInfo.InvariantCulture));
-        _ = html.Attribute(WebAttributes.Context, node.ContextId.Value.ToString(CultureInfo.InvariantCulture));
 
         // Only an authored name: it is the one identifier that survives a recompilation, so persisted state keys by it.
         if (node.HasAuthoredId)
@@ -833,7 +834,7 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
     }
 
     /// <summary>A boolean property as an attribute on the target, present when the condition holds; a live patch lands on the same element.</summary>
-    protected static void RenderFlagAttribute(WebRenderContext context, IHtmlElementBuilder target, UIProperty property, string attribute, WebValueCondition condition = WebValueCondition.IsTrue)
+    protected static void RenderFlagAttribute(WebRenderContext context, IHtmlElementBuilder target, UIProperty property, string attribute, WebValueCondition condition = WebValueCondition.IsTrue, string? propertyOwnerTypeKey = null)
     {
         FlagRender flag = FlagAttributeRenders.GetOrAdd((attribute, condition), static key =>
         {
@@ -846,11 +847,11 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
             }, [WebDomOperation.ToggleAttribute(key.Name, condition: key.Condition)]);
         });
 
-        _ = RenderProperty(context, target, property, flag.Render, flag.Operations);
+        _ = RenderProperty(context, target, propertyOwnerTypeKey ?? (context ?? throw new ArgumentNullException(nameof(context))).Node.TypeKey, property, flag.Render, flag.Operations);
     }
 
     /// <summary>A boolean property as a modifier class on the target, worn when the condition holds; a live patch lands on the same element.</summary>
-    protected static void RenderFlagClass(WebRenderContext context, IHtmlElementBuilder target, UIProperty property, string className, WebValueCondition condition = WebValueCondition.IsTrue)
+    protected static void RenderFlagClass(WebRenderContext context, IHtmlElementBuilder target, UIProperty property, string className, WebValueCondition condition = WebValueCondition.IsTrue, string? propertyOwnerTypeKey = null)
     {
         FlagRender flag = FlagClassRenders.GetOrAdd((className, condition), static key =>
         {
@@ -863,7 +864,7 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
             }, [WebDomOperation.ToggleClass(key.Name, condition: key.Condition)]);
         });
 
-        _ = RenderProperty(context, target, property, flag.Render, flag.Operations);
+        _ = RenderProperty(context, target, propertyOwnerTypeKey ?? (context ?? throw new ArgumentNullException(nameof(context))).Node.TypeKey, property, flag.Render, flag.Operations);
     }
 
     public static WebRenderValueKind RenderProperty<T>(WebRenderContext context, IHtmlElementBuilder target, UIProperty property, Action<IHtmlElementBuilder, T?> renderStatic, params ReadOnlySpan<WebDomOperation> operations)

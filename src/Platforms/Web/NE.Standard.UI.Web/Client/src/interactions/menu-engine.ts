@@ -1,7 +1,7 @@
 // Walking a menu from the keyboard; an entry's shortcut is the page's registry's (shortcut-engine.ts).
 
 import { isFieldKey } from "./caret-fields.ts";
-import { focusByPointer } from "./popup-focus.ts";
+import { focusByPointer, isMouseMove } from "./popup-focus.ts";
 import { typeAheadEntry } from "./popup-list.ts";
 import { applyRovingTabIndex, moveRovingFocus, isRovingCandidate, resolveRovingTarget } from "./roving-focus.ts";
 import type { TooltipWordsProvider } from "./tooltip-engine.ts";
@@ -278,6 +278,9 @@ export class MenuEngine {
 
     /** In a popup menu the pointer moves the keyboard's entry, as in a native menu. */
     private handlePointerMove(domEvent: Event): void {
+        if (!isMouseMove(domEvent))
+            return;
+
         const item = domEvent.target instanceof Element ? domEvent.target.closest<HTMLElement>(`.${ItemClass}`) : null;
 
         // A popup's entries only: a sidebar's entry focused on hover would open its tooltip at once and keep it.

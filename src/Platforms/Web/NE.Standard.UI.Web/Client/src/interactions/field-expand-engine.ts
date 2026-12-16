@@ -15,6 +15,7 @@ import {
 } from "../addressing/dom-attributes.ts";
 import { setLogicalParent } from "../addressing/dynamic-parameters.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
+import { syncResponsiveStyleHook } from "../rendering/style-hooks.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
 import type { DialogEngine } from "./dialog-engine.ts";
 import { isFocusable, isInert } from "./interactive-state.ts";
@@ -133,6 +134,8 @@ export function expandField(
         parts.surface.setAttribute("style", widthStyle);
     else
         parts.surface.removeAttribute("style");
+
+    syncResponsiveStyleHook(parts.surface);
 
     const textarea = fieldRoot.querySelector<HTMLTextAreaElement>("textarea");
     writeDialogTitle(parts.title, fieldRoot, textarea);

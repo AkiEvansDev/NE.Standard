@@ -26,11 +26,12 @@ internal sealed class ColorsView : ColorsViewBase, IUIViewDefinition
     {
         ColorVariant baseVariant = new(name);
         Color color = baseVariant.ToColor();
+        var hex = baseVariant.ToHex()[..7];
         UIThemeColor textColor = ContrastText(baseVariant.IsLight());
 
         return UILayout.Stack(4)
             .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1), xl: UIGridPlacement.At(1, 1, 8, 1))
-            // A name and its values, shown as written.
+            // A name and its values, shown as written, with one-click clipboard copy for hex.
             .AddChild(new ContainerComponent()
                 .AsContentTree()
                 .SetBackground(UIThemeColor.FromColorVariant(baseVariant))
@@ -38,13 +39,24 @@ internal sealed class ColorsView : ColorsViewBase, IUIViewDefinition
                 .SetHeight(UILayoutLength.Absolute(88))
                 .SetPadding(UIThickness.All(12, 8, 12, 8))
                 .AddRow(UIGridUnit.Star())
+                .AddChild(new ButtonComponent()
+                    .SetVariant(UIButtonVariant.Ghost)
+                    .SetSize(UISize.Small)
+                    .SetIcon(DemoIcons.Outline(DemoIcons.Copy))
+                    .SetTitleColor(textColor)
+                    .SetTooltip($"Copy {hex}")
+                    .SetHorizontalAlignment(UIAlignment.Start)
+                    .SetVerticalAlignment(UIAlignment.Start)
+                    .InteractOn(EventNames.Click, CopyToClipboardEffect.Literal(hex))
+                    .SetPlacement(1, 1, 6, 1)
+                )
                 .AddChild(new StackPanelComponent()
                     .SetOrientation(UIOrientation.Vertical)
                     .SetHorizontalAlignment(UIAlignment.End)
                     .SetVerticalAlignment(UIAlignment.Start)
-                    .SetPlacement(1, 1, 24, 1)
+                    .SetPlacement(7, 1, 18, 1)
                     .AddChild(CreateSwatchLabel(name.ToString(), UITextAppearance.Body, textColor))
-                    .AddChild(CreateSwatchLabel(baseVariant.ToHex()[..7], UITextAppearance.Caption, textColor))
+                    .AddChild(CreateSwatchLabel(hex, UITextAppearance.Caption, textColor))
                     .AddChild(CreateSwatchLabel($"rgb({color.R}, {color.G}, {color.B})", UITextAppearance.Caption, textColor))
                 )
             )
@@ -85,26 +97,27 @@ internal sealed class ColorsView : ColorsViewBase, IUIViewDefinition
         for (var factor = 1; factor <= 9; factor++)
         {
             ColorVariant variant = new(name, adjustment, factor);
+            var chipHex = variant.ToHex()[..7];
 
-            // The factor's chip says its value as written.
-            _ = row.AddChild(new ContainerComponent()
+            // Each factor chip copies its hex on press while showing its exact code in a tooltip.
+            _ = row.AddChild(new ButtonComponent()
                 .AsContentTree()
+                .SetVariant(UIButtonVariant.Ghost)
                 .SetBackground(UIThemeColor.FromColorVariant(variant))
+                .SetTitleColor(ContrastText(variant.IsLight()))
+                .SetTitle($"{chipPrefix}{factor}")
+                .SetTitleType(UITextAppearance.Overline)
+                .SetTooltip($"{name} {chipPrefix}{factor} · {chipHex}")
                 .SetBorderRadius(UICornerRadius.Uniform(4))
+                .SetPadding(UIThickness.Uniform(0))
+                .SetMinWidth(UILayoutLength.Absolute(24))
+                .SetMinHeight(UILayoutLength.Absolute(24))
                 .SetWidth(UILayoutLength.Absolute(24))
                 .SetHeight(UILayoutLength.Absolute(24))
                 .SetHorizontalAlignment(UIAlignment.Center)
                 .SetVerticalAlignment(UIAlignment.Center)
+                .InteractOn(EventNames.Click, CopyToClipboardEffect.Literal(chipHex))
                 .SetPlacement(15 + factor, 1, 1, 1)
-                .AddChild(new TextComponent()
-                    .SetTitle($"{chipPrefix}{factor}")
-                    .SetTitleType(UITextAppearance.Overline)
-                    .SetTitleColor(ContrastText(variant.IsLight()))
-                    .SetHorizontalAlignment(UIAlignment.Center)
-                    .SetVerticalAlignment(UIAlignment.Center)
-                    .SetTextAlignment(UITextAlignment.Center)
-                    .SetPlacement(1, 1, 24, 1)
-                )
             );
         }
 

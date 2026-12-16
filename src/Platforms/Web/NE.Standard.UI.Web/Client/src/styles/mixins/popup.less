@@ -1,32 +1,29 @@
 @import "../core/tokens.less";
 @import "./elevation.less";
 @import "./focus.less";
+@import "./lift.less";
+@import "./scroll-fade.less";
 @import "./scroll-room.less";
 
 // A floating panel's look alone — edge, corners, ground, elevation — for a panel not placed as a popup (a find panel in its field).
 .ui-popup-look() {
-    --ui-color-border: color-mix(in srgb, @ui-popup-ground 92%, var(--ui-color-on-surface) 8%);
-    --ui-color-mark: color-mix(in srgb, @ui-popup-ground 86%, var(--ui-color-on-surface) 14%);
-    --ui-field-border: color-mix(in srgb, @ui-popup-ground 86%, var(--ui-color-on-surface) 14%);
-    --ui-field-mark: color-mix(in srgb, @ui-popup-ground 80%, var(--ui-color-on-surface) 20%);
-    border: var(--ui-border-width, 1px) solid var(--ui-color-border);
+    border: var(--ui-border-width, 1px) solid @ui-popup-edge;
     border-radius: @ui-popup-radius;
     corner-shape: @ui-corner-shape;
     background: @ui-popup-ground;
-    // A field or nested Surface panel inside mixes its fill into the popup's colour, not the page's.
-    @popup-surface-step: color-mix(in srgb, @ui-popup-ground 94%, var(--ui-color-on-surface) 6%);
+    // Fields, dividers and nested Surface panels inside start from the popup's own ground, while cascading submenus share that same tier.
     --ui-surface-fill: @ui-popup-ground;
-    --ui-field-ground-share: 6%;
-    --ui-surface-step: @popup-surface-step;
-    --ui-surface-step-edge: color-mix(in srgb, @popup-surface-step 92%, var(--ui-color-on-surface) 8%);
+    --ui-field-ground-share: initial;
+    --ui-surface-step: var(--ui-popup-surface-step, initial);
+    --ui-surface-step-edge: var(--ui-popup-surface-step-edge, initial);
+    --ui-field-border: var(--ui-popup-field-border, initial);
+    --ui-field-mark: var(--ui-popup-field-mark, initial);
+    --ui-color-border: var(--ui-popup-divider, var(--ui-page-border));
+    --ui-color-mark: var(--ui-popup-border, var(--ui-page-mark));
     // Muted text inside fades the popup's own ink, not a filled ground the popup's anchor stands on.
     --ui-faint-base: initial;
     --ui-ground: @ui-popup-ground;
-    .ui-elevation-2();
-
-    :where(&) > :where(:not(.ui-surface--surface, .ui-surface--background, .ui-surface--tinted)) {
-        --ui-popup-ground: var(--ui-surface-step);
-    }
+    .ui-elevation-3();
 }
 
 // A popup's tail: its own corner rotated onto the edge facing its anchor, drawn on an `::after` of the popup. `@placement` is where the
@@ -48,8 +45,8 @@
     bottom: auto;
     left: var(--ui-popup-arrow, 50%);
     border-top: none;
-    border-right: var(--ui-border-width, 1px) solid var(--ui-color-border);
-    border-bottom: var(--ui-border-width, 1px) solid var(--ui-color-border);
+    border-right: var(--ui-border-width, 1px) solid @ui-popup-edge;
+    border-bottom: var(--ui-border-width, 1px) solid @ui-popup-edge;
     border-left: none;
     transform: translate(-50%, -55%) rotate(45deg);
 }
@@ -59,10 +56,10 @@
     right: auto;
     bottom: 100%;
     left: var(--ui-popup-arrow, 50%);
-    border-top: var(--ui-border-width, 1px) solid var(--ui-color-border);
+    border-top: var(--ui-border-width, 1px) solid @ui-popup-edge;
     border-right: none;
     border-bottom: none;
-    border-left: var(--ui-border-width, 1px) solid var(--ui-color-border);
+    border-left: var(--ui-border-width, 1px) solid @ui-popup-edge;
     transform: translate(-50%, 55%) rotate(45deg);
 }
 
@@ -72,8 +69,8 @@
     right: auto;
     bottom: auto;
     left: 100%;
-    border-top: var(--ui-border-width, 1px) solid var(--ui-color-border);
-    border-right: var(--ui-border-width, 1px) solid var(--ui-color-border);
+    border-top: var(--ui-border-width, 1px) solid @ui-popup-edge;
+    border-right: var(--ui-border-width, 1px) solid @ui-popup-edge;
     border-bottom: none;
     border-left: none;
     transform: translate(-55%, -50%) rotate(45deg);
@@ -86,8 +83,8 @@
     left: 0;
     border-top: none;
     border-right: none;
-    border-bottom: var(--ui-border-width, 1px) solid var(--ui-color-border);
-    border-left: var(--ui-border-width, 1px) solid var(--ui-color-border);
+    border-bottom: var(--ui-border-width, 1px) solid @ui-popup-edge;
+    border-left: var(--ui-border-width, 1px) solid @ui-popup-edge;
     transform: translate(-45%, -50%) rotate(45deg);
 }
 
@@ -184,23 +181,38 @@
     }
 }
 
-// Caps a list-shaped popup to the viewport height, padded @padding, its inline end widened to the room only while it overflows:
-// used by panel popups (Flyout, ColorInput, TemporalInput) whose content may need the overlay bar.
-.ui-popup-scroll(@padding: 0px) {
+// Caps a panel popup to the viewport height, padded @padding, its inline end widened to the room only while it overflows, and fades
+// scrolled top and bottom edges into the popup's own ground (Flyout, ColorInput, TemporalInput).
+.ui-popup-scroll(@padding: 0px; @exclude-before: ~""; @exclude-after: ~"") {
+    @pad-block: if((length(@padding) > 1), extract(@padding, 1), @padding);
+    @pad-inline: if((length(@padding) > 1), extract(@padding, 2), @padding);
+    @guard-before: if((@exclude-before = ~""), ~":where(:not([data-ui-sheet]))", ~":where(:not([data-ui-sheet], @{exclude-before}))");
+    @guard-after: if((@exclude-after = ~""), ~":where(:not([data-ui-sheet]))", ~":where(:not([data-ui-sheet], @{exclude-after}))");
+
+    --ui-popup-fade-gap: 0px;
     max-height: calc(100dvh - 2 * @ui-popup-viewport-margin);
     overflow: auto;
     padding: @padding;
-    padding-inline-end: max(if((length(@padding) > 1), extract(@padding, 2), @padding), var(--ui-scroll-room-y));
+    padding-inline-end: max(@pad-inline, var(--ui-scroll-room-y));
     .ui-scroll-room-y-while-overflowing();
+    .ui-scroll-fade-y(
+        --ui-popup-y;
+        var(--ui-ground, @ui-popup-ground);
+        2;
+        @ui-scroll-edge-ramp;
+        @pad-block;
+        @pad-inline;
+        var(--ui-popup-fade-gap, 0px);
+        @guard-before;
+        @guard-after;
+        true
+    );
 }
 
-// Hides native and overlay scrollbars in a popup list/menu and shades scrolled top and bottom edges along its own scroll timeline.
+// Hides native and overlay scrollbars in a popup list/menu and fades scrolled top and bottom edges into the popup's own ground.
 .ui-popup-list-shades(@padding: @ui-space-1; @exclude-before: ~""; @exclude-after: ~"") {
     @pad-block: if((length(@padding) > 1), extract(@padding, 1), @padding);
     @pad-inline: if((length(@padding) > 1), extract(@padding, 2), @padding);
-    @neg-inline: (0 - @pad-inline);
-    @shade: if((@pad-block = 0px), @fade, calc(@fade + @pad-block));
-    @fade: @ui-space-3;
     @guard-before: if((@exclude-before = ~""), ~":where(:not([data-ui-sheet]))", ~":where(:not([data-ui-sheet], @{exclude-before}))");
     @guard-after: if((@exclude-after = ~""), ~":where(:not([data-ui-sheet]))", ~":where(:not([data-ui-sheet], @{exclude-after}))");
 
@@ -213,58 +225,21 @@
         height: 0;
     }
 
-    @supports (animation-timeline: scroll()) {
-        scroll-timeline: --ui-popup-y y;
-
-        // Zero block padding lets sticky `::before`/`::after` pin flush to the inner borders while still contributing `@pad-block` flow air.
-        & when (@pad-block > 0) {
-            &@{guard-before}:not(:empty) {
-                padding-top: 0;
-            }
-
-            &@{guard-after}:not(:empty) {
-                padding-bottom: 0;
-            }
-        }
-
-        &@{guard-before}:not(:empty)::before,
-        &@{guard-after}:not(:empty)::after {
-            content: "";
-            display: block;
-            flex: 0 0 auto;
-            grid-column: 1 / -1;
-            position: sticky;
-            z-index: 2;
-            height: @shade;
-            margin-inline: @neg-inline;
-            pointer-events: none;
-            opacity: 0;
-            animation-timing-function: linear;
-            animation-fill-mode: both;
-            animation-timeline: --ui-popup-y;
-        }
-
-        &@{guard-before}:not(:empty)::before {
-            top: 0;
-            margin-top: 0;
-            margin-bottom: calc(-1 * (@fade + var(--ui-popup-fade-gap, 0px)));
-            background-image: linear-gradient(to bottom, @ui-popup-scroll-shadow, transparent);
-            animation-name: ui-scroll-edge-start;
-            animation-range: 0px @ui-scroll-edge-ramp;
-        }
-
-        &@{guard-after}:not(:empty)::after {
-            bottom: 0;
-            margin-top: calc(-1 * (@fade + var(--ui-popup-fade-gap, 0px)));
-            margin-bottom: 0;
-            background-image: linear-gradient(to top, @ui-popup-scroll-shadow, transparent);
-            animation-name: ui-scroll-edge-end;
-            animation-range: ~"calc(100% - @{ui-scroll-edge-ramp}) 100%";
-        }
-    }
+    .ui-scroll-fade-y(
+        --ui-popup-y;
+        var(--ui-ground, @ui-popup-ground);
+        2;
+        @ui-scroll-edge-ramp;
+        @pad-block;
+        @pad-inline;
+        var(--ui-popup-fade-gap, 0px);
+        @guard-before;
+        @guard-after;
+        false
+    );
 }
 
-// Caps a dropdown list or popup menu to the viewport height with symmetric padding, no scrollbar or scrollbar room, and top/bottom scroll shades.
+// Caps a dropdown list or popup menu to the viewport height with symmetric padding, no scrollbar or scrollbar room, and top/bottom ground fades.
 .ui-popup-list-scroll(@padding: @ui-space-1; @exclude-before: ~""; @exclude-after: ~"") {
     max-height: calc(100dvh - 2 * @ui-popup-viewport-margin);
     overflow-x: hidden;

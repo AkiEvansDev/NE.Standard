@@ -33,6 +33,7 @@ internal sealed class ScrollView : DemoComponentView, IUIViewDefinition
             .BindHorizontalScroll<ScrollController>(static x => x.ScrollGroup.HorizontalScroll)
             .BindVerticalScroll<ScrollController>(static x => x.ScrollGroup.VerticalScroll)
             .BindScrollSnap<ScrollController>(static x => x.ScrollGroup.ScrollSnap)
+            .BindScrollFade<ScrollController>(static x => x.ScrollGroup.ScrollFade)
             // MaxHeight rather than Height: the bound Height row would render its unset state as `auto`.
             .SetMaxHeight(UILayoutLength.Absolute(200))
             // Bigger than the box on both axes, or neither scroll row would say anything.
@@ -67,7 +68,10 @@ internal sealed class ScrollView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        => [CreateDirectionGroup(), CreateAnchorGroup(), CreateSnapGroup()];
+        => [CreateDirectionGroup(), CreateSyncDiffGroup(), CreateAnchorGroup(), CreateSnapGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateFadeAndDarkMatrixGroup()])];
 
     /// <summary>
     /// Three things bigger than their box, each scrolled only the way its content needs.
@@ -85,6 +89,7 @@ internal sealed class ScrollView : DemoComponentView, IUIViewDefinition
                         .SetBorderThickness(UIThickness.Uniform(1))
                         .SetBorderColor(UIThemeColor.Border)
                         .VerticalScrollOnly()
+                        .SetScrollFade(true)
                         .AddChild(CreateDeployRows())
                     ),
                     // Sideways only: the rows are as tall as they need to be and the page carries them.
@@ -314,5 +319,120 @@ internal sealed class ScrollView : DemoComponentView, IUIViewDefinition
             columns: 24,
             note: "Mandatory snap with each incident a child of the viewport itself: however far a wheel or a finger throws it, the list stops with a whole row at its top, never half a title. On a long list that is read rather than skimmed, Proximity stops only when the scroll ends near a row."
         );
+    }
+
+    private static ContainerComponent CreateSyncDiffGroup()
+        => DemoUI.CreateExample("Synchronized side-by-side scrolling (SetScrollGroup)",
+            UILayout.Columns(16,
+                DemoUI.CreateLabelled("nginx.conf · revision 480", CreateDiffViewport(after: false)),
+                DemoUI.CreateLabelled("nginx.conf · revision 481", CreateDiffViewport(after: true))
+            ),
+            columns: 24,
+            note: "`SetScrollGroup(\"demo-nginx-diff\")` links multiple scroll viewports on the client: scrolling either revision pane moves its sibling in lockstep with zero server round trips."
+        );
+
+    private static ScrollContainerComponent CreateDiffViewport(bool after)
+    {
+        StackPanelComponent lines = UILayout.Stack(4);
+        string[] rows =
+        [
+            "01  worker_processes auto;",
+            "02  worker_rlimit_nofile 65536;",
+            "03  events { worker_connections 16384; }",
+            after ? "04  + keepalive_timeout 30s;" : "04  - keepalive_timeout 75s;",
+            "05  upstream billing_pool {",
+            "06      zone billing 64k;",
+            after ? "07  +   server 10.24.0.12:8080 max_fails=2;" : "07  -   server 10.24.0.12:8080 max_fails=5;",
+            "08      server 10.24.0.14:8080 max_fails=2;",
+            "09      keepalive 64;",
+            "10  }",
+            after ? "11  + proxy_read_timeout 18s;" : "11  - proxy_read_timeout 60s;",
+            "12  proxy_next_upstream error timeout http_502;"
+        ];
+
+        foreach (var line in rows)
+        {
+            UIThemeColor color = line.Contains(" + ", System.StringComparison.Ordinal)
+                ? UIThemeColor.FromStyle(UIColorStyle.Success)
+                : line.Contains(" - ", System.StringComparison.Ordinal)
+                    ? UIThemeColor.FromStyle(UIColorStyle.Danger)
+                    : UIThemeColor.Default;
+
+            _ = lines.AddChild(new TextComponent()
+                .SetTitle(line)
+                .SetTitleType(UITextAppearance.Caption)
+                .SetTitleColor(color)
+            );
+        }
+
+        return new ScrollContainerComponent()
+            .SetScrollGroup("demo-nginx-diff")
+            .VerticalScrollOnly()
+            .SetScrollFade(true)
+            .SetHeight(UILayoutLength.Absolute(180))
+            .SetPadding(UIThickness.Uniform(12))
+            .SetBorderThickness(UIThickness.Uniform(1))
+            .SetBorderColor(UIThemeColor.Border)
+            .AddChild(lines);
+    }
+
+    private static ContainerComponent CreateFadeAndDarkMatrixGroup()
+        => DemoUI.CreateExample("ScrollFade edge masks & Dark-theme viewport",
+            UILayout.Columns(16,
+                DemoUI.CreateLabelled("ScrollFade enabled (soft top/bottom edge mask)",
+                    new ScrollContainerComponent()
+                        .VerticalScrollOnly()
+                        .SetScrollFade(true)
+                        .SetHeight(UILayoutLength.Absolute(180))
+                        .SetPadding(UIThickness.Uniform(12))
+                        .SetBorderThickness(UIThickness.Uniform(1))
+                        .SetBorderColor(UIThemeColor.Border)
+                        .AddChild(CreateMatrixLogRows())
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(12))
+                    .SetContent(DemoUI.CreateLabelled("Dark-theme log viewport (ScrollSnap.Proximity)",
+                        new ScrollContainerComponent()
+                            .VerticalScrollOnly()
+                            .SetScrollSnap(UIScrollSnapMode.Proximity)
+                            .SetScrollFade(true)
+                            .SetHeight(UILayoutLength.Absolute(156))
+                            .SetPadding(UIThickness.Uniform(10))
+                            .SetBorderThickness(UIThickness.Uniform(1))
+                            .SetBorderColor(UIThemeColor.Border)
+                            .AddChildren(CreateSnapLogChildren())
+                    ))
+            ),
+            columns: 24
+        );
+
+    private static StackPanelComponent CreateMatrixLogRows()
+    {
+        StackPanelComponent stack = UILayout.Stack(6);
+        for (var index = 1; index <= 10; index++)
+        {
+            _ = stack.AddChild(new TextComponent()
+                .SetTitle($"14:0{index % 10}:12  health probe #{index * 2} · 200 OK in 4 ms")
+                .SetTitleType(UITextAppearance.Caption)
+            );
+        }
+
+        return stack;
+    }
+
+    private static IVisualComponent[] CreateSnapLogChildren()
+    {
+        IVisualComponent[] items = new IVisualComponent[8];
+        for (var index = 0; index < items.Length; index++)
+        {
+            items[index] = new TextComponent()
+                .SetTitle($"[eu-west-{index + 1}] TLS session ticket key rotated")
+                .SetTitleType(UITextAppearance.Caption)
+                .SetMargin(UIThickness.All(0, 0, 0, 6));
+        }
+
+        return items;
     }
 }

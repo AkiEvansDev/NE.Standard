@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Inputs.Temporal;
 using DemoApp.Views.Base;
@@ -67,6 +68,9 @@ internal sealed class TimeInputView : DemoComponentView, IUIViewDefinition
     protected override IVisualComponent[] CreateExamples()
         // Paired by height: the compact settings list beside the bounds, the segments beside the steps.
         => DemoUI.CreateColumns([CreateUsesGroup(), CreateSegmentsGroup()], [CreateBoundsGroup(), CreateStepGroup()]);
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateAppearanceMatrixGroup()])];
 
     /// <summary>The jobs it is given, and the pair that is a window rather than a moment.</summary>
     /// <remarks>
@@ -185,4 +189,27 @@ internal sealed class TimeInputView : DemoComponentView, IUIViewDefinition
                 .AddChild(UIText.Note("The editor is **segments only** — free text is gone for this control, so nothing it produces can fail to parse and `FormatMessage` is never reached from it."))
         );
     }
+
+    private static ContainerComponent CreateAppearanceMatrixGroup()
+        => DemoUI.CreateExample("Appearance × size & dark-theme matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(12,
+                    new TimeInputComponent().SetAppearance(UIInputAppearance.Filled).SetSize(UISize.Small).SetTitle("Filled · Small").SetValue(Standup),
+                    new TimeInputComponent().SetAppearance(UIInputAppearance.Filled).SetSize(UISize.Medium).SetTitle("Filled · Medium").SetValue(Standup),
+                    new TimeInputComponent().SetAppearance(UIInputAppearance.Outline).SetSize(UISize.Medium).SetTitle("Outline · Range").SetIsRange().SetValue(new TimeOnly(2, 0)).SetEndValue(new TimeOnly(4, 0)),
+                    new TimeInputComponent().SetAppearance(UIInputAppearance.Outline).SetSize(UISize.Large).SetTitle("Outline · Large (HH:mm:ss)").SetDisplayFormat("HH:mm:ss").SetValue(Window),
+                    new TimeInputComponent().SetAppearance(UIInputAppearance.Ghost).SetTitle("Ghost · Inline").SetValue(Standup)
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Dark theme island"),
+                        new TimeInputComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled").SetValue(Standup),
+                        new TimeInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline Range").SetIsRange().SetValue(new TimeOnly(22, 0)).SetEndValue(new TimeOnly(23, 30))
+                    ))
+            ),
+            columns: 24
+        );
 }

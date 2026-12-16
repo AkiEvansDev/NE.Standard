@@ -71,7 +71,7 @@ test("rounded corners follow @ui-corner-shape, nested 2px channels step to @ui-n
     assert.match(ruleBody(".ui-color-input__tab"), /border-radius: calc\(var\(--ui-radius-button\) - 2px\);\s*corner-shape: superellipse\(1\.5\);/);
     assert.match(ruleBody(".ui-color-input__swatch"), /corner-shape: superellipse\(1\.5\);/);
 
-    assert.match(ruleBody('[style*="--ui-border-radius: 999px"]'), /--ui-corner-shape: round;/);
+    assert.match(ruleBody('[data-ui-radius-shape~="pill"]'), /--ui-corner-shape: round;/);
 
     for (const circleSelector of [
         ".ui-button--circle",

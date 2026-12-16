@@ -112,11 +112,11 @@
     }
 
 // With a circle or an authored AspectRatio, an unset axis stays `auto` so `aspect-ratio` computes it from the given axis even in a stretched grid track.
-:is(.ui-image-fit--fill, .ui-image-fit--contain, .ui-image-fit--cover):is(.ui-image--circle, [style*="--ui-aspect-ratio"]) {
+:is(.ui-image-fit--fill, .ui-image-fit--contain, .ui-image-fit--cover):is(.ui-image--circle, [data-ui-has-aspect]) {
     .ui-responsive-property(height, --ui-height, auto);
 }
 
-.ui-image:is(.ui-image--circle, [style*="--ui-aspect-ratio"])[style*="--ui-height"] {
+.ui-image:is(.ui-image--circle, [data-ui-has-aspect])[data-ui-has-height] {
     .ui-responsive-property(width, --ui-width, auto);
 }
 

@@ -212,6 +212,9 @@ internal sealed partial class TabsViewController : DemoStandardController
     [RecursiveMember]
     public partial DriveGroupContext DriveGroup { get; set; } = new();
 
+    [RecursiveMember]
+    public partial WorkspaceMenuTabsGroupContext WorkspaceGroup { get; set; } = new();
+
     public TabsViewController()
     {
         TabsViewGroup = new TabsViewGroupContext(Documents);
@@ -246,4 +249,67 @@ internal sealed partial class TabsViewController : DemoStandardController
     [UICommand]
     public void PreviousStep()
         => DriveGroup.Move(-1);
+
+    [UICommand]
+    public void RenameWorkspaceTab(string id)
+        => WorkspaceGroup.RecordRename(id);
+
+    [UICommand]
+    public void RunWorkspaceTabMenu(string entry, string id)
+        => WorkspaceGroup.RunMenu(entry, id);
+
+    [UICommand]
+    public UICommandResult TriggerActiveWorkspaceRename()
+        => WorkspaceGroup.SelectedKey is string key
+            ? UICommandResult.Ok([new RenameItemEffect(WorkspaceMenuTabsGroupContext.StripId, key)])
+            : UICommandResult.Ok();
+}
+
+/// <summary>Interactive tab context menu (<c>AddTabMenuEntries</c> + <c>OnItemMenuEntry</c>) and inline rename (<c>OnItemRename</c> + <c>RenameItemEffect</c>).</summary>
+internal sealed partial class WorkspaceMenuTabsGroupContext : DemoGroupContext
+{
+    public const string StripId = "tabs-view-workspace-strip";
+    private int _copies;
+
+    [RecursiveMember]
+    public partial string? SelectedKey { get; set; } = "gateway";
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<DemoDocumentItem> Tabs { get; } =
+    [
+        new() { Id = "gateway", Title = "gateway.json", Icon = DemoIcons.Outline(DemoIcons.Settings), Order = 1, CanRename = true, CanRemove = false, BadgeTitle = "Prod", Body = "Double-click a caption, right-click for Duplicate, or press Rename active tab below." },
+        new() { Id = "routes", Title = "routes.yml", Icon = DemoIcons.Outline(DemoIcons.Link), Order = 2, CanRename = true, CanRemove = true, Body = "Upstream pool definitions for eu-west and eu-north." }
+    ];
+
+    public void RecordRename(string id)
+    {
+        DemoDocumentItem? item = Tabs.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.Ordinal));
+        if (item is not null)
+            LogEvent($"Renamed '{id}' → '{item.Title}'");
+    }
+
+    public void RunMenu(string entry, string id)
+    {
+        DemoDocumentItem? source = Tabs.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.Ordinal));
+        if (source is null)
+            return;
+
+        if (string.Equals(entry, "duplicate", StringComparison.Ordinal))
+        {
+            _copies++;
+            var copyId = $"copy-{_copies}";
+            Tabs.Add(new DemoDocumentItem
+            {
+                Id = copyId,
+                Title = $"{source.Title} ({_copies})",
+                Icon = source.Icon,
+                Order = Tabs.Count + 1,
+                CanRename = true,
+                CanRemove = true,
+                Body = source.Body
+            });
+            SelectedKey = copyId;
+            LogEvent($"Duplicated '{source.Title}' via custom tab menu");
+        }
+    }
 }

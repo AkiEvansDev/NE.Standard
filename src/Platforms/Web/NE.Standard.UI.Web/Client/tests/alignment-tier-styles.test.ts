@@ -22,7 +22,7 @@ function at(selector: string): number {
 test("each wider tier is lifted into the name the rules read, important over the inline base, from its breakpoint up", () => {
     for (const axis of ["h", "v"]) {
         for (const tier of Tiers) {
-            const rule = `[data-ui-id][style*="--ui-align-${axis}-${tier}:"]`;
+            const rule = `[data-ui-id][data-ui-align-${axis}~="${tier}"]`;
 
             assert.ok(at(rule) >= 0, rule);
             assert.ok(css.includes(`${rule} {\n    --ui-align-${axis}: var(--ui-align-${axis}-${tier}) !important;`), rule);
@@ -32,29 +32,29 @@ test("each wider tier is lifted into the name the rules read, important over the
 
 test("a wider tier's centre is the safe one, and the widest tier written comes last", () => {
     for (const axis of ["h", "v"]) {
-        const base = at(`[data-ui-id][style*="--ui-align-${axis}: center"]`);
-        const positions = Tiers.map(tier => at(`[data-ui-id][style*="--ui-align-${axis}-${tier}: center"]`));
+        const base = at(`[data-ui-id][data-ui-align-${axis}~="center"]`);
+        const positions = Tiers.map(tier => at(`[data-ui-id][data-ui-align-${axis}~="${tier}-center"]`));
 
         assert.ok(base >= 0 && positions.every(position => position > base), axis);
         assert.deepEqual([...positions].sort((a, b) => a - b), positions, axis);
-        assert.ok(positions.every((position, index) => position > at(`[data-ui-id][style*="--ui-align-${axis}-${Tiers[index]}:"]`)), "its centre after its own lift");
+        assert.ok(positions.every((position, index) => position > at(`[data-ui-id][data-ui-align-${axis}~="${Tiers[index]}"]`)), "its centre after its own lift");
     }
 });
 
 test("a stretch's fallback is derived from the tier in force, never written by the server", () => {
-    assert.match(css, /\[data-ui-id\]\[style\*="--ui-align-v: stretch"\] \{\s*--ui-align-v-stretch-fallback: start;/);
+    assert.match(css, /\[data-ui-id\]\[data-ui-align-v~="stretch"\] \{\s*--ui-align-v-stretch-fallback: start;/);
 
     for (const tier of Tiers) {
-        assert.ok(css.includes(`[data-ui-id][style*="--ui-align-v-${tier}: stretch"] {\n    --ui-align-v-stretch-fallback: start !important;`), tier);
+        assert.ok(css.includes(`[data-ui-id][data-ui-align-v~="${tier}-stretch"] {\n    --ui-align-v-stretch-fallback: start !important;`), tier);
         assert.ok(css.includes(`--ui-align-v: var(--ui-align-v-${tier}) !important;\n    --ui-align-v-stretch-fallback: initial !important;`), tier);
     }
 
-    // Every rule writing the fallback is keyed on an alignment the server wrote (the property itself is registered `inherits: false`).
+    // Every rule writing the fallback is keyed on an alignment token mirrored from what the server wrote (`inherits: false`).
     assert.match(css, /@property --ui-align-v-stretch-fallback \{\s*syntax: "\*";\s*inherits: false;\s*\}/);
     const writers = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(rule => rule[2].includes("--ui-align-v-stretch-fallback:")).map(rule => rule[1].trim());
 
     assert.ok(writers.length === 1 + 2 * Tiers.length, writers.join(" | "));
-    assert.ok(writers.every(selector => /^\[data-ui-id\]\[style\*="--ui-align-v(-[a-z]+)?:( stretch)?"\]$/.test(selector)), writers.join(" | "));
+    assert.ok(writers.every(selector => /^\[data-ui-id\]\[data-ui-align-v~="(?:stretch|(?:sm|md|xl|xxl)(?:-stretch)?)"\]$/.test(selector)), writers.join(" | "));
 });
 
 test("a patch writes each tier's own token and takes an unset tier off", () => {

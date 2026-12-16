@@ -61,13 +61,13 @@ public static class WebCssValues
             _ => string.Empty
         };
 
-    /// <summary>The <c>background-size</c> a fit stands for.</summary>
+    /// <summary>The <c>background-size</c> a fit stands for; empty for <see cref="UIImageFit.Cover"/>, which the stylesheet defaults to.</summary>
     public static string ImageFitSize(UIImageFit value)
         => value switch
         {
             UIImageFit.Fill => "100% 100%",
             UIImageFit.Contain => "contain",
-            UIImageFit.Cover => "cover",
+            UIImageFit.Cover => string.Empty,
             UIImageFit.None => "auto",
             _ => string.Empty
         };

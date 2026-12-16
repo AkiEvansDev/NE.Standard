@@ -164,6 +164,7 @@ internal sealed class ChatView : DemoScreenView, IUIViewDefinition
             )
             .AddChild(new ItemsViewComponent()
                 .BindItems<ChatController>(static x => x.Chats)
+                .FilterBy(nameof(DemoChatItem.InActiveFolder), UIComparisonOperator.Equal, true)
                 .FilterBy(SearchId, IInputComponent.ValueProperty, nameof(DemoChatItem.SearchText))
                 .SetSelectionMode(UISelectionMode.One)
                 .BindSelectedKey<ChatController>(static x => x.SelectedKey)
@@ -192,6 +193,21 @@ internal sealed class ChatView : DemoScreenView, IUIViewDefinition
                 )
                 .BindVisibility<ChatController>(static x => x.PeopleVisibility)
                 .SetMargin(UIThickness.All(0, 12, 0, 0))
+                .SetPlacement(1, 2, 24, 2)
+            )
+            .AddChild(UILayout.Stack(14,
+                    new SwitchComponent()
+                        .SetTitle("Send read receipts")
+                        .BindValue<ChatController>(static x => x.ReadReceipts),
+                    new SwitchComponent()
+                        .SetTitle("24-hour compact timestamps")
+                        .BindValue<ChatController>(static x => x.CompactTimestamps),
+                    UIButtons.Outline("Wallpaper & blur…", DemoIcons.Outline(DemoIcons.Palette))
+                        .SetHorizontalAlignment(UIAlignment.Start)
+                        .InteractOn(EventNames.Click, new OpenDialogEffect(ChatController.WallpaperKey))
+                )
+                .BindVisibility<ChatController>(static x => x.SettingsVisibility)
+                .SetMargin(UIThickness.All(4, 16, 4, 0))
                 .SetPlacement(1, 2, 24, 2)
             );
 
@@ -285,6 +301,9 @@ internal sealed class ChatView : DemoScreenView, IUIViewDefinition
     private static SurfaceComponent CreatePinnedBar()
         => new SurfaceComponent()
             .SetSurface(UISurfaceStyle.Surface)
+            .SetClickable(true)
+            .OnClick(nameof(ChatController.JumpToPinnedAsync))
+            .BindVisibility<ChatController>(static x => x.PinnedVisibility)
             .SetVerticalAlignment(UIAlignment.Start)
             // As wide as the messages' column under it, and centred with it in a wide pane.
             .SetHorizontalAlignment(UIAlignment.Center)
@@ -296,7 +315,7 @@ internal sealed class ChatView : DemoScreenView, IUIViewDefinition
                 .SetTitle("Pinned")
                 .SetTitleType(UITextAppearance.Caption)
                 .SetTitleColor(UIThemeColor.Primary)
-                .SetDescription("The release moves to Thursday, 10:30; the checklist is in the files.")
+                .BindDescription<ChatController>(static x => x.PinnedText)
                 .SetMaxLines(1)
             );
 

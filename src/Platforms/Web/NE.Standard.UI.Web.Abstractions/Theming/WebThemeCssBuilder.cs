@@ -189,7 +189,7 @@ public static class WebThemeCssBuilder
         Append(builder, "field-rest-share", "8%");
         Append(builder, "button-surface-share", dark ? "12%" : "10%");
         Append(builder, "track-share", dark ? "6%" : "8%");
-        Append(builder, "popup-base", "var(--ui-color-surface)");
+        Append(builder, "popup-base", "var(--ui-color-background)");
         Append(builder, "tint-ground", dark ? "var(--ui-color-surface)" : "var(--ui-color-background)");
         Append(builder, "tint-share", dark ? "28%" : "20%");
     }

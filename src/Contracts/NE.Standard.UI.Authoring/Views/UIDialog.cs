@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
+using NE.Standard.UI.Primitives.Binding;
 using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Primitives.Styling;
@@ -104,11 +106,52 @@ public sealed record UIDialog
     public UIPhrase? AccessibleName { get; init; }
 
     /// <summary>
+    /// Gets how the dialog panel indicates loading while <c>OnOpen</c> or a frame-0 opening command runs.
+    /// </summary>
+    public UISurfaceLoadingMode LoadingMode { get; init; } = UISurfaceLoadingMode.Subtle;
+
+    /// <summary>
     /// Gets the id of the component in <see cref="Content"/> whose words name the dialog (<c>aria-labelledby</c>), so a bound title
     /// names it as it changes; the <c>UIDialogs</c> presets name theirs by their title (<c>UIDialogs.TitleId</c>).
     /// </summary>
     /// <remarks>The view does not compile where the id names nothing inside the content, or a component standing in a template.</remarks>
     public string? TitleId { get; init; }
+
+    /// <summary>
+    /// Registers a command invoked when the dialog opens.
+    /// </summary>
+    public UIDialog OnOpen(string command)
+        => OnOpen(command, []);
+
+    /// <summary>
+    /// Registers a command invoked when the dialog opens, with bound action arguments.
+    /// </summary>
+    /// <remarks>The event is registered on the dialog's content component, which is what the client raises it on.</remarks>
+    public UIDialog OnOpen(string command, params KeyValuePair<string, UIActionArgument>[] arguments)
+    {
+        _ = Content.On(EventNames.Open, command, arguments);
+        return this;
+    }
+
+    /// <summary>
+    /// Registers a command invoked when the dialog opens, with literal argument values.
+    /// </summary>
+    public UIDialog OnOpenLiteral(string command, params KeyValuePair<string, object?>[] arguments)
+        => OnOpen(command, UIActionArgument.Literals(arguments));
+
+    /// <summary>
+    /// Binds the dialog surface's non-blocking top-center three-dot loading wave to a boolean path on the controller or scope.
+    /// </summary>
+    public UIDialog BindSurfaceLoading(string path, UIBindingScope scope = UIBindingScope.Root)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        if (Content is not IPropertyBindingComponent bindable)
+            throw new InvalidOperationException($"Dialog '{Key}' content '{Content.Id}' does not support property bindings.");
+
+        _ = bindable.BindProperty(IVisualComponent.SurfaceLoadingProperty, path, scope);
+        return this;
+    }
 
     /// <summary>
     /// Registers a command invoked when the viewer dismisses the dialog (Escape or a backdrop click); a server-requested close

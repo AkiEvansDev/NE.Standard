@@ -271,14 +271,14 @@
     block-size: auto;
 }
 
-// Docked to another popup's edge, a submenu casts its shadow away from the seam they share so none of the blur falls over the parent.
-:is(@{ui-menu-popups}) .ui-menu__submenu[data-ui-menu-flyout]:where(:not([data-ui-sheet])) {
+// Docked to a popup or on-page menu panel's edge, a submenu casts its shadow away from the seam they share so none of the blur falls over the parent.
+:is(@{ui-menu-popups}, .ui-surface > .ui-menu:only-child, .ui-collapsible > .ui-collapsible__content > .ui-menu:only-child) .ui-menu__submenu[data-ui-menu-flyout]:where(:not([data-ui-sheet])) {
     &[data-ui-placement^="right"] {
-        .ui-elevation-2-docked(right);
+        .ui-elevation-3-docked(right);
     }
 
     &[data-ui-placement^="left"] {
-        .ui-elevation-2-docked(left);
+        .ui-elevation-3-docked(left);
     }
 }
 
@@ -586,17 +586,20 @@
 // that Surface's word, as the render and menu-surface.ts write it.
 :is(@{ui-menu-host-popups})[data-ui-menu-surface="background"],
 .ui-menu.ui-surface--background .ui-menu__submenu[data-ui-menu-flyout] {
-    --ui-popup-ground: var(--ui-color-background);
+    .ui-popup-tier-reset(var(--ui-color-background));
 }
 
 :is(@{ui-menu-host-popups})[data-ui-menu-surface="surface"],
 .ui-menu.ui-surface--surface .ui-menu__submenu[data-ui-menu-flyout] {
-    --ui-popup-ground: var(--ui-color-surface);
+    .ui-popup-tier(var(--ui-color-surface));
+    --ui-color-border: var(--ui-popup-divider);
+    --ui-color-mark: var(--ui-popup-border);
 }
 
 :is(@{ui-menu-host-popups})[data-ui-menu-surface="tinted"],
 .ui-menu.ui-surface--tinted .ui-menu__submenu[data-ui-menu-flyout] {
-    --ui-popup-ground: @ui-tinted-fill;
+    .ui-popup-tier-reset(@ui-tinted-fill; @ui-tinted-border);
+    --ui-color-border: @ui-tinted-border;
 }
 
 // What stands beside the switch takes the entries' width and asks for none: a search's own twenty characters would widen a sidebar.

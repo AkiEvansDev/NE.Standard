@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Items.KeyValueAction;
 using DemoApp.Views.Base;
@@ -49,16 +50,22 @@ internal sealed class KeyValueActionView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        => DemoUI.CreateColumns([CreateDetailsGroup(), CreateClicksGroup(), CreateSummaryGroup()], [CreateEditGroup(), CreateValidationGroup(), CreateInputsGroup()]);
+        => DemoUI.CreateColumns([CreateDetailsGroup(), CreateClicksGroup(), CreateSummaryGroup()], [CreateValidationGroup(), CreateEditGroup(), CreateInputsGroup()]);
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateFilterAndSurfaceMatrixGroup()])];
 
     /// <summary>
-    /// The ordinary case — key, value and a per-row action — with a badge in either slot and a description under either title.
+    /// The ordinary case — key, value and a per-row action — with zero-round-trip <c>OnActionClick(key, CopyToClipboardEffect)</c>.
     /// </summary>
     private static ContainerComponent CreateDetailsGroup()
     {
-        return DemoUI.CreateExample("Key, value & action rows",
+        return DemoUI.CreateExample("Key, value & zero-round-trip copy actions",
             new KeyValueActionComponent()
                 .SetRowHoverable(true)
+                .OnActionClick("ipv4", CopyToClipboardEffect.Literal("203.0.113.24"))
+                .OnActionClick("endpoint", CopyToClipboardEffect.Literal("api.orvane.cloud"))
+                .OnActionClick("snapshot", CopyToClipboardEffect.Literal("api-eu-west-1.snap"))
                 .SetItems(
                 [
                     new KeyValueActionItem
@@ -72,8 +79,8 @@ internal sealed class KeyValueActionView : DemoComponentView, IUIViewDefinition
                     {
                         Id = "endpoint",
                         Key = new TextItem { Title = "Endpoint", TitleColor = UIThemeColor.Muted },
-                        Value = new TextItem { Title = "api.orvane.example", BadgeTitle = "live", BadgeVariant = UIBadgeVariant.Success },
-                        Action = new ButtonItem { Id = "endpoint", Tooltip = "Endpoint settings", Icon = DemoIcons.Outline(DemoIcons.Settings), Variant = UIButtonVariant.Ghost, Size = UISize.Small }
+                        Value = new TextItem { Title = "api.orvane.cloud", BadgeTitle = "live", BadgeVariant = UIBadgeVariant.Success },
+                        Action = new ButtonItem { Id = "endpoint", Tooltip = "Copy endpoint host", Icon = DemoIcons.Outline(DemoIcons.Copy), Variant = UIButtonVariant.Ghost, Size = UISize.Small }
                     },
                     new KeyValueActionItem
                     {
@@ -94,9 +101,10 @@ internal sealed class KeyValueActionView : DemoComponentView, IUIViewDefinition
                         Id = "snapshot",
                         Key = new TextItem { Title = "Snapshot", TitleColor = UIThemeColor.Muted },
                         Value = new TextItem { Title = "api-eu-west-1.snap" },
-                        Action = new ButtonItem { Id = "snapshot", Tooltip = "Download the snapshot", Icon = DemoIcons.Outline(DemoIcons.Download), Variant = UIButtonVariant.Ghost, Size = UISize.Small }
+                        Action = new ButtonItem { Id = "snapshot", Tooltip = "Copy snapshot filename", Icon = DemoIcons.Outline(DemoIcons.Copy), Variant = UIButtonVariant.Ghost, Size = UISize.Small }
                     },
-                ])
+                ]),
+            note: "`OnActionClick(rowKey, CopyToClipboardEffect.Literal(...))` copies values directly in the browser without a server round trip."
         );
     }
 
@@ -275,6 +283,47 @@ internal sealed class KeyValueActionView : DemoComponentView, IUIViewDefinition
                 .EnableEditing(nameof(KeyValueActionController.SaveInputRow), nameof(KeyValueActionController.OpenInputRow)),
             note: "`AddValueInputTemplate` maps each row's `InputTemplate` key to a typed editor without setting `Appearance` manually.",
             context: InputsGroup
+        );
+    }
+
+    private static ContainerComponent CreateFilterAndSurfaceMatrixGroup()
+    {
+        const string FilterId = "demo-kva-filter";
+
+        KeyValueActionItem[] rows =
+        [
+            new() { Id = "tls", Key = new TextItem { Title = "TLS policy", TitleColor = UIThemeColor.Muted }, Value = new TextItem { Title = "TLS 1.3 strict" } },
+            new() { Id = "region", Key = new TextItem { Title = "Primary region", TitleColor = UIThemeColor.Muted }, Value = new TextItem { Title = "eu-west (Amsterdam)" } },
+            new() { Id = "backup", Key = new TextItem { Title = "Backup cadence", TitleColor = UIThemeColor.Muted }, Value = new TextItem { Title = "Every 6 hours" } },
+            new() { Id = "waf", Key = new TextItem { Title = "Edge WAF", TitleColor = UIThemeColor.Muted }, Value = new TextItem { Title = "Enforcing" } }
+        ];
+
+        return DemoUI.CreateExample("Client FilterBy search & Surface × Dark-theme matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(10,
+                    new TextInputComponent(FilterId)
+                        .SetAppearance(UIInputAppearance.Filled)
+                        .SetTitle("Filter settings by key")
+                        .SetPlaceholder("Type TLS or region"),
+                    new KeyValueActionComponent()
+                        .SetSurface(UISurfaceStyle.Surface)
+                        .SetShowActions(false)
+                        .FilterBy(FilterId, IInputComponent.ValueProperty, "Key.Title")
+                        .SetItems(rows)
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(10,
+                        UIText.Label("Dark theme island (Surface = Tinted)"),
+                        new KeyValueActionComponent()
+                            .SetSurface(UISurfaceStyle.Tinted)
+                            .SetShowActions(false)
+                            .SetItems(rows)
+                    ))
+            ),
+            columns: 24
         );
     }
 }

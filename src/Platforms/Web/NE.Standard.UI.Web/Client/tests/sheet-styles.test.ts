@@ -45,7 +45,9 @@ test("a dialog's bottom sheet the viewer may dismiss wears the handle and follow
 
     assert.match(rule(surface), /transform: translateY\(var\(--ui-sheet-drag, 0px\)\);/);
     assert.match(rule(`${surface}::before`), /width: 2rem;/);
-    assert.match(rule(`[data-ui-sheet][popover]::before`), /width: 2rem;/);
+    assert.match(rule("[data-ui-sheet][popover] > .ui-sheet__handle::before"), /width: 2rem;/);
+    assert.match(rule("[data-ui-sheet][popover] > .ui-sheet__handle"), /background: var\(--ui-ground, var\(--ui-color-background\)\);/);
+    assert.doesNotMatch(rule(".ui-dialog[hidden]"), /content-visibility:/, "content-visibility: hidden without allow-discrete cuts off dialog exit transitions");
 });
 
 test("a dialog's bottom sheet rounds its top corners as a list's sheet does; a sheet against another edge stays square", () => {
@@ -87,4 +89,9 @@ test("a phone search sheet pins its search field at finger height above the scro
     assert.match(rule(".ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-select__list"), /env\(safe-area-inset-bottom\)/);
     assert.match(rule(".ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-search__head > .ui-search__field"), /min-height: 2\.5rem;/);
     assert.match(rule(".ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-search__head .ui-search__glyph"), /font-size: 1rem;/);
+    assert.match(rule(".ui-flyout__content[data-ui-sheet][popover] > .ui-sheet__handle"), /grid-row: 1 \/ -1;\s*align-self: start;/);
+    assert.match(rule(".ui-flyout__content[data-ui-sheet][popover] > :not(.ui-sheet__handle, .ui-sheet__back, .ui-surface-loader, template)"), /grid-row-start: calc\(/);
+    assert.match(css, /\[data-ui-sheet\]\[popover\]:where\(:not\(\.ui-search > \*\)\) > \.ui-sheet__handle::after \{[\s\S]*?height: 1rem;[\s\S]*?linear-gradient\(to bottom, var\(--ui-ground, var\(--ui-color-background\)\), transparent\);[\s\S]*?animation-name: ui-scroll-edge-start;/);
+    assert.match(css, /\[data-ui-sheet\]\[popover\]:where\(:not\(\.ui-search > \*\)\):not\(:empty\)::after \{[\s\S]*?height: calc\(1rem \+ env\(safe-area-inset-bottom, 0px\)\);[\s\S]*?linear-gradient\(to top, var\(--ui-ground, var\(--ui-color-background\)\) env\(safe-area-inset-bottom, 0px\), transparent\);[\s\S]*?animation-name: ui-scroll-edge-end;/);
+    assert.match(css, /\.ui-flyout__content\[data-ui-sheet\]\[popover\]:not\(:empty\)::after \{\s*grid-row: 1 \/ -1;\s*align-self: end;\s*margin-top: 0;\s*\}/);
 });

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Inputs.NumberInput;
 using DemoApp.Views.Base;
@@ -64,7 +65,10 @@ internal sealed class NumberInputView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        => [.. DemoUI.CreateColumns([CreateQuantityGroup()], [CreateFormatGroup()]), CreateBoundsGroup()];
+        => [.. DemoUI.CreateColumns([CreateQuantityGroup()], [CreateFormatGroup()]), CreateBoundsGroup(), CreateLinkedQuotaGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateStyleMatrixGroup()])];
 
     /// <summary>
     /// What the affixes are for: a unit belongs beside the number rather than in it — a service's settings, outlined throughout.
@@ -191,4 +195,65 @@ internal sealed class NumberInputView : DemoComponentView, IUIViewDefinition
                 + "The spend carries two `Validate` rules on the `Change` trigger, so both are answered on every keystroke — type 5 and the error speaks, 50 and the warning does, 150 and neither."
         );
     }
+
+    private static ContainerComponent CreateLinkedQuotaGroup()
+        => DemoUI.CreateExample("Live cross-bound Min/Max autoscaling calculator",
+            UILayout.Stack(12)
+                .AddChild(UILayout.Row(24)
+                    .AddChild(new NumberInputComponent()
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetTitle("Minimum replicas (floor)")
+                        .SetWidth(UILayoutLength.Absolute(240))
+                        .SetMin(1)
+                        .BindMax<LinkedQuotaGroupContext>(static x => x.Ceiling, UIBindingScope.Relative)
+                        .BindValue<LinkedQuotaGroupContext>(static x => x.Floor, UIBindingScope.Relative)
+                        .SetAllowDecimals(false)
+                        .SetShowStepper()
+                        .OnChange(nameof(NumberInputController.RecalculateQuota))
+                    )
+                    .AddChild(new NumberInputComponent()
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetTitle("Maximum replicas (ceiling)")
+                        .SetWidth(UILayoutLength.Absolute(240))
+                        .BindMin<LinkedQuotaGroupContext>(static x => x.Floor, UIBindingScope.Relative)
+                        .SetMax(64)
+                        .BindValue<LinkedQuotaGroupContext>(static x => x.Ceiling, UIBindingScope.Relative)
+                        .SetAllowDecimals(false)
+                        .SetShowStepper()
+                        .OnChange(nameof(NumberInputController.RecalculateQuota))
+                    )
+                )
+                .AddChild(new BadgeComponent()
+                    .SetHorizontalAlignment(UIAlignment.Start)
+                    .SetVariant(UIBadgeVariant.Primary)
+                    .BindTitle<LinkedQuotaGroupContext>(static x => x.Estimate, UIBindingScope.Relative)
+                ),
+            columns: 24,
+            context: nameof(NumberInputController.QuotaGroup),
+            note: "Each field's bound comes from the sibling's value (`BindMax(Ceiling)` and `BindMin(Floor)`), keeping the autoscaling window inverted-proof."
+        );
+
+    private static ContainerComponent CreateStyleMatrixGroup()
+        => DemoUI.CreateExample("Appearance × size × stepper matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(12,
+                    new NumberInputComponent().SetAppearance(UIInputAppearance.Filled).SetSize(UISize.Small).SetTitle("Filled · Small").SetValue(8).SetSuffixText("GB").SetShowStepper(),
+                    new NumberInputComponent().SetAppearance(UIInputAppearance.Filled).SetSize(UISize.Medium).SetTitle("Filled · Medium").SetValue(16).SetSuffixText("GB").SetShowStepper(),
+                    new NumberInputComponent().SetAppearance(UIInputAppearance.Outline).SetSize(UISize.Medium).SetTitle("Outline · Medium").SetPrefixText("€").SetValue(128.50m).SetAllowDecimals().SetDisplayFormat("N2"),
+                    new NumberInputComponent().SetAppearance(UIInputAppearance.Outline).SetSize(UISize.Large).SetTitle("Outline · Large").SetValue(250).SetSuffixText("ms").SetShowStepper(),
+                    new NumberInputComponent().SetAppearance(UIInputAppearance.Underline).SetTitle("Underline · Inline").SetValue(99.9m).SetAllowDecimals().SetSuffixText("%"),
+                    new NumberInputComponent().SetAppearance(UIInputAppearance.Ghost).SetTitle("Ghost · Quiet cell").SetValue(42).SetShowStepper()
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Dark theme island"),
+                        new NumberInputComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled + stepper").SetValue(12).SetShowStepper(),
+                        new NumberInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline + currency").SetPrefixText("€").SetValue(640).SetAllowThousandsSeparator()
+                    ))
+            ),
+            columns: 24
+        );
 }

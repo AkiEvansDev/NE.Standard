@@ -35,7 +35,11 @@ public static class WebClassNames
     /// <summary>A card's header band, which <see cref="CardHeaderEmpty"/> marks while its text shows nothing (<c>card-header.ts</c>).</summary>
     public const string CardHeader = "ui-card__header";
 
+    public const string CardHeaderAction = "ui-card__header-action";
+
     public const string CardHeaderEmpty = "ui-card__header--empty";
+
+    public const string CardHeaderWithContent = "ui-card__header--content";
 
     /// <summary>A timestamp's root, a <c>&lt;time&gt;</c> naming its instant, which the boot script and <c>timestamp-engine.ts</c> write in the reader's zone.</summary>
     public const string Timestamp = "ui-timestamp";
@@ -394,6 +398,8 @@ public static class WebClassNames
 
     public const string SearchField = "ui-search__field";
 
+    public const string SearchHead = "ui-search__head";
+
     /// <summary>The select classes the client finds elements by too.</summary>
     public const string SelectQuiet = "ui-select--quiet";
 
@@ -494,6 +500,8 @@ public static class WebClassNames
 
     public const string TabsStrip = "ui-tabs__strip";
 
+    public const string TabsTabActions = "ui-tabs__tab-actions";
+
     /// <summary>The tabs view classes the client finds elements by too.</summary>
     public const string TabsView = "ui-tabs-view";
 
@@ -533,9 +541,24 @@ public static class WebClassNames
     public const string TextAreaGrow = "ui-text-area--grow";
 
     /// <summary>The theme switcher classes the client finds elements by too.</summary>
+    public const string ThemeSwitcher = "ui-theme-switcher";
+
     public const string ThemeSwitcherChoice = "ui-theme-switcher__choice";
 
     public const string ThemeSwitcherMenu = "ui-theme-switcher__menu";
+
+    /// <summary>The input, language switcher and stack panel classes the client reads for glyph-edge layout.</summary>
+    public const string InputTitleInside = "ui-input--title-inside";
+
+    public const string LanguageSwitcher = "ui-language-switcher";
+
+    public const string LanguageSwitcherSingle = "ui-language-switcher--single";
+
+    public const string StackPanel = "ui-stack-panel";
+
+    public const string StackPanelGlyphStart = "ui-stack-panel--glyph-start";
+
+    public const string StackPanelGlyphEnd = "ui-stack-panel--glyph-end";
 
     /// <summary>The tree classes the client finds elements by too.</summary>
     public const string TreeNodeWrapper = "ui-tree__node";

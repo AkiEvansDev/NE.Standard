@@ -46,6 +46,12 @@ internal sealed class SignInView : DemoScreenView, IUIViewDefinition
             ),
             UIButtons.Primary("Sign in")
                 .SetHorizontalAlignment(UIAlignment.Stretch)
-                .OnSubmitShowingLoading(FormId, nameof(SignInController.SignInAsync))
+                .OnSubmitShowingLoading(FormId, nameof(SignInController.SignInAsync)),
+            UIPage.Fold("Demo accounts & RBAC capabilities", false,
+                UIDetails.List(
+                    ("robin (admin)", "reports.view, reports.export · opens /screens/admin"),
+                    ("mika (viewer)", "reports.view · export refused · /screens/admin redirects to Forbidden")
+                )
+            )
         ), DemoIcons.Outline(DemoIcons.Lock));
 }

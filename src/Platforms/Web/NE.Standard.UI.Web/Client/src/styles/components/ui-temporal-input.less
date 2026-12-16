@@ -162,7 +162,7 @@
 }
 
     // With the caption inside the box, a clock's segments read from the trailing edge, as a text field's value does.
-    .ui-input--title-inside .ui-temporal-input__segments {
+    .ui-temporal-input.ui-input--title-inside > .ui-temporal-input__row > .ui-temporal-input__segments {
         justify-content: flex-end;
     }
 
@@ -220,6 +220,7 @@
     .ui-popup-closed();
     flex-direction: column;
     gap: @ui-space-2;
+    --ui-popup-fade-gap: @ui-space-2;
 }
 
 .ui-temporal-input--open > .ui-temporal-input__popup {

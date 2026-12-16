@@ -29,11 +29,11 @@ internal abstract class DemoView : UIViewBase
 
     protected override IVisualComponent CreateContent()
     {
-        // Groups have no inline padding of their own: 40 between two side by side, and 12 + 16 + 12 between two lines of them.
+        // Groups have no inline padding of their own: 40 between two side by side, and 12 + 24 + 16 between two lines of them.
         WrapPanelComponent container = new WrapPanelComponent()
             .SetPadding(UIThickness.All(24, 4, 24, 24))
             .SetSpacing(40)
-            .SetLineSpacing(16);
+            .SetLineSpacing(24);
 
         DrawContent(container);
 

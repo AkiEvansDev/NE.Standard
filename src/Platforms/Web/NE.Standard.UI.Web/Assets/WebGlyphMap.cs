@@ -15,7 +15,7 @@ namespace NE.Standard.UI.Web.Assets;
 /// glyph's class restated with the declarations its pack's rule for the target sets, so a server render and a client patch, which
 /// both write the glyph's class, draw the target alike.
 /// </summary>
-internal sealed class WebGlyphMap
+internal sealed class WebGlyphMap : IWebMappedGlyphs
 {
     internal const string AssetKey = "ui-glyph-map.css";
 
@@ -28,6 +28,8 @@ internal sealed class WebGlyphMap
     private static readonly string CoreGlyphClassPrefix = WebIconClassName.FromIconName(UIGlyphs.Prefix);
 
     private readonly Dictionary<string, string> _icons = [with(StringComparer.Ordinal)];
+
+    public IReadOnlyCollection<string> MappedIcons => _icons.Values;
 
     /// <summary>Maps <paramref name="glyph"/> to <paramref name="icon"/>; refuses a glyph that is not the framework's and a target no pack could draw.</summary>
     public void Add(string glyph, string icon)

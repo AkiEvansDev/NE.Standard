@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Layouts.GridSplitter;
 using DemoApp.Views.Base;
@@ -86,6 +87,9 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
 
     protected override IVisualComponent[] CreateExamples()
         => [CreateSidebarGroup(), CreatePanesGroup(), CreateLogGroup(), CreateResponsiveGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateColorAndDarkMatrixGroup()])];
 
     /// <summary>
     /// A fixed sidebar beside the work: the drag writes the sidebar's pixels, between the floor and the ceiling its track carries.
@@ -294,4 +298,45 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
             columns: 24
         );
     }
+
+    private static ContainerComponent CreateColorAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Semantic splitter tint, coarse keyboard step & dark-theme split",
+            UILayout.Columns(16,
+                new ContainerComponent("demo-split-primary-matrix")
+                    .SetRow(1, UIGridUnit.Star())
+                    .AddRow(UIGridUnit.Auto())
+                    .AddRow(UIGridUnit.Star())
+                    .SetHeight(UILayoutLength.Absolute(200))
+                    .SetBorderThickness(UIThickness.Uniform(1))
+                    .SetBorderColor(UIThemeColor.Border)
+                    .SetBorderRadius(UICornerRadius.Uniform(8))
+                    .SetOverflow(UIOverflow.Hidden)
+                    .AddChild(Pane("Primary bar · Step 32 px", "Focus the splitter and press Up or Down to jump 32 px per keystroke.").SetPlacement(1, 1, 24, 1))
+                    .AddChild(new GridSplitterComponent()
+                        .SetOrientation(UIOrientation.Horizontal)
+                        .SetColor(UIThemeColor.Primary)
+                        .SetStep(32)
+                        .SetPlacement(1, 2, 24, 1)
+                    )
+                    .AddChild(Pane("Lower inspector", "Double-click the bar to restore the initial 50 / 50 division.").SetPlacement(1, 3, 24, 1)),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(0))
+                    .SetContent(new ContainerComponent("demo-split-dark-matrix")
+                        .SetRow(1, UIGridUnit.Star())
+                        .AddRow(UIGridUnit.Auto())
+                        .AddRow(UIGridUnit.Star())
+                        .SetHeight(UILayoutLength.Absolute(200))
+                        .SetOverflow(UIOverflow.Hidden)
+                        .AddChild(Pane("Dark theme · Top pane", "Surface tokens adapt automatically under SetTheme(UIThemeMode.Dark).").SetPlacement(1, 1, 24, 1))
+                        .AddChild(new GridSplitterComponent()
+                            .SetOrientation(UIOrientation.Horizontal)
+                            .SetPlacement(1, 2, 24, 1)
+                        )
+                        .AddChild(Pane("Dark theme · Console output", "0 warnings · 0 errors · ready").SetPlacement(1, 3, 24, 1))
+                    )
+            ),
+            columns: 24
+        );
 }

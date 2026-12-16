@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Layouts.StackPanel;
 using DemoApp.Views.Base;
@@ -45,6 +46,9 @@ internal sealed class StackPanelView : DemoComponentView, IUIViewDefinition
     protected override IVisualComponent[] CreateExamples()
         => [.. DemoUI.CreateColumns([CreateGlyphEdgeGroup()], [CreateToolbarGroup()]), CreateChecksGroup()];
 
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateResponsiveAndSpacingMatrixGroup()])];
+
     /// <summary>
     /// <c>GlyphEdge</c>: an icon-only ghost button last on a panel hangs its box past the content's edge by its glyph's inset, so a
     /// small × and a medium pencil stand on the line the rule and the price end on.
@@ -55,8 +59,6 @@ internal sealed class StackPanelView : DemoComponentView, IUIViewDefinition
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Surface)
                 .SetPadding(UIThickness.Uniform(16))
-                .SetWidth(UILayoutLength.Absolute(360))
-                .SetMaxWidth(UILayoutLength.Fill())
                 .SetContent(UILayout.Stack(12)
                     .AddChild(new ContainerComponent()
                         .SetColumn(24, UIGridUnit.Auto())
@@ -113,16 +115,19 @@ internal sealed class StackPanelView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateToolbarGroup()
     {
         return DemoUI.CreateExample("Wrapping horizontal toolbar",
-            new StackPanelComponent()
-                .SetOrientation(UIOrientation.Horizontal)
-                .SetWrap(true)
-                .SetSpacing(8)
-                .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Primary).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Add)).SetTitle("New server"))
-                .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Refresh)).SetTitle("Restart"))
-                .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Sliders)).SetTitle("Resize"))
-                .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Download)).SetTitle("Take a snapshot"))
-                .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Region)).SetTitle("Move to another region"))
-                .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Danger).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Remove)).SetTitle("Delete")),
+            new SurfaceComponent()
+                .SetPadding(UIThickness.Uniform(16))
+                .SetContent(new StackPanelComponent()
+                    .SetOrientation(UIOrientation.Horizontal)
+                    .SetWrap(true)
+                    .SetSpacing(8)
+                    .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Primary).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Add)).SetTitle("New server"))
+                    .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Refresh)).SetTitle("Restart"))
+                    .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Sliders)).SetTitle("Resize"))
+                    .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Download)).SetTitle("Take a snapshot"))
+                    .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Region)).SetTitle("Move to another region"))
+                    .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Danger).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Remove)).SetTitle("Delete"))
+                ),
             note: "A row told to wrap: a command that does not fit starts the next line, and every command keeps its own width, so the toolbar still reads left to right. A set of like controls wants even columns instead — the wrap panel's ItemMinWidth."
         );
     }
@@ -183,4 +188,55 @@ internal sealed class StackPanelView : DemoComponentView, IUIViewDefinition
             note: "Three levels, three airs: 16 under the heading, 12 between the checks, 8 between a check's parts. Each check is a row that packs its parts from the start at their own widths, so a longer name moves the rest along rather than into columns — a list that should line its parts up is a table."
         );
     }
+
+    private static ContainerComponent CreateResponsiveAndSpacingMatrixGroup()
+        => DemoUI.CreateExample("Responsive orientation, spacing ladder & dark strip",
+            UILayout.Stack(16,
+                DemoUI.CreateLabelled("Vertical on phone, horizontal from md (768 px) up",
+                    new SurfaceComponent()
+                        .SetSurface(UISurfaceStyle.Surface)
+                        .SetPadding(UIThickness.Uniform(12))
+                        .SetContent(new StackPanelComponent()
+                            .SetOrientation(UIOrientation.Vertical, md: UIOrientation.Horizontal)
+                            .SetSpacing(12)
+                            .AddChild(UIText.Body("1 · Pull image", "billing:2.5.0"))
+                            .AddChild(UIText.Body("2 · Migrate schema", "3 migrations"))
+                            .AddChild(UIText.Body("3 · Shift traffic", "100% healthy"))
+                        )
+                ),
+                UILayout.Columns(24,
+                    DemoUI.CreateLabelled("Tight (4 px) vs roomy (20 px) spacing",
+                        UILayout.Stack(12,
+                            new StackPanelComponent()
+                                .SetOrientation(UIOrientation.Horizontal)
+                                .SetWrap(true)
+                                .SetSpacing(4)
+                                .AddChild(new BadgeComponent().SetVariant(UIBadgeVariant.Primary).SetTitle("4 px"))
+                                .AddChild(new BadgeComponent().SetVariant(UIBadgeVariant.Surface).SetTitle("eu-west"))
+                                .AddChild(new BadgeComponent().SetVariant(UIBadgeVariant.Surface).SetTitle("us-east")),
+                            new StackPanelComponent()
+                                .SetOrientation(UIOrientation.Horizontal)
+                                .SetWrap(true)
+                                .SetSpacing(20)
+                                .AddChild(new BadgeComponent().SetVariant(UIBadgeVariant.Info).SetTitle("20 px"))
+                                .AddChild(new BadgeComponent().SetVariant(UIBadgeVariant.Surface).SetTitle("eu-west"))
+                                .AddChild(new BadgeComponent().SetVariant(UIBadgeVariant.Surface).SetTitle("us-east"))
+                        )
+                    ),
+                    new SurfaceComponent()
+                        .SetTheme(UIThemeMode.Dark)
+                        .SetSurface(UISurfaceStyle.Background)
+                        .SetPadding(UIThickness.Uniform(16))
+                        .SetContent(new StackPanelComponent()
+                            .SetOrientation(UIOrientation.Horizontal)
+                            .SetWrap(true)
+                            .SetSpacing(8)
+                            .AddChild(UIButtons.Primary("Deploy").SetSize(UISize.Small))
+                            .AddChild(UIButtons.Outline("Dry run").SetSize(UISize.Small))
+                            .AddChild(UIButtons.Ghost("Cancel").SetSize(UISize.Small))
+                        )
+                )
+            ),
+            columns: 24
+        );
 }

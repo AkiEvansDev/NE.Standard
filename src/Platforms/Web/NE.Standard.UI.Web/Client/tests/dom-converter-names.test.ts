@@ -10,7 +10,7 @@ import test from "node:test";
 import { webDomConverters } from "../src/rendering/web-dom-converters.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/dom-converter-corpus.json");
+const corpusPath = resolve(here, "dom-converter-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as { readonly converters: Readonly<Record<string, Readonly<Record<string, string>>>> };
 
 assert.ok(Object.keys(corpus.converters).length > 0, "The dom-converter corpus is empty.");

@@ -38,7 +38,7 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
     public const string FieldBoxClassName = WebClassNames.FieldBox;
 
     // On the root of a field whose caption stands inside its box, for the stylesheet to read the value from the trailing edge.
-    private const string TitleInsideClassName = "ui-input--title-inside";
+    private const string TitleInsideClassName = WebClassNames.InputTitleInside;
 
     private const string RequiredHeaderClassName = $"{TextClassPrefix}__header--required";
 

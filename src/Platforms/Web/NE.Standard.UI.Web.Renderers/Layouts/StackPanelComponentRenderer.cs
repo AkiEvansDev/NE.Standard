@@ -5,6 +5,7 @@ using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
+using NE.Standard.UI.Web.Abstractions.Theming;
 using NE.Standard.UI.Web.Renderers.Foundation;
 
 namespace NE.Standard.UI.Web.Renderers.Layouts;
@@ -16,7 +17,7 @@ public sealed class StackPanelComponentRenderer : WebComponentRendererBase
 
     public override string ComponentTypeKey => StackPanelComponent.ComponentTypeKey;
 
-    protected override string ClassName => "ui-stack-panel";
+    protected override string ClassName => WebClassNames.StackPanel;
 
     protected override void RenderComponent(WebRenderContext context, IHtmlElementBuilder root)
     {
@@ -38,8 +39,8 @@ public sealed class StackPanelComponentRenderer : WebComponentRendererBase
         // The edge an icon button at its end hangs past (ui-button.less).
         var glyphEdge = ReadRenderValue<UIAlignment?>(context, StackPanelComponent.GlyphEdgeProperty, null) switch
         {
-            UIAlignment.Start => "ui-stack-panel--glyph-start",
-            UIAlignment.End => "ui-stack-panel--glyph-end",
+            UIAlignment.Start => WebClassNames.StackPanelGlyphStart,
+            UIAlignment.End => WebClassNames.StackPanelGlyphEnd,
             _ => null
         };
 

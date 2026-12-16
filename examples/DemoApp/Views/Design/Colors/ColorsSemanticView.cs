@@ -1,4 +1,6 @@
 using System;
+using System.Drawing;
+using System.Globalization;
 using NE.Colors;
 
 namespace DemoApp.Views.Design.Colors;
@@ -84,9 +86,9 @@ internal sealed class ColorsSemanticView : ColorsViewBase, IUIViewDefinition
 
     private static StackPanelComponent CreatePairCard(RolePair role)
     {
+        // The role is the palette's own name, shown as written.
         return UILayout.Stack(6)
             .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
-            // The role is the palette's own name, shown as written.
             .AddChild(new TextComponent()
                 .SetTitle(role.Name)
                 .AsContent(ITextBaseComponent.TitleProperty)
@@ -104,6 +106,8 @@ internal sealed class ColorsSemanticView : ColorsViewBase, IUIViewDefinition
         ColorVariant baseVariant = role.Select(palette);
         ColorVariant onVariant = role.SelectOn(palette);
         UIThemeColor onColor = UIThemeColor.FromColorVariant(onVariant);
+        var baseHex = baseVariant.ToHex()[..7];
+        var ratio = FormatContrast(baseVariant.ToColor(), onVariant.ToColor());
 
         return new ContainerComponent()
             .SetBackground(UIThemeColor.FromColorVariant(baseVariant))
@@ -114,11 +118,14 @@ internal sealed class ColorsSemanticView : ColorsViewBase, IUIViewDefinition
             .AddRow(UIGridUnit.Auto())
             .AddChild(new StackPanelComponent()
                 .SetOrientation(UIOrientation.Vertical)
-                .SetPlacement(1, 1, 24, 1)
+                .SetPlacement(1, 1, 20, 1)
                 .AddChild(new TextComponent()
                     .SetTitle(label)
                     .SetTitleType(UITextAppearance.Body)
                     .SetTitleColor(onColor)
+                    .SetDescription(UIPhrase.Of("demo.colors.contrast", ("ratio", UIPhrase.Text(ratio))))
+                    .SetDescriptionType(UITextAppearance.Caption)
+                    .SetDescriptionColor(onColor)
                 )
                 .AddChild(new TextComponent()
                     .SetTitle(baseVariant.ToHex())
@@ -132,7 +139,36 @@ internal sealed class ColorsSemanticView : ColorsViewBase, IUIViewDefinition
                     .SetTitleType(UITextAppearance.Caption)
                     .SetTitleColor(onColor)
                 )
+            )
+            .AddChild(new ButtonComponent()
+                .SetVariant(UIButtonVariant.Ghost)
+                .SetSize(UISize.Small)
+                .SetIcon(DemoIcons.Outline(DemoIcons.Copy))
+                .SetTitleColor(onColor)
+                .SetTooltip("demo.copy")
+                .SetHorizontalAlignment(UIAlignment.End)
+                .SetVerticalAlignment(UIAlignment.Start)
+                .InteractOn(EventNames.Click, CopyToClipboardEffect.Literal(baseHex))
+                .SetPlacement(21, 1, 4, 1)
             );
+    }
+
+    private static string FormatContrast(Color first, Color second)
+    {
+        var l1 = RelativeLuminance(first);
+        var l2 = RelativeLuminance(second);
+        var lighter = Math.Max(l1, l2);
+        var darker = Math.Min(l1, l2);
+        return ((lighter + 0.05) / (darker + 0.05)).ToString("F1", CultureInfo.InvariantCulture);
+    }
+
+    private static double RelativeLuminance(Color color)
+        => (0.2126 * ChannelLuminance(color.R)) + (0.7152 * ChannelLuminance(color.G)) + (0.0722 * ChannelLuminance(color.B));
+
+    private static double ChannelLuminance(byte channel)
+    {
+        var srgb = channel / 255.0;
+        return srgb <= 0.03928 ? srgb / 12.92 : Math.Pow((srgb + 0.055) / 1.055, 2.4);
     }
 
     /// <summary>
@@ -177,6 +213,7 @@ internal sealed class ColorsSemanticView : ColorsViewBase, IUIViewDefinition
     private static ContainerComponent CreateInkSample(string label, UIColorPalette palette, SingleRole role)
     {
         ColorVariant ink = role.Select(palette);
+        var ratio = FormatContrast(ink.ToColor(), palette.Background.ToColor());
 
         return new ContainerComponent()
             .SetBackground(UIThemeColor.FromColorVariant(palette.Background))
@@ -184,15 +221,26 @@ internal sealed class ColorsSemanticView : ColorsViewBase, IUIViewDefinition
             .SetBorderThickness(UIThickness.Uniform(1))
             .SetBorderRadius(UICornerRadius.Uniform(6))
             .SetPadding(UIThickness.All(10, 8, 10, 8))
-            .SetWidth(UILayoutLength.Absolute(150))
+            .SetWidth(UILayoutLength.Absolute(188))
             .AddChild(new TextComponent()
                 .SetTitle(label)
                 .SetTitleColor(UIThemeColor.FromColorVariant(ink))
-                .SetDescription(ink.ToHex())
+                .SetDescription($"{ink.ToHex()[..7]} · {ratio}:1")
                 .AsContent(ITextComponent.DescriptionProperty)
                 .SetDescriptionType(UITextAppearance.Caption)
                 .SetDescriptionColor(UIThemeColor.FromColorVariant(ink))
-                .SetPlacement(1, 1, 24, 1)
+                .SetPlacement(1, 1, 19, 1)
+            )
+            .AddChild(new ButtonComponent()
+                .SetVariant(UIButtonVariant.Ghost)
+                .SetSize(UISize.Small)
+                .SetIcon(DemoIcons.Outline(DemoIcons.Copy))
+                .SetTitleColor(UIThemeColor.FromColorVariant(ink))
+                .SetTooltip("demo.copy")
+                .SetHorizontalAlignment(UIAlignment.End)
+                .SetVerticalAlignment(UIAlignment.Center)
+                .InteractOn(EventNames.Click, CopyToClipboardEffect.Literal(ink.ToHex()[..7]))
+                .SetPlacement(20, 1, 5, 1)
             );
     }
 
@@ -210,6 +258,7 @@ internal sealed class ColorsSemanticView : ColorsViewBase, IUIViewDefinition
 
                 _ = content.AddChild(grid);
             },
+            columns: 24,
             words: true
         );
     }
@@ -220,7 +269,7 @@ internal sealed class ColorsSemanticView : ColorsViewBase, IUIViewDefinition
         ColorVariant dark = role.Select(UIThemeDefaults.DarkPalette);
 
         return UILayout.Stack(6)
-            .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
+            .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1), xl: UIGridPlacement.At(1, 1, 8, 1))
             .AddChild(new TextComponent()
                 .SetTitle(role.Name)
                 .AsContent(ITextBaseComponent.TitleProperty)
@@ -246,14 +295,21 @@ internal sealed class ColorsSemanticView : ColorsViewBase, IUIViewDefinition
                 .SetWidth(UILayoutLength.Absolute(80))
                 .SetHeight(UILayoutLength.Absolute(40))
             )
-            .AddChild(new TextComponent()
-                .SetTitle(label)
-                .SetTitleType(UITextAppearance.Caption)
-                .SetDescription(hex)
-                .AsContent(ITextComponent.DescriptionProperty)
-                .SetDescriptionType(UITextAppearance.Caption)
-                .SetDescriptionColor(UIThemeColor.FromStyle(UIColorStyle.Muted))
-            );
+            .AddChild(UILayout.Row(4,
+                new TextComponent()
+                    .SetTitle(label)
+                    .SetTitleType(UITextAppearance.Caption)
+                    .SetDescription(hex)
+                    .AsContent(ITextComponent.DescriptionProperty)
+                    .SetDescriptionType(UITextAppearance.Caption)
+                    .SetDescriptionColor(UIThemeColor.FromStyle(UIColorStyle.Muted)),
+                new ButtonComponent()
+                    .SetVariant(UIButtonVariant.Ghost)
+                    .SetSize(UISize.Small)
+                    .SetIcon(DemoIcons.Outline(DemoIcons.Copy))
+                    .SetTooltip("demo.copy")
+                    .InteractOn(EventNames.Click, CopyToClipboardEffect.Literal(hex[..7]))
+            ));
     }
 
     private readonly record struct RolePair(string Name, string OnName, Func<UIColorPalette, ColorVariant> Select, Func<UIColorPalette, ColorVariant> SelectOn);

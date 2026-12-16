@@ -19,6 +19,8 @@ internal sealed class NotificationTestView : DemoTestView, IUIViewDefinition
     private const string WrapGroup = nameof(NotificationTestController.WrapGroup);
     private const string UndoGroup = nameof(NotificationTestController.UndoGroup);
     private const string SystemGroup = nameof(NotificationTestController.SystemGroup);
+    private const string DeliveryGroup = nameof(NotificationTestController.DeliveryGroup);
+    private const string AccountPushGroup = nameof(NotificationTestController.AccountPushGroup);
     private const string Words = "demo.overlays.notification.";
 
     public static string ViewKey => "demo.overlays.notification.test";
@@ -31,23 +33,38 @@ internal sealed class NotificationTestView : DemoTestView, IUIViewDefinition
     protected override string HeaderDescription => "demo.overlays.notification.description";
 
     protected override void DrawContent(WrapPanelComponent container)
-        => _ = container.AddChildren(DemoUI.CreateColumns([CreateDeployGroup(), CreateStackGroup(), CreateSystemGroup()], [CreateJobGroup(), CreateUndoGroup(), CreateWrapGroup()]));
+    {
+        TabsComponent tabs = new TabsComponent()
+            .SetAddressKey("tab")
+            .SetPlacement(1, 1, 24, 1)
+            .AddTab("toasts", Words + "tab.toasts", DemoUI.CreateTabPanel(
+                DemoUI.CreateColumns([CreateDeployGroup(), CreateStackGroup(), CreateSystemGroup()], [CreateJobGroup(), CreateUndoGroup(), CreateWrapGroup()])
+            ))
+            .AddTab("delivery", Words + "tab.delivery", DemoUI.CreateTabPanel(
+                DemoUI.CreateColumns([CreateDeliveryOptionsGroup()], [CreateAccountPushGroup()])
+            ));
+
+        _ = container.AddChild(tabs);
+    }
 
     /// <summary>Each target keeps the line its last deploy left; the toast is the moment, the line is the record.</summary>
     private static ContainerComponent CreateDeployGroup()
     {
         return DemoUI.CreateGroup(DeployGroup, Words + "deploy.title",
-            content => content.AddChild(DemoUI.CreateStack(12)
-                .AddChild(new ParagraphComponent()
-                    .BindDescription<DeployGroupContext>(static x => x.Staging, UIBindingScope.Relative)
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Stack(12)
+                    .AddChild(new ParagraphComponent()
+                        .BindDescription<DeployGroupContext>(static x => x.Staging, UIBindingScope.Relative)
+                    )
+                    .AddChild(new ParagraphComponent()
+                        .BindDescription<DeployGroupContext>(static x => x.Production, UIBindingScope.Relative)
+                    )
+                    .AddChild(UILayout.Row(8)
+                        .AddChild(CreateButton(Words + "deploy.staging", nameof(NotificationTestController.DeployStaging), UIButtonVariant.Primary))
+                        .AddChild(CreateButton(Words + "deploy.production", nameof(NotificationTestController.DeployProduction), UIButtonVariant.Outline))
+                    )
                 )
-                .AddChild(new ParagraphComponent()
-                    .BindDescription<DeployGroupContext>(static x => x.Production, UIBindingScope.Relative)
-                )
-                .AddChild(UILayout.Row(8)
-                    .AddChild(CreateButton(Words + "deploy.staging", nameof(NotificationTestController.DeployStaging), UIButtonVariant.Primary))
-                    .AddChild(CreateButton(Words + "deploy.production", nameof(NotificationTestController.DeployProduction), UIButtonVariant.Ghost))
-                )
+                .SetPlacement(1, 1, 24, 1)
             ),
             note: Words + "deploy.note",
             words: true
@@ -58,16 +75,19 @@ internal sealed class NotificationTestView : DemoTestView, IUIViewDefinition
     private static ContainerComponent CreateJobGroup()
     {
         return DemoUI.CreateGroup(JobGroup, Words + "job.title",
-            content => content.AddChild(DemoUI.CreateStack(12)
-                .AddChild(new ParagraphComponent()
-                    .BindDescription<JobGroupContext>(static x => x.LastRun, UIBindingScope.Relative)
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Stack(12)
+                    .AddChild(new ParagraphComponent()
+                        .BindDescription<JobGroupContext>(static x => x.LastRun, UIBindingScope.Relative)
+                    )
+                    .AddChild(new ButtonComponent()
+                        .OnClickShowingLoading(nameof(NotificationTestController.RunMigrationAsync))
+                        .SetVariant(UIButtonVariant.Primary)
+                        .SetHorizontalAlignment(UIAlignment.Start)
+                        .SetTitle(Words + "job.run")
+                    )
                 )
-                .AddChild(new ButtonComponent()
-                    .OnClickShowingLoading(nameof(NotificationTestController.RunMigrationAsync))
-                    .SetVariant(UIButtonVariant.Primary)
-                    .SetHorizontalAlignment(UIAlignment.Start)
-                    .SetTitle(Words + "job.run")
-                )
+                .SetPlacement(1, 1, 24, 1)
             ),
             note: Words + "job.note",
             words: true
@@ -78,14 +98,17 @@ internal sealed class NotificationTestView : DemoTestView, IUIViewDefinition
     private static ContainerComponent CreateStackGroup()
     {
         return DemoUI.CreateGroup(StackGroup, Words + "stack.title",
-            content => content.AddChild(DemoUI.CreateStack(12)
-                .AddChild(new ParagraphComponent()
-                    .BindDescription<StackGroupContext>(static x => x.Pushed, UIBindingScope.Relative)
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Stack(12)
+                    .AddChild(new ParagraphComponent()
+                        .BindDescription<StackGroupContext>(static x => x.Pushed, UIBindingScope.Relative)
+                    )
+                    .AddChild(UILayout.Row(8)
+                        .AddChild(CreateButton(Words + "stack.three", nameof(NotificationTestController.NotifyThree), UIButtonVariant.Outline))
+                        .AddChild(CreateButton(Words + "stack.one-more", nameof(NotificationTestController.NotifyOneMore), UIButtonVariant.Ghost))
+                    )
                 )
-                .AddChild(UILayout.Row(8)
-                    .AddChild(CreateButton(Words + "stack.three", nameof(NotificationTestController.NotifyThree), UIButtonVariant.Ghost))
-                    .AddChild(CreateButton(Words + "stack.one-more", nameof(NotificationTestController.NotifyOneMore), UIButtonVariant.Ghost))
-                )
+                .SetPlacement(1, 1, 24, 1)
             ),
             words: true
         );
@@ -95,11 +118,14 @@ internal sealed class NotificationTestView : DemoTestView, IUIViewDefinition
     private static ContainerComponent CreateUndoGroup()
     {
         return DemoUI.CreateGroup(UndoGroup, Words + "undo.title",
-            content => content.AddChild(DemoUI.CreateStack(12)
-                .AddChild(new ParagraphComponent()
-                    .BindDescription<UndoGroupContext>(static x => x.Scheduled, UIBindingScope.Relative)
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Stack(12)
+                    .AddChild(new ParagraphComponent()
+                        .BindDescription<UndoGroupContext>(static x => x.Scheduled, UIBindingScope.Relative)
+                    )
+                    .AddChild(CreateButton(Words + "undo.cancel", nameof(NotificationTestController.CancelNextDeploy), UIButtonVariant.Outline))
                 )
-                .AddChild(CreateButton(Words + "undo.cancel", nameof(NotificationTestController.CancelNextDeploy), UIButtonVariant.Ghost))
+                .SetPlacement(1, 1, 24, 1)
             ),
             note: Words + "undo.note",
             words: true
@@ -113,21 +139,24 @@ internal sealed class NotificationTestView : DemoTestView, IUIViewDefinition
     private static ContainerComponent CreateSystemGroup()
     {
         return DemoUI.CreateGroup(SystemGroup, Words + "system.title",
-            content => content.AddChild(DemoUI.CreateStack(12)
-                .AddChild(new ParagraphComponent()
-                    .BindDescription<SystemGroupContext>(static x => x.Permission, UIBindingScope.Relative)
-                )
-                .AddChild(UILayout.Row(8)
-                    .AddChild(new ButtonComponent()
-                        .InteractOn(EventNames.Click, new RequestNotificationPermissionEffect())
-                        .BindVisibility<SystemGroupContext>(static x => x.AskVisibility, UIBindingScope.Relative)
-                        .SetVariant(UIButtonVariant.Primary)
-                        .SetHorizontalAlignment(UIAlignment.Start)
-                        .SetTitle(Words + "system.ask")
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Stack(12)
+                    .AddChild(new ParagraphComponent()
+                        .BindDescription<SystemGroupContext>(static x => x.Permission, UIBindingScope.Relative)
                     )
-                    .AddChild(CreateButton(Words + "system.notify", nameof(NotificationTestController.NotifyLaterAsync), UIButtonVariant.Ghost))
-                    .AddChild(CreateButton(Words + "system.notify-now", nameof(NotificationTestController.NotifyNow), UIButtonVariant.Ghost))
+                    .AddChild(UILayout.Row(8)
+                        .AddChild(new ButtonComponent()
+                            .InteractOn(EventNames.Click, new RequestNotificationPermissionEffect())
+                            .BindVisibility<SystemGroupContext>(static x => x.AskVisibility, UIBindingScope.Relative)
+                            .SetVariant(UIButtonVariant.Primary)
+                            .SetHorizontalAlignment(UIAlignment.Start)
+                            .SetTitle(Words + "system.ask")
+                        )
+                        .AddChild(CreateButton(Words + "system.notify", nameof(NotificationTestController.NotifyLaterAsync), UIButtonVariant.Outline))
+                        .AddChild(CreateButton(Words + "system.notify-now", nameof(NotificationTestController.NotifyNow), UIButtonVariant.Ghost))
+                    )
                 )
+                .SetPlacement(1, 1, 24, 1)
             ),
             note: Words + "system.note",
             words: true
@@ -137,9 +166,42 @@ internal sealed class NotificationTestView : DemoTestView, IUIViewDefinition
     private static ContainerComponent CreateWrapGroup()
     {
         return DemoUI.CreateGroup(WrapGroup, Words + "wrap.title",
-            content => content.AddChild(CreateButton(Words + "wrap.show", nameof(NotificationTestController.NotifyLong), UIButtonVariant.Ghost)),
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(CreateButton(Words + "wrap.show", nameof(NotificationTestController.NotifyLong), UIButtonVariant.Outline))
+                .SetPlacement(1, 1, 24, 1)
+            ),
             note: Words + "wrap.note",
             words: true
         );
     }
+
+    private static ContainerComponent CreateDeliveryOptionsGroup()
+        => DemoUI.CreateGroup(DeliveryGroup, Words + "delivery.title",
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Row(8)
+                    .AddChild(CreateButton(Words + "delivery.deep-link", nameof(NotificationTestController.NotifyDeepLink), UIButtonVariant.Primary))
+                    .AddChild(CreateButton(Words + "delivery.no-fallback", nameof(NotificationTestController.NotifySystemOnly), UIButtonVariant.Outline))
+                )
+                .SetPlacement(1, 1, 24, 1)
+            ),
+            note: Words + "delivery.note",
+            words: true
+        );
+
+    private static ContainerComponent CreateAccountPushGroup()
+        => DemoUI.CreateGroup(AccountPushGroup, Words + "delivery.account-heading",
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Row(12)
+                    .AddChild(CreateButton(Words + "delivery.push-account", nameof(NotificationTestController.NotifyAccountTabsAsync), UIButtonVariant.Primary))
+                    .AddChild(new LinkComponent()
+                        .SetVerticalAlignment(UIAlignment.Center)
+                        .SetTitle("demo.mechanisms.pages.user.sign-in")
+                        .SetUrl("/screens/sign-in?returnUrl=%2Foverlays%2Fnotification%3Ftab%3Ddelivery")
+                    )
+                )
+                .SetPlacement(1, 1, 24, 1)
+            ),
+            note: Words + "delivery.account-note",
+            words: true
+        );
 }

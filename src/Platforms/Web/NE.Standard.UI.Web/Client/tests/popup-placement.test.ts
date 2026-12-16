@@ -15,6 +15,7 @@ const viewport = { innerWidth: 1000, innerHeight: 300 };
 let observed: ((entries: readonly { readonly target: unknown }[]) => void) | null = null;
 // An element's own padding and border, where a test gives it one.
 const boxStyles = new Map<unknown, Readonly<Record<string, string>>>();
+const pseudoStyles = new Map<unknown, Readonly<Record<string, Readonly<Record<string, string>>>>>();
 
 installFakeDom({
     window: Object.assign(viewport, { addEventListener: () => undefined }),
@@ -29,7 +30,12 @@ installFakeDom({
         public unobserve(): void {
         }
     },
-    getComputedStyle: (element: unknown) => ({ transform: "none", filter: "none", perspective: "none", ...boxStyles.get(element) })
+    getComputedStyle: (element: unknown, pseudo?: string) => ({
+        transform: "none",
+        filter: "none",
+        perspective: "none",
+        ...(pseudo === undefined ? boxStyles.get(element) : pseudoStyles.get(element)?.[pseudo])
+    })
 });
 
 const { PopupGap, placeAnchoredPopup, placeAtPoint, releaseAnchoredPopup, repositionAll, repositionAnchoredPopup } = await import("../src/interactions/anchored-popup.ts");
@@ -334,6 +340,19 @@ test("a submenu aligned by its entries stands with its first entry level with th
     placeAnchoredPopup(real(undocked.entry), real(undocked.submenu), { placement: "right-start", surface: real(undocked.menu), docked: false, alignEntries: true });
     releaseAnchoredPopup(real(undocked.submenu));
     assert.deepEqual(placedAt(undocked.submenu), { side: "right-start", left: 300 + PopupGap, top: 100 });
+
+    // When `.ui-scroll-fade-y()` zeroes `padding-top`/`padding-bottom` into sticky `::before`/`::after` layers, entry alignment
+    // restores the `height + margin + rowGap` clearance so the submenu's first/last entry still aligns to 0 px.
+    const scrollFaded = submenuParts();
+
+    boxStyles.set(scrollFaded.submenu, { display: "flex", rowGap: "2px", paddingTop: "0px", paddingBottom: "0px", borderTopWidth: "1px", borderBottomWidth: "1px" });
+    pseudoStyles.set(scrollFaded.submenu, {
+        "::before": { content: "\"\"", height: "16px", marginTop: "0px", marginBottom: "-14px" },
+        "::after": { content: "\"\"", height: "16px", marginTop: "-14px", marginBottom: "0px" }
+    });
+    placeAnchoredPopup(real(scrollFaded.entry), real(scrollFaded.submenu), { placement: "right-start", surface: real(scrollFaded.menu), alignEntries: true });
+    releaseAnchoredPopup(real(scrollFaded.submenu));
+    assert.deepEqual(placedAt(scrollFaded.submenu), { side: "right-start", left: 300, top: 105 - 5 });
 });
 
 /** A 200 × 150 menu placed at a point of a 1000 × 600 window. */

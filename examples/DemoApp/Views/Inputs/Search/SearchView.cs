@@ -63,9 +63,12 @@ internal sealed class SearchView : DemoComponentView, IUIViewDefinition
             DemoUI.CreateOptionSection(BorderGroup, "Border")
         );
 
-    // The short groups side by side, then the two ways of asking across the page.
+    // Catalogue & free-text side by side, then value-vs-term readout and query timing across the page.
     protected override IVisualComponent[] CreateExamples()
-        => [.. DemoUI.CreateColumns([CreateCatalogueGroup(), CreateFreeTextGroup()], [CreatePickGroup()]), CreateAskingGroup()];
+        => [.. DemoUI.CreateColumns([CreateCatalogueGroup()], [CreateFreeTextGroup()]), CreatePickGroup(), CreateAskingGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateAppearanceMatrixGroup()])];
 
     /// <summary>
     /// The ordinary case, over rich options, with the term narrowing the list as it is typed.
@@ -146,19 +149,19 @@ internal sealed class SearchView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreatePickGroup()
     {
         return DemoUI.CreateExample("Selected Value vs typed Text",
-            UILayout.Stack(12)
+            UILayout.Columns(24,
                 // No prefix glyph: the chosen option brings its own icon into the closed field.
-                .AddChild(new SearchComponent()
+                new SearchComponent()
                     .BindOptions<SearchController>(static x => x.PickList.Results)
                     .BindSearchText<SearchController>(static x => x.PickList.SearchText)
                     .BindValue<SearchController>(static x => x.PickList.Value)
                     .OnSearchLiteral(nameof(SearchController.SearchList), new KeyValuePair<string, object?>("list", PickList))
                     .SetTitle("Service")
                     .SetPlaceholder("Pick a service")
-                    .SetShowClearButton()
-                )
+                    .SetShowClearButton(),
                 // What the box holds, read off its two bindings: the term is the field's, the value the option's key.
-                .AddChild(UILayout.Columns(12,
+                new SurfaceComponent()
+                    .SetContent(UILayout.Columns(16,
                         new TextComponent()
                             .SetTitle("Term")
                             .SetTitleType(UITextAppearance.Caption)
@@ -169,9 +172,44 @@ internal sealed class SearchView : DemoComponentView, IUIViewDefinition
                             .SetTitleType(UITextAppearance.Caption)
                             .BindDescription<SearchController>(static x => x.PickList.Value)
                             .SetDescriptionType(UITextAppearance.Body)
-                    )
-                )
-                .AddChild(UIText.Note("Try \"bill\". Closed, the field shows the chosen option whole — icon, second line and badge — as a select does. Open it again: the term that found it is still there, selected, so typing replaces it, and the list is still the answer to it."))
+                    ))
+            ),
+            columns: 24,
+            note: "Try \"bill\". Closed, the field shows the chosen option whole — icon, second line and badge — as a select does. Open it again: the term that found it is still there, selected, so typing replaces it, and the list is still the answer to it."
         );
     }
+
+    private static ContainerComponent CreateAppearanceMatrixGroup()
+        => DemoUI.CreateExample("Appearance × size & dark-theme matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(12,
+                    CreateMatrixSearch("Filled · Small", UIInputAppearance.Filled, UISize.Small),
+                    CreateMatrixSearch("Filled · Medium", UIInputAppearance.Filled, UISize.Medium),
+                    CreateMatrixSearch("Outline · Medium", UIInputAppearance.Outline, UISize.Medium),
+                    CreateMatrixSearch("Outline · Large", UIInputAppearance.Outline, UISize.Large),
+                    CreateMatrixSearch("Underline · Medium", UIInputAppearance.Underline, UISize.Medium)
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Dark theme island"),
+                        CreateMatrixSearch("Dark Filled", UIInputAppearance.Filled, UISize.Medium),
+                        CreateMatrixSearch("Dark Outline", UIInputAppearance.Outline, UISize.Medium)
+                    ))
+            ),
+            columns: 24
+        );
+
+    private static SearchComponent CreateMatrixSearch(string title, UIInputAppearance appearance, UISize size)
+        => new SearchComponent()
+            .SetAppearance(appearance)
+            .SetSize(size)
+            .SetTitle(title)
+            .SetPlaceholder("Search services")
+            .BindOptions<SearchController>(static x => x.ServicesList.Results)
+            .BindSearchText<SearchController>(static x => x.ServicesList.SearchText)
+            .OnSearchLiteral(nameof(SearchController.SearchList), new KeyValuePair<string, object?>("list", ServicesList))
+            .SetShowClearButton();
 }

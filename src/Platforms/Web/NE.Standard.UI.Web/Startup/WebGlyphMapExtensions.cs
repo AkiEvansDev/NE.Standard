@@ -27,7 +27,10 @@ public static class WebGlyphMapExtensions
 
         // A factory, so the stylesheet is written once every pack and every mapping has been registered.
         if (added)
+        {
+            _ = services.AddSingleton<IWebMappedGlyphs>(map);
             _ = services.AddSingleton(provider => map.BuildAsset([.. provider.GetServices<IWebIconPack>()]));
+        }
 
         map.Add(glyph, icon);
 

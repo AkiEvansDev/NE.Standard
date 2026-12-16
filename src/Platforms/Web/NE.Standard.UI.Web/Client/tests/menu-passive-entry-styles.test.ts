@@ -128,7 +128,7 @@ type Box = { readonly tag: string; readonly classes: readonly string[]; readonly
 // or mark is not on it. Captions and rules render on plain blocks (`.ui-menu-header`, `.ui-menu-separator`) without button chrome.
 const EntryClasses = ["ui-menu-item", "ui-button", "ui-button--ghost", "ui-button--medium", "ui-button--align-start"];
 const EntryModifiers = /^(ui-button--|ui-menu-item--)/;
-const EntryMarks = { "data-ui-id": "1", "data-ui-context": "1", "data-ui-pc": "1", "data-ui-tooltip-placement": "top", "data-ui-tooltip-named": "" };
+const EntryMarks = { "data-ui-id": "1", "data-ui-pc": "1", "data-ui-tooltip-placement": "top", "data-ui-tooltip-named": "" };
 
 function entry(kind: string, role: string | null, titled: boolean): Box {
     return {
@@ -142,7 +142,7 @@ function caption(): Box {
     return {
         tag: "div",
         classes: ["ui-menu-header"],
-        attributes: { "data-ui-id": "1", "data-ui-context": "1", "data-ui-pc": "1", "data-ui-tooltip-placement": "top", "data-ui-menu-item-kind": "header", "data-ui-text-title": "" }
+        attributes: { "data-ui-id": "1", "data-ui-pc": "1", "data-ui-tooltip-placement": "top", "data-ui-menu-item-kind": "header", "data-ui-text-title": "" }
     };
 }
 
@@ -150,7 +150,7 @@ function separator(role: string | null): Box {
     return {
         tag: "div",
         classes: ["ui-menu-separator"],
-        attributes: { "data-ui-id": "1", "data-ui-context": "1", "data-ui-pc": "1", "data-ui-menu-item-kind": "separator", ...(role === null ? {} : { role }) }
+        attributes: { "data-ui-id": "1", "data-ui-pc": "1", "data-ui-menu-item-kind": "separator", ...(role === null ? {} : { role }) }
     };
 }
 

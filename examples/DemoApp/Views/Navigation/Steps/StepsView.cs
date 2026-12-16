@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Navigation.Steps;
 using DemoApp.Views.Base;
@@ -41,6 +42,9 @@ internal sealed class StepsView : DemoComponentView, IUIViewDefinition
 
     protected override IVisualComponent[] CreateExamples()
         => DemoUI.CreateColumns([CreateWizardGroup(), CreateLockedGroup()], [CreateVerticalGroup(), CreateCommandGroup()]);
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateTemplateAndLayoutMatrixGroup()])];
 
     /// <summary>
     /// A form's sections switched on the page by <c>ShownWhen</c> reading <c>SelectedKey</c>, with no round trip between steps.
@@ -150,4 +154,45 @@ internal sealed class StepsView : DemoComponentView, IUIViewDefinition
             context: nameof(StepsController.Command)
         );
     }
+
+    private static ContainerComponent CreateTemplateAndLayoutMatrixGroup()
+        => DemoUI.CreateExample("ConfigureDefaultTemplate & dark-surface matrix",
+            UILayout.Columns(24,
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Configured default template (ConfigureDefaultTemplate)"),
+                        new StepsComponent()
+                            .SetSelectedKey("verify")
+                            .ConfigureDefaultTemplate(template => template
+                                .SetTitleType(UITextAppearance.Subtitle)
+                                .SetDescriptionColor(UIThemeColor.Primary)
+                            )
+                            .SetItems(
+                            [
+                                new TextItem { Id = "compile", Title = "Compile", Description = "0 warnings · 1.8 s" },
+                                new TextItem { Id = "verify", Title = "Smoke tests", Description = "32 checks running", BadgeTitle = "Active", BadgeVariant = UIBadgeVariant.Info },
+                                new TextItem { Id = "ship", Title = "Promote", Description = "eu-west & us-east" }
+                            ])
+                    )),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Dark runbook steps (Vertical)"),
+                        new StepsComponent()
+                            .SetOrientation(UIOrientation.Vertical)
+                            .SetSelectedKey("drain")
+                            .SetItems(
+                            [
+                                new TextItem { Id = "freeze", Title = "Freeze schema migrations", Description = "Completed at 18:00 UTC" },
+                                new TextItem { Id = "drain", Title = "Drain edge connections", Description = "2 of 12 nodes remaining" },
+                                new TextItem { Id = "cutover", Title = "Cut over primary VIP", Description = "Awaiting drain completion", CanSelect = false }
+                            ])
+                    ))
+            ),
+            columns: 24,
+            note: "`ConfigureDefaultTemplate` customises step typography and badges without replacing the built-in step indicator track."
+        );
 }

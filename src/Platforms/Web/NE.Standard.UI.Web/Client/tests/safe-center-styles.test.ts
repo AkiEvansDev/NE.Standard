@@ -21,7 +21,7 @@ test("the centre is plain unless the engine knows the safe one", () => {
 
 test("an authored centre is the safe one in every rule that reads the alignment", () => {
     for (const axis of ["h", "v"]) {
-        const rule = `[data-ui-id][style*="--ui-align-${axis}: center"] {\n  --ui-align-${axis}: var(--ui-center) !important;\n}`;
+        const rule = `[data-ui-id][data-ui-align-${axis}~="center"] {\n  --ui-align-${axis}: var(--ui-center) !important;\n}`;
 
         assert.ok(css.includes(rule), axis);
     }

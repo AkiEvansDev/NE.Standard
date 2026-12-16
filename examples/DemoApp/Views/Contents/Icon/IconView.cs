@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Contents.Icon;
 using DemoApp.Views.Base;
@@ -40,6 +41,9 @@ internal sealed class IconView : DemoComponentView, IUIViewDefinition
     protected override IVisualComponent[] CreateExamples()
         // The three short groups down one half, beside the pictures as tall as they are: in pairs, a hole stood under each short one.
         => [DemoUI.CreateHalf(CreateAgainstPropertyGroup(), CreateScaleGroup(), CreateLegendGroup()), CreatePictureGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateToneAndDarkMatrixGroup()])];
 
     /// <summary>
     /// The case for the component beside the case against it: a mark in a cell of its own, versus a property.
@@ -339,4 +343,44 @@ internal sealed class IconView : DemoComponentView, IUIViewDefinition
                 )
         );
     }
+
+    private static ContainerComponent CreateToneAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Size × semantic tone & Dark-theme icon matrix",
+            UILayout.Columns(16,
+                UILayout.Stack(14,
+                    DemoUI.CreateLabelled("Semantic tones (Small · Medium · Large · 36 px)",
+                        UILayout.Row(14,
+                            new IconComponent().SetIcon(DemoIcons.Outline(DemoIcons.Shield)).SetSize(UISize.Small).SetColor(UIThemeColor.Primary).SetTooltip("Primary · Small"),
+                            new IconComponent().SetIcon(DemoIcons.Outline(DemoIcons.Cloud)).SetSize(UISize.Medium).SetColor(UIThemeColor.Accent).SetTooltip("Accent · Medium"),
+                            new IconComponent().SetIcon(DemoIcons.Outline(DemoIcons.Check)).SetSize(UISize.Large).SetColor(UIThemeColor.FromStyle(UIColorStyle.Success)).SetTooltip("Success · Large"),
+                            new IconComponent().SetIcon(DemoIcons.Outline(DemoIcons.Clock)).SetSize(UISize.Large).SetColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTooltip("Warning · Large"),
+                            new IconComponent().SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetWidth(UILayoutLength.Absolute(36)).SetColor(UIThemeColor.FromStyle(UIColorStyle.Danger)).SetTooltip("Danger · 36 px")
+                        ).SetWrap(true)
+                    ),
+                    DemoUI.CreateLabelled("Filled vs Outlined pair",
+                        UILayout.Row(14,
+                            new IconComponent().SetIcon(DemoIcons.Star).SetSize(UISize.Large).SetColor(UIThemeColor.FromStyle(UIColorStyle.Warning)),
+                            new IconComponent().SetIcon(DemoIcons.Outline(DemoIcons.Star)).SetSize(UISize.Large).SetColor(UIThemeColor.FromStyle(UIColorStyle.Warning)),
+                            new IconComponent().SetIcon(DemoIcons.Bell).SetSize(UISize.Large).SetColor(UIThemeColor.FromStyle(UIColorStyle.Info)),
+                            new IconComponent().SetIcon(DemoIcons.Outline(DemoIcons.Bell)).SetSize(UISize.Large).SetColor(UIThemeColor.FromStyle(UIColorStyle.Info))
+                        )
+                    )
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Dark theme status glyphs"),
+                        UILayout.Row(16,
+                            new IconComponent().SetIcon(DemoIcons.Outline(DemoIcons.Server)).SetSize(UISize.Large).SetColor(UIThemeColor.Default),
+                            new IconComponent().SetIcon(DemoIcons.Outline(DemoIcons.Check)).SetSize(UISize.Large).SetColor(UIThemeColor.FromStyle(UIColorStyle.Success)),
+                            new IconComponent().SetIcon(DemoIcons.Outline(DemoIcons.Clock)).SetSize(UISize.Large).SetColor(UIThemeColor.FromStyle(UIColorStyle.Warning)),
+                            new IconComponent().SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetSize(UISize.Large).SetColor(UIThemeColor.FromStyle(UIColorStyle.Danger)),
+                            new IconComponent().SetIcon(DemoIcons.Outline(DemoIcons.Lock)).SetSize(UISize.Large).SetColor(UIThemeColor.Muted)
+                        ).SetWrap(true)
+                    ))
+            ),
+            columns: 24
+        );
 }

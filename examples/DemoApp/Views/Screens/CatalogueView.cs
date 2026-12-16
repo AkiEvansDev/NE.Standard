@@ -96,6 +96,10 @@ internal sealed class CatalogueView : DemoScreenView, IUIViewDefinition
                     .AsBody()
                     .BindBadgeTitle<CatalogueController>(static x => x.OrderLine)
                     .SetBadgeVariant(UIBadgeVariant.Primary)
+                    .SetVerticalAlignment(UIAlignment.Center),
+                UIButtons.Outline("Checkout")
+                    .SetSize(UISize.Small)
+                    .SetUrl("/screens/checkout")
                     .SetVerticalAlignment(UIAlignment.Center)
             )
         );

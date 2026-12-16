@@ -1,9 +1,25 @@
 using System;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using DemoApp.Security;
 
 namespace DemoApp.Controllers.Screens;
+
+internal sealed partial class DemoApiTokenRow : RecursiveObservable, IBindableItem
+{
+    [RecursiveMember(false)]
+    public string Id { get; init; } = string.Empty;
+
+    [RecursiveMember]
+    public partial string Name { get; set; } = string.Empty;
+
+    [RecursiveMember]
+    public partial string Scope { get; set; } = string.Empty;
+
+    [RecursiveMember]
+    public partial string LastUsed { get; set; } = string.Empty;
+}
 
 /// <summary>
 /// Any signed-in session may open this page; the commands on it are not all alike. Every command is audited by the filter on
@@ -13,6 +29,8 @@ namespace DemoApp.Controllers.Screens;
 [AuditCommand]
 internal sealed partial class AccountController : UIControllerBase
 {
+    private int _issuedTokens;
+
     [RecursiveMember]
     public partial string UserLine { get; set; } = string.Empty;
 
@@ -27,6 +45,14 @@ internal sealed partial class AccountController : UIControllerBase
 
     [RecursiveMember]
     public partial string ReportLine { get; set; } = "No report has been produced in this session.";
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<DemoApiTokenRow> ApiTokens { get; } =
+    [
+        new() { Id = "tok-ci", Name = "orv_ci_deploy_eu", Scope = "deploys.write", LastUsed = "4 min ago" },
+        new() { Id = "tok-metrics", Name = "orv_grafana_ro", Scope = "metrics.read", LastUsed = "Today, 09:12" },
+        new() { Id = "tok-billing", Name = "orv_billing_sync", Scope = "reports.view", LastUsed = "Yesterday" }
+    ];
 
     protected override Task OnInitializeAsync(CancellationToken cancellationToken)
     {
@@ -61,6 +87,33 @@ internal sealed partial class AccountController : UIControllerBase
     [UICommand]
     public void RefreshAudit()
         => AuditLines = DemoAuditLog.Read();
+
+    [UICommand]
+    public void IssueToken()
+    {
+        _issuedTokens++;
+        var suffix = _issuedTokens.ToString(CultureInfo.InvariantCulture);
+        ApiTokens.Add(new DemoApiTokenRow
+        {
+            Id = $"tok-issued-{suffix}",
+            Name = $"orv_session_key_{suffix}",
+            Scope = "reports.view",
+            LastUsed = "Just issued"
+        });
+    }
+
+    [UICommand]
+    public void RevokeToken(string id)
+    {
+        for (var i = 0; i < ApiTokens.Count; i++)
+        {
+            if (ApiTokens[i].Id == id)
+            {
+                ApiTokens.RemoveAt(i);
+                return;
+            }
+        }
+    }
 
     /// <summary>A page a viewer may not open: the refusal is a forbidden page, not a sign-in.</summary>
     [UICommand]

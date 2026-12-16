@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { enterTags, holdsTagSeparator, isChoiceFull, parseChosenKeys, parseMaxChosen, removeChosenKey, splitTags, takeTypedTags, toggleChosenKey } from "../src/interactions/multi-select-keys.ts";
+import { enterTags, holdsTagSeparator, isChoiceFull, orderChosenKeys, parseChosenKeys, parseMaxChosen, removeChosenKey, splitTags, takeTypedTags, toggleChosenKey } from "../src/interactions/multi-select-keys.ts";
 
 test("the attribute's list is read in its own order", () => {
     assert.deepEqual(parseChosenKeys("[\"mon\",\"wed\",\"tue\"]"), ["mon", "wed", "tue"]);
@@ -92,4 +92,10 @@ test("a tag the judge refuses is left over, judged against the keys as they stan
 
     assert.deepEqual(entered, { keys: ["ok", "fine"], refused: ["x", "y"], reason: "short x" });
     assert.deepEqual(seen, [[], ["ok"], ["ok"], ["ok"]]);
+});
+
+test("option-ordered keys align known options to the options list and keep custom free-text tags after them in entered order", () => {
+    assert.deepEqual(orderChosenKeys(["wed", "mon"], ["mon", "tue", "wed"]), ["mon", "wed"]);
+    assert.deepEqual(orderChosenKeys(["custom-b", "wed", "custom-a", "mon"], ["mon", "tue", "wed"]), ["mon", "wed", "custom-b", "custom-a"]);
+    assert.deepEqual(orderChosenKeys(["alpha", "beta"], []), ["alpha", "beta"]);
 });

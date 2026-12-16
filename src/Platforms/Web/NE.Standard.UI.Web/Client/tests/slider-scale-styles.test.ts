@@ -45,7 +45,7 @@ test("horizontal sliders use compact even-pixel row, track and handle dimensions
 
 test("range sliders align their leading readout to start and horizontal sliders honour --ui-slider-row-box beside field boxes", () => {
     const leadingReadout = declarations(".ui-slider--show-value:not(.ui-slider--show-range).ui-slider--range:not(.ui-orientation--vertical) > .ui-slider__row > .ui-slider__value:not(.ui-slider__value--end)") ?? "";
-    const rowBox = declarations('.ui-slider:not(.ui-orientation--vertical) > .ui-slider__row[style*="--ui-slider-row-box"]') ?? "";
+    const rowBox = declarations('.ui-slider:not(.ui-orientation--vertical) > .ui-slider__row[data-ui-has-row-box]') ?? "";
 
     assert.match(leadingReadout, /align-items: flex-start;/);
     assert.match(leadingReadout, /text-align: start;/);

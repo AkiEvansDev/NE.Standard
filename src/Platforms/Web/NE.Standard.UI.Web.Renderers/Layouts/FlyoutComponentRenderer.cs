@@ -23,7 +23,7 @@ namespace NE.Standard.UI.Web.Renderers.Layouts;
 /// </summary>
 public sealed class FlyoutComponentRenderer : WebComponentRendererBase
 {
-    internal const string GlyphHungAttribute = "data-ui-glyph-hung";
+    internal const string GlyphHungAttribute = WebAttributes.GlyphHung;
 
     private static readonly WebDomOperation[] PlacementOperations = [WebDomOperation.Class(converter: WebDomConverters.FlyoutPlacementClass)];
     private static readonly WebDomOperation[] PanelNameOperations = [WebDomOperation.Attribute("aria-label", target: "." + WebClassNames.FlyoutContent, converter: WebDomConverters.NonBlankText)];
@@ -62,12 +62,16 @@ public sealed class FlyoutComponentRenderer : WebComponentRendererBase
         if (HasRegion(context, RegionNames.Content))
         {
             var openOnFirstPaint = context.IsPresentationCopy || ReadRenderValue<bool?>(context, FlyoutComponent.IsOpenProperty, null) == true;
+            var freshLoading = ReadRenderValue<UISurfaceLoadingMode?>(context, FlyoutComponent.LoadingModeProperty, UISurfaceLoadingMode.Subtle) == UISurfaceLoadingMode.Fresh;
 
             // The panel is the dialog, so the name is its own; unset, the client names it by what opened it. Closed flyout content stays
             // in an inert template until first open so unopened flyouts pay no DOM, style or layout cost.
             FlyoutRenderer.RenderContent(root, content =>
             {
                 RenderAccessibleName(context, content, PanelNameOperations);
+
+                if (freshLoading)
+                    _ = content.Attribute(WebAttributes.SurfaceLoadingMode, "fresh");
 
                 if (openOnFirstPaint)
                 {

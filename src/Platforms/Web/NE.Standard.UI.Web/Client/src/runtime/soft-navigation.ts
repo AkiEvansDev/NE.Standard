@@ -4,6 +4,7 @@ import { logElapsed, logWarn } from "../metadata/logger";
 import { pageSessionKey } from "../state/session-key";
 import type { SoftNavigationMode, WebUIRuntimeOptions } from "./runtime-options";
 import { contentRegion, showFromStart } from "./runtime-words";
+import { loadWebUIMetadataAsync } from "./metadata-reader";
 import {
     captureSideScroll, ClientWindowHeader, collectInitialModules, isSoftNavigableUrl, restoreSideScroll,
     SessionIssuedHeader, SoftNavigationHeader, swapDocumentBody, syncDocumentHeadAsync, tryParseUrl
@@ -98,7 +99,10 @@ export async function startManagedWebUIAsync(options: WebUIRuntimeOptions = {}):
                 return;
             }
 
-            const headReady = await syncDocumentHeadAsync(document, nextDoc, loadedModules, href => import(/* @vite-ignore */ href));
+            const [headReady, nextMetadata] = await Promise.all([
+                syncDocumentHeadAsync(document, nextDoc, loadedModules, href => import(/* @vite-ignore */ href)),
+                loadWebUIMetadataAsync(nextDoc, controller.signal)
+            ]);
 
             if (controller.signal.aborted || sequence !== activeSequence)
                 return;
@@ -129,6 +133,7 @@ export async function startManagedWebUIAsync(options: WebUIRuntimeOptions = {}):
 
             const nextRuntime = new WebUIRuntime({
                 ...options,
+                metadata: nextMetadata,
                 sharedTransport,
                 crossRouteSwitch: true,
                 softNavigate
@@ -162,7 +167,8 @@ export async function startManagedWebUIAsync(options: WebUIRuntimeOptions = {}):
     };
 
     const initialStarted = performance.now();
-    const initial = new WebUIRuntime({ ...options, softNavigate });
+    const initialMetadata = options.metadata ?? await loadWebUIMetadataAsync(options.root ?? document);
+    const initial = new WebUIRuntime({ ...options, metadata: initialMetadata, softNavigate });
     currentRuntime = initial;
     logElapsed("runtime built", initialStarted);
 

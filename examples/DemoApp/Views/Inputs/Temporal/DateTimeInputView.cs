@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Inputs.Temporal;
 using DemoApp.Views.Base;
@@ -66,6 +67,9 @@ internal sealed class DateTimeInputView : DemoComponentView, IUIViewDefinition
 
     protected override IVisualComponent[] CreateExamples()
         => DemoUI.CreateColumns([CreateUsesGroup(), CreateBoundsGroup()], [CreateFormatGroup(), CreateAgainstNarrowerGroup()]);
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateAppearanceMatrixGroup()])];
 
     /// <summary>
     /// The jobs it is given: a scheduled moment, and the two ends of a window that may cross midnight — a change request's form,
@@ -187,4 +191,28 @@ internal sealed class DateTimeInputView : DemoComponentView, IUIViewDefinition
                 .AddChild(UIText.Note("**Split them** while the two answers are independent — a birthday and a reminder time. **Keep them together** when one is meaningless without the other, or when the window runs past midnight."))
         );
     }
+
+    private static ContainerComponent CreateAppearanceMatrixGroup()
+        => DemoUI.CreateExample("Appearance × size & dark-theme matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(12,
+                    new DateTimeInputComponent().SetAppearance(UIInputAppearance.Filled).SetSize(UISize.Small).SetTitle("Filled · Small").SetValue(Cutover),
+                    new DateTimeInputComponent().SetAppearance(UIInputAppearance.Filled).SetSize(UISize.Medium).SetTitle("Filled · Medium + Clear").SetValue(Cutover).SetShowClearButton(),
+                    new DateTimeInputComponent().SetAppearance(UIInputAppearance.Outline).SetSize(UISize.Medium).SetTitle("Outline · Range").SetIsRange().SetValue(WindowOpens).SetEndValue(WindowCloses),
+                    new DateTimeInputComponent().SetAppearance(UIInputAppearance.Outline).SetSize(UISize.Large).SetTitle("Outline · Large").SetValue(Cutover),
+                    new DateTimeInputComponent().SetAppearance(UIInputAppearance.Underline).SetTitle("Underline · Medium").SetValue(Cutover),
+                    new DateTimeInputComponent().SetAppearance(UIInputAppearance.Ghost).SetTitle("Ghost · Inline").SetValue(Cutover)
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Dark theme island"),
+                        new DateTimeInputComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled").SetValue(Cutover),
+                        new DateTimeInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline Range").SetIsRange().SetValue(WindowOpens).SetEndValue(WindowCloses)
+                    ))
+            ),
+            columns: 24
+        );
 }

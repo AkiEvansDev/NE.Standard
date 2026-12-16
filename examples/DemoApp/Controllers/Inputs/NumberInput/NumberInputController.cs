@@ -53,6 +53,18 @@ internal sealed partial class NumberValueGroupContext : InputValueGroupContext
         if (Min is decimal min && Max is decimal max && min > max)
             (Min, Max) = (max, min);
 
+        if (!allowDecimals)
+        {
+            if (Min is decimal decimalMin)
+                Min = decimal.Truncate(decimalMin);
+
+            if (Max is decimal decimalMax)
+                Max = decimal.Truncate(decimalMax);
+
+            if (Step is decimal decimalStep && decimal.Truncate(decimalStep) != decimalStep)
+                Step = decimalStep < 1m ? 1m : decimal.Truncate(decimalStep);
+        }
+
         if (!allowNegative)
         {
             if (Min is decimal lowerBound && lowerBound < 0m)
@@ -171,6 +183,9 @@ internal sealed partial class NumberInputController() : DemoStandardController
     [RecursiveMember]
     public partial BorderGroupContext BorderGroup { get; set; } = new();
 
+    [RecursiveMember]
+    public partial LinkedQuotaGroupContext QuotaGroup { get; set; } = new();
+
     /// <summary>
     /// The one page whose rows reach into another section: the value follows the constraint that was just tightened.
     /// </summary>
@@ -180,5 +195,36 @@ internal sealed partial class NumberInputController() : DemoStandardController
             ValueGroup.Clamp(FormatGroup.AllowDecimals, FormatGroup.AllowNegative);
 
         return Task.CompletedTask;
+    }
+
+    [UICommand]
+    public void RecalculateQuota()
+        => QuotaGroup.Recalculate();
+}
+
+/// <summary>Cross-bound <c>Min</c>/<c>Max</c> autoscaling floor and ceiling with live monthly euro estimate.</summary>
+internal sealed partial class LinkedQuotaGroupContext : DemoGroupContext
+{
+    [RecursiveMember]
+    public partial decimal? Floor { get; set; } = 4;
+
+    [RecursiveMember]
+    public partial decimal? Ceiling { get; set; } = 16;
+
+    [RecursiveMember]
+    public partial string Estimate { get; set; } = "Baseline 128 € / mo · Burst cap 512 € / mo";
+
+    public void Recalculate()
+    {
+        var min = Floor ?? 1m;
+        var max = Ceiling ?? min;
+        if (max < min)
+        {
+            max = min;
+            Ceiling = max;
+        }
+
+        Estimate = $"Baseline {min * 32m:0} € / mo · Burst cap {max * 32m:0} € / mo";
+        LogEvent(Estimate);
     }
 }

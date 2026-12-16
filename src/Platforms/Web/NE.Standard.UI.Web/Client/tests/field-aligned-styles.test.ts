@@ -86,7 +86,7 @@ test("in each tier it stands level in it is held by its top outside a vertical s
 });
 
 test("each tier is fenced below its breakpoint, so a row's cells stacked on a phone stand at the top", () => {
-    const fences = declarations(Selector).slice(1).join("");
+    const fences = declarations(`${Selector}:where([data-ui-r])`).join("");
 
     for (const tier of ["sm", "md", "xl", "xxl"]) {
         assert.match(fences, new RegExp(`--ui-field-aligned-${tier}: initial !important;`), tier);

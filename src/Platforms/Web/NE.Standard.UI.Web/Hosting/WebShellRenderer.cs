@@ -26,7 +26,6 @@ public static class WebShellRenderer
     private const string LoadingStyleAttribute = "data-ui-loading-style";
     private const string ScrollContentAttribute = "data-ui-scroll-content";
     private const string FullHeightSidesAttribute = "data-ui-full-height-sides";
-    private const string LeftBarAttribute = "data-ui-left-bar";
     private const string DrawerBackdropClass = "ui-shell__drawer-backdrop";
 
     /// <summary>The document as a string; a response is better served by <see cref="Render(WebShellContext, TextWriter)"/>.</summary>
@@ -140,6 +139,17 @@ public static class WebShellRenderer
                 _ = link.Attribute("as", "font");
                 _ = link.Attribute("type", "font/woff2");
                 _ = link.Attribute("crossorigin");
+            });
+        }
+
+        if (!string.IsNullOrEmpty(context.MetadataHref))
+        {
+            _ = head.Element("link", link =>
+            {
+                _ = link.Attribute("rel", "preload");
+                _ = link.Attribute("href", context.MetadataHref);
+                _ = link.Attribute("as", "fetch");
+                _ = link.Attribute("crossorigin", "use-credentials");
             });
         }
 
@@ -295,7 +305,7 @@ public static class WebShellRenderer
             // The view's facts the stylesheet reads off the root: the bottom bar never moves after the first paint; the content-fills
             // mark follows the content root's Height on the page (content-fills.ts).
             if (context.BottomBar)
-                _ = root.Attribute(LeftBarAttribute);
+                _ = root.Attribute(WebAttributes.LeftBar);
 
             if (context.ContentFills)
                 _ = root.Attribute(WebAttributes.ContentFills);
@@ -312,6 +322,7 @@ public static class WebShellRenderer
         RenderMetadata(body, context);
         RenderStrings(body, context);
         RenderHydration(body, context);
+        RenderDeferredAssets(body, context);
 
         foreach (WebAssetDescriptor asset in EnumerateAssets(context, UIWebAssetKind.JavaScript))
         {
@@ -372,6 +383,22 @@ public static class WebShellRenderer
 
     private static void RenderMetadata(IHtmlElementBuilder body, WebShellContext context)
     {
+        if (!string.IsNullOrEmpty(context.MetadataHref))
+        {
+            IHtmlContent delta = context.Metadata is { UsesUnmodifiedBaseline: false } deltaMetadata
+                ? new DeltaMetadataHtmlContent(deltaMetadata)
+                : EmptyMetadataObjectHtmlContent.Instance;
+
+            _ = body.Element("script", script =>
+            {
+                _ = script.Attribute("type", "application/json");
+                _ = script.Attribute(WebAttributes.Metadata);
+                _ = script.Attribute(WebAttributes.MetadataRef, context.MetadataHref);
+                _ = script.Content(delta);
+            });
+            return;
+        }
+
         IHtmlContent json;
 
         if (!context.MetadataJson.IsEmpty)
@@ -389,6 +416,45 @@ public static class WebShellRenderer
             _ = script.Attribute(WebAttributes.Metadata);
             _ = script.Content(json);
         });
+    }
+
+    private sealed class EmptyMetadataObjectHtmlContent : IHtmlContent
+    {
+        public static readonly EmptyMetadataObjectHtmlContent Instance = new();
+
+        public void WriteTo(TextWriter writer)
+        {
+            ArgumentNullException.ThrowIfNull(writer);
+
+            if (writer is WebPipeTextWriter pipeWriter)
+            {
+                pipeWriter.WriteUtf8("{}"u8);
+                return;
+            }
+
+            writer.Write("{}");
+        }
+    }
+
+    private sealed class DeltaMetadataHtmlContent(WebRenderMetadata metadata) : IHtmlContent
+    {
+        public void WriteTo(TextWriter writer)
+        {
+            ArgumentNullException.ThrowIfNull(writer);
+
+            using PooledByteBufferWriter buffer = new(256);
+
+            using (Utf8JsonWriter jsonWriter = new(buffer))
+                WebMetadataCompactSerializer.WriteDelta(jsonWriter, metadata);
+
+            if (writer is WebPipeTextWriter pipeWriter)
+            {
+                pipeWriter.WriteUtf8(buffer.WrittenSpan);
+                return;
+            }
+
+            new Utf8HtmlContent(buffer.WrittenMemory).WriteTo(writer);
+        }
     }
 
     private sealed class MetadataHtmlContent(WebRenderMetadata metadata) : IHtmlContent
@@ -535,6 +601,37 @@ public static class WebShellRenderer
             _ = script.Attribute("type", "application/json");
             _ = script.Attribute(WebAttributes.Hydration);
             _ = script.Content(json);
+        });
+    }
+
+    private static void RenderDeferredAssets(IHtmlElementBuilder body, WebShellContext context)
+    {
+        if (context.DeferredAssets.Count == 0)
+            return;
+
+        List<string>? css = null;
+        List<string>? js = null;
+
+        for (var i = 0; i < context.DeferredAssets.Count; i++)
+        {
+            WebAssetDescriptor asset = context.DeferredAssets[i];
+
+            if (asset.Kind == UIWebAssetKind.Css)
+                (css ??= []).Add(ResolvePublicPath(asset));
+            else if (asset.Kind == UIWebAssetKind.JavaScript)
+                (js ??= []).Add(ResolvePublicPath(asset));
+        }
+
+        if (css is null && js is null)
+            return;
+
+        var payload = JsonSerializer.Serialize(new { css, js }, WebWireJson.Options);
+
+        _ = body.Element("script", script =>
+        {
+            _ = script.Attribute("type", "application/json");
+            _ = script.Attribute(WebAttributes.DeferredAssets);
+            _ = script.Raw(payload);
         });
     }
 

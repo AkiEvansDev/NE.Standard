@@ -16,6 +16,7 @@ internal sealed class MessageView : DemoComponentView, IUIViewDefinition
     private const string MessageGroup = nameof(MessageController.MessageGroup);
     private const string ActionGroup = nameof(MessageController.ActionGroup);
     private const string SyncGroup = nameof(MessageController.SyncGroup);
+    private const string PersistGroup = nameof(MessageController.PersistGroup);
     private const string ShowAgainId = "message-show-again";
 
     public static string ViewKey => "demo.feedback.message";
@@ -47,7 +48,7 @@ internal sealed class MessageView : DemoComponentView, IUIViewDefinition
     private static SurfaceComponent Bind(UIColorStyle tone)
     {
         ButtonComponent action = UIButtons.Outline("Upgrade")
-            .OnClick(nameof(MessageController.Upgrade))
+            .OnClick(nameof(MessageController.PreviewUpgrade))
             .BindVisibility<MessageController>(static x => x.MessageGroup.ActionVisibility);
 
         return UIMessage.BoundCreate(tone, $"{MessageGroup}.{nameof(MessageGroupContext.Title)}", $"{MessageGroup}.{nameof(MessageGroupContext.Body)}", action: action, dismissible: true)
@@ -62,7 +63,10 @@ internal sealed class MessageView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        => DemoUI.CreateColumns([CreateToneGroup(), CreateDismissGroup()], [CreateActionGroup(), CreateLiveGroup(), CreateBannerGroup()]);
+        => [CreateToneGroup(), DemoUI.CreateHalf(CreateActionGroup(), CreateLiveGroup()), .. DemoUI.CreateColumns([CreateDismissGroup()], [CreatePersistDismissGroup()]), CreateBannerGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateCompositionMatrixGroup()])];
 
     /// <summary>
     /// The four, each the words it would really carry: a body alone where a title would only repeat it.
@@ -135,7 +139,49 @@ internal sealed class MessageView : DemoComponentView, IUIViewDefinition
                     .AddChild(UIPage.Banner(UIMessage.Warning("Read-only until 18:00 UTC", "The database is moving to a larger server.", dismissible: true)))
                     .AddChild(UIText.Note("The page's content starts here, its edge where the banner's mark stands.").SetMargin(UIThickness.All(24, 16, 24, 16)))
                 ),
+            columns: 24,
             note: "`UIPage.Banner` renders a full-bleed square strip with a bottom rule, aligning its leading icon with the page header."
         );
     }
+
+    private static ContainerComponent CreatePersistDismissGroup()
+        => DemoUI.CreateExample("Server-persisted dismiss (dismissCommand)",
+            UILayout.Stack(12,
+                UIMessage.Warning(
+                    "Scheduled maintenance on Friday 22:00 UTC",
+                    "Press × to hide on the client immediately and notify the controller in one gesture.",
+                    dismissCommand: nameof(MessageController.DismissMaintenance)
+                ).BindVisibility<PersistDismissGroupContext>(static x => x.Visibility, UIBindingScope.Relative),
+                UIButtons.Ghost("Restore dismissed alert")
+                    .SetHorizontalAlignment(UIAlignment.Start)
+                    .OnClick(nameof(MessageController.RestoreMaintenance))
+            ),
+            note: "`dismissCommand` hides the message before the press leaves the browser (`InteractBefore`) and runs the controller command alongside it.",
+            context: PersistGroup
+        );
+
+    private static ContainerComponent CreateCompositionMatrixGroup()
+        => DemoUI.CreateExample("Tone × composition & dark-theme matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(10,
+                    UIText.Label("Compact body-only & custom glyph"),
+                    UIMessage.Info(null, "Snapshots run nightly at 02:00 UTC."),
+                    UIMessage.Success(null, "All 12 replicas passed readiness checks."),
+                    UIMessage.Create(UIColorStyle.Warning, "Custom icon override", "Rate limit reached 80 % in eu-west.", icon: DemoIcons.Outline(DemoIcons.Sliders))
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(10,
+                        UIText.Label("Dark theme island (SetTheme)"),
+                        UIMessage.Info("Dark Info", "Tinted surface over #131313 background."),
+                        UIMessage.Success("Dark Success", "TLS certificate renewed."),
+                        UIMessage.Warning("Dark Warning", "Replica lag 420 ms."),
+                        UIMessage.Danger("Dark Danger", "Connection pool exhausted.")
+                    ))
+            ),
+            columns: 24,
+            note: "Every tone computes its tinted wash and icon foreground from the active theme or local `SetTheme` island."
+        );
 }

@@ -14,7 +14,7 @@ import { isComposing, isPlainKey } from "./keyboard-shortcut.ts";
 import { enterTags, holdsTagSeparator, parseChosenKeys, parseMaxChosen, removeChosenKey, splitTags, takeTypedTags, toggleChosenKey } from "./multi-select-keys.ts";
 import type { TypedTag } from "./multi-select-keys.ts";
 import { OwnedPopups } from "./owned-popup.ts";
-import { focusAsLastInput, focusByPointer, isPointerLast } from "./popup-focus.ts";
+import { focusAsLastInput, focusByPointer, isMouseMove, isPointerLast } from "./popup-focus.ts";
 import { isPressWaveRecord } from "./press-wave.ts";
 import { applyRovingTabIndex } from "./roving-focus.ts";
 import { narrowToTerm, needsManualSearch, refreshEmptyState } from "./search-input-engine.ts";
@@ -22,7 +22,7 @@ import {
     BadgeOptionAttributes, candidateOptions, collectMutatedSelects, controlOf, currentOption, entryOf, entryTarget,
     focusChip, handleChipNavigationKey, holdHeightAbove, initializeEntryPopup, initializePopupFocus,
     initializeSearchPopup, isBoxAroundEntry, isDisabledOptionKey, isFixed, isMultiple, isSelectTrigger, isSingleLocked, keepFieldFocus, markActiveOption, markListKeyboard,
-    moveCurrentOption, MultiOptionAttributes, ObservedAttributes, OptionAttributes, optionKeyNamed, optionLabel, optionsOf,
+    moveCurrentOption, moveSelectRovingStop, MultiOptionAttributes, ObservedAttributes, OptionAttributes, optionKeyNamed, optionLabel, optionsOf, orderSelectKeys,
     resetSearchField, resolveClearKeySelect, resolveClosedArrowStart, scrollIntoList, searchFieldOf, SelectHostSelector, SelectTriggerSelector, syncMultipleSelect, syncSingleSelect,
     triggerOf, typedFieldOf
 } from "./select-dom.ts";
@@ -293,13 +293,17 @@ export class SelectInteractionEngine {
 
     private handlePointerMove(domEvent: Event): void {
         const select = this.openSelect;
-        const option = select === null || !(domEvent.target instanceof Element) ? null : domEvent.target.closest<HTMLElement>(`.${SelectOptionClass}`);
 
-        if (select === null || option === null || option.hasAttribute(ActiveAttribute) || isItemDisabled(option) || isInert(option) || option.closest(SelectHostSelector) !== select)
+        if (select === null || !isMouseMove(domEvent))
+            return;
+
+        const option = domEvent.target instanceof Element ? domEvent.target.closest<HTMLElement>(`.${SelectOptionClass}`) : null;
+
+        if (option === null || option.hasAttribute(ActiveAttribute) || isItemDisabled(option) || isInert(option) || option.closest(SelectHostSelector) !== select)
             return;
 
         if (typedFieldOf(select) === null) {
-            applyRovingTabIndex(optionsOf(select).filter(candidate => !isItemDisabled(candidate)), option);
+            moveSelectRovingStop(select, option);
             focusByPointer(option);
         }
 
@@ -821,10 +825,12 @@ export class SelectInteractionEngine {
     }
 
     private writeChosen(select: HTMLElement, keys: readonly string[]): void {
-        if (keys.length === 0)
+        const ordered = orderSelectKeys(select, keys);
+
+        if (ordered.length === 0)
             select.removeAttribute(SelectedKeysAttribute);
         else
-            select.setAttribute(SelectedKeysAttribute, JSON.stringify(keys));
+            select.setAttribute(SelectedKeysAttribute, JSON.stringify(ordered));
 
         this.sync(select);
         this.popups.reposition(select);

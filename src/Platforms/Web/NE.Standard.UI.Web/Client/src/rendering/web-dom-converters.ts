@@ -141,7 +141,8 @@ const textInputTypeTokens = ["text", "email", "password", "search", "tel", "url"
 const inputModeTokens = ["text", "numeric", "decimal", "tel", "email", "url", "search"];
 const colorTextFormatTokens = ["hex", "rgb"];
 const imageFitTokens = ["fill", "contain", "cover", "none"];
-const imageFitSizeTokens = ["100% 100%", "contain", "cover", "auto"];
+// Cover is empty so the stylesheet's default (`--ui-surface-image-size: cover` in `mixins/surface-image.less`) applies without an inline style.
+const imageFitSizeTokens = ["100% 100%", "contain", "", "auto"];
 const imageShapeTokens = ["default", "circle"];
 const expanderVariantTokens = ["card", "quiet"];
 const selectVariantTokens = ["field", "quiet"];
@@ -441,7 +442,7 @@ const colorVariantNamesByValue = new Map<number, string>(
 // Where a member name means something else in one table than in another: `Hidden` is `hidden` for UIVisibility, `clip` for UIOverflow.
 const tokenNameOverrides = new Map<readonly string[], ReadonlyMap<string, string>>([
     [overflowTokens, new Map([["Hidden", "clip"]])],
-    [imageFitSizeTokens, new Map([["Fill", "100% 100%"], ["None", "auto"]])]
+    [imageFitSizeTokens, new Map([["Fill", "100% 100%"], ["Cover", ""], ["None", "auto"]])]
 ]);
 
 function toToken(value: unknown, numericTokens?: readonly string[]): string {

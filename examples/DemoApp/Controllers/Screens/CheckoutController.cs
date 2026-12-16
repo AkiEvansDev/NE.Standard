@@ -29,7 +29,6 @@ internal sealed partial class CheckoutController : UIControllerBase
     public const string AddressStep = "address";
     public const string ConfirmStep = "confirm";
 
-    private const decimal VatRate = 0.21m;
     private const string PromoCode = "ORVANE10";
 
     private bool _discounted;
@@ -129,6 +128,9 @@ internal sealed partial class CheckoutController : UIControllerBase
     public partial string SubtotalLine { get; set; } = string.Empty;
 
     [RecursiveMember]
+    public partial string VatLabel { get; set; } = "VAT, 21%";
+
+    [RecursiveMember]
     public partial string VatLine { get; set; } = string.Empty;
 
     [RecursiveMember]
@@ -160,6 +162,15 @@ internal sealed partial class CheckoutController : UIControllerBase
     [UICommand]
     public void NextStep()
     {
+        if (Step == AddressStep && Billed == BilledDirectly)
+        {
+            if (string.IsNullOrWhiteSpace(Company) || string.IsNullOrWhiteSpace(Street) || string.IsNullOrWhiteSpace(City) || string.IsNullOrWhiteSpace(Postcode))
+                return;
+
+            if (SameBilling == false && (string.IsNullOrWhiteSpace(BillingStreet) || string.IsNullOrWhiteSpace(BillingCity) || string.IsNullOrWhiteSpace(BillingPostcode)))
+                return;
+        }
+
         Step = Step switch
         {
             PlanStep => AddressStep,
@@ -266,9 +277,16 @@ internal sealed partial class CheckoutController : UIControllerBase
             ApSouth => "Singapore",
             _ => "Amsterdam"
         };
+        var vatRate = Country switch
+        {
+            "de" => 0.19m,
+            "se" => 0.25m,
+            "fr" => 0.20m,
+            _ => 0.21m
+        };
         var subtotal = price * SeatCount();
         var discount = _discounted ? Math.Round(subtotal / 10m, 2) : 0m;
-        var vat = Math.Round((subtotal - discount) * VatRate, 2);
+        var vat = Math.Round((subtotal - discount) * vatRate, 2);
 
         SetLine(0, PlanLine(), Money(subtotal));
         // The price is the line above; this one says what a server is, and stays within the summary's width.
@@ -278,6 +296,7 @@ internal sealed partial class CheckoutController : UIControllerBase
         SubtotalLine = Money(subtotal);
         DiscountLine = $"−{Money(discount)}";
         DiscountVisibility = _discounted ? UIVisibility.Visible : UIVisibility.Collapsed;
+        VatLabel = $"VAT, {(int)(vatRate * 100)}%";
         VatLine = Money(vat);
         TotalLine = Money(subtotal - discount + vat);
     }

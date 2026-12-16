@@ -1,0 +1,197 @@
+{
+  "comment": "Icon-string cases, glyph name or picture URL, read by IconValueCorpusTests (C#) and Client/tests/icon-value.test.ts (node).",
+  "cases": [
+    {
+      "name": "a plain glyph name",
+      "value": "ms-verified",
+      "class": "ui-icon-glyph--ms-verified",
+      "url": ""
+    },
+    {
+      "name": "a framework glyph wears the class a mapped glyph's rule restates (MapUIGlyph), so a patch draws the mapping as the render does",
+      "value": "ne-copy",
+      "class": "ui-icon-glyph--ne-copy",
+      "url": ""
+    },
+    {
+      "name": "a glyph name is normalised, not treated as a path",
+      "value": "Notifications.Active",
+      "class": "ui-icon-glyph--notifications-active",
+      "url": ""
+    },
+    {
+      "name": "an https picture is painted, not masked",
+      "value": "https://example.com/logo.png",
+      "class": "ui-icon--image",
+      "url": "url(\"https://example.com/logo.png\")"
+    },
+    {
+      "name": "http is allowed as well",
+      "value": "http://example.com/logo.png",
+      "class": "ui-icon--image",
+      "url": "url(\"http://example.com/logo.png\")"
+    },
+    {
+      "name": "a site-relative path is a picture",
+      "value": "/assets/logo.svg",
+      "class": "ui-icon--image",
+      "url": "url(\"/assets/logo.svg\")"
+    },
+    {
+      "name": "a protocol-relative path is not a site path, so it falls back to a glyph name; a slash is not a separator either, so the two halves run together",
+      "value": "//example.com/logo.png",
+      "class": "ui-icon-glyph--example-comlogo-png",
+      "url": ""
+    },
+    {
+      "name": "a slash then a backslash is another host to the browser, which reads a backslash as a slash, so it is no site path",
+      "value": "/\\evil.example/a.png",
+      "class": "ui-icon-glyph--evil-examplea-png",
+      "url": ""
+    },
+    {
+      "name": "a tab between the two slashes is dropped by the browser, which then reads another host",
+      "value": "/\t/evil.example/a.png",
+      "class": "ui-icon-glyph--evil-examplea-png",
+      "url": ""
+    },
+    {
+      "name": "a line break between a slash and a backslash hides another host no better",
+      "value": "/\r\n\\evil.example/a.png",
+      "class": "ui-icon-glyph--evil-examplea-png",
+      "url": ""
+    },
+    {
+      "name": "two backslashes are another host too",
+      "value": "\\\\evil.example/a.png",
+      "class": "ui-icon-glyph--evil-examplea-png",
+      "url": ""
+    },
+    {
+      "name": "a control character in front, which the browser strips, hides no other host",
+      "value": "\u0001//evil.example/a.png",
+      "class": "ui-icon-glyph--evil-examplea-png",
+      "url": ""
+    },
+    {
+      "name": "a site path behind a stripped control character is written as the browser reads it",
+      "value": "\u0001/assets/logo.svg",
+      "class": "ui-icon--image",
+      "url": "url(\"/assets/logo.svg\")"
+    },
+    {
+      "name": "a tab inside a site path is dropped, as the browser drops it",
+      "value": "/assets/lo\tgo.svg",
+      "class": "ui-icon--image",
+      "url": "url(\"/assets/logo.svg\")"
+    },
+    {
+      "name": "mask: in front of another host is not a picture either",
+      "value": "mask:/\\evil.example/a.svg",
+      "class": "ui-icon-glyph--maskevil-examplea-svg",
+      "url": ""
+    },
+    {
+      "name": "a data image is a picture",
+      "value": "data:image/svg+xml,%3Csvg/%3E",
+      "class": "ui-icon--image",
+      "url": "url(\"data:image/svg+xml,%3Csvg/%3E\")"
+    },
+    {
+      "name": "mask: asks for the tinted form, the one form the icon paints",
+      "value": "mask:/assets/mark.svg",
+      "class": "ui-icon--mask",
+      "url": "url(\"/assets/mark.svg\")"
+    },
+    {
+      "name": "mask: in front of a glyph name is not a picture and not a prefix worth honouring",
+      "value": "mask:ms-verified",
+      "class": "ui-icon-glyph--maskms-verified",
+      "url": ""
+    },
+    {
+      "name": "a javascript: url is refused and read as a glyph name instead",
+      "value": "javascript:alert(1)",
+      "class": "ui-icon-glyph--javascriptalert1",
+      "url": ""
+    },
+    {
+      "name": "a non-image data url is refused",
+      "value": "data:text/html,<script>",
+      "class": "ui-icon-glyph--datatexthtmlscript",
+      "url": ""
+    },
+    {
+      "name": "quotes and brackets in a url cannot end the declaration",
+      "value": "/assets/a\");b(.svg",
+      "class": "ui-icon--image",
+      "url": "url(\"/assets/a%22%29;b%28.svg\")"
+    },
+    {
+      "name": "a data url keeps the semicolon its scheme needs",
+      "value": "data:image/png;base64,iVBORw0KGgo=",
+      "class": "ui-icon--image",
+      "url": "url(\"data:image/png;base64,iVBORw0KGgo=\")"
+    },
+    {
+      "name": "whitespace in a url is encoded rather than left to break the value",
+      "value": "/assets/my logo.svg",
+      "class": "ui-icon--image",
+      "url": "url(\"/assets/my%20logo.svg\")"
+    },
+    {
+      "name": "a tinted data image is masked like any tinted picture",
+      "value": "mask: data:image/svg+xml,%3Csvg/%3E",
+      "class": "ui-icon--mask",
+      "url": "url(\"data:image/svg+xml,%3Csvg/%3E\")"
+    },
+    {
+      "name": "mask: in front of a refused scheme is not a picture either",
+      "value": "mask:javascript:alert(1)",
+      "class": "ui-icon-glyph--maskjavascriptalert1",
+      "url": ""
+    },
+    {
+      "name": "a glyph name from data is trimmed before its class is built",
+      "value": "  ms-home  ",
+      "class": "ui-icon-glyph--ms-home",
+      "url": ""
+    },
+    {
+      "name": "a site path with no letter or digit is still a picture",
+      "value": "/_",
+      "class": "ui-icon--image",
+      "url": "url(\"/_\")"
+    },
+    {
+      "name": "a name with no letter or digit names no glyph and draws nothing",
+      "value": "★",
+      "class": "",
+      "url": ""
+    },
+    {
+      "name": "an empty value draws nothing at all",
+      "value": "",
+      "class": "",
+      "url": ""
+    },
+    {
+      "name": "a path relative to the page that names a folder is a picture",
+      "value": "img/logo.svg",
+      "class": "ui-icon--image",
+      "url": "url(\"img/logo.svg\")"
+    },
+    {
+      "name": "a path relative to the page's own folder is a picture",
+      "value": "./logo.svg",
+      "class": "ui-icon--image",
+      "url": "url(\"./logo.svg\")"
+    },
+    {
+      "name": "a bare file name is a glyph's name: an icon's picture names its folder",
+      "value": "logo.svg",
+      "class": "ui-icon-glyph--logo-svg",
+      "url": ""
+    }
+  ]
+}

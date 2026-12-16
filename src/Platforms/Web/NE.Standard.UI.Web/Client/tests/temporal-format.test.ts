@@ -16,7 +16,7 @@ import { webDomConverters } from "../src/rendering/web-dom-converters.ts";
 type TemporalCase = { readonly name: string; readonly culture: string; readonly value: string; readonly format: string; readonly expected: string };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/temporal-format-corpus.json");
+const corpusPath = resolve(here, "temporal-format-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as {
     readonly cultures: Readonly<Record<string, TemporalCulturePack>>;
     readonly cases: readonly TemporalCase[];
@@ -53,7 +53,7 @@ for (const testCase of corpus.markedDays) {
 }
 
 // The written-moment corpus: UIWrittenMomentParityTests reads the same file against the C# port.
-const momentCorpusPath = resolve(here, "../../../../../../eng/Tests/Shared/written-moment-corpus.json");
+const momentCorpusPath = resolve(here, "written-moment-corpus.json");
 const momentCorpus = JSON.parse(readFileSync(momentCorpusPath, "utf8")) as {
     readonly cases: readonly { readonly name: string; readonly text: string; readonly expected: WrittenMoment | null }[];
 };

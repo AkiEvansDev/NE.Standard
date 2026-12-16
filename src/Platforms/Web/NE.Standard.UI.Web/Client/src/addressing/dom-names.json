@@ -5,10 +5,6 @@
         "plugin":  "componentId"
     },
     {
-        "constant":  "ComponentContextAttribute",
-        "value":  "data-ui-context"
-    },
-    {
         "constant":  "ComponentParameterCountAttribute",
         "value":  "data-ui-pc"
     },
@@ -820,6 +816,11 @@
         "clientOnly":  true
     },
     {
+        "constant":  "DrawerMovingAttribute",
+        "value":  "data-ui-drawer-moving",
+        "clientOnly":  true
+    },
+    {
         "constant":  "DrawerSwitchAttribute",
         "value":  "data-ui-drawer-switch",
         "clientOnly":  true
@@ -1097,11 +1098,6 @@
     {
         "constant":  "TableDropAttribute",
         "value":  "data-ui-table-drop",
-        "clientOnly":  true
-    },
-    {
-        "constant":  "TableScrolledAttribute",
-        "value":  "data-ui-table-scrolled",
         "clientOnly":  true
     },
     {
@@ -2677,6 +2673,19 @@
         "clientOnly":  true
     },
     {
+        "constant":  "SheetHandleClass",
+        "value":  "ui-sheet__handle",
+        "clientOnly":  true
+    },
+    {
+        "constant":  "SelectOrderAttribute",
+        "value":  "data-ui-select-order"
+    },
+    {
+        "constant":  "SearchHeadClass",
+        "value":  "ui-search__head"
+    },
+    {
         "constant":  "SheetBackClass",
         "value":  "ui-sheet__back",
         "clientOnly":  true
@@ -3453,6 +3462,14 @@
         "value":  "data-ui-metadata"
     },
     {
+        "constant":  "MetadataRefAttribute",
+        "value":  "data-ui-metadata-ref"
+    },
+    {
+        "constant":  "DeferredAssetsAttribute",
+        "value":  "data-ui-deferred-assets"
+    },
+    {
         "constant":  "IconAttribute",
         "value":  "data-ui-icon"
     },
@@ -3696,5 +3713,192 @@
     {
         "constant":  "TabsDefaultAttribute",
         "value":  "data-ui-tabs-default"
+    },
+    {
+        "constant":  "SurfaceLoadingModeAttribute",
+        "value":  "data-ui-surface-loading-mode"
+    },
+    {
+        "constant":  "SurfaceBusyAttribute",
+        "value":  "data-ui-surface-busy"
+    },
+    {
+        "constant":  "SurfaceLoadingAttribute",
+        "value":  "data-ui-surface-loading",
+        "clientOnly":  true
+    },
+    {
+        "constant":  "SurfaceRevealAttribute",
+        "value":  "data-ui-surface-reveal",
+        "clientOnly":  true
+    },
+    {
+        "constant":  "SurfaceLoaderClass",
+        "value":  "ui-surface-loader",
+        "clientOnly":  true
+    },
+    {
+        "constant":  "SurfaceLoaderDotClass",
+        "value":  "ui-surface-loader__dot",
+        "clientOnly":  true
+    },
+    {
+        "constant":  "TabTemplateAttribute",
+        "value":  "data-ui-tab-template"
+    },
+    {
+        "constant":  "DrawerTemplateAttribute",
+        "value":  "data-ui-drawer-template"
+    },
+    {
+        "constant":  "LeftBarAttribute",
+        "value":  "data-ui-left-bar"
+    },
+    {
+        "constant":  "GlyphHungAttribute",
+        "value":  "data-ui-glyph-hung"
+    },
+    {
+        "constant":  "GlyphHangAttribute",
+        "value":  "data-ui-glyph-hang",
+        "clientOnly":  true
+    },
+    {
+        "constant":  "GlyphSeamAttribute",
+        "value":  "data-ui-glyph-seam",
+        "clientOnly":  true
+    },
+    {
+        "constant":  "GlyphRowAttribute",
+        "value":  "data-ui-glyph-row",
+        "clientOnly":  true
+    },
+    {
+        "constant":  "StackPanelClass",
+        "value":  "ui-stack-panel"
+    },
+    {
+        "constant":  "StackPanelGlyphStartClass",
+        "value":  "ui-stack-panel--glyph-start"
+    },
+    {
+        "constant":  "StackPanelGlyphEndClass",
+        "value":  "ui-stack-panel--glyph-end"
+    },
+    {
+        "constant":  "CardHeaderWithContentClass",
+        "value":  "ui-card__header--content"
+    },
+    {
+        "constant":  "CardHeaderActionClass",
+        "value":  "ui-card__header-action"
+    },
+    {
+        "constant":  "TabsTabActionsClass",
+        "value":  "ui-tabs__tab-actions"
+    },
+    {
+        "constant":  "InputTitleInsideClass",
+        "value":  "ui-input--title-inside"
+    },
+    {
+        "constant":  "LanguageSwitcherClass",
+        "value":  "ui-language-switcher"
+    },
+    {
+        "constant":  "LanguageSwitcherSingleClass",
+        "value":  "ui-language-switcher--single"
+    },
+    {
+        "constant":  "ThemeSwitcherClass",
+        "value":  "ui-theme-switcher"
+    },
+    {
+        "constant":  "LinkButtonClass",
+        "value":  "ui-button--link"
+    },
+    {
+        "constant":  "LargeButtonClass",
+        "value":  "ui-button--large"
+    },
+    {
+        "constant":  "LargeInputClass",
+        "value":  "ui-input--large"
+    },
+    {
+        "constant":  "ResponsiveAttribute",
+        "value":  "data-ui-r"
+    },
+    {
+        "constant":  "HasBorderAttribute",
+        "value":  "data-ui-has-border"
+    },
+    {
+        "constant":  "HasRadiusAttribute",
+        "value":  "data-ui-has-radius"
+    },
+    {
+        "constant":  "RadiusShapeAttribute",
+        "value":  "data-ui-radius-shape"
+    },
+    {
+        "constant":  "AlignHAttribute",
+        "value":  "data-ui-align-h"
+    },
+    {
+        "constant":  "AlignVAttribute",
+        "value":  "data-ui-align-v"
+    },
+    {
+        "constant":  "HasSurfaceColorAttribute",
+        "value":  "data-ui-has-surface-color"
+    },
+    {
+        "constant":  "HasHeightAttribute",
+        "value":  "data-ui-has-height"
+    },
+    {
+        "constant":  "HeightFillAttribute",
+        "value":  "data-ui-height-fill"
+    },
+    {
+        "constant":  "HasMaxHeightAttribute",
+        "value":  "data-ui-has-max-height"
+    },
+    {
+        "constant":  "HasPaddingAttribute",
+        "value":  "data-ui-has-padding"
+    },
+    {
+        "constant":  "HasAspectAttribute",
+        "value":  "data-ui-has-aspect"
+    },
+    {
+        "constant":  "ScrollbarAirAttribute",
+        "value":  "data-ui-scrollbar-air"
+    },
+    {
+        "constant":  "HasContainerSpacingAttribute",
+        "value":  "data-ui-has-container-spacing"
+    },
+    {
+        "constant":  "HasItemsPaddingAttribute",
+        "value":  "data-ui-has-items-padding"
+    },
+    {
+        "constant":  "HasRowBoxAttribute",
+        "value":  "data-ui-has-row-box"
+    },
+    {
+        "constant":  "HasColorAttribute",
+        "value":  "data-ui-has-color"
+    },
+    {
+        "constant":  "SelectedMarkAttribute",
+        "value":  "data-ui-selected-mark"
+    },
+    {
+        "constant":  "ScrollFadeAttribute",
+        "value":  "data-ui-scroll-fade"
     }
 ]

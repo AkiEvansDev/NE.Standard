@@ -69,6 +69,7 @@ test("below the small breakpoint a list opened with sheetOnPhone is a sheet over
 
     assert.equal(popup.popoverOpen, false);
     assert.equal(scrim?.popoverOpen, false);
+    assert.ok(popup.querySelector(".ui-sheet__handle") !== null, "handle stays mounted during exit slide");
 });
 
 test("from the small breakpoint up the same list stands beside its anchor", () => {
@@ -134,7 +135,9 @@ test("a list opened from a sheet's entry is a nested sheet, a row naming the ent
     assert.equal(nested.getAttribute("data-ui-sheet"), "nested");
     assert.equal(popup.hasAttribute("data-ui-sheet-covered"), true);
 
-    const back = nested.children[0];
+    assert.equal(nested.children[0]?.classes.has("ui-sheet__handle"), true);
+
+    const back = nested.children[1];
 
     assert.equal(back.classes.has("ui-sheet__back"), true);
     assert.equal(back.textContent, "Open in");
@@ -222,7 +225,7 @@ test("handleOnly restricts a touch swipe-down to the top handle band so drags in
     detach();
 });
 
-test("a sheet with a dedicated inner list scroller only swipes down from the list once scrolled to the top, while its pinned header always swipes", () => {
+test("a sheet swipes down from its handle band or pinned header while keeping the scrolling options list free for compositor touch scroll", () => {
     const header = FakeElement.of("ui-search__head");
     const list = FakeElement.of("ui-select__list");
     const option = FakeElement.of("ui-select__option");
@@ -242,27 +245,43 @@ test("a sheet with a dedicated inner list scroller only swipes down from the lis
     });
 
     const detach = followSwipeDown(real(sheet), real(list), () => closed++);
+    const handle = sheet.querySelector(".ui-sheet__handle");
 
-    // While the inner list is scrolled down, dragging down on an option scrolls the list rather than closing the sheet.
+    assert.ok(handle !== null, "the dedicated handle hit-band is mounted at the top of the sheet");
+
+    // Dragging down on an option inside the list never intercepts native compositor touch scrolling, even at scrollTop 0.
     option.dispatchEvent(pointer("pointerdown", 300, 0));
     sheet.dispatchEvent(pointer("pointermove", 450, 50));
     sheet.dispatchEvent(pointer("pointerup", 450, 100));
     assert.equal(closed, 0);
 
-    // Dragging down from the pinned search header above the list still closes the sheet even when the list is scrolled.
-    header.dispatchEvent(pointer("pointerdown", 240, 200));
-    sheet.dispatchEvent(pointer("pointermove", 390, 250));
-    sheet.dispatchEvent(pointer("pointerup", 390, 300));
+    list.scrollTop = 0;
+    option.dispatchEvent(pointer("pointerdown", 300, 120));
+    sheet.dispatchEvent(pointer("pointermove", 450, 170));
+    sheet.dispatchEvent(pointer("pointerup", 450, 220));
+    assert.equal(closed, 0);
+
+    // Dragging down from the pinned search header above the list closes the sheet even when the list was scrolled.
+    list.scrollTop = 64;
+    header.dispatchEvent(pointer("pointerdown", 240, 250));
+    sheet.dispatchEvent(pointer("pointermove", 390, 300));
+    sheet.dispatchEvent(pointer("pointerup", 390, 350));
     assert.equal(closed, 1);
 
-    // Once the inner list reaches scrollTop 0, dragging down on an option closes the sheet.
-    list.scrollTop = 0;
-    option.dispatchEvent(pointer("pointerdown", 300, 400));
-    sheet.dispatchEvent(pointer("pointermove", 450, 450));
-    sheet.dispatchEvent(pointer("pointerup", 450, 500));
+    // Dragging down from the dedicated `.ui-sheet__handle` hit-band also closes the sheet.
+    handle.dispatchEvent(pointer("pointerdown", 230, 400));
+    sheet.dispatchEvent(pointer("pointermove", 390, 450));
+    sheet.dispatchEvent(pointer("pointerup", 390, 500));
     assert.equal(closed, 2);
 
     detach();
+    assert.equal(sheet.querySelector(".ui-sheet__handle"), null);
+
+    const detachKept = followSwipeDown(real(sheet), real(list), () => closed++, false, true);
+
+    assert.ok(sheet.querySelector(".ui-sheet__handle") !== null);
+    detachKept();
+    assert.ok(sheet.querySelector(".ui-sheet__handle") !== null, "keepHandle leaves the handle band intact throughout the sheet's exit slide");
 });
 
 test("Search opens as a phone sheet while free-text MultiSelect stays anchored, menu Flyouts open as sheets, and scrim clicks leave underlying Flyouts open", async () => {

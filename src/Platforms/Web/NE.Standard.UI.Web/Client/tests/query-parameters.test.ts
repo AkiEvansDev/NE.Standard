@@ -16,7 +16,7 @@ type CorpusCase = {
 };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/query-parameters-corpus.json");
+const corpusPath = resolve(here, "query-parameters-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as { readonly cases: readonly CorpusCase[] };
 
 test("the corpus is read", () => {

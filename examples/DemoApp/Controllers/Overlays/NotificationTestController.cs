@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using DemoApp.Controllers.Base;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DemoApp.Controllers.Overlays;
 
@@ -145,6 +146,12 @@ internal sealed partial class NotificationTestController() : DemoController
 
     [RecursiveMember]
     public partial SystemGroupContext SystemGroup { get; set; } = new();
+
+    [RecursiveMember]
+    public partial DemoGroupContext DeliveryGroup { get; set; } = new();
+
+    [RecursiveMember]
+    public partial DemoGroupContext AccountPushGroup { get; set; } = new();
 
     /// <summary>The permission a page attaches with is read here; a change after it reaches the hook below.</summary>
     protected override Task OnAttachedAsync(UINavigationRequest navigation, CancellationToken cancellationToken)
@@ -322,6 +329,57 @@ internal sealed partial class NotificationTestController() : DemoController
     {
         if (UndoGroup.Restore(release))
             UndoGroup.LogEvent(UIPhrase.Of(Words + "log.restored", ("release", release)));
+    }
+
+    [UICommand]
+    public UICommandResult NotifyDeepLink()
+    {
+        DeliveryGroup.LogEvent(UIPhrase.Of(Words + "delivery.log-link"));
+
+        return UICommandResult.Ok(
+        [
+            new ShowSystemNotificationEffect(UIPhrase.Of(Words + "delivery.link-title"), UIPhrase.Of(Words + "delivery.link-body"))
+            {
+                Address = "/screens/admin",
+                AddressTitle = UIPhrase.Of(Words + "delivery.open-admin"),
+                Silent = true,
+                RequireInteraction = true
+            }
+        ]);
+    }
+
+    [UICommand]
+    public UICommandResult NotifySystemOnly()
+    {
+        DeliveryGroup.LogEvent(UIPhrase.Of(Words + "delivery.log-none"));
+
+        return UICommandResult.Ok(
+        [
+            new ShowSystemNotificationEffect(UIPhrase.Of(Words + "delivery.link-title"), UIPhrase.Of(Words + "delivery.link-body"))
+            {
+                When = UINotificationWhen.Always,
+                Fallback = UINotificationFallback.None,
+                Silent = true
+            }
+        ]);
+    }
+
+    [UICommand]
+    public async Task NotifyAccountTabsAsync(CancellationToken cancellationToken)
+    {
+        if (Context.Handle.Session.UserId is not string userId)
+        {
+            AccountPushGroup.LogEvent(UIPhrase.Of("demo.mechanisms.pages.log.sign-in"));
+            return;
+        }
+
+        ShowSystemNotificationEffect notice = new(UIPhrase.Of(Words + "delivery.account-title"), UIPhrase.Of(Words + "delivery.link-body"))
+        {
+            Address = "/overlays/notification?tab=delivery"
+        };
+
+        var sent = await Context.Services.GetRequiredService<IUINotifier>().NotifyUserAsync(userId, notice, cancellationToken).ConfigureAwait(false);
+        AccountPushGroup.LogEvent(UIPhrase.Of("demo.mechanisms.pages.log.notified", ("count", sent)));
     }
 
     // The server's clock as written, the same in every language.

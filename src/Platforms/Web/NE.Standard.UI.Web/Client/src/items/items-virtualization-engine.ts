@@ -65,7 +65,7 @@ export class ItemsVirtualizationEngine {
         this.options = options;
         this.root = options.root ?? document;
 
-        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
+        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), { capture: true, passive: true });
         listen(this.root, "focusout", domEvent => this.handleFocusOut(domEvent as FocusEvent), true);
 
         if (typeof window !== "undefined")

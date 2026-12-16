@@ -12,7 +12,7 @@ import { webDomConverters } from "../src/rendering/web-dom-converters.ts";
 type CorpusCase = { readonly text: string; readonly compact: boolean };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/badge-fit-corpus.json");
+const corpusPath = resolve(here, "badge-fit-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as { readonly cases: readonly CorpusCase[] };
 const fit = webDomConverters.get("badgeTitleFit");
 

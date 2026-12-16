@@ -364,6 +364,9 @@ internal sealed partial class MenuController() : DemoStandardController
     [RecursiveMember]
     public partial FiltersGroupContext FiltersGroup { get; set; } = new();
 
+    [RecursiveMember]
+    public partial RichMenuGroupContext RichGroup { get; set; } = new();
+
     /// <summary>
     /// One command for the whole menu, told which entry by its key.
     /// </summary>
@@ -430,4 +433,48 @@ internal sealed partial class MenuController() : DemoStandardController
     [UICommand]
     public void RunMessageAction(string entry)
         => ContextGroup.Record(entry, "the message");
+
+    [UICommand]
+    public void ChooseRichEntry(string id)
+        => RichGroup.Select(id);
+
+    [UICommand]
+    public void TogglePinnedServerContext()
+        => RichGroup.TogglePin();
+}
+
+/// <summary>Two-line <c>MenuItem.Description</c> entries and a dynamic server-mutated context menu.</summary>
+internal sealed partial class RichMenuGroupContext : DemoGroupContext
+{
+    private bool _pinned;
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<MenuItem> Environments { get; } =
+    [
+        new MenuItem { Id = "prod-eu", Title = "Production · EU West", Description = "12 replicas · p95 16 ms", Icon = DemoIcons.Outline(DemoIcons.Cloud), BadgeTitle = "Live", BadgeVariant = UIBadgeVariant.Success, Selected = true },
+        new MenuItem { Id = "stage-eu", Title = "Staging · EU North", Description = "4 replicas · canary #483", Icon = DemoIcons.Outline(DemoIcons.Upload) },
+        new MenuItem { Id = "dr-us", Title = "Standby · US East", Description = "Read-only warm replica", Icon = DemoIcons.Outline(DemoIcons.Shield) }
+    ];
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<MenuItem> DynamicContext { get; } =
+    [
+        new MenuItem { Id = "pin", Title = "Pin service to top", Icon = UIGlyphs.Pin },
+        new MenuItem { Id = "inspect", Title = "Inspect replica logs", Icon = DemoIcons.Outline(DemoIcons.FileText) }
+    ];
+
+    public void Select(string id)
+    {
+        for (var i = 0; i < Environments.Count; i++)
+            Environments[i].Selected = string.Equals(Environments[i].Id, id, StringComparison.Ordinal);
+
+        LogEvent($"Selected environment '{id}'");
+    }
+
+    public void TogglePin()
+    {
+        _pinned = !_pinned;
+        DynamicContext[0].Title = _pinned ? "Unpin service" : "Pin service to top";
+        LogEvent(_pinned ? "Context menu updated: service pinned" : "Context menu updated: service unpinned");
+    }
 }

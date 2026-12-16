@@ -143,7 +143,7 @@ function bordered(selector: string): boolean {
     const compound = subject(selector);
 
     // A subject that excludes an authored border has no tiers of the author's to swallow.
-    if (compound.includes("::") || pseudoArguments(compound, ":not").flat().some(part => part.includes("--ui-border-thickness")))
+    if (compound.includes("::") || pseudoArguments(compound, ":not").flat().some(part => part.includes("data-ui-has-border")))
         return false;
 
     let own = compound;
@@ -209,7 +209,7 @@ test("an accordion's sections share the edge between them, through the chain so 
 
 test("a table's scrolling box is borderless by default on Background and framed by 1px when given a filled surface", () => {
     const bare = all.find(rule => rule.selector === ".ui-table__scroll")?.declarations.find(([property]) => property === "border-width")?.[1] ?? "";
-    const surfaced = all.find(rule => rule.selector === ".ui-table__scroll:is(.ui-surface--surface, .ui-surface--tinted, [style*=\"--ui-surface-color\"])")?.declarations.find(([property]) => property === "border-width")?.[1] ?? "";
+    const surfaced = all.find(rule => rule.selector === ".ui-table__scroll:is(.ui-surface--surface, .ui-surface--tinted, [data-ui-has-surface-color])")?.declarations.find(([property]) => property === "border-width")?.[1] ?? "";
 
     assert.match(bare, /^var\(--ui-border-thickness.*, 0\)+$/);
     assert.match(surfaced, /^var\(--ui-border-thickness.*, var\(--ui-border-width, 1px\)\)+$/);

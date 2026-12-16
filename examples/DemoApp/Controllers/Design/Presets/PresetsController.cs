@@ -20,9 +20,18 @@ internal sealed partial class PresetsController() : DemoController
     internal const string BoundFormKey = "presets-dialog-bound-form";
     internal const string BoundCreateKey = "presets-dialog-bound-create";
     internal const string BoundContentKey = "presets-dialog-bound-content";
+    internal const string StaticContentKey = "presets-dialog-static-content";
+    internal const string StaticHeaderKey = "presets-dialog-static-header";
+    internal const string BoundFillKey = "presets-dialog-bound-fill";
     internal const string FillKey = "presets-dialog-fill";
 
     private static readonly string[] Servers = ["api-eu-west-1", "db-us-east-2"];
+    private static readonly (string Name, string Role, string? Avatar)[] Engineers =
+    [
+        ("Robin Hale", "Admin · primary on-call", DemoImages.Avatar),
+        ("Grace Kim", "Database lead · eu-west", null),
+        ("Mika Laine", "Platform SRE · eu-north", DemoImages.Avatar)
+    ];
 
     private static readonly string[] Plans = ["Standard", "Pro", "Dedicated"];
 
@@ -31,6 +40,8 @@ internal sealed partial class PresetsController() : DemoController
     private int _checks;
     private int _renames;
     private int _opened;
+    private int _engineer;
+    private int _statusStep;
 
     [RecursiveMember]
     public partial DemoGroupContext ActionsGroup { get; set; } = new();
@@ -90,6 +101,39 @@ internal sealed partial class PresetsController() : DemoController
 
     [RecursiveMember]
     public partial string DrawerTitle { get; set; } = "api-eu-west-1 · Inspector";
+
+    [RecursiveMember]
+    public partial UIPanesState ResizableServerPanes { get; set; } = new();
+
+    [RecursiveMember]
+    public partial string? OpenResizableServer { get; set; } = "api-eu-west-1";
+
+    [RecursiveMember]
+    public partial string OpenResizableServerLine { get; set; } = "api-eu-west-1 · drag the splitter between list and detail.";
+
+    [RecursiveMember]
+    public partial string FoldTitle { get; set; } = "Firewall rules (3 active)";
+
+    [RecursiveMember]
+    public partial string StatusTitle { get; set; } = "Region maintenance active";
+
+    [RecursiveMember]
+    public partial string StatusLine { get; set; } = "eu-central failovers complete in under 20 seconds while replicas resync.";
+
+    [RecursiveMember]
+    public partial string? PersonAvatar { get; set; } = DemoImages.Avatar;
+
+    [RecursiveMember]
+    public partial string PersonName { get; set; } = "Robin Hale";
+
+    [RecursiveMember]
+    public partial string PersonRole { get; set; } = "Admin · primary on-call";
+
+    [RecursiveMember]
+    public partial bool DialogSurfaceBusy { get; set; }
+
+    [RecursiveMember]
+    public partial string? ComposerDraft { get; set; }
 
     /// <summary>The sums under a summary, which the controller keeps.</summary>
     [RecursiveMember]
@@ -221,6 +265,25 @@ internal sealed partial class PresetsController() : DemoController
         return Open(BoundContentKey);
     }
 
+    [UICommand]
+    public UICommandResult OpenStaticContent()
+        => Open(StaticContentKey);
+
+    [UICommand]
+    public UICommandResult OpenStaticHeader()
+        => Open(StaticHeaderKey);
+
+    [UICommand]
+    public UICommandResult OpenBoundFill()
+    {
+        ServerTitle = $"Edit {Servers[_opened++ % Servers.Length]}.conf";
+        return Open(BoundFillKey);
+    }
+
+    [UICommand]
+    public void ToggleDialogBusy()
+        => DialogSurfaceBusy = !DialogSurfaceBusy;
+
     /// <summary>The bound form, opened on the next server: its title and line name it.</summary>
     [UICommand]
     public UICommandResult OpenBoundForm()
@@ -312,6 +375,49 @@ internal sealed partial class PresetsController() : DemoController
     public void BackToStackedServers()
         => StackedServerPanes.ShowList();
 
+    [UICommand]
+    public void ShowResizableServer(string id)
+    {
+        OpenResizableServer = id;
+        OpenResizableServerLine = $"{id} · splitter keeps the chosen list width across picks.";
+        ResizableServerPanes.ShowDetail();
+    }
+
+    [UICommand]
+    public void BackToResizableServers()
+    {
+        OpenResizableServer = null;
+        ResizableServerPanes.ShowNothing();
+    }
+
+    [UICommand]
+    public void CycleStatus()
+    {
+        _statusStep = (_statusStep + 1) % 2;
+        StatusTitle = _statusStep == 0 ? "Region maintenance active" : "All regions nominal";
+        StatusLine = _statusStep == 0
+            ? "eu-central failovers complete in under 20 seconds while replicas resync."
+            : "Every health probe across 5 regions answered under 25 ms.";
+    }
+
+    [UICommand]
+    public void CyclePerson()
+    {
+        _engineer = (_engineer + 1) % Engineers.Length;
+        (var name, var role, var avatar) = Engineers[_engineer];
+        PersonName = name;
+        PersonRole = role;
+        PersonAvatar = avatar;
+    }
+
+    [UICommand]
+    public void SendComposer()
+    {
+        var text = string.IsNullOrWhiteSpace(ComposerDraft) ? "(empty draft)" : ComposerDraft.Trim();
+        ComposerDraft = string.Empty;
+        QuoteGroup.LogEvent($"sent: {text}");
+    }
+
     /// <summary>The ×, Escape and the safe answer, heard through the dialog's <c>OnClose</c>.</summary>
     [UICommand]
     public void DialogClosed()
@@ -343,6 +449,7 @@ internal sealed partial class PresetsController() : DemoController
         ReleaseBadges[1].BadgeTitle = $"{replicas.ToString(CultureInfo.InvariantCulture)} replicas";
         ReleaseTitle = $"panel · #{(212 + _scales).ToString(CultureInfo.InvariantCulture)}";
         ReleaseLine = $"Rolled out to eu-west, {replicas.ToString(CultureInfo.InvariantCulture)} replicas healthy.";
+        FoldTitle = $"Firewall rules ({(3 + (_scales % 3)).ToString(CultureInfo.InvariantCulture)} active)";
     }
 
     /// <summary>The bound icon button: Send turns into Stop and back, its glyph and name together.</summary>

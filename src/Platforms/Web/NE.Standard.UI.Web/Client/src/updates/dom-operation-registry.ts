@@ -18,6 +18,7 @@ import { MenuCurrentOperationKind, writeMenuCurrent } from "../rendering/menu-cu
 import { MenuIconsOperationKind, writeMenuIcons } from "../rendering/menu-icons.ts";
 import { MenuSurfaceOperationKind, writeMenuSurface } from "./menu-surface.ts";
 import { RowIdleOperationKind, writeRowIdle } from "../rendering/row-idle.ts";
+import { syncStyleHook } from "../rendering/style-hooks.ts";
 import { TooltipNameOperationKind, writeTooltipName } from "./tooltip-name.ts";
 
 export type DomOperationContext = {
@@ -150,16 +151,20 @@ export class DomOperationRegistry {
             const htmlElement = context.target as HTMLElement;
 
             if (isNullishValue(context.value) || isNullishValue(context.convertedValue) || context.convertedValue === "") {
-                if (htmlElement.style.getPropertyValue(name).length > 0)
+                if (htmlElement.style.getPropertyValue(name).length > 0) {
                     htmlElement.style.removeProperty(name);
+                    syncStyleHook(context.target, name);
+                }
 
                 return;
             }
 
             const style = toDomString(context.convertedValue);
 
-            if (htmlElement.style.getPropertyValue(name) !== style)
+            if (htmlElement.style.getPropertyValue(name) !== style) {
                 htmlElement.style.setProperty(name, style);
+                syncStyleHook(context.target, name);
+            }
         });
 
         this.register("Data", () => { });

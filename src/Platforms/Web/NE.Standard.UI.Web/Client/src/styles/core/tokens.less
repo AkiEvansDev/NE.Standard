@@ -106,8 +106,7 @@
 // A scrollbar's thumb and its arrows, and a dragged bar's thick line: one ink at rest, a firmer one under the pointer or held.
 @ui-scroll-ink: color-mix(in srgb, var(--ui-color-on-surface) 16%, transparent);
 @ui-scroll-ink-hover: color-mix(in srgb, var(--ui-color-on-surface) 28%, transparent);
-// A barless popup list's recessed edge shadow (darker than the popup ground so inter-row gaps never read as extra padding) and pixel ramp.
-@ui-popup-scroll-shadow: color-mix(in srgb, var(--ui-color-shadow) 64%, transparent);
+// Fixed pixel ramp and size for scroll-driven edge ground fades (`mixins/scroll-fade.less`, `core/scrollbar.less`).
 @ui-scroll-edge-ramp: 1rem;
 
 // An outline button's edge, in its own ink. 48% under the pointer, not near-solid: it only firms up the hairline, since the wash
@@ -171,11 +170,11 @@
 // ground that is opaque (a popup, the dialog, a Background, Surface or Tinted surface); unset, the ground is the page's surface.
 @ui-ground: var(--ui-ground, var(--ui-color-surface));
 
-// A popup's own ground, one step above the ground it opens from: the page's surface colour over the page; over a Surface
-// panel or the dialog, what the panel writes to `--ui-popup-ground` — its fill with 8 % more of the text, the step the panel is off the
-// surface. A Background or Tinted ground is the page's level again and takes the step back; a popup on the body is handed its
-// opener's (`carryPopupGround`, anchored-popup.ts).
-@ui-popup-ground: var(--ui-popup-ground, var(--ui-popup-base, var(--ui-color-surface)));
+// A popup's own ground: the page's background colour (`--ui-popup-base`) on the page, or the lifted ground (`--ui-popup-ground`)
+// published by an enclosing `Surface` panel, dialog, drawer, or `Filled` code editor — framed by `@ui-popup-edge` (`--ui-popup-border`,
+// else `--ui-page-mark`) and `.ui-elevation-3()`, with cascading submenus sharing the same tier.
+@ui-popup-ground: var(--ui-popup-ground, var(--ui-popup-base, var(--ui-color-background)));
+@ui-popup-edge: var(--ui-popup-border, var(--ui-page-mark));
 // A surface button's own ground, one firm step above Filled inputs on any surface.
 @ui-button-surface-ground: color-mix(in srgb, var(--ui-color-on-surface) var(--ui-button-surface-share, 12%), var(--ui-surface-fill, var(--ui-color-background)));
 

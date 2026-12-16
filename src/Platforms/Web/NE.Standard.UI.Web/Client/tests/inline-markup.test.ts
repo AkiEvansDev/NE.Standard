@@ -14,7 +14,7 @@ type CorpusSegment = { readonly text: string; readonly styles: number; readonly 
 type CorpusCase = { readonly name: string; readonly input: string; readonly autolinks?: boolean; readonly segments: readonly CorpusSegment[] };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/inline-markup-corpus.json");
+const corpusPath = resolve(here, "inline-markup-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as { readonly cases: readonly CorpusCase[] };
 
 assert.ok(corpus.cases.length > 0, "The inline-markup corpus is empty.");

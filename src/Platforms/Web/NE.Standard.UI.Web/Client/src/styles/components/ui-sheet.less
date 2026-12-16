@@ -2,6 +2,8 @@
 @import "../mixins/dialog.less";
 @import "../mixins/glyphs.less";
 @import "../mixins/interactive.less";
+@import "../mixins/responsive.less";
+@import "../mixins/scroll-fade.less";
 
 // A list popup on a phone, shown as a sheet (popup-sheet.ts): along the bottom at the screen's width, its top corners rounded, at
 // most three quarters of the screen high and scrolling after, sliding up as it opens and down as it closes. The mark and the popover
@@ -14,6 +16,14 @@
     max-height: 75dvh;
     overflow: auto;
     overscroll-behavior: contain;
+    scrollbar-width: none;
+    --ui-overlay-thumb: none;
+
+    &::-webkit-scrollbar {
+        width: 0;
+        height: 0;
+    }
+
     // The safe area kept below, where a phone draws its home bar, and at the sides, where a phone on its side has its cut-out.
     padding: 0 calc(@ui-space-2 + env(safe-area-inset-right, 0px)) calc(@ui-space-2 + env(safe-area-inset-bottom)) calc(@ui-space-2 + env(safe-area-inset-left, 0px));
     border-top: var(--ui-border-width, 1px) solid var(--ui-color-border);
@@ -26,7 +36,6 @@
     --ui-faint-base: initial;
     --ui-ground: var(--ui-color-background);
     --ui-surface-fill: var(--ui-color-background);
-    --ui-popup-ground: initial;
     --ui-field-ground-share: initial;
     .ui-surface-step-reset();
     // It slides rather than fades: opaque through the slide, which `--ui-sheet-drag` moves under a finger (sheet-swipe.ts).
@@ -69,10 +78,122 @@
     transform: translateX(-100%);
 }
 
-// The grab handle, in the band a press drags from; spans all 24 tracks when the sheet is a placement host (a flyout's panel).
-[data-ui-sheet][popover]::before {
-    .ui-sheet-handle();
+// Zero-flow sticky touch hit-band over a bottom dialog's handle pill (`sheet-swipe.ts`), keeping non-passive touch off scrolling content.
+.ui-sheet__handle {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: block;
+    flex: none;
     grid-column: 1 / -1;
+    width: 100%;
+    height: 1.5rem;
+    margin-top: -1.25rem;
+    margin-bottom: -0.25rem;
+    touch-action: none;
+}
+
+.ui-dialog__surface > .ui-sheet__handle {
+    margin-top: -@ui-space-4;
+    margin-bottom: -@ui-space-2;
+}
+
+// A phone sheet's sticky header band: keeps the grab handle visible on an opaque ground while entries scroll beneath its top shade.
+[data-ui-sheet][popover] > .ui-sheet__handle {
+    z-index: 2;
+    display: flex;
+    align-self: stretch;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    height: 1.25rem;
+    margin: 0 calc(-1 * (@ui-space-2 + env(safe-area-inset-right, 0px))) 0 calc(-1 * (@ui-space-2 + env(safe-area-inset-left, 0px)));
+    background: var(--ui-ground, var(--ui-color-background));
+
+    &::before {
+        .ui-sheet-handle(0);
+    }
+}
+
+// Explicit tracks on 24-column flyout sheets let the sticky handle (with its top ground fade) and bottom ground fade span
+// `grid-row: 1 / -1` so both stay pinned across the entire scroll height while content rows shift past the handle (and nested back row).
+.ui-flyout__content[data-ui-sheet][popover] {
+    grid-template-rows: 1.25rem auto;
+}
+
+.ui-flyout__content[data-ui-sheet="nested"][popover] {
+    grid-template-rows: 1.25rem auto auto;
+}
+
+.ui-flyout__content[data-ui-sheet][popover] > .ui-sheet__handle {
+    grid-row: 1 / -1;
+    align-self: start;
+}
+
+.ui-flyout__content[data-ui-sheet="nested"][popover] > .ui-sheet__back {
+    grid-row: 2;
+}
+
+.ui-flyout__content[data-ui-sheet][popover] > :not(.ui-sheet__handle, .ui-sheet__back, .ui-surface-loader, template) {
+    grid-row-start: calc(.ui-responsive-chain(--ui-placement-row; 1)[@value] + 1);
+}
+
+.ui-flyout__content[data-ui-sheet="nested"][popover] > :not(.ui-sheet__handle, .ui-sheet__back, .ui-surface-loader, template) {
+    grid-row-start: calc(.ui-responsive-chain(--ui-placement-row; 1)[@value] + 2);
+}
+
+@supports (animation-timeline: scroll()) {
+    @media (forced-colors: none) {
+        [data-ui-sheet][popover] {
+            scroll-timeline: --ui-popup-y y;
+        }
+
+        [data-ui-sheet][popover]:where(:not(.ui-search > *)):not(:empty) {
+            padding-bottom: 0;
+        }
+
+        .ui-flyout__content[data-ui-sheet][popover]:not(:empty) {
+            grid-template-rows: 1.25rem auto calc(@ui-space-2 + env(safe-area-inset-bottom, 0px));
+        }
+
+        .ui-flyout__content[data-ui-sheet="nested"][popover]:not(:empty) {
+            grid-template-rows: 1.25rem auto auto calc(@ui-space-2 + env(safe-area-inset-bottom, 0px));
+        }
+
+        [data-ui-sheet][popover]:where(:not(.ui-search > *)) > .ui-sheet__handle::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            right: 0;
+            left: 0;
+            height: @ui-scroll-edge-ramp;
+            pointer-events: none;
+            opacity: 0;
+            animation-timing-function: linear;
+            animation-fill-mode: both;
+            animation-timeline: --ui-popup-y;
+            .ui-scroll-fade-edge(bottom; var(--ui-ground, var(--ui-color-background)));
+        }
+
+        [data-ui-sheet][popover]:where(:not(.ui-search > *)):not(:empty)::after {
+            .ui-scroll-fade-layer(--ui-popup-y; 2);
+            display: block;
+            flex: 0 0 auto;
+            grid-column: 1 / -1;
+            bottom: 0;
+            height: calc(@ui-scroll-edge-ramp + env(safe-area-inset-bottom, 0px));
+            margin: calc(@ui-space-2 - @ui-scroll-edge-ramp - var(--ui-popup-fade-gap, 0px)) calc(-1 * (@ui-space-2 + env(safe-area-inset-right, 0px))) 0 calc(-1 * (@ui-space-2 + env(safe-area-inset-left, 0px)));
+            background: linear-gradient(to top, var(--ui-ground, var(--ui-color-background)) env(safe-area-inset-bottom, 0px), transparent);
+            animation-name: ui-scroll-edge-end;
+            animation-range: ~"calc(100% - @{ui-scroll-edge-ramp}) 100%";
+        }
+
+        .ui-flyout__content[data-ui-sheet][popover]:not(:empty)::after {
+            grid-row: 1 / -1;
+            align-self: end;
+            margin-top: 0;
+        }
+    }
 }
 
 // Every entry a finger's height: a menu's — a link entry too, which carries no role —, a select's option, a choice's; not the icons
@@ -101,7 +222,38 @@
 
     .ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-select__list {
         overscroll-behavior: contain;
-        padding-bottom: calc(@ui-space-2 + env(safe-area-inset-bottom));
+        margin-right: calc(-1 * (@ui-space-2 + env(safe-area-inset-right, 0px)));
+        margin-left: calc(-1 * (@ui-space-2 + env(safe-area-inset-left, 0px)));
+        padding: @ui-space-1 calc(@ui-space-2 + env(safe-area-inset-right, 0px)) calc(@ui-space-2 + env(safe-area-inset-bottom)) calc(@ui-space-2 + env(safe-area-inset-left, 0px));
+    }
+
+    @supports (animation-timeline: scroll()) {
+        @media (forced-colors: none) {
+            .ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-select__list:not(:empty) {
+                padding-top: 0;
+                padding-bottom: 0;
+            }
+
+            .ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-select__list:not(:empty)::before,
+            .ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-select__list:not(:empty)::after {
+                margin-right: calc(-1 * (@ui-space-2 + env(safe-area-inset-right, 0px)));
+                margin-left: calc(-1 * (@ui-space-2 + env(safe-area-inset-left, 0px)));
+            }
+
+            .ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-select__list:not(:empty)::after {
+                height: calc(@ui-scroll-edge-ramp + env(safe-area-inset-bottom, 0px));
+                margin-top: calc(@ui-space-2 - @ui-scroll-edge-ramp - var(--ui-popup-fade-gap, 0px));
+                background: linear-gradient(to top, var(--ui-ground, var(--ui-color-background)) env(safe-area-inset-bottom, 0px), transparent);
+            }
+        }
+    }
+
+    .ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-search__head {
+        touch-action: none;
+    }
+
+    .ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-search__head input {
+        touch-action: pan-x;
     }
 
     .ui-search > .ui-select__popup[data-ui-sheet][popover] > .ui-search__head > .ui-search__field {
@@ -148,6 +300,7 @@
     border-bottom: 1px solid var(--ui-color-border);
     border-radius: 0;
     font-weight: var(--ui-text-title-font-weight);
+    touch-action: none;
 }
 
     // The standard Back's arrow (popup-sheet.ts), pointing left.

@@ -25,6 +25,8 @@ internal sealed class ListsView : DemoMechanismView, IUIViewDefinition
 
     /// <summary>Id of the paged table, which its pager is aimed at.</summary>
     private const string PagedListId = "lists-paged";
+    private const string LedgerFilterId = "lists-ledger-filter";
+    private const string LedgerSortId = "lists-ledger-sort";
 
     public static string ViewKey => "demo.mechanisms.lists";
 
@@ -32,19 +34,32 @@ internal sealed class ListsView : DemoMechanismView, IUIViewDefinition
     protected override string Header => "demo.mechanisms.lists.header";
     protected override string HeaderDescription => "demo.mechanisms.lists.description";
 
-    // Read across, two to a row: held whole, its tiles alone across the page for the width they fill, then read a window at a time,
-    // then a page at a time, then fields in rows.
+    // Organised into two query-synced tabs: client & server scaling first (preserving default route hosts and `?page=`), then live source mutations, aggregates and cursors.
     protected override void DrawContent(WrapPanelComponent container)
-        => _ = container.AddChildren(
-            CreateLocalGroup(),
-            CreateLocalFilterGroup(),
-            CreateLocalTilesGroup(),
-            CreateWindowGroup(),
-            CreateServerFilterGroup(),
-            CreateTableGroup(),
-            CreatePagedGroup(),
-            CreateChecklistGroup()
-        );
+    {
+        TabsComponent tabs = new TabsComponent()
+            .SetAddressKey("tab")
+            .SetPlacement(1, 1, 24, 1)
+            .AddTab("scaling", Words + "tab.scaling", DemoUI.CreateTabPanel(
+            [
+                CreateLocalGroup(),
+                CreateLocalFilterGroup(),
+                CreateLocalTilesGroup(),
+                CreateWindowGroup(),
+                CreateServerFilterGroup(),
+                CreateTableGroup(),
+                CreatePagedGroup(),
+                CreateChecklistGroup()
+            ]))
+            .AddTab("mutations", Words + "tab.mutations", DemoUI.CreateTabPanel(
+            [
+                CreateMutationsGroup(),
+                CreateCursorGroup(),
+                CreateAggregatesGroup()
+            ]));
+
+        _ = container.AddChild(tabs);
+    }
 
     private static ContainerComponent CreateLocalGroup()
         => DemoUI.CreateExample(Words + "local.title",
@@ -281,6 +296,91 @@ internal sealed class ListsView : DemoMechanismView, IUIViewDefinition
             columns: 24,
             context: nameof(ListsController.ChecklistGroup),
             controller: [DemoCode.Of<DemoChecklist>(), DemoCode.Of<DemoChecklistSource>(), DemoCode.Of<ListsController>(nameof(ListsController.ChecklistGroup), nameof(ListsController.Checklists), nameof(ListsController.AddChecklistLine), nameof(ListsController.AddChecklistComment))],
+            words: true
+        );
+
+    private static ContainerComponent CreateMutationsGroup()
+        => DemoUI.CreateExample(Words + "mutations.title",
+            new ItemsViewComponent()
+                .BindSource<ListsController>(static x => x.LiveFeed)
+                .SetWindowSize(20)
+                .VerticalScrollOnly()
+                .SetHeight(UILayoutLength.Absolute(240))
+                .SetTemplate(CreateRowTemplate()),
+            note: Words + "mutations.note",
+            columns: 24,
+            context: nameof(ListsController.MutationsGroup),
+            initControls: controls => DemoUI.InitControls(controls, new Dictionary<string, string>
+            {
+                [Words + "mutations.prepend"] = nameof(ListsController.PrependFeedRow),
+                [Words + "mutations.append"] = nameof(ListsController.AppendFeedRow),
+                [Words + "mutations.replace"] = nameof(ListsController.ReplaceFeedTop),
+                [Words + "mutations.remove"] = nameof(ListsController.RemoveFeedTop),
+                [Words + "mutations.invalidate"] = nameof(ListsController.InvalidateFeed)
+            }),
+            controller: [DemoCode.Of<DemoLiveFeedSource>(), DemoCode.Of<ListsController>(nameof(ListsController.LiveFeed), nameof(ListsController.PrependFeedRow), nameof(ListsController.ReplaceFeedTop), nameof(ListsController.RemoveFeedTop), nameof(ListsController.InvalidateFeed))],
+            words: true
+        );
+
+    private static ContainerComponent CreateCursorGroup()
+        => DemoUI.CreateExample(Words + "cursor.title",
+            new ItemsViewComponent()
+                .BindSource<ListsController>(static x => x.CursorRows)
+                .SetWindowSize(30)
+                .VerticalScrollOnly()
+                .SetHeight(UILayoutLength.Absolute(240))
+                .SetTemplate(CreateRowTemplate()),
+            note: Words + "cursor.note",
+            columns: 24,
+            controller: [DemoCode.Of<DemoCursorSource>(), DemoCode.Of<ListsController>(nameof(ListsController.CursorRows))],
+            words: true
+        );
+
+    private static ContainerComponent CreateAggregatesGroup()
+        => DemoUI.CreateExample(Words + "aggregates.title",
+            UILayout.Stack(10)
+                .AddChild(UILayout.Row(12)
+                    .AddChild(new TextInputComponent(LedgerFilterId)
+                        .SetAppearance(UIInputAppearance.Filled)
+                        .SetTitle("demo.mechanisms.lists.filter")
+                        .SetWidth(UILayoutLength.Absolute(200))
+                        .BindValue<ListsController>(static x => x.LedgerFilter)
+                    )
+                    .AddChild(new SelectComponent(LedgerSortId)
+                        .SetAppearance(UIInputAppearance.Filled)
+                        .SetTitle(Words + "aggregates.sort")
+                        .SetWidth(UILayoutLength.Absolute(200))
+                        .SetOptions(
+                        [
+                            new OptionItem { Id = "amount-desc", Title = Words + "aggregates.sort.high" },
+                            new OptionItem { Id = "amount-asc", Title = Words + "aggregates.sort.low" },
+                            new OptionItem { Id = "code-asc", Title = Words + "aggregates.sort.code" }
+                        ])
+                        .BindValue<ListsController>(static x => x.LedgerSort)
+                    )
+                    .AddChild(new BadgeComponent()
+                        .SetVerticalAlignment(UIAlignment.End)
+                        .SetMargin(UIThickness.All(0, 0, 0, 8))
+                        .SetVariant(UIBadgeVariant.Primary)
+                        .BindTitle<ListsController>(static x => x.LedgerRows.Summary)
+                    )
+                )
+                .AddChild(new TableComponent("lists-ledger-table")
+                    .BindSource<ListsController>(static x => x.LedgerRows)
+                    .SetWindowSize(20)
+                    .SetHorizontalScroll(UIScrollMode.Auto)
+                    .FilterBy(LedgerFilterId, IInputComponent.ValueProperty, nameof(DemoLedgerRow.Region))
+                    .SortBy(LedgerSortId, IInputComponent.ValueProperty, nameof(DemoLedgerRow.AmountEuros), UIItemsSortDirection.Descending, UIComparisonOperator.Equal, "amount-desc", priority: 0)
+                    .SortBy(LedgerSortId, IInputComponent.ValueProperty, nameof(DemoLedgerRow.AmountEuros), UIItemsSortDirection.Ascending, UIComparisonOperator.Equal, "amount-asc", priority: 1)
+                    .SortBy(LedgerSortId, IInputComponent.ValueProperty, nameof(DemoLedgerRow.Code), UIItemsSortDirection.Ascending, UIComparisonOperator.Equal, "code-asc", priority: 2)
+                    .AddTextColumn(Words + "aggregates.col.code", nameof(DemoLedgerRow.Code), UIGridUnit.Absolute(160))
+                    .AddTextColumn(Words + "aggregates.col.region", nameof(DemoLedgerRow.Region), UIGridUnit.Absolute(140))
+                    .AddTextColumn(Words + "aggregates.col.amount", nameof(DemoLedgerRow.AmountFormatted), UIGridUnit.Star(), UITextAlignment.End)
+                    .SetMaxHeight(UILayoutLength.Absolute(260))
+                ),
+            columns: 24,
+            note: Words + "aggregates.note",
+            controller: [DemoCode.Of<DemoLedgerRow>(), DemoCode.Of<DemoLedgerSource>(), DemoCode.Of<ListsController>(nameof(ListsController.LedgerFilter), nameof(ListsController.LedgerSort), nameof(ListsController.LedgerRows))],
             words: true
         );
 }

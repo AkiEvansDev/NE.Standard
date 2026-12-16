@@ -15,7 +15,7 @@ type SumCase = { readonly left: number; readonly top: number; readonly right: nu
 type PaddingCase = { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number; readonly css: string };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/layout-size-corpus.json");
+const corpusPath = resolve(here, "layout-size-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as { readonly sizes: readonly SizeCase[]; readonly thicknessSums: readonly SumCase[]; readonly paddings: readonly PaddingCase[] };
 
 assert.ok(corpus.sizes.length > 0 && corpus.thicknessSums.length > 0 && corpus.paddings.length > 0, "The layout-size corpus is empty.");

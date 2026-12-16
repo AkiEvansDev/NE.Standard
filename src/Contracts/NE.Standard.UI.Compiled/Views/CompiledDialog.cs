@@ -93,6 +93,11 @@ public sealed class CompiledDialog
     public bool CloseOnEscape { get; init; } = true;
 
     /// <summary>
+    /// Gets how the dialog panel indicates loading while <c>OnOpen</c> or a frame-0 opening command runs.
+    /// </summary>
+    public UISurfaceLoadingMode LoadingMode { get; init; } = UISurfaceLoadingMode.Subtle;
+
+    /// <summary>
     /// Gets the dialog's accessible name, a phrase or an author's text, for a dialog with no <see cref="TitleComponentId"/>.
     /// </summary>
     public UIPhrase? AccessibleName { get; init; }

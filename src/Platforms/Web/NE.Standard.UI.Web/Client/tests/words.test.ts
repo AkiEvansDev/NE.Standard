@@ -21,7 +21,7 @@ type ResolveCase = {
 };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/words-format-corpus.json");
+const corpusPath = resolve(here, "words-format-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as {
     readonly words: Readonly<Record<string, string>>;
     readonly cases: readonly FormatCase[];

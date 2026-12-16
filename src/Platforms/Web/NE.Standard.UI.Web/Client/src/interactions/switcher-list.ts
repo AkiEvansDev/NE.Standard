@@ -5,6 +5,7 @@
 // `.ts` on the value imports: `node --test` loads this module as it is.
 import { SwitcherFieldValue } from "../addressing/dom-attributes.ts";
 import { isPlainKey } from "./keyboard-shortcut.ts";
+import { isMouseMove } from "./popup-focus.ts";
 import { OwnedPopups } from "./owned-popup.ts";
 import { followPointer, handleChoiceListKey, openChoiceList } from "./popup-list.ts";
 
@@ -111,7 +112,7 @@ export class SwitcherList {
 
     /** The pointer moves the open list's current choice, as in a native list, so the arrows go on from it. */
     public handlePointerMove(event: PointerEvent): void {
-        if (!(event.target instanceof Element))
+        if (!isMouseMove(event) || !(event.target instanceof Element))
             return;
 
         const choice = event.target.closest<HTMLElement>(`.${this.parts.choiceClass}`);

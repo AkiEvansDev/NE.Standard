@@ -56,7 +56,7 @@
 // The author's buttons, sized like the adornments, and the leading group (`--leading`); a trailing group stands inside the field
 // between the clear and the divided chevron cell at the end.
 .ui-select__action {
-    .ui-field-actions();
+    .ui-field-actions-box();
 }
 
 // Underline has no side padding to give back.
@@ -159,15 +159,15 @@
     }
 
     // With the caption inside the box, the chosen option reads from the trailing edge, as a text field's value does.
-    .ui-input--title-inside .ui-select__trigger-content {
+    .ui-select.ui-input--title-inside > .ui-select__trigger > .ui-select__trigger-content {
         justify-content: flex-end;
     }
 
-        .ui-input--title-inside .ui-select__trigger-content > * {
+        .ui-select.ui-input--title-inside > .ui-select__trigger > .ui-select__trigger-content > * {
             flex: 0 1 auto;
         }
 
-    .ui-input--title-inside .ui-select__placeholder {
+    :is(.ui-select, .ui-multi-select).ui-input--title-inside > .ui-select__trigger .ui-select__placeholder {
         text-align: end;
     }
 

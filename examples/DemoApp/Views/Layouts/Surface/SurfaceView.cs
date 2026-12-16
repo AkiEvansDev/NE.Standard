@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Layouts.Surface;
 using DemoApp.Views.Base;
@@ -61,6 +62,9 @@ internal sealed class SurfaceView : DemoComponentView, IUIViewDefinition
     protected override IVisualComponent[] CreateExamples()
         => DemoUI.CreateColumns([CreateBarGroup(), CreateStatsGroup(), CreateLinkGroup()], [CreateChoiceGroup(), CreateRowsGroup(), CreateEmptyStateGroup()]);
 
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateElevationAndTintMatrixGroup()])];
+
     /// <summary>
     /// A single-level toolbar band holding a title and compact filter controls on one surface row.
     /// </summary>
@@ -74,7 +78,7 @@ internal sealed class SurfaceView : DemoComponentView, IUIViewDefinition
                         new TextComponent()
                             .SetTitle("Releases")
                             .SetTitleType(UITextAppearance.Subtitle)
-                            .SetBadgeTitle("48")
+                            .BindBadgeTitle<SurfaceToolbarGroupContext>(static x => x.ReleaseCount, UIBindingScope.Relative)
                             .SetBadgeVariant(UIBadgeVariant.Surface)
                             .SetBadgePlacement(UITextBadgePlacement.Inline)
                             .SetVerticalAlignment(UIAlignment.Center),
@@ -83,11 +87,30 @@ internal sealed class SurfaceView : DemoComponentView, IUIViewDefinition
                             .SetWrap(true)
                             .SetSpacing(6)
                             .SetVerticalAlignment(UIAlignment.Center)
-                            .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Filter)).SetTitle("Production"))
-                            .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Clock)).SetTitle("7 days"))
-                            .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetSize(UISize.Small).SetIcon(DemoIcons.Outline(DemoIcons.Undo)).SetTooltip("Reset filters"))
+                            .AddChild(new ButtonComponent()
+                                .SetVariant(UIButtonVariant.Outline)
+                                .SetSize(UISize.Small)
+                                .SetIcon(DemoIcons.Outline(DemoIcons.Filter))
+                                .BindTitle<SurfaceToolbarGroupContext>(static x => x.EnvironmentTitle, UIBindingScope.Relative)
+                                .OnClick(nameof(SurfaceController.CycleToolbarEnvironment))
+                            )
+                            .AddChild(new ButtonComponent()
+                                .SetVariant(UIButtonVariant.Outline)
+                                .SetSize(UISize.Small)
+                                .SetIcon(DemoIcons.Outline(DemoIcons.Clock))
+                                .BindTitle<SurfaceToolbarGroupContext>(static x => x.WindowTitle, UIBindingScope.Relative)
+                                .OnClick(nameof(SurfaceController.CycleToolbarWindow))
+                            )
+                            .AddChild(new ButtonComponent()
+                                .SetVariant(UIButtonVariant.Ghost)
+                                .SetSize(UISize.Small)
+                                .SetIcon(DemoIcons.Outline(DemoIcons.Undo))
+                                .SetTooltip("Reset filters")
+                                .OnClick(nameof(SurfaceController.ResetToolbar))
+                            )
                     )
                 ),
+            context: nameof(SurfaceController.ToolbarGroup),
             note: "A single `UISurfaceStyle.Surface` strip frames inline toolbar controls without Card header/footer chrome."
         );
     }
@@ -164,7 +187,10 @@ internal sealed class SurfaceView : DemoComponentView, IUIViewDefinition
             UILayout.Columns(12,
                 new SurfaceComponent()
                     .SetClickable(true)
-                    .SetSurface(UISurfaceStyle.Background)
+                    .BindSurface<SurfaceChoiceGroupContext>(static x => x.NowSurface, UIBindingScope.Relative)
+                    .BindBackground<SurfaceChoiceGroupContext>(static x => x.NowBackground, UIBindingScope.Relative)
+                    .BindBorderColor<SurfaceChoiceGroupContext>(static x => x.NowBorder, UIBindingScope.Relative)
+                    .OnClick(nameof(SurfaceController.PickDeployChoice), UIAction.Arg("mode", "now"))
                     .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetContent(new ParagraphComponent()
                         .SetIcon(DemoIcons.Outline(DemoIcons.Upload))
@@ -177,9 +203,10 @@ internal sealed class SurfaceView : DemoComponentView, IUIViewDefinition
                 // Tinted on the brand colour rather than merely raised: the whole ground says "picked", not "nearer".
                 new SurfaceComponent()
                     .SetClickable(true)
-                    .SetSurface(UISurfaceStyle.Tinted)
-                    .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Primary))
-                    .SetBorderColor(UIThemeColor.FromStyle(UIColorStyle.Primary))
+                    .BindSurface<SurfaceChoiceGroupContext>(static x => x.ScheduleSurface, UIBindingScope.Relative)
+                    .BindBackground<SurfaceChoiceGroupContext>(static x => x.ScheduleBackground, UIBindingScope.Relative)
+                    .BindBorderColor<SurfaceChoiceGroupContext>(static x => x.ScheduleBorder, UIBindingScope.Relative)
+                    .OnClick(nameof(SurfaceController.PickDeployChoice), UIAction.Arg("mode", "schedule"))
                     .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetContent(new ParagraphComponent()
                         .SetIcon(DemoIcons.Outline(DemoIcons.Clock))
@@ -192,7 +219,10 @@ internal sealed class SurfaceView : DemoComponentView, IUIViewDefinition
                     ),
                 new SurfaceComponent()
                     .SetClickable(true)
-                    .SetSurface(UISurfaceStyle.Background)
+                    .BindSurface<SurfaceChoiceGroupContext>(static x => x.StageSurface, UIBindingScope.Relative)
+                    .BindBackground<SurfaceChoiceGroupContext>(static x => x.StageBackground, UIBindingScope.Relative)
+                    .BindBorderColor<SurfaceChoiceGroupContext>(static x => x.StageBorder, UIBindingScope.Relative)
+                    .OnClick(nameof(SurfaceController.PickDeployChoice), UIAction.Arg("mode", "stage"))
                     .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetContent(new ParagraphComponent()
                         .SetIcon(DemoIcons.Outline(DemoIcons.Shield))
@@ -202,7 +232,8 @@ internal sealed class SurfaceView : DemoComponentView, IUIViewDefinition
                         .SetDescriptionType(UITextAppearance.Caption)
                         .SetDescriptionColor(UIThemeColor.Muted)
                     )
-            )
+            ),
+            context: nameof(SurfaceController.ChoiceGroup)
         );
     }
 
@@ -267,19 +298,80 @@ internal sealed class SurfaceView : DemoComponentView, IUIViewDefinition
                     )
                     .AddChild(new ParagraphComponent()
                         // Subtitle, not the default: at a title's size it reads as the page's own heading.
-                        .SetTitle("No releases match that filter")
+                        .BindTitle<SurfaceArchiveGroupContext>(static x => x.Heading, UIBindingScope.Relative)
                         .SetTitleType(UITextAppearance.Subtitle)
                         .SetTextAlignment(UITextAlignment.Center)
-                        .SetDescription("Releases older than **thirty days** are archived and hidden by default.")
+                        .BindDescription<SurfaceArchiveGroupContext>(static x => x.Body, UIBindingScope.Relative)
                         .SetDescriptionColor(UIThemeColor.Muted)
                         .SetMaxWidth(UILayoutLength.Absolute(320))
                     )
                     .AddChild(new ButtonComponent()
                         .SetVariant(UIButtonVariant.Ghost)
                         .SetHorizontalAlignment(UIAlignment.Center)
-                        .SetTitle("Show archived releases")
+                        .BindTitle<SurfaceArchiveGroupContext>(static x => x.ButtonTitle, UIBindingScope.Relative)
+                        .OnClick(nameof(SurfaceController.ToggleArchivedReleases))
                     )
-                )
+                ),
+            context: nameof(SurfaceController.ArchiveGroup)
         );
     }
+
+    private static ContainerComponent CreateElevationAndTintMatrixGroup()
+        => DemoUI.CreateExample("Nested surface stepping (+8% per depth), semantic tints & dark island",
+            UILayout.Stack(16,
+                UILayout.Columns(16,
+                    DemoUI.CreateLabelled("Three-level nested UISurfaceStyle.Surface stepping",
+                        new SurfaceComponent()
+                            .SetSurface(UISurfaceStyle.Surface)
+                            .SetPadding(UIThickness.Uniform(14))
+                            .SetContent(UILayout.Stack(10,
+                                UIText.Caption("Level 1 · Outer surface", "Base surface fill"),
+                                new SurfaceComponent()
+                                    .SetSurface(UISurfaceStyle.Surface)
+                                    .SetPadding(UIThickness.Uniform(14))
+                                    .SetContent(UILayout.Stack(10,
+                                        UIText.Caption("Level 2 · Nested surface", "Stepped +8% toward ink"),
+                                        new SurfaceComponent()
+                                            .SetSurface(UISurfaceStyle.Surface)
+                                            .SetPadding(UIThickness.Uniform(12))
+                                            .SetContent(UIText.Caption("Level 3 · Innermost surface", "Stepped another +8% automatically"))
+                                    ))
+                            ))
+                    ),
+                    new SurfaceComponent()
+                        .SetTheme(UIThemeMode.Dark)
+                        .SetSurface(UISurfaceStyle.Background)
+                        .SetPadding(UIThickness.Uniform(14))
+                        .SetContent(UILayout.Stack(10,
+                            UIText.Label("Dark theme island (nested stepping)"),
+                            new SurfaceComponent()
+                                .SetSurface(UISurfaceStyle.Surface)
+                                .SetPadding(UIThickness.Uniform(12))
+                                .SetContent(UILayout.Stack(8,
+                                    UIText.Caption("Dark Level 1", "#191919 surface"),
+                                    new SurfaceComponent()
+                                        .SetSurface(UISurfaceStyle.Surface)
+                                        .SetPadding(UIThickness.Uniform(10))
+                                        .SetContent(UIText.Caption("Dark Level 2", "Stepped toward #F0F0EC"))
+                                ))
+                        ))
+                ),
+                UILayout.Columns(12,
+                    CreateTintCell("Primary", UIColorStyle.Primary),
+                    CreateTintCell("Accent", UIColorStyle.Accent),
+                    CreateTintCell("Info", UIColorStyle.Info),
+                    CreateTintCell("Success", UIColorStyle.Success),
+                    CreateTintCell("Warning", UIColorStyle.Warning),
+                    CreateTintCell("Danger", UIColorStyle.Danger)
+                )
+            ),
+            columns: 24
+        );
+
+    private static SurfaceComponent CreateTintCell(string title, UIColorStyle style)
+        => new SurfaceComponent()
+            .SetSurface(UISurfaceStyle.Tinted)
+            .SetBackground(UIThemeColor.FromStyle(style))
+            .SetPadding(UIThickness.Uniform(12))
+            .SetContent(UIText.Caption(title, "UISurfaceStyle.Tinted"));
 }

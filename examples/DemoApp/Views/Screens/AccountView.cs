@@ -16,13 +16,16 @@ internal sealed class AccountView : DemoScreenView, IUIViewDefinition
     protected override string HeaderDescription => "demo.screens.account.description";
 
     protected override IVisualComponent CreateScreen()
-        => UILayout.Stack(16, UILayout.Board([CreateSession()], [CreateReports()]), CreateAudit()).SetPlacement(1, 1, 24, 1);
+        => UILayout.Stack(16, UILayout.Board([CreateSession()], [CreateReports()]), CreateTokens(), CreateAudit()).SetPlacement(1, 1, 24, 1);
 
     private static CardComponent CreateSession()
         => UICard.Create("This session", "What SignInAsync was handed, read back from the session.", UILayout.Stack(12,
             CreateLine("User", nameof(AccountController.UserLine)),
             CreateLine("Roles", nameof(AccountController.RolesLine)),
             CreateLine("Permissions", nameof(AccountController.PermissionsLine)),
+            UIPage.Fold("How authorization refusals route", false,
+                UIText.Note("Missing authentication sends the viewer to SignInView with returnUrl; a missing role on a route sends to ForbiddenView; a missing permission on a command refuses with a warning toast before any [AuditCommand] filter runs.")
+            ),
             UIButtons.Toolbar(
                 UIButtons.Ghost("Sign out", DemoIcons.Outline(DemoIcons.Close)).OnClick(nameof(AccountController.SignOutAsync))
             )
@@ -37,6 +40,28 @@ internal sealed class AccountView : DemoScreenView, IUIViewDefinition
                 UIButtons.Ghost("Open the admin console", DemoIcons.Outline(DemoIcons.Shield)).OnClick(nameof(AccountController.OpenAdmin))
             )
         ), DemoIcons.Outline(DemoIcons.FileText));
+
+    private static CardComponent CreateTokens()
+        => UICard.Create("Personal API tokens", "Scoped credentials tied to this account; each issuance and revocation is recorded by [AuditCommand].", UILayout.Stack(12,
+            new TableComponent()
+                .SetHorizontalScroll(UIScrollMode.Auto)
+                .BindItems<AccountController>(static x => x.ApiTokens)
+                .AddTextColumn("Token", nameof(DemoApiTokenRow.Name), UIGridUnit.Auto(min: 140))
+                .AddTextColumn("Scope", nameof(DemoApiTokenRow.Scope), UIGridUnit.Absolute(130))
+                .AddTextColumn("Last used", nameof(DemoApiTokenRow.LastUsed), UIGridUnit.Absolute(120))
+                .AddColumn("", new ButtonComponent()
+                    .SetVariant(UIButtonVariant.Ghost)
+                    .SetSize(UISize.Small)
+                    .SetIcon(DemoIcons.Outline(DemoIcons.Close))
+                    .SetTooltip("Revoke token")
+                    .OnClick(nameof(AccountController.RevokeToken), UIAction.ArgCurrentItemKey("id")),
+                    UIGridUnit.Absolute(48), UITextAlignment.End
+                )
+                .ConfigureDefaultEmptyTemplate(static empty => _ = empty.SetTitle("No active API tokens").SetDescription("Issue a new scoped token below.")),
+            UIButtons.Toolbar(
+                UIButtons.Outline("Issue token", DemoIcons.Outline(DemoIcons.Add)).SetSize(UISize.Small).OnClick(nameof(AccountController.IssueToken))
+            )
+        ), DemoIcons.Outline(DemoIcons.Lock));
 
     private static CardComponent CreateAudit()
         => UICard.Create("Audit trail", "Written by [AuditCommand] on this controller: who ran what, how it ended, how long it took. The filter writes after the command has answered, so a press shows up on the next read; a refused press never reaches it.", UILayout.Stack(12,

@@ -19,8 +19,10 @@ using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Compiled.Resolution;
 using NE.Standard.UI.Compiled.Views;
+using NE.Standard.UI.Components.BuiltIns.Navigation;
 using NE.Standard.UI.Navigation;
 using NE.Standard.UI.Primitives.Binding;
+using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Serialization;
 using NE.Standard.UI.Shell.Commands;
@@ -1014,11 +1016,17 @@ public sealed partial class UIClientPage
             switch (effect)
             {
                 case OpenDialogEffect open:
-                    var openedKey = DeclaredDialog(open.DialogKey).Key;
-                    if (!_openDialogs.Contains(openedKey))
+                    var resolvedKey = ResolveOpenDialogKeyNoLock(open);
+                    if (!string.IsNullOrEmpty(resolvedKey))
                     {
-                        _openDialogs.Add(openedKey);
-                        _dialogsChanged = true;
+                        CompiledDialog opened = DeclaredDialog(resolvedKey);
+                        if (!_openDialogs.Contains(opened.Key))
+                        {
+                            _openDialogs.Add(opened.Key);
+                            _dialogsChanged = true;
+                            if (HasEventOrInteraction(opened.RootComponentId, [], EventNames.Open))
+                                _reactions.Add(new UIClientReaction(DialogOpened: opened.RootComponentId));
+                        }
                     }
 
                     break;
@@ -1265,6 +1273,26 @@ public sealed partial class UIClientPage
             _expandedField = next;
             _dialogsChanged = true;
         }
+    }
+
+    private string? ResolveOpenDialogKeyNoLock(OpenDialogEffect open)
+    {
+        if (!string.IsNullOrEmpty(open.DialogKey))
+            return open.DialogKey;
+
+        if (open.ResolvedSource is not UIComponentAddress source)
+            return null;
+
+        var raw = ReadNoLock(source.Id, [.. source.DynamicParameters], IInputComponent.ValueProperty)
+            ?? ReadNoLock(source.Id, [.. source.DynamicParameters], TabsComponent.SelectedKeyProperty);
+        var value = raw?.ToString();
+
+        if (string.IsNullOrEmpty(value))
+            return null;
+
+        return open.DialogKeys is null
+            ? value
+            : open.DialogKeys.TryGetValue(value, out var mapped) ? mapped : null;
     }
 
     /// <summary>A dialog the page's view declares; one it does not is refused, as the runtime drops it and the page finds nothing.</summary>

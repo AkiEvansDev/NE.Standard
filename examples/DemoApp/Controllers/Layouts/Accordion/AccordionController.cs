@@ -48,6 +48,73 @@ internal sealed partial class ReleaseStepsGroupContext : DemoGroupContext
 
     [RecursiveMember]
     public partial bool WindowOpen { get; set; }
+
+    [RecursiveMember]
+    public partial string? SelectedImage { get; set; } = "billing:2.5.0";
+
+    [RecursiveMember]
+    public partial bool? EuWest { get; set; } = true;
+
+    [RecursiveMember]
+    public partial bool? EuCentral { get; set; } = true;
+
+    [RecursiveMember]
+    public partial bool? UsEast { get; set; } = true;
+
+    [RecursiveMember]
+    public partial bool? EuNorth { get; set; } = false;
+
+    [RecursiveMember]
+    public partial bool? ApSouth { get; set; } = false;
+
+    [RecursiveMember]
+    public partial string? SelectedWindow { get; set; } = "tonight";
+
+    [RecursiveMember]
+    public partial string ImageSummary { get; set; } = "billing:2.5.0";
+
+    [RecursiveMember]
+    public partial string RegionsSummary { get; set; } = "3 of 5 selected";
+
+    [RecursiveMember]
+    public partial string WindowSummary { get; set; } = "Tonight, 02:00–04:00 UTC";
+
+    [RecursiveMember]
+    public partial bool HasSelectedRegion { get; set; } = true;
+
+    public void RefreshSummaries()
+    {
+        ImageSummary = SelectedImage ?? "billing:2.5.0";
+        System.Collections.Generic.List<string> regions = GetSelectedRegions();
+        HasSelectedRegion = regions.Count > 0;
+        RegionsSummary = HasSelectedRegion ? $"{regions.Count} of 5 selected" : "Select at least 1 region";
+        WindowSummary = SelectedWindow == "saturday" ? "Saturday, 02:00–04:00 UTC" : "Tonight, 02:00–04:00 UTC";
+    }
+
+    public string FormatScheduleMessage()
+    {
+        RefreshSummaries();
+        System.Collections.Generic.List<string> regions = GetSelectedRegions();
+        var targets = regions.Count > 0 ? string.Join(", ", regions) : "no regions";
+        var when = SelectedWindow == "saturday" ? "Saturday at 02:00 UTC" : "tonight at 02:00 UTC";
+        return $"{ImageSummary} scheduled for {targets}, {when}";
+    }
+
+    private System.Collections.Generic.List<string> GetSelectedRegions()
+    {
+        System.Collections.Generic.List<string> list = [];
+        if (EuWest == true)
+            list.Add("eu-west");
+        if (EuCentral == true)
+            list.Add("eu-central");
+        if (UsEast == true)
+            list.Add("us-east");
+        if (EuNorth == true)
+            list.Add("eu-north");
+        if (ApSouth == true)
+            list.Add("ap-south");
+        return list;
+    }
 }
 
 internal sealed partial class AccordionController() : DemoStandardController
@@ -61,10 +128,15 @@ internal sealed partial class AccordionController() : DemoStandardController
     [RecursiveMember]
     public partial ReleaseStepsGroupContext StepsGroup { get; set; } = new();
 
+    [UICommand]
+    public void SyncWizardSelection()
+        => StepsGroup.RefreshSummaries();
+
     /// <summary>Closes the step it is pressed in as well: the accordion would, but the controller's state must not wait on the page to say so.</summary>
     [UICommand]
     public void OpenRegions()
     {
+        StepsGroup.RefreshSummaries();
         StepsGroup.ImageOpen = false;
         StepsGroup.RegionsOpen = true;
     }
@@ -72,6 +144,13 @@ internal sealed partial class AccordionController() : DemoStandardController
     [UICommand]
     public void OpenWindow()
     {
+        StepsGroup.RefreshSummaries();
+        if (!StepsGroup.HasSelectedRegion)
+        {
+            StepsGroup.LogEvent("Choose at least one region before advancing to the window step.");
+            return;
+        }
+
         StepsGroup.RegionsOpen = false;
         StepsGroup.WindowOpen = true;
     }
@@ -79,7 +158,16 @@ internal sealed partial class AccordionController() : DemoStandardController
     [UICommand]
     public void ScheduleRelease()
     {
+        StepsGroup.RefreshSummaries();
+        if (!StepsGroup.HasSelectedRegion)
+        {
+            StepsGroup.WindowOpen = false;
+            StepsGroup.RegionsOpen = true;
+            StepsGroup.LogEvent("Cannot schedule without at least one target region.");
+            return;
+        }
+
         StepsGroup.WindowOpen = false;
-        StepsGroup.LogEvent("billing 2.5.0 scheduled for eu-west, eu-central and us-east, tonight at 02:00 UTC");
+        StepsGroup.LogEvent(StepsGroup.FormatScheduleMessage());
     }
 }

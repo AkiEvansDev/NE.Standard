@@ -143,8 +143,8 @@ await app.RunAsync();
 `examples/DemoApp` is the reference application, 92 routes in all: screens that compose many components into a piece of an
 application (a sign-up, a checkout, a chat, a file editor, the sign-in, account, admin and forbidden pages of the security
 mechanism), pages for what the framework does across components (words, commands, values and validation, large lists, colours),
-and one page per component — a preview beside every bindable property, each row stepping its value, then examples of it in use,
-each with its source.
+and one tabbed page per component — examples of it in use (with source and variant/state matrices) on the opening tab, plus an
+interactive Options tab with a live preview beside every bindable property.
 
 ```
 dotnet run --project examples/DemoApp.Web        # http://localhost:5100
@@ -154,11 +154,12 @@ dotnet run --project examples/DemoApp.Desktop    # Windows WebView2 desktop wind
 ## Building
 
 Requires the .NET 11 SDK (`global.json`), and
-Node 24 or later for the TypeScript client — which builds **as part of** `dotnet build`, so
-a TypeScript type error fails the .NET build.
+Node 24 or later for the TypeScript client — which builds and runs its tests **as part of** `dotnet build`, so
+a TypeScript type error or client test failure fails the .NET build.
 
 ```
 dotnet build
+dotnet test --no-build
 dotnet build -p:SkipWebClientBuild=true      # skip npm/vite when node is unavailable
 ```
 

@@ -26,3 +26,29 @@
 .ui-flyout--open > .ui-flyout__content {
     .ui-popup-open(grid);
 }
+
+// Explicit padding tracks let sticky top/bottom ground-fade overlays span `grid-row: 1 / -1` across the 24-column placement host
+// instead of staying trapped in implicit 0 px tracks.
+@supports (animation-timeline: scroll()) {
+    @media (forced-colors: none) {
+        .ui-flyout__content:where(:not([data-ui-sheet])):not(:empty) {
+            grid-template-rows: @ui-space-3 auto @ui-space-3;
+        }
+
+        .ui-flyout__content:where(:not([data-ui-sheet])) > :not(.ui-surface-loader, template) {
+            grid-row-start: calc(.ui-responsive-chain(--ui-placement-row; 1)[@value] + 1);
+        }
+
+        .ui-flyout__content:where(:not([data-ui-sheet])):not(:empty)::before {
+            grid-row: 1 / -1;
+            align-self: start;
+            margin-block: 0;
+        }
+
+        .ui-flyout__content:where(:not([data-ui-sheet])):not(:empty)::after {
+            grid-row: 1 / -1;
+            align-self: end;
+            margin-block: 0;
+        }
+    }
+}

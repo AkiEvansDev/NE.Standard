@@ -522,6 +522,26 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
         => !string.IsNullOrEmpty(ReadRenderValue<string?>(context, IDragSourceComponent.DragKindProperty, null))
             && (ReadRenderValue<UIDragEffects?>(context, IDragSourceComponent.DragEffectsProperty, null) ?? UIDragEffects.All) != UIDragEffects.None;
 
+    /// <summary>Draws the sibling vertical ground-fade overlay (<c>mixins/scroll-fade.less</c>) when <see cref="IScrollableComponent.ScrollFade"/> is set, bound, or targeted by an interaction.</summary>
+    protected static void RenderScrollFadeOverlay(WebRenderContext context, IHtmlElementBuilder parent, string className)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(parent);
+        ArgumentException.ThrowIfNullOrWhiteSpace(className);
+
+        if (DrawsScrollFade(context))
+            _ = parent.Element("div", fade => _ = fade.Class(className).Attribute("aria-hidden", "true"));
+    }
+
+    private static bool DrawsScrollFade(WebRenderContext context)
+    {
+        UIPropertyAddress address = new(context.Node.ComponentId, IScrollableComponent.ScrollFadeProperty);
+
+        return MayBeTrue(context, IScrollableComponent.ScrollFadeProperty)
+            || context.ViewResolution.View.Interactions.GetByTarget(address).Count > 0
+            || context.Metadata.IsExposed(address);
+    }
+
     private static bool MayBeTrue(WebRenderContext context, UIProperty property)
         => ResolveRenderValue(context, property, out bool? value, out _) == WebRenderValueKind.Binding || value == true;
 

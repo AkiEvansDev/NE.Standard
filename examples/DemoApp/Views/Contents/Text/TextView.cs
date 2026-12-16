@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Contents.Text;
 using DemoApp.Views.Base;
@@ -83,6 +84,9 @@ internal sealed class TextView : DemoComponentView, IUIViewDefinition
     // icon is the Icon page's, which shows it on a text body too; a title over its badges is the Badge page's, a quote a preset's.
     protected override IVisualComponent[] CreateExamples()
         => [CreateHostsGroup(), CreatePartsGroup(), CreateLongTextGroup(), CreateRenameGroup(), CreateFoldGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateTypographyAndDarkMatrixGroup()])];
 
     /// <summary>
     /// The same four properties set six times: on the text alone, and on five components that each own a text body inside.
@@ -341,4 +345,31 @@ internal sealed class TextView : DemoComponentView, IUIViewDefinition
             columns: 24
         );
     }
+
+    private static ContainerComponent CreateTypographyAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Semantic roles, UITextAppearance.Custom & Dark-theme typography matrix",
+            UILayout.Columns(16,
+                UILayout.Stack(10,
+                    new TextComponent().SetTitle("Display role").SetTitleType(UITextAppearance.Display),
+                    new TextComponent().SetTitle("Title role").SetTitleType(UITextAppearance.Title),
+                    new TextComponent().SetTitle("Subtitle role").SetTitleType(UITextAppearance.Subtitle),
+                    new TextComponent().SetTitle("Custom 18 px / 600 / 24 px").SetTitleType(UITextAppearance.Custom(18, weight: 600, lineHeight: 24, letterSpacing: 0.4)),
+                    new TextComponent().SetTitle("Body role").SetTitleType(UITextAppearance.Body),
+                    new TextComponent().SetTitle("Caption role").SetTitleType(UITextAppearance.Caption).SetTitleColor(UIThemeColor.Muted),
+                    new TextComponent().SetTitle("Overline role").SetTitleType(UITextAppearance.Overline).SetTitleColor(UIThemeColor.Muted)
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Dark theme semantic ink scale"),
+                        new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Server)).SetTitle("Default ink on dark").SetDescription("Muted secondary description").SetDescriptionType(UITextAppearance.Caption).SetDescriptionColor(UIThemeColor.Muted),
+                        new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Check)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Success)).SetTitle("Success ink").SetTitleColor(UIThemeColor.FromStyle(UIColorStyle.Success)),
+                        new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("Warning ink").SetTitleColor(UIThemeColor.FromStyle(UIColorStyle.Warning)),
+                        new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Danger)).SetTitle("Danger ink").SetTitleColor(UIThemeColor.FromStyle(UIColorStyle.Danger))
+                    ))
+            ),
+            columns: 24
+        );
 }

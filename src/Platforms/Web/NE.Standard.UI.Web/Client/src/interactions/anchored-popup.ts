@@ -1,6 +1,6 @@
 // Placement for every popup engine: a popup is `position: fixed`, stays in the DOM, and needs no ancestor with a fixed containing block.
 
-import { BottomBarAttribute, DialogAttribute, DrawerOpenAttribute, NotificationHostClass, PopupCappedAttribute, PopupLiftedAttribute, PopupPlacementAttribute, PopupStoodInAttribute, RegionAttribute, SheetAttribute, SheetScrimClass, SurfaceImageBlurAttribute, ThemeAttribute } from "../addressing/dom-attributes.ts";
+import { BottomBarAttribute, DialogAttribute, DrawerOpenAttribute, ItemsHostAttribute, NotificationHostClass, PopupCappedAttribute, PopupLiftedAttribute, PopupPlacementAttribute, PopupStoodInAttribute, RegionAttribute, ScrollFadeAttribute, ScrollYDisabledClass, SheetAttribute, SheetScrimClass, SurfaceImageBlurAttribute, ThemeAttribute } from "../addressing/dom-attributes.ts";
 import { afterTransitions, motion } from "../rendering/motion.ts";
 import { reachesTier } from "../rendering/responsive-tier.ts";
 import { withoutRuntimeCleanup } from "../runtime/cleanup-scope.ts";
@@ -95,22 +95,24 @@ export function setAnchorStandIn(part: Element, standIn: Element | null): void {
         standIns.set(part, standIn);
 }
 
-// The ground a popup is painted in, which a raised surface sets one step above its own fill (`@ui-popup-ground`, `tokens.less`).
-const PopupGroundProperty = "--ui-popup-ground";
+const CarriedPopupProperties = ["--ui-popup-ground", "--ui-popup-border", "--ui-popup-divider"] as const;
 
 /**
- * Gives a popup that lives on the body (the tooltip, the strip's "…" list) the ground a popup inside its anchor's surface would
- * have, since it inherits nothing from there; under another theme than the body's it keeps the page's, which its words are in.
+ * Gives a popup that lives on `document.body` (the tooltip, the tab strip's "…" list) the popup tier a popup inside its anchor's
+ * surface or `Filled` code editor would inherit; under another theme than the body's it keeps the body's own tokens.
  */
 export function carryPopupGround(anchor: Element, popup: HTMLElement): void {
-    const ground = anchor.closest(`[${ThemeAttribute}]`) === popup.closest(`[${ThemeAttribute}]`)
-        ? getComputedStyle(anchor).getPropertyValue(PopupGroundProperty).trim()
-        : "";
+    const sameTheme = anchor.closest(`[${ThemeAttribute}]`) === popup.closest(`[${ThemeAttribute}]`);
+    const style = sameTheme ? getComputedStyle(anchor) : null;
 
-    if (ground.length === 0)
-        popup.style.removeProperty(PopupGroundProperty);
-    else
-        popup.style.setProperty(PopupGroundProperty, ground);
+    for (const property of CarriedPopupProperties) {
+        const value = style?.getPropertyValue(property).trim() ?? "";
+
+        if (value.length === 0)
+            popup.style.removeProperty(property);
+        else
+            popup.style.setProperty(property, value);
+    }
 }
 
 export function placeAnchoredPopup(anchor: Element, popup: HTMLElement, options: AnchoredPopupOptions): void {
@@ -288,6 +290,12 @@ function hasConfiningAncestor(element: Element): boolean {
 }
 
 function confinesElement(current: Element): boolean {
+    // A mask or clip-path on an ancestor (a faded `.ui-scroll` box in a dialog, a button group) cuts its fixed descendants to its box —
+    // `.ui-scroll[data-ui-scroll-fade]` keeps `mask-image: none` at rest for ClearType and activates its mask via `scroll(self block)`, so
+    // check it directly too (items hosts — tables, items views and trees — fade via sibling ground overlays instead of `mask-image`).
+    if (current.hasAttribute(ScrollFadeAttribute) && !current.hasAttribute(ItemsHostAttribute) && !current.classList.contains(ScrollYDisabledClass))
+        return true;
+
     const style = getComputedStyle(current);
 
     if (isSet(style.transform) || isSet(style.filter) || isSet(style.perspective))
@@ -387,7 +395,36 @@ function scheduleMotionReposition(target: EventTarget | null): void {
     }
 }
 
+function scheduleScrollReposition(scrolled: EventTarget | null): void {
+    if (tracked.size === 0)
+        return;
+
+    if (scrolled instanceof Node) {
+        let relevant = false;
+
+        for (const [popup, entry] of tracked) {
+            if (isSheet(popup) || entry.point !== undefined || popup.contains(scrolled))
+                continue;
+
+            const ownerDocument = popup.ownerDocument ?? document;
+
+            if (scrolled === ownerDocument || scrolled === ownerDocument.documentElement || scrolled.contains(resolveStandIn(entry.anchor))) {
+                relevant = true;
+                break;
+            }
+        }
+
+        if (!relevant)
+            return;
+    }
+
+    scheduleReposition(scrolled);
+}
+
 function scheduleReposition(scrolled: EventTarget | null): void {
+    if (tracked.size === 0)
+        return;
+
     if (typeof requestAnimationFrame !== "function") {
         repositionAll(scrolled);
         return;
@@ -414,14 +451,14 @@ function attachListeners(): void {
 
     withoutRuntimeCleanup(() => {
         // Capture phase: a popup can sit inside any scrollable ancestor, and scroll does not bubble.
-        document.addEventListener("scroll", domEvent => scheduleReposition(domEvent.target), true);
+        document.addEventListener("scroll", domEvent => scheduleScrollReposition(domEvent.target), { capture: true, passive: true });
         // A dialog surface or drawer finishing its entrance motion settles its anchor with no scroll or resize.
         document.addEventListener("animationend", domEvent => scheduleMotionReposition(domEvent.target), true);
         document.addEventListener("transitionend", domEvent => scheduleMotionReposition(domEvent.target), true);
         window.addEventListener("resize", () => scheduleReposition(null));
         // A phone's on-screen keyboard shrinks the visual viewport alone, and the window's size says nothing of it.
         window.visualViewport?.addEventListener("resize", () => scheduleReposition(null));
-        window.visualViewport?.addEventListener("scroll", () => scheduleReposition(null));
+        window.visualViewport?.addEventListener("scroll", () => scheduleReposition(null), { passive: true });
 
         // A fixed popup does not re-lay-out for free when its own contents change size.
         if (typeof ResizeObserver !== "undefined") {
@@ -764,9 +801,29 @@ const NoInset: Inset = { start: 0, end: 0 };
 function entryInset(popup: HTMLElement, placement: AnchoredPopupPlacement): Inset {
     const style = getComputedStyle(popup);
 
-    return isVertical(placement)
-        ? { start: pixels(style.paddingLeft) + pixels(style.borderLeftWidth), end: pixels(style.paddingRight) + pixels(style.borderRightWidth) }
-        : { start: pixels(style.paddingTop) + pixels(style.borderTopWidth), end: pixels(style.paddingBottom) + pixels(style.borderBottomWidth) };
+    if (isVertical(placement))
+        return { start: pixels(style.paddingLeft) + pixels(style.borderLeftWidth), end: pixels(style.paddingRight) + pixels(style.borderRightWidth) };
+
+    const padTop = pixels(style.paddingTop);
+    const padBottom = pixels(style.paddingBottom);
+    const display = style.display ?? "";
+    const gap = display.includes("flex") || display.includes("grid") ? pixels(style.rowGap) : 0;
+
+    return {
+        start: (padTop > 0 ? padTop : scrollFadeBlockPad(popup, "::before", gap)) + pixels(style.borderTopWidth),
+        end: (padBottom > 0 ? padBottom : scrollFadeBlockPad(popup, "::after", gap)) + pixels(style.borderBottomWidth)
+    };
+}
+
+/** Restores the block clearance `.ui-scroll-fade-y()` moved from `padding-top`/`padding-bottom` into sticky `::before`/`::after` layers. */
+function scrollFadeBlockPad(popup: HTMLElement, pseudo: "::before" | "::after", gap: number): number {
+    const layer = getComputedStyle(popup, pseudo);
+    const content = layer.content ?? "";
+
+    if (content === "none" || content === "normal" || content.length === 0)
+        return 0;
+
+    return Math.max(0, pixels(layer.height) + pixels(layer.marginTop) + pixels(layer.marginBottom) + gap);
 }
 
 function pixels(value: string | undefined): number {

@@ -117,37 +117,75 @@
 
 // A border's tiers stand on the element that draws it, which is often a part inside the component (a field's row, a table's frame):
 // fenced there too, or the widest tier written would win at every width. The component's root resets them below.
-[style*="--ui-border-thickness"] {
+[data-ui-has-border] {
     .ui-responsive-fence(--ui-border-thickness);
 }
 
-[style*="--ui-border-radius"] {
+[data-ui-has-radius] {
     .ui-responsive-fence(--ui-border-radius);
 }
 
 [data-ui-id] {
     --ui-align-h: initial;
-    --ui-align-h-sm: initial;
-    --ui-align-h-md: initial;
-    --ui-align-h-xl: initial;
-    --ui-align-h-xxl: initial;
     --ui-align-v: initial;
-    --ui-align-v-sm: initial;
-    --ui-align-v-md: initial;
-    --ui-align-v-xl: initial;
-    --ui-align-v-xxl: initial;
     --ui-corner-shape: initial;
     --ui-surface-color: initial;
-    .ui-responsive-root-reset();
+    .ui-responsive-layout-initial();
+    --ui-padding: initial;
+    --ui-border-thickness: initial;
+    --ui-border-radius: initial;
 
     // Fill (WebCssValues.FillSize) is the parent's room less the element's own margins on that axis, so a filled box with a margin
-    // fits its parent in any layout rather than overflowing it by the margin; the margin's tiers carry their sides summed.
-    .ui-responsive-property(--ui-fill-margin-x, --ui-margin-x, 0px);
-    .ui-responsive-property(--ui-fill-margin-y, --ui-margin-y, 0px);
+    // fits its parent in any layout rather than overflowing it by the margin; plain roots resolve 1-level `var()` without 5-tier chains.
+    --ui-fill-margin-x: var(--ui-margin-x, 0px);
+    --ui-fill-margin-y: var(--ui-margin-y, 0px);
     --ui-fill-width: calc(100% - var(--ui-fill-margin-x));
     --ui-fill-height: calc(100% - var(--ui-fill-margin-y));
 
     // Auto, not 100%: an element as wide as its track has nowhere for HorizontalAlignment to move it to.
+    width: var(--ui-width, auto);
+    min-width: var(--ui-min-width, 0);
+    max-width: var(--ui-max-width, none);
+    height: var(--ui-height, auto);
+    min-height: var(--ui-min-height, 0);
+    max-height: var(--ui-max-height, none);
+    margin: var(--ui-margin, 0);
+    // None, but the overlay bar's room where the box keeps it — a region's root (core/scrollbar.less).
+    padding: var(--ui-padding, @ui-scroll-room-padding);
+
+    justify-self: var(--ui-align-h, normal);
+    align-self: var(--ui-align-v, normal);
+    transition: @ui-root-transition;
+}
+
+// Component roots inside a responsive ancestor reset inherited tier variables without imposing 48 custom-property writes on flat subtrees.
+:where([data-ui-r] [data-ui-id]) {
+    --ui-align-h-sm: initial;
+    --ui-align-h-md: initial;
+    --ui-align-h-xl: initial;
+    --ui-align-h-xxl: initial;
+    --ui-align-v-sm: initial;
+    --ui-align-v-md: initial;
+    --ui-align-v-xl: initial;
+    --ui-align-v-xxl: initial;
+    .ui-responsive-root-tier-initial();
+}
+
+// Component roots carrying responsive tier overrides fence their tiers and evaluate the 5-tier responsive `var()` chains at (0,1,0).
+[data-ui-id]:where([data-ui-r]) {
+    --ui-align-h-sm: initial;
+    --ui-align-h-md: initial;
+    --ui-align-h-xl: initial;
+    --ui-align-h-xxl: initial;
+    --ui-align-v-sm: initial;
+    --ui-align-v-md: initial;
+    --ui-align-v-xl: initial;
+    --ui-align-v-xxl: initial;
+    .ui-responsive-root-tier-initial();
+    .ui-responsive-root-fences();
+
+    .ui-responsive-property(--ui-fill-margin-x, --ui-margin-x, 0px);
+    .ui-responsive-property(--ui-fill-margin-y, --ui-margin-y, 0px);
     .ui-responsive-property(width, --ui-width, auto);
     .ui-responsive-property(min-width, --ui-min-width, 0);
     .ui-responsive-property(max-width, --ui-max-width, none);
@@ -155,26 +193,21 @@
     .ui-responsive-property(min-height, --ui-min-height, 0);
     .ui-responsive-property(max-height, --ui-max-height, none);
     .ui-responsive-property(margin, --ui-margin, 0);
-    // None, but the overlay bar's room where the box keeps it — a region's root (core/scrollbar.less).
     .ui-responsive-property(padding, --ui-padding, @ui-scroll-room-padding);
-
-    justify-self: var(--ui-align-h, normal);
-    align-self: var(--ui-align-v, normal);
-    transition: @ui-root-transition;
 }
 
 // A capsule radius (UICornerRadius.Pill, 999px) is a semicircular shape rather than a squircle, placed after [data-ui-id]'s reset.
-[style*="--ui-border-radius: 999px"] {
+[data-ui-radius-shape~="pill"] {
     --ui-corner-shape: round;
 }
 
 .ui-pill-corner-tier(@tier; @breakpoint) {
     @media (min-width: @breakpoint) {
-        [style*="--ui-border-radius-@{tier}:"] {
+        [data-ui-radius-shape~="@{tier}-box"] {
             --ui-corner-shape: @ui-corner-shape;
         }
 
-        [style*="--ui-border-radius-@{tier}: 999px"] {
+        [data-ui-radius-shape~="@{tier}-pill"] {
             --ui-corner-shape: round;
         }
     }
@@ -235,46 +268,44 @@
     }
 }
 
-// An authored centre (HorizontalAlignment, VerticalAlignment Center, written inline as `center`) is that centre in every rule that
-// reads the alignment, whichever property it lands in; important, since an inline value outranks any rule that is not.
-[data-ui-id][style*="--ui-align-h: center"] {
+// An authored centre (HorizontalAlignment, VerticalAlignment Center, mirrored onto `data-ui-align-h|v`) is that centre in every rule
+// that reads the alignment, whichever property it lands in; important, since an inline value outranks any rule that is not.
+[data-ui-id][data-ui-align-h~="center"] {
     --ui-align-h: var(--ui-center) !important;
 }
 
-[data-ui-id][style*="--ui-align-v: center"] {
+[data-ui-id][data-ui-align-v~="center"] {
     --ui-align-v: var(--ui-center) !important;
 }
 
 // A stretch has a fallback where there is no height to stretch into (a collapsed expander): start, read from the tier in force.
-[data-ui-id][style*="--ui-align-v: stretch"] {
+[data-ui-id][data-ui-align-v~="stretch"] {
     --ui-align-v-stretch-fallback: start;
 }
 
 // An alignment per breakpoint (HorizontalAlignment, VerticalAlignment) is written inline a custom property per tier, the base under
 // the one name every rule reads; from its breakpoint up a wider tier is lifted into that name, its centre the safe one and its
-// stretch's fallback its own. Important, over the inline base; the widest tier written wins, being last. Rejected: a chain in every
-// rule reading the name (thirty of them, and the safe centre matches the inline text); a class per tier (an alignment is a value
-// the rules read, not a shape the stylesheet draws).
+// stretch's fallback its own. Important, over the inline base; the widest tier written wins, being last.
 .ui-align-tier(@tier; @breakpoint) {
     @media (min-width: @breakpoint) {
-        [data-ui-id][style*="--ui-align-h-@{tier}:"] {
+        [data-ui-id][data-ui-align-h~="@{tier}"] {
             --ui-align-h: var(~"--ui-align-h-@{tier}") !important;
         }
 
-        [data-ui-id][style*="--ui-align-h-@{tier}: center"] {
+        [data-ui-id][data-ui-align-h~="@{tier}-center"] {
             --ui-align-h: var(--ui-center) !important;
         }
 
-        [data-ui-id][style*="--ui-align-v-@{tier}:"] {
+        [data-ui-id][data-ui-align-v~="@{tier}"] {
             --ui-align-v: var(~"--ui-align-v-@{tier}") !important;
             --ui-align-v-stretch-fallback: initial !important;
         }
 
-        [data-ui-id][style*="--ui-align-v-@{tier}: center"] {
+        [data-ui-id][data-ui-align-v~="@{tier}-center"] {
             --ui-align-v: var(--ui-center) !important;
         }
 
-        [data-ui-id][style*="--ui-align-v-@{tier}: stretch"] {
+        [data-ui-id][data-ui-align-v~="@{tier}-stretch"] {
             --ui-align-v-stretch-fallback: start !important;
         }
     }
@@ -297,12 +328,12 @@
 
 // Unframed layout panels whose unframed descendants protrude a hover contour, thumb or underline (`LayoutClipReachRenderer`), and
 // forced-colours outside focus outlines, keep @ui-keyboard-frame-reach; framed/filled surfaces and ordinary panels clip at 0 px.
-[data-ui-id][data-ui-clip-reach="contour"]:not([style*="--ui-border-thickness"], [style*="--ui-surface-color"], [style*="--ui-bg-image"]) {
+[data-ui-id][data-ui-clip-reach="contour"]:not([data-ui-has-border], [data-ui-has-surface-color], [data-ui-surface-image]) {
     overflow-clip-margin: @ui-keyboard-frame-reach;
 }
 
 @media (forced-colors: active) {
-    :is(.ui-container, .ui-stack-panel, .ui-wrap-panel, .ui-accordion)[data-ui-id]:not([style*="--ui-border-thickness"], [style*="--ui-surface-color"], [style*="--ui-bg-image"]) {
+    :is(.ui-container, .ui-stack-panel, .ui-wrap-panel, .ui-accordion)[data-ui-id]:not([data-ui-has-border], [data-ui-has-surface-color], [data-ui-surface-image]) {
         overflow-clip-margin: @ui-keyboard-frame-reach;
     }
 }
@@ -405,8 +436,8 @@
     opacity: @ui-drag-ghost-opacity;
 }
 
-// A dragged element's picture (drag-picture.ts), in the top layer at the pointer: lifted off the page as a carried pane is, on a
-// floating panel's ground, its corners a list entry's. The popover's own box taken off; the copy inside wears its look inline.
+// A dragged element's picture (drag-picture.ts), in the top layer at the pointer: lifted off the page as a carried pane is, on the
+// surface ground, its corners a list entry's. The popover's own box taken off; the copy inside wears its look inline.
 .ui-drag-picture {
     position: fixed;
     inset: 0 auto auto 0;
@@ -416,7 +447,7 @@
     overflow: hidden;
     border-radius: @ui-list-entry-radius;
     corner-shape: @ui-corner-shape;
-    background: @ui-popup-ground;
+    background: var(--ui-color-surface);
     color: inherit;
     pointer-events: none;
     contain: layout style;

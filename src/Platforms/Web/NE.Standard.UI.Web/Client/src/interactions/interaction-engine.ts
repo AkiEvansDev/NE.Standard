@@ -7,6 +7,8 @@ import type { ValueReaderRegistry } from "../extensions/value-readers.ts";
 import { getIdValue, getInteractionActionKind, isRowsOwn, rowKeysText } from "../metadata/metadata-index.ts";
 import type {
     ClientEffect,
+    ClientEffectTarget,
+    DialogClientEffect,
     InsertTextClientEffect,
     MetadataIndex,
     TargetedClientEffect,
@@ -314,10 +316,28 @@ function withScopeParameters(effect: ClientEffect, dynamicParameters: readonly u
 
     const target = (effect as TargetedClientEffect).target;
 
-    if (target === undefined || (target.dynamicParameters?.length ?? 0) > 0)
-        return effect;
+    if (target !== undefined) {
+        const scopedTarget = scopeComponentAddress(target, dynamicParameters, dom);
 
-    const componentId = getIdValue(target.id);
+        return scopedTarget === target ? effect : { ...effect, target: scopedTarget };
+    }
+
+    const source = "source" in effect ? (effect as DialogClientEffect).source : undefined;
+
+    if (source !== undefined) {
+        const scopedSource = scopeComponentAddress(source, dynamicParameters, dom);
+
+        return scopedSource === source ? effect : { ...effect, source: scopedSource };
+    }
+
+    return effect;
+}
+
+function scopeComponentAddress(address: ClientEffectTarget, dynamicParameters: readonly unknown[], dom: Pick<DomRegistry, "findComponent">): ClientEffectTarget {
+    if ((address.dynamicParameters?.length ?? 0) > 0)
+        return address;
+
+    const componentId = getIdValue(address.id);
 
     for (let depth = dynamicParameters.length; depth >= 0; depth--) {
         const scope = dynamicParameters.slice(0, depth);
@@ -325,11 +345,11 @@ function withScopeParameters(effect: ClientEffect, dynamicParameters: readonly u
 
         // Rowless, `findComponent` answers a templated component by its first row too: only one standing in no row is the target.
         if (element !== null && matchesDynamicParameters(element, scope))
-            return depth === 0 ? effect : { ...effect, target: { ...target, dynamicParameters: scope } };
+            return depth === 0 ? address : { ...address, dynamicParameters: scope };
     }
 
     // Nowhere on the page: the effect says so under the whole row, as it always has.
-    return { ...effect, target: { ...target, dynamicParameters } };
+    return { ...address, dynamicParameters };
 }
 
 /** A source and its row, the row's parameters as text: a key sent as a number and read off the DOM as digits is one row. */

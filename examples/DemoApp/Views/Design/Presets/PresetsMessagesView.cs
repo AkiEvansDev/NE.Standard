@@ -20,9 +20,11 @@ internal sealed class PresetsMessagesView : PresetsViewBase, IUIViewDefinition
 
         _ = container
             .AddChild(CreateHeading("UIMessage — a message that stays in the page"))
-            .AddChildren(DemoUI.CreateColumns([CreateToneGroup()], [CreateMessageCreateGroup()]))
+            .AddChild(CreateToneGroup())
+            .AddChild(CreateMessageCreateGroup())
             .AddChild(CreateHeading("UIDetails — names and values to read"))
-            .AddChildren(DemoUI.CreateColumns([CreateDetailsListGroup()], [CreateDetailsRowGroup()]))
+            .AddChild(CreateDetailsListGroup())
+            .AddChild(CreateDetailsRowGroup())
             .AddChild(CreateSumsGroup());
     }
 }

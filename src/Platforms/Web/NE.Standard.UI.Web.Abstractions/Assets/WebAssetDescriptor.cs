@@ -63,6 +63,11 @@ public sealed class WebAssetDescriptor
     /// </summary>
     public string? Content { get; init; }
 
+    /// <summary>
+    /// The asset's own binary payload (such as a runtime-subsetted font), for <see cref="UIWebAssetSourceKind.Content"/> when <see cref="Content"/> is unset.
+    /// </summary>
+    public ReadOnlyMemory<byte> ContentBytes { get; init; }
+
     public string? Version { get; init; }
 
     public string? SourceRoot { get; init; }
@@ -92,7 +97,9 @@ public sealed class WebAssetDescriptor
         {
             UIWebAssetSourceKind.File => File.OpenRead(ResolveFilePath()),
             UIWebAssetSourceKind.EmbeddedResource => OpenEmbeddedResource(),
-            UIWebAssetSourceKind.Content => new MemoryStream(Encoding.UTF8.GetBytes(Content ?? string.Empty), writable: false),
+            UIWebAssetSourceKind.Content => !ContentBytes.IsEmpty
+                ? new MemoryStream(ContentBytes.ToArray(), writable: false)
+                : new MemoryStream(Encoding.UTF8.GetBytes(Content ?? string.Empty), writable: false),
             _ => throw new NotSupportedException($"Web asset source kind '{SourceKind}' cannot be opened as a stream.")
         };
     }
@@ -191,7 +198,9 @@ public sealed class WebAssetDescriptor
         if (SourceKind == UIWebAssetSourceKind.Content)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(PublicPath);
-            ArgumentNullException.ThrowIfNull(Content);
+
+            if (Content is null && ContentBytes.IsEmpty)
+                throw new ArgumentException("A content web asset must specify either Content or ContentBytes.");
         }
     }
 }

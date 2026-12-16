@@ -20,6 +20,9 @@ internal sealed class DialogTestView : DemoTestView, IUIViewDefinition
     private const string FiltersGroup = nameof(DialogTestController.FiltersGroup);
     private const string DetailsGroup = nameof(DialogTestController.DetailsGroup);
     private const string ProgressGroup = nameof(DialogTestController.ProgressGroup);
+    private const string RuleGroup = nameof(DialogTestController.RuleGroup);
+    private const string LazyGroup = nameof(DialogTestController.LazyGroup);
+    private const string StackGroup = nameof(DialogTestController.StackGroup);
     private const string Words = "demo.overlays.dialog.";
 
     public static string ViewKey => "demo.overlays.dialog.test";
@@ -106,24 +109,125 @@ internal sealed class DialogTestView : DemoTestView, IUIViewDefinition
                 CloseOnEscape = false,
                 Content = new SpinnerComponent()
                     .SetTitle(Words + "progress.spinner")
+            },
+            UIDialogs.Form(
+                DialogTestController.RuleFormKey,
+                Words + "rule.heading",
+                Words + "rule.description",
+                UILayout.Stack(12,
+                    new TextInputComponent()
+                        .SetAppearance(UIInputAppearance.Filled)
+                        .SetTitle(Words + "rule.pattern")
+                        .Required(Words + "rule.pattern-required", UIValidationTrigger.Submit)
+                        .BindValue<DialogTestController>(static x => x.RuleGroup.Pattern),
+                    new SelectComponent()
+                        .SetAppearance(UIInputAppearance.Filled)
+                        .SetTitle(Words + "rule.action")
+                        .SetOptions(
+                        [
+                            new OptionItem { Id = "allow", Title = Words + "rule.action.allow" },
+                            new OptionItem { Id = "throttle", Title = Words + "rule.action.throttle" },
+                            new OptionItem { Id = "block", Title = Words + "rule.action.block" }
+                        ])
+                        .BindValue<DialogTestController>(static x => x.RuleGroup.Action)
+                ),
+                UIButtons.Primary(Words + "save").OnClick(nameof(DialogTestController.SaveRule))
+            ),
+            UIDialogs.Create(
+                DialogTestController.LazyKey,
+                Words + "lazy.heading",
+                UILayout.Stack(12,
+                    new ParagraphComponent()
+                        .BindDescription<DialogTestController>(static x => x.LazyGroup.Diagnostics)
+                ),
+                DemoIcons.Outline(DemoIcons.Refresh),
+                UIColumnWidth.Form
+            )
+            .OnOpen(nameof(DialogTestController.LoadDiagnosticsAsync))
+            .BindSurfaceLoading<DialogTestController>(static x => x.LazyGroup.Loading),
+            UIDialogs.Create(
+                DialogTestController.StackParentKey,
+                Words + "stack.heading",
+                UILayout.Stack(12,
+                    new SelectComponent()
+                        .SetAppearance(UIInputAppearance.Filled)
+                        .SetTitle(Words + "stack.env")
+                        .SetOptions(
+                        [
+                            new OptionItem { Id = "eu-west", Title = Words + "stack.env.eu-west" },
+                            new OptionItem { Id = "eu-north", Title = Words + "stack.env.eu-north" },
+                            new OptionItem { Id = "us-east", Title = Words + "stack.env.us-east" }
+                        ])
+                        .BindValue<DialogTestController>(static x => x.StackGroup.Environment),
+                    UILayout.Row(8)
+                        .AddChild(new ButtonComponent()
+                            .SetVariant(UIButtonVariant.Danger)
+                            .SetTitle(Words + "stack.reset")
+                            .InteractOn(EventNames.Click, new OpenDialogEffect(DialogTestController.StackConfirmKey))
+                        )
+                        .AddChild(UIDialogs.CloseButton(DialogTestController.StackParentKey))
+                ),
+                DemoIcons.Outline(DemoIcons.Sliders),
+                UIColumnWidth.Form
+            ),
+            UIDialogs.Confirm(
+                DialogTestController.StackConfirmKey,
+                Words + "stack.confirm-title",
+                Words + "stack.confirm-body",
+                Words + "stack.confirm-button",
+                nameof(DialogTestController.ConfirmClusterReset)
+            ),
+            new UIDialog
+            {
+                Key = DialogTestController.BottomSheetKey,
+                TitleId = UIDialogs.TitleId(DialogTestController.BottomSheetKey),
+                Placement = UIDialogPlacement.Bottom,
+                Content = UIDialogs.Content(
+                    DialogTestController.BottomSheetKey,
+                    Words + "bottom.heading",
+                    UILayout.Stack(8,
+                        new ParagraphComponent().SetDescription(Words + "bottom.body"),
+                        UIDialogs.CloseButton(DialogTestController.BottomSheetKey).SetHorizontalAlignment(UIAlignment.Start)
+                    ),
+                    DemoIcons.Outline(DemoIcons.List)
+                )
             }
         ];
 
     protected override void DrawContent(WrapPanelComponent container)
-        => _ = container.AddChildren(DemoUI.CreateColumns([CreateConfirmGroup(), CreateEditGroup(), CreateProgressGroup()], [CreateFiltersGroup(), CreateDetailsGroup()]));
+    {
+        TabsComponent tabs = new TabsComponent()
+            .SetAddressKey("tab")
+            .SetPlacement(1, 1, 24, 1)
+            .AddTab("core", Words + "tab.core", DemoUI.CreateTabPanel(
+            [
+                .. DemoUI.CreateColumns([CreateConfirmGroup(), CreateEditGroup()], [CreateFiltersGroup(), CreateDetailsGroup()]),
+                CreateProgressGroup()
+            ]))
+            .AddTab("advanced", Words + "tab.advanced", DemoUI.CreateTabPanel(
+            [
+                .. DemoUI.CreateColumns([CreateRuleFormGroup()], [CreateLazyGroup()]),
+                CreateStackedGroup()
+            ]));
+
+        _ = container.AddChild(tabs);
+    }
 
     /// <summary>The list on the page shrinks when the dialog says Delete and stays when it says Cancel.</summary>
     private static ContainerComponent CreateConfirmGroup()
     {
         return DemoUI.CreateGroup(ConfirmGroup, Words + "confirm.title",
-            content => content.AddChild(DemoUI.CreateStack(12)
-                .AddChild(new ParagraphComponent()
-                    .BindDescription<ConfirmGroupContext>(static x => x.Releases, UIBindingScope.Relative)
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Stack(12)
+                    .AddChild(new ParagraphComponent()
+                        .BindDescription<ConfirmGroupContext>(static x => x.Releases, UIBindingScope.Relative)
+                    )
+                    .AddChild(UILayout.Row(8)
+                        .AddChild(CreateButton(Words + "confirm.delete-latest", nameof(DialogTestController.AskBeforeDelete), UIButtonVariant.Danger))
+                        .AddChild(CreateButton(Words + "confirm.restore", nameof(DialogTestController.RestoreReleases), UIButtonVariant.Ghost))
+                    )
                 )
-                .AddChild(UILayout.Row(8)
-                    .AddChild(CreateButton(Words + "confirm.delete-latest", nameof(DialogTestController.AskBeforeDelete), UIButtonVariant.Danger))
-                    .AddChild(CreateButton(Words + "confirm.restore", nameof(DialogTestController.RestoreReleases), UIButtonVariant.Ghost))
-                )
+                .SetPlacement(1, 1, 24, 1)
             ),
             note: Words + "confirm.note",
             words: true
@@ -134,14 +238,16 @@ internal sealed class DialogTestView : DemoTestView, IUIViewDefinition
     private static ContainerComponent CreateEditGroup()
     {
         return DemoUI.CreateGroup(EditGroup, Words + "edit.title",
-            content => content.AddChild(DemoUI.CreateStack(12)
-                .AddChild(new TextComponent()
-                    .BindTitle<EditGroupContext>(static x => x.Name, UIBindingScope.Relative)
-                    .SetTitleType(UITextAppearance.Subtitle)
-                    .BindDescription<EditGroupContext>(static x => x.Owner, UIBindingScope.Relative)
-                    .SetDescriptionColor(UIThemeColor.Muted)
-                )
-                .AddChild(CreateButton(Words + "edit", nameof(DialogTestController.BeginEdit), UIButtonVariant.Ghost))
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Ends(
+                    new TextComponent()
+                        .BindTitle<EditGroupContext>(static x => x.Name, UIBindingScope.Relative)
+                        .SetTitleType(UITextAppearance.Subtitle)
+                        .BindDescription<EditGroupContext>(static x => x.Owner, UIBindingScope.Relative)
+                        .SetDescriptionColor(UIThemeColor.Muted),
+                    CreateButton(Words + "edit", nameof(DialogTestController.BeginEdit), UIButtonVariant.Outline)
+                ))
+                .SetPlacement(1, 1, 24, 1)
             ),
             note: Words + "edit.note",
             words: true
@@ -152,17 +258,19 @@ internal sealed class DialogTestView : DemoTestView, IUIViewDefinition
     private static ContainerComponent CreateProgressGroup()
     {
         return DemoUI.CreateGroup(ProgressGroup, Words + "progress.title",
-            content => content.AddChild(DemoUI.CreateStack(12)
-                .AddChild(new ParagraphComponent()
-                    .BindDescription<ProgressGroupContext>(static x => x.Published, UIBindingScope.Relative)
-                )
-                .AddChild(new ButtonComponent()
-                    .OnClickShowingLoading(nameof(DialogTestController.PublishAsync))
-                    .SetVariant(UIButtonVariant.Primary)
-                    .SetHorizontalAlignment(UIAlignment.Start)
-                    .SetTitle(Words + "progress.publish")
-                )
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Ends(
+                    new ParagraphComponent()
+                        .BindDescription<ProgressGroupContext>(static x => x.Published, UIBindingScope.Relative),
+                    new ButtonComponent()
+                        .OnClickShowingLoading(nameof(DialogTestController.PublishAsync))
+                        .SetVariant(UIButtonVariant.Primary)
+                        .SetHorizontalAlignment(UIAlignment.Start)
+                        .SetTitle(Words + "progress.publish")
+                ))
+                .SetPlacement(1, 1, 24, 1)
             ),
+            columns: 24,
             note: Words + "progress.note",
             words: true
         );
@@ -172,18 +280,21 @@ internal sealed class DialogTestView : DemoTestView, IUIViewDefinition
     private static ContainerComponent CreateFiltersGroup()
     {
         return DemoUI.CreateGroup(FiltersGroup, Words + "filters.title",
-            content => content.AddChild(DemoUI.CreateStack(12)
-                .AddChild(new ParagraphComponent()
-                    .BindDescription<FiltersGroupContext>(static x => x.Summary, UIBindingScope.Relative)
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Stack(12)
+                    .AddChild(new ParagraphComponent()
+                        .BindDescription<FiltersGroupContext>(static x => x.Summary, UIBindingScope.Relative)
+                    )
+                    // Opened by the press alone: the sheet shows the filters as they stand, so no command fills it first.
+                    .AddChild(new ButtonComponent()
+                        .SetVariant(UIButtonVariant.Outline)
+                        .SetHorizontalAlignment(UIAlignment.Start)
+                        .SetTitle(Words + "filters")
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Filter))
+                        .InteractOn(EventNames.Click, new OpenDialogEffect(DialogTestController.FiltersKey))
+                    )
                 )
-                // Opened by the press alone: the sheet shows the filters as they stand, so no command fills it first.
-                .AddChild(new ButtonComponent()
-                    .SetVariant(UIButtonVariant.Ghost)
-                    .SetHorizontalAlignment(UIAlignment.Start)
-                    .SetTitle(Words + "filters")
-                    .SetIcon(DemoIcons.Outline(DemoIcons.Filter))
-                    .InteractOn(EventNames.Click, new OpenDialogEffect(DialogTestController.FiltersKey))
-                )
+                .SetPlacement(1, 1, 24, 1)
             ),
             note: Words + "filters.note",
             words: true
@@ -205,6 +316,73 @@ internal sealed class DialogTestView : DemoTestView, IUIViewDefinition
             words: true
         );
     }
+
+    private static ContainerComponent CreateRuleFormGroup()
+        => DemoUI.CreateGroup(RuleGroup, Words + "rule.title",
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Stack(12)
+                    .AddChild(new ParagraphComponent()
+                        .BindDescription<RuleFormGroupContext>(static x => x.SavedRule, UIBindingScope.Relative)
+                    )
+                    .AddChild(new ButtonComponent()
+                        .SetVariant(UIButtonVariant.Primary)
+                        .SetHorizontalAlignment(UIAlignment.Start)
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Add))
+                        .SetTitle(Words + "rule.open")
+                        .InteractOn(EventNames.Click, new OpenDialogEffect(DialogTestController.RuleFormKey))
+                    )
+                )
+                .SetPlacement(1, 1, 24, 1)
+            ),
+            note: Words + "rule.note",
+            words: true
+        );
+
+    private static ContainerComponent CreateLazyGroup()
+        => DemoUI.CreateGroup(LazyGroup, Words + "lazy.title",
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Stack(12)
+                    .AddChild(new ParagraphComponent()
+                        .BindDescription<LazyDialogGroupContext>(static x => x.Diagnostics, UIBindingScope.Relative)
+                    )
+                    .AddChild(new ButtonComponent()
+                        .SetVariant(UIButtonVariant.Outline)
+                        .SetHorizontalAlignment(UIAlignment.Start)
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Refresh))
+                        .SetTitle(Words + "lazy.open")
+                        .InteractOn(EventNames.Click, new OpenDialogEffect(DialogTestController.LazyKey))
+                    )
+                )
+                .SetPlacement(1, 1, 24, 1)
+            ),
+            note: Words + "lazy.note",
+            words: true
+        );
+
+    private static ContainerComponent CreateStackedGroup()
+        => DemoUI.CreateGroup(StackGroup, Words + "stack.title",
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(UILayout.Ends(
+                    new ParagraphComponent()
+                        .BindDescription<StackedDialogGroupContext>(static x => x.ClusterLine, UIBindingScope.Relative),
+                    UILayout.Row(8)
+                        .AddChild(new ButtonComponent()
+                            .SetVariant(UIButtonVariant.Primary)
+                            .SetTitle(Words + "stack.open")
+                            .InteractOn(EventNames.Click, new OpenDialogEffect(DialogTestController.StackParentKey))
+                        )
+                        .AddChild(new ButtonComponent()
+                            .SetVariant(UIButtonVariant.Outline)
+                            .SetTitle(Words + "bottom.open")
+                            .InteractOn(EventNames.Click, new OpenDialogEffect(DialogTestController.BottomSheetKey))
+                        )
+                ))
+                .SetPlacement(1, 1, 24, 1)
+            ),
+            columns: 24,
+            note: Words + "stack.note",
+            words: true
+        );
 
     private static SwitchComponent CreateFilter(string title, string property)
         => new SwitchComponent()

@@ -1,0 +1,249 @@
+{
+  "$comment": "Item-template evaluation cases over wire-shaped items, read by BindingTemplateParityTests (C#) and Client/tests/binding-template.test.ts (node).",
+  "cases": [
+    {
+      "name": "an empty template is the innermost item itself",
+      "template": "",
+      "parameters": [],
+      "itemValuePath": [],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "483", "title": "Web Portal" } }],
+      "resolved": true,
+      "value": { "id": "483", "title": "Web Portal" }
+    },
+    {
+      "name": "a dot is the innermost item itself",
+      "template": ".",
+      "parameters": [],
+      "itemValuePath": [],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "483", "title": "Web Portal" } }],
+      "resolved": true,
+      "value": { "id": "483", "title": "Web Portal" }
+    },
+    {
+      "name": "a plain property of the innermost item",
+      "template": "Title",
+      "parameters": [],
+      "itemValuePath": ["Title"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "483", "title": "Web Portal" } }],
+      "resolved": true,
+      "value": "Web Portal"
+    },
+    {
+      "name": "a property the item does not carry reads as null, as the wire leaves a null out",
+      "template": "Missing",
+      "parameters": [],
+      "itemValuePath": ["Missing"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "483", "title": "Web Portal" } }],
+      "resolved": true,
+      "value": null
+    },
+    {
+      "name": "a step past a property the item does not carry is not resolved",
+      "template": "Owner.Name",
+      "parameters": [],
+      "itemValuePath": ["Owner", "Name"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "483" } }],
+      "resolved": false
+    },
+    {
+      "name": "a Dynamic parameter takes the named scope, whatever came before it",
+      "template": "Deploys[].Title",
+      "parameters": [{ "kind": "Dynamic", "componentId": 30 }],
+      "itemValuePath": ["Title"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "483", "title": "Web Portal" } }],
+      "resolved": true,
+      "value": "Web Portal"
+    },
+    {
+      "name": "a Dynamic parameter reaches past the innermost scope to the one it names",
+      "template": "Deploys[].Title",
+      "parameters": [{ "kind": "Dynamic", "componentId": 30 }],
+      "itemValuePath": ["Title"],
+      "stack": [
+        { "scopeComponentId": 30, "item": { "id": "483", "title": "Web Portal" } },
+        { "scopeComponentId": 33, "item": { "id": "promote", "title": "Promote to production" } }
+      ],
+      "resolved": true,
+      "value": "Web Portal"
+    },
+    {
+      "name": "a Dynamic parameter naming a scope that is not on the stack is a failure on both sides",
+      "template": "Deploys[].Title",
+      "parameters": [{ "kind": "Dynamic", "componentId": 99 }],
+      "itemValuePath": ["Title"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "483", "title": "Web Portal" } }],
+      "resolved": false
+    },
+    {
+      "name": "two Dynamic parameters walk two levels of nesting",
+      "template": "Groups[].SubItems[].Name",
+      "parameters": [
+        { "kind": "Dynamic", "componentId": 30 },
+        { "kind": "Dynamic", "componentId": 33 }
+      ],
+      "itemValuePath": ["Name"],
+      "stack": [
+        { "scopeComponentId": 30, "item": { "id": "g1", "name": "Group one" } },
+        { "scopeComponentId": 33, "item": { "id": "s1", "name": "Step one" } }
+      ],
+      "resolved": true,
+      "value": "Step one"
+    },
+    {
+      "name": "three Dynamic parameters walk three levels of nesting",
+      "template": "Groups[].SubItems[].Steps[].Name",
+      "parameters": [
+        { "kind": "Dynamic", "componentId": 30 },
+        { "kind": "Dynamic", "componentId": 33 },
+        { "kind": "Dynamic", "componentId": 36 }
+      ],
+      "itemValuePath": ["Name"],
+      "stack": [
+        { "scopeComponentId": 30, "item": { "id": "g1", "name": "Group one" } },
+        { "scopeComponentId": 33, "item": { "id": "s1", "name": "Step one" } },
+        { "scopeComponentId": 36, "item": { "id": "t1", "name": "Task one" } }
+      ],
+      "resolved": true,
+      "value": "Task one"
+    },
+    {
+      "name": "a Scope parameter indexes nothing and consumes no template slot",
+      "template": "[].Title",
+      "parameters": [
+        { "kind": "Scope", "componentId": 30 },
+        { "kind": "Dynamic", "componentId": 33 }
+      ],
+      "itemValuePath": ["Title"],
+      "stack": [
+        { "scopeComponentId": 30, "item": { "id": "483", "title": "Web Portal" } },
+        { "scopeComponentId": 33, "item": { "id": "promote", "title": "Promote to production" } }
+      ],
+      "resolved": true,
+      "value": "Promote to production"
+    },
+    {
+      "name": "a Scope parameter on its own leaves the template unindexed",
+      "template": "Title",
+      "parameters": [{ "kind": "Scope", "componentId": 30 }],
+      "itemValuePath": ["Title"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "483", "title": "Web Portal" } }],
+      "resolved": true,
+      "value": "Web Portal"
+    },
+    {
+      "name": "a Fixed parameter indexes a list by position",
+      "template": "Lines[].Price",
+      "parameters": [{ "kind": "Fixed", "value": 1 }],
+      "itemValuePath": ["Lines", "Price"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "o1", "lines": [{ "price": 10 }, { "price": 20 }] } }],
+      "resolved": true,
+      "value": 20
+    },
+    {
+      "name": "a Fixed index past the end is not resolved",
+      "template": "Lines[].Price",
+      "parameters": [{ "kind": "Fixed", "value": 5 }],
+      "itemValuePath": ["Lines", "Price"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "o1", "lines": [{ "price": 10 }] } }],
+      "resolved": false
+    },
+    {
+      "name": "a Fixed key finds the row that carries it",
+      "template": "Lines[].Price",
+      "parameters": [{ "kind": "Fixed", "value": "second" }],
+      "itemValuePath": ["Lines", "Price"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "o1", "lines": [{ "id": "first", "price": 10 }, { "id": "second", "price": 20 }] } }],
+      "resolved": true,
+      "value": 20
+    },
+    {
+      "name": "a Fixed key nothing carries is not resolved",
+      "template": "Lines[].Price",
+      "parameters": [{ "kind": "Fixed", "value": "third" }],
+      "itemValuePath": ["Lines", "Price"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "o1", "lines": [{ "id": "first", "price": 10 }] } }],
+      "resolved": false
+    },
+    {
+      "name": "a Fixed parameter with nothing valid before it is a real failure",
+      "template": "Missing[].Price",
+      "parameters": [{ "kind": "Fixed", "value": 0 }],
+      "itemValuePath": ["Missing", "Price"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "o1" } }],
+      "resolved": false
+    },
+    {
+      "name": "a segment read before a Dynamic parameter is discarded, even when it reads nothing",
+      "template": "Nothing[].Title",
+      "parameters": [{ "kind": "Dynamic", "componentId": 30 }],
+      "itemValuePath": ["Title"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "483", "title": "Web Portal" } }],
+      "resolved": true,
+      "value": "Web Portal"
+    },
+    {
+      "name": "a null property value resolves as null rather than failing",
+      "template": "Description",
+      "parameters": [],
+      "itemValuePath": ["Description"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "483", "description": null } }],
+      "resolved": true,
+      "value": null
+    },
+    {
+      "name": "a nested property walk",
+      "template": "Owner.Name",
+      "parameters": [],
+      "itemValuePath": ["Owner", "Name"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "483", "owner": { "name": "Ada" } } }],
+      "resolved": true,
+      "value": "Ada"
+    },
+    {
+      "name": "an empty stack resolves nothing",
+      "template": "Title",
+      "parameters": [],
+      "itemValuePath": ["Title"],
+      "stack": [],
+      "resolved": false
+    },
+    {
+      "name": "a template that ends on a separator is malformed",
+      "template": "Title.",
+      "parameters": [],
+      "itemValuePath": ["Title"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "483", "title": "Web Portal" } }],
+      "resolved": false
+    },
+    {
+      "name": "more parameters than the template indexes is malformed",
+      "template": "Title",
+      "parameters": [{ "kind": "Fixed", "value": 0 }],
+      "itemValuePath": ["Title"],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "483", "title": "Web Portal" } }],
+      "resolved": false
+    },
+    {
+      "name": "an index with no parameter left is malformed",
+      "template": "Lines[]",
+      "parameters": [],
+      "itemValuePath": null,
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "o1", "lines": [{ "price": 10 }] } }],
+      "resolved": false
+    },
+    {
+      "name": "a separator before an index is malformed",
+      "template": "Lines.[].Price",
+      "parameters": [{ "kind": "Fixed", "value": 0 }],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "o1", "lines": [{ "price": 10 }] } }],
+      "resolved": false
+    },
+    {
+      "name": "a property immediately after an index with no separator is malformed",
+      "template": "Lines[]Price",
+      "parameters": [{ "kind": "Fixed", "value": 0 }],
+      "stack": [{ "scopeComponentId": 30, "item": { "id": "o1", "lines": [{ "price": 10 }] } }],
+      "resolved": false
+    }
+  ]
+}

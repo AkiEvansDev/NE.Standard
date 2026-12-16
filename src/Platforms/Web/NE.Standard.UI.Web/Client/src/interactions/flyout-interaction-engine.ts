@@ -1,5 +1,5 @@
 // `node --test` loads this module as it is: `.ts` on the value imports, `import type` on the rest.
-import { ensureElementId, FlyoutAnchorClass, FlyoutClass, FlyoutContentClass, FlyoutContentIdPrefix, FlyoutNoBackdropCloseAttribute, FlyoutNoEscapeCloseAttribute, FlyoutOpenClass, FlyoutSheetAttribute, MenuRootClass, SheetBackClass } from "../addressing/dom-attributes.ts";
+import { ensureElementId, FlyoutAnchorClass, FlyoutClass, FlyoutContentClass, FlyoutContentIdPrefix, FlyoutNoBackdropCloseAttribute, FlyoutNoEscapeCloseAttribute, FlyoutOpenClass, FlyoutSheetAttribute, MenuRootClass, SheetBackClass, SheetHandleClass } from "../addressing/dom-attributes.ts";
 import type { AnchoredPopupPlacement } from "./anchored-popup.ts";
 import { isAnchoredPopupPlacement } from "./anchored-popup.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
@@ -9,6 +9,7 @@ import { addedAmong, isInSight, observeLine, SightAttributes } from "./element-v
 import { isInert } from "./interactive-state.ts";
 import { OwnedPopups } from "./owned-popup.ts";
 import { FocusableSelector, isPointerLast } from "./popup-focus.ts";
+import { clearSurfaceLoading } from "./surface-loading.ts";
 import { onTierChange } from "../rendering/responsive-tier.ts";
 
 const PlacementClassPrefix = `${FlyoutClass}--`;
@@ -86,6 +87,7 @@ export class FlyoutInteractionEngine {
         const opener = describeAnchor(anchor, content);
 
         if (!flyout.classList.contains(FlyoutOpenClass)) {
+            clearSurfaceLoading(content);
             this.waiting.delete(flyout);
             this.flyouts.close(flyout);
             opener?.setAttribute("aria-expanded", "false");
@@ -199,7 +201,7 @@ function holdsMenu(content: HTMLElement): boolean {
     let found = false;
 
     for (const child of content.children) {
-        if (child.classList.contains(SheetBackClass))
+        if (child.classList.contains(SheetBackClass) || child.classList.contains(SheetHandleClass))
             continue;
 
         if (found || !child.classList.contains(MenuRootClass))

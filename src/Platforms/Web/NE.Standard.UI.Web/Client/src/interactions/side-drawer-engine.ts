@@ -8,7 +8,8 @@
 // from the extra-large breakpoint up, kept in the browser under the first authored id in the side, written on the root as the
 // parser reaches that id (`boot.ts`), and restored here across soft navigation where `boot.ts` does not run again.
 
-import { BottomBarAttribute, CollapsedAttribute, CollapseToggleAttribute, CollapsibleBarClass, CollapsibleClass, ComponentNameAttribute, ComponentSelector, cssAttributeValue, DrawerBackdropAttribute, DrawerModelessAttribute, DrawerOpenAttribute, DrawerPinAttribute, DrawerSwitchAttribute, DrawerSwitchRowAttribute, DrawerToggleAttribute, FocusHolderAttribute, MenuItemClass, MenuPopupSelector, pinnedAttribute, RegionAttribute, RootAttribute, SideLeftClass, SideRightClass, SliderClass, SplittingAttribute, ValueKindAttribute } from "../addressing/dom-attributes.ts";
+import { BottomBarAttribute, CollapsedAttribute, CollapseToggleAttribute, CollapsibleBarClass, CollapsibleClass, ComponentNameAttribute, ComponentSelector, cssAttributeValue, DrawerBackdropAttribute, DrawerModelessAttribute, DrawerMovingAttribute, DrawerOpenAttribute, DrawerPinAttribute, DrawerSwitchAttribute, DrawerSwitchRowAttribute, DrawerTemplateAttribute, DrawerToggleAttribute, FocusHolderAttribute, MenuItemClass, MenuPopupSelector, pinnedAttribute, RegionAttribute, RootAttribute, SideLeftClass, SideRightClass, SliderClass, SplittingAttribute, ValueKindAttribute } from "../addressing/dom-attributes.ts";
+import { mountDeferredSurface } from "./deferred-surface.ts";
 import { observeComponents } from "./dom-mutations.ts";
 import { isInSight } from "./element-visibility.ts";
 import { escapeIsClaimed } from "./field-escape.ts";
@@ -19,8 +20,10 @@ import { syncLiftedPopups } from "./anchored-popup.ts";
 import { BackRankDrawer, pushBackLayer } from "./back-watcher.ts";
 import { hasOpenPopups } from "./popup-dismissal.ts";
 import { swipeCloses } from "./sheet-swipe.ts";
+import { clearSurfaceLoading } from "./surface-loading.ts";
 import { followSwipe } from "./swipe-follow.ts";
 import { clientStrings } from "../rendering/client-strings.ts";
+import { afterTransitions, motion } from "../rendering/motion.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
 import { onTierChange } from "../rendering/responsive-tier.ts";
 import { DrawerBreakpointTiers, isBottomBarSide, sideIsDrawer } from "../rendering/side-drawer-width.ts";
@@ -43,10 +46,12 @@ export function closeOpenDrawers(root: ParentNode): void {
 
 export type SideDrawerEngineOptions = {
     readonly root?: ParentNode;
+    readonly onMount?: (surface: HTMLElement) => void;
 };
 
 export class SideDrawerEngine {
     private readonly root: ParentNode;
+    private readonly onMount: ((surface: HTMLElement) => void) | undefined;
 
     // The drawers held while open — a modal one as a focus holder — each with whether its tab index and its name were this engine's to
     // add and the role it had.
@@ -73,6 +78,7 @@ export class SideDrawerEngine {
 
     public constructor(options: SideDrawerEngineOptions = {}) {
         this.root = options.root ?? document;
+        this.onMount = options.onMount;
         drawerEngines.set(this.root, this);
 
         listen(this.root, "click", domEvent => this.handleClick(domEvent));
@@ -109,9 +115,17 @@ export class SideDrawerEngine {
 
             if (this.store.read(owner, PinnedSlot) === "true")
                 shell.setAttribute(pinnedAttribute(side), "");
+
+            if (!sideIsDrawer(shell, side))
+                this.ensureMounted(shell, drawer);
         }
 
         markPins(shell);
+    }
+
+    private ensureMounted(shell: HTMLElement, drawer: HTMLElement): void {
+        if (mountDeferredSurface(drawer, this.root, () => this.onMount?.(drawer)))
+            markPins(shell);
     }
 
     private handleClick(domEvent: Event): void {
@@ -223,6 +237,15 @@ export class SideDrawerEngine {
     private refit(): void {
         this.switchPlaces = new WeakMap();
 
+        for (const shell of shellsOf(this.root)) {
+            for (const side of Sides) {
+                const drawer = drawerOf(shell, side);
+
+                if (drawer !== null && !sideIsDrawer(shell, side))
+                    this.ensureMounted(shell, drawer);
+            }
+        }
+
         for (const shell of document.querySelectorAll<HTMLElement>(`${RootSelector}[${DrawerOpenAttribute}]`)) {
             const side = shell.getAttribute(DrawerOpenAttribute) ?? "";
             const drawer = drawerOf(shell, side);
@@ -257,6 +280,7 @@ export class SideDrawerEngine {
         if (shell.hasAttribute(DrawerOpenAttribute))
             this.close(shell);
 
+        this.ensureMounted(shell, drawer);
         const fold = candidateDrawerSwitch(drawer, side);
         const foldVisible = fold !== null && isFoldInSightBeforeOpen(fold, drawer);
         const openerBox = !foldVisible ? undefined : opener.getBoundingClientRect();
@@ -265,6 +289,7 @@ export class SideDrawerEngine {
         const active = document.activeElement;
         const pressed = isPointerLast();
 
+        this.markMoving(drawer);
         shell.setAttribute(DrawerOpenAttribute, side);
         this.openers.set(shell, opener);
         this.markToggles(shell);
@@ -419,6 +444,10 @@ export class SideDrawerEngine {
             this.close(shell, !inside);
 
         shell.toggleAttribute(pinnedAttribute(side), pinned);
+
+        if (pinned && !sideIsDrawer(shell, side))
+            this.ensureMounted(shell, drawer);
+
         markPins(shell);
 
         if (!pinned && inside && drawer.contains(document.activeElement)) {
@@ -447,14 +476,14 @@ export class SideDrawerEngine {
     /** Puts a shell's open drawer away, and the keyboard back on its button unless `refocus` is off: a pin keeps it where it is. */
     private close(shell: HTMLElement, refocus = true): void {
         const side = shell.getAttribute(DrawerOpenAttribute);
+        const drawer = side === null ? null : drawerOf(shell, side);
 
+        this.markMoving(drawer);
         shell.removeAttribute(DrawerOpenAttribute);
         this.markToggles(shell);
 
         if (side === null)
             return;
-
-        const drawer = drawerOf(shell, side);
 
         // Back to its button: not inside a drawer out of sight, nor on the body after a press on the backdrop, which takes no focus.
         const active = document.activeElement;
@@ -474,6 +503,15 @@ export class SideDrawerEngine {
         this.gestures.get(shell)?.();
         this.gestures.delete(shell);
         syncLiftedPopups();
+    }
+
+    /** Promotes the sliding drawer and suppresses descendant root transitions while its `visibility` and `transform` change. */
+    private markMoving(drawer: HTMLElement | null): void {
+        if (drawer === null)
+            return;
+
+        drawer.setAttribute(DrawerMovingAttribute, "");
+        afterTransitions(drawer, motion.normal * 2, () => drawer.removeAttribute(DrawerMovingAttribute));
     }
 
     private armDrawerGestures(shell: HTMLElement, drawer: HTMLElement, side: string): void {
@@ -539,6 +577,7 @@ export class SideDrawerEngine {
 
     /** Takes the holder's marks off a drawer put away: a side standing in its column again is no layer, and its landmark again. */
     private release(drawer: HTMLElement | null): void {
+        clearSurfaceLoading(drawer);
         const held = drawer === null ? undefined : this.holders.get(drawer);
 
         if (drawer === null || held === undefined)
@@ -703,7 +742,24 @@ function drawerOf(shell: HTMLElement, side: string): HTMLElement | null {
 }
 
 function ownerOf(drawer: HTMLElement): Element | null {
-    return drawer.hasAttribute(ComponentNameAttribute) ? drawer : drawer.querySelector(`[${ComponentNameAttribute}]`);
+    if (drawer.hasAttribute(ComponentNameAttribute))
+        return drawer;
+
+    const live = drawer.querySelector(`[${ComponentNameAttribute}]`);
+
+    if (live !== null)
+        return live;
+
+    for (const child of drawer.children) {
+        if (child.localName === "template" && child.hasAttribute(DrawerTemplateAttribute)) {
+            const fragment = (child as HTMLTemplateElement).content;
+
+            if (fragment !== undefined && "querySelector" in fragment)
+                return fragment.querySelector(`[${ComponentNameAttribute}]`);
+        }
+    }
+
+    return null;
 }
 
 function shellsOf(root: ParentNode): readonly HTMLElement[] {

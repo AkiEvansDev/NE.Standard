@@ -105,8 +105,6 @@ public static class WebAttributes
 
     public const string ColorToggle = "data-ui-color-toggle";
 
-    public const string Context = "data-ui-context";
-
     public const string ContextMenu = "data-ui-context-menu";
 
     public const string ContextMenuOwner = "data-ui-context-menu-owner";
@@ -195,6 +193,12 @@ public static class WebAttributes
 
     /// <summary>The script element that carries the render metadata.</summary>
     public const string Metadata = "data-ui-metadata";
+
+    /// <summary>On the metadata script element: the immutable URL of the view's shared baseline metadata (<c>/_ne/views/{hash}.meta.json</c>).</summary>
+    public const string MetadataRef = "data-ui-metadata-ref";
+
+    /// <summary>The script element listing scoped add-on CSS and module URLs used only inside deferred templates on the page.</summary>
+    public const string DeferredAssets = "data-ui-deferred-assets";
 
 
     public const string FallbackSrc = "data-ui-fallback-src";
@@ -550,6 +554,8 @@ public static class WebAttributes
     public const string RowLimits = "data-ui-row-limits";
 
     public const string ScrollAnchor = "data-ui-scroll-anchor";
+    /// <summary>On a scrolling viewport: its top and bottom edges softly fade while content is scrolled beneath them.</summary>
+    public const string ScrollFade = "data-ui-scroll-fade";
     /// <summary>On a component root: the scroll group it scrolls with.</summary>
     public const string ScrollGroup = "data-ui-scroll-group";
     /// <summary>On the element a component scrolls, when that is not its root and not an items host's viewport.</summary>
@@ -584,6 +590,9 @@ public static class WebAttributes
 
     /// <summary>On a free-text multi-select whose first suggestion Enter takes: <c>first-suggestion</c>; absent, the typed text.</summary>
     public const string SelectTagEntry = "data-ui-select-tag-entry";
+
+    /// <summary>On a multi-select whose chips keep the order they were picked in: <c>chosen</c>; absent, option order.</summary>
+    public const string SelectOrder = "data-ui-select-order";
 
     public const string SelectContent = "data-ui-select-content";
 
@@ -952,4 +961,76 @@ public static class WebAttributes
 
     /// <summary>On a tabs host carrying <see cref="AddressKey"/>: its authored static <c>SelectedKey</c>, when set, so returning to it clears the query parameter.</summary>
     public const string TabsDefault = "data-ui-tabs-default";
+
+    /// <summary>On a dialog surface or flyout content panel: the authored surface loading mode (<c>fresh</c>); omitted when <c>subtle</c>.</summary>
+    public const string SurfaceLoadingMode = "data-ui-surface-loading-mode";
+
+    /// <summary>On an overlay surface's root component: marks that a controller-bound background refresh is active for the surface's top-center three-dot wave.</summary>
+    public const string SurfaceBusy = "data-ui-surface-busy";
+
+    /// <summary>Marks the inert <c>&lt;template&gt;</c> wrapping an unselected tab page's content until first selected.</summary>
+    public const string TabTemplate = "data-ui-tab-template";
+
+    /// <summary>Marks the inert <c>&lt;template&gt;</c> wrapping a closed <c>UISideDrawers.Always</c> side drawer until first opened or pinned.</summary>
+    public const string DrawerTemplate = "data-ui-drawer-template";
+
+    /// <summary>On the shell root: marks a left side that stands as the bottom bar when <c>UIViewOptions.RailBottomBar</c> is enabled.</summary>
+    public const string LeftBar = "data-ui-left-bar";
+
+    /// <summary>On a flyout root anchored by a quiet icon button or switcher: names the anchor's glyph-edge size token.</summary>
+    public const string GlyphHung = "data-ui-glyph-hung";
+
+    /// <summary>Marks an element carrying at least one responsive breakpoint custom property (<c>-sm</c>, <c>-md</c>, <c>-xl</c>, <c>-xxl</c>).</summary>
+    public const string Responsive = "data-ui-r";
+
+    /// <summary>Marks an element carrying an inline <c>--ui-border-thickness</c> custom property at any tier.</summary>
+    public const string HasBorder = "data-ui-has-border";
+
+    /// <summary>Marks an element carrying an inline <c>--ui-border-radius</c> custom property at any tier.</summary>
+    public const string HasRadius = "data-ui-has-radius";
+
+    /// <summary>Space-separated corner-shape tokens (<c>pill</c>, <c>md-pill</c>, <c>md-box</c>, …) when any <c>--ui-border-radius</c> tier uses <c>999px</c>.</summary>
+    public const string RadiusShape = "data-ui-radius-shape";
+
+    /// <summary>Space-separated horizontal alignment tokens (<c>center</c>, <c>md</c>, <c>md-center</c>, …) mirroring <c>--ui-align-h*</c>.</summary>
+    public const string AlignH = "data-ui-align-h";
+
+    /// <summary>Space-separated vertical alignment tokens (<c>center</c>, <c>stretch</c>, <c>md</c>, <c>md-stretch</c>, …) mirroring <c>--ui-align-v*</c>.</summary>
+    public const string AlignV = "data-ui-align-v";
+
+    /// <summary>Marks an element carrying an inline <c>--ui-surface-color</c> custom property.</summary>
+    public const string HasSurfaceColor = "data-ui-has-surface-color";
+
+    /// <summary>Marks an element carrying an inline <c>--ui-height</c> custom property at any tier.</summary>
+    public const string HasHeight = "data-ui-has-height";
+
+    /// <summary>Marks an element whose base <c>--ui-height</c> resolves to <c>var(--ui-fill-height…)</c>.</summary>
+    public const string HeightFill = "data-ui-height-fill";
+
+    /// <summary>Marks an element carrying an inline <c>--ui-max-height</c> custom property at any tier.</summary>
+    public const string HasMaxHeight = "data-ui-has-max-height";
+
+    /// <summary>Marks an element carrying an inline <c>--ui-padding</c> custom property at any tier.</summary>
+    public const string HasPadding = "data-ui-has-padding";
+
+    /// <summary>Marks an element carrying an inline <c>--ui-aspect-ratio</c> custom property at any tier.</summary>
+    public const string HasAspect = "data-ui-has-aspect";
+
+    /// <summary>Marks an element carrying an inline <c>--ui-scrollbar-air</c> custom property at any tier.</summary>
+    public const string ScrollbarAir = "data-ui-scrollbar-air";
+
+    /// <summary>Marks a container carrying an inline <c>--ui-container-spacing</c> custom property at any tier.</summary>
+    public const string HasContainerSpacing = "data-ui-has-container-spacing";
+
+    /// <summary>Marks an items host carrying an inline <c>--ui-items-view-padding</c> custom property at any tier.</summary>
+    public const string HasItemsPadding = "data-ui-has-items-padding";
+
+    /// <summary>Marks a slider row carrying an inline <c>--ui-slider-row-box</c> custom property at any tier.</summary>
+    public const string HasRowBox = "data-ui-has-row-box";
+
+    /// <summary>Marks an element carrying an explicit inline <c>color</c> declaration.</summary>
+    public const string HasColor = "data-ui-has-color";
+
+    /// <summary>Names the active <c>--ui-selected-mark</c> edge (<c>start</c>, <c>none</c>, <c>end</c>, <c>top</c>, <c>bottom</c>).</summary>
+    public const string SelectedMark = "data-ui-selected-mark";
 }

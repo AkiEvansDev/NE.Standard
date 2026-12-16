@@ -101,6 +101,9 @@ internal sealed partial class ImageInputController() : DemoStandardController
     [RecursiveMember]
     public partial BorderGroupContext BorderGroup { get; set; } = new();
 
+    [RecursiveMember]
+    public partial RemovableAvatarGroupContext RemovableGroup { get; set; } = new();
+
     /// <summary>
     /// Runs on the control's change, once the upload's handle has landed: reads the file back and shows it as the picture —
     /// what an application would do with a stored copy's URL, done here with the bytes themselves.
@@ -137,5 +140,37 @@ internal sealed partial class ImageInputController() : DemoStandardController
 
             ValueGroup.Show($"data:{file.Metadata.ContentType};base64,{Convert.ToBase64String(buffer.ToArray())}");
         }
+    }
+
+    [UICommand]
+    public void ClearRemovableAvatar()
+        => RemovableGroup.Clear();
+
+    [UICommand]
+    public void RestoreRemovableAvatar()
+        => RemovableGroup.Restore();
+}
+
+/// <summary>Server-side clear and restore of an <c>Avatar</c> image input.</summary>
+internal sealed partial class RemovableAvatarGroupContext : DemoGroupContext
+{
+    [RecursiveMember]
+    public partial string? Photo { get; set; } = DemoImages.Avatar;
+
+    [RecursiveMember]
+    public partial string? SelectionId { get; set; }
+
+    public void Clear()
+    {
+        Photo = null;
+        SelectionId = null;
+        LogEvent("Removed photo on controller (Value = null)");
+    }
+
+    public void Restore()
+    {
+        Photo = DemoImages.Avatar;
+        SelectionId = null;
+        LogEvent("Restored sample photo");
     }
 }

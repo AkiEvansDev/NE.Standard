@@ -15,7 +15,7 @@ import { formatWords, holdsMoment, holdsPageWritten, isFileSize, isPhrase } from
 type CorpusCase = { readonly bytes: number; readonly expected: string };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/file-size-corpus.json");
+const corpusPath = resolve(here, "file-size-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as { readonly cases: readonly CorpusCase[] };
 
 assert.ok(corpus.cases.length > 0, "The file-size corpus is empty.");

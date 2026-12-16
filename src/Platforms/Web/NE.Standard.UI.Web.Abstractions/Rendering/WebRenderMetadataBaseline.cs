@@ -11,6 +11,9 @@ namespace NE.Standard.UI.Web.Abstractions.Rendering;
 internal sealed class WebRenderMetadataBaseline
 {
     public required ReadOnlyMemory<byte> MetadataJson { get; init; }
+    public ReadOnlyMemory<byte> CompactMetadataJson { get; init; }
+    public string? CompactMetadataHash { get; init; }
+    public string? CompactMetadataHref { get; init; }
     public int PropertyDefinitionsEndOffset { get; init; }
     public int ItemValuesCloseBracketOffset { get; init; }
     public int WordsCloseBracketOffset { get; init; }

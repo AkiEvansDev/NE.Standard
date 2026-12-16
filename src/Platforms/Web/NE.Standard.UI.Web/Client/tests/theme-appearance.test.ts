@@ -22,7 +22,7 @@ type TextAppearanceCase = {
 };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/theme-appearance-corpus.json");
+const corpusPath = resolve(here, "theme-appearance-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as {
     readonly themeColors: readonly ThemeColorCase[];
     readonly textAppearances: readonly TextAppearanceCase[];

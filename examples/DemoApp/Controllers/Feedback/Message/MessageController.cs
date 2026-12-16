@@ -58,6 +58,25 @@ internal sealed partial class SyncGroupContext : DemoGroupContext
     }
 }
 
+/// <summary>Server-persisted dismissal via <c>dismissCommand</c> and bound <see cref="Visibility"/>.</summary>
+internal sealed partial class PersistDismissGroupContext : DemoGroupContext
+{
+    [RecursiveMember]
+    public partial UIVisibility Visibility { get; set; } = UIVisibility.Visible;
+
+    public void Dismiss()
+    {
+        Visibility = UIVisibility.Collapsed;
+        LogEvent("dismissCommand persisted Visibility = Collapsed on controller");
+    }
+
+    public void Restore()
+    {
+        Visibility = UIVisibility.Visible;
+        LogEvent("restored Visibility = Visible from controller");
+    }
+}
+
 /// <summary>
 /// One message preset drawn in each tone, and every property that can be bound to it.
 /// </summary>
@@ -78,6 +97,13 @@ internal sealed partial class MessageController : DemoStandardController
     [RecursiveMember]
     public partial SyncGroupContext SyncGroup { get; set; } = new();
 
+    [RecursiveMember]
+    public partial PersistDismissGroupContext PersistGroup { get; set; } = new();
+
+    [UICommand]
+    public void PreviewUpgrade()
+        => MessageGroup.LogEvent("upgrade asked for");
+
     [UICommand]
     public void Upgrade()
         => ActionGroup.LogEvent("upgrade asked for");
@@ -85,4 +111,12 @@ internal sealed partial class MessageController : DemoStandardController
     [UICommand]
     public void Sync()
         => SyncGroup.Sync();
+
+    [UICommand]
+    public void DismissMaintenance()
+        => PersistGroup.Dismiss();
+
+    [UICommand]
+    public void RestoreMaintenance()
+        => PersistGroup.Restore();
 }

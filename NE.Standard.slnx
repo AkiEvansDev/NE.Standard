@@ -48,6 +48,15 @@
     <Project Path="examples/DemoApp/DemoApp.csproj" />
   </Folder>
 
+  <Folder Name="/tests/">
+    <Project Path="tests/NE.Test.DemoApp.Screens/NE.Test.DemoApp.Screens.csproj" />
+    <Project Path="tests/NE.Test.Standard.UI/NE.Test.Standard.UI.csproj" />
+    <Project Path="tests/NE.Test.Standard.UI.Desktop/NE.Test.Standard.UI.Desktop.csproj" />
+    <Project Path="tests/NE.Test.Standard.UI.Extensions/NE.Test.Standard.UI.Extensions.csproj" />
+    <Project Path="tests/NE.Test.Standard.UI.Generators/NE.Test.Standard.UI.Generators.csproj" />
+    <Project Path="tests/NE.Test.Standard.UI.Web/NE.Test.Standard.UI.Web.csproj" />
+  </Folder>
+
   <Folder Name="/solution/">
     <File Path=".editorconfig" />
     <File Path=".oxlintrc.json" />

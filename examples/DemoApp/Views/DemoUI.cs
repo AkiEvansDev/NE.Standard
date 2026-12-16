@@ -368,12 +368,12 @@ internal static class DemoUI
     /// Several groups one under another as one half of a pair, beside a single group about as tall as they are together — where a
     /// pair of rows would leave a hole under the shorter side and the last group alone in its row.
     /// </summary>
-    /// <remarks>The page's wrap keeps groups 16 apart down a line; the stack keeps its groups as far apart, so the two halves read alike.</remarks>
+    /// <remarks>The page's wrap keeps groups 24 apart down a line; the stack keeps its groups as far apart, so the two halves read alike.</remarks>
     public static StackPanelComponent CreateHalf(params ContainerComponent[] groups)
     {
         ArgumentNullException.ThrowIfNull(groups);
 
-        StackPanelComponent half = UILayout.Stack(16)
+        StackPanelComponent half = UILayout.Stack(24)
             .SetVerticalAlignment(UIAlignment.Start)
             .SetPlacement(1, 1, 24, 1, xl: UIGridPlacement.At(1, 1, 12, 1));
 
@@ -394,6 +394,15 @@ internal static class DemoUI
     /// </summary>
     public static StackPanelComponent CreateLabelled(string label, IVisualComponent content)
         => UIPage.Labelled(label, content, wrap: true);
+
+    /// <summary>A tab page's inner wrap grid, matching the outer page's 40 px horizontal and 24 px vertical group rhythm.</summary>
+    public static WrapPanelComponent CreateTabPanel(IReadOnlyList<IVisualComponent> children)
+        => new WrapPanelComponent()
+            .SetPadding(UIThickness.All(0, 8, 0, 0))
+            .SetSpacing(40)
+            .SetLineSpacing(24)
+            .SetPlacement(1, 1, 24, 1)
+            .AddChildren(children);
 
     /// <summary>
     /// The heading over a component page's examples, across the page's width under a rule, so the options above read as finished.
@@ -467,7 +476,7 @@ internal static class DemoUI
         // The title row is as tall as the code button, so a group with the button starts its content where one without it does.
         // A sample, its title and its note are the author's prose and API names, shown as written: content for the unkeyed report.
         ContainerComponent group = new ContainerComponent()
-            .SetPadding(UIThickness.All(0, 12, 0, 12))
+            .SetPadding(UIThickness.All(0, 12, 0, 16))
             .SetRow(1, UIGridUnit.Auto(min: 24))
             .SetPlacement(1, 1, 24, 1, xl: UIGridPlacement.At(1, 1, columns, 1));
 
@@ -493,6 +502,9 @@ internal static class DemoUI
             .AddRow(UIGridUnit.Star())
             .SetPlacement(1, contentRow, 24, 1, md: UIGridPlacement.At(1, contentRow, span, 1));
 
+        if (!hasNote)
+            _ = content.SetMargin(UIThickness.All(0, 8, 0, 0));
+
         initContent(content);
 
         _ = group.AddChild(header);
@@ -506,7 +518,7 @@ internal static class DemoUI
 
         // A note rather than a title: prose wraps, a title ends in an ellipsis.
         if (hasNote)
-            _ = group.AddChild(UIText.Note(note!).SetMargin(UIThickness.All(0, 0, 0, 8)).SetPlacement(1, noteRow, 24, 1, md: UIGridPlacement.At(1, noteRow, span, 1)));
+            _ = group.AddChild(UIText.Note(note!).SetMargin(UIThickness.All(0, 4, 0, 12)).SetPlacement(1, noteRow, 24, 1, md: UIGridPlacement.At(1, noteRow, span, 1)));
 
         _ = group.AddChild(content);
 
@@ -542,6 +554,7 @@ internal static class DemoUI
             .AddChild(new ContainerComponent()
                 // A container starts with one Star row, so adding another leaves an empty row.
                 .SetRow(1, UIGridUnit.Auto())
+                .SetMargin(UIThickness.All(0, 8, 0, 0))
                 .AddChild(controls)
                 .SetPlacement(1, 2, 24, 1)
             )
@@ -695,9 +708,10 @@ internal static class DemoUI
     private static int CountLines(string source)
         => source.Count(static c => c == '\n') + 1;
 
-    /// <summary>One source in the framework's code field, read-only, with its own integrated title and copy button.</summary>
+    /// <summary>One source in the framework's code field, read-only and ghosted on the flyout ground, with its own integrated title and copy button.</summary>
     private static CodeInputComponent CreateCodePane(string source, int rows)
         => new CodeInputComponent()
+            .SetAppearance(UIInputAppearance.Ghost)
             .SetIcon(DemoIcons.Outline(DemoIcons.Code))
             .SetTitle("demo.code")
             .SetLanguage(UICodeLanguages.CSharp)

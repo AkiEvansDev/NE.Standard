@@ -1,4 +1,4 @@
-// The client half of the effect payload check; `ClientEffectCorpusTests` (C#) writes `eng/Tests/Shared/effect-corpus.json` from the
+// The client half of the effect payload check; `ClientEffectCorpusTests` (C#) writes `Client/tests/effect-corpus.json` from the
 // server's serializer, every built-in effect with each of its fields set. Each one is run through the page's effect registry, and every
 // field its handler reads must be one the payload carries; each field the page's type for the kind declares must be one too. A field
 // renamed on one side only (a notification's `severity` for its `tone`) fails here, not on a page that shows nothing.
@@ -20,7 +20,7 @@ installFakeDom({
 const { EffectRegistry } = await import("../src/effects/effect-registry.ts");
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpus = JSON.parse(readFileSync(resolve(here, "../../../../../../eng/Tests/Shared/effect-corpus.json"), "utf8")) as { readonly cases: readonly { readonly name: string; readonly effect: Record<string, unknown> }[] };
+const corpus = JSON.parse(readFileSync(resolve(here, "effect-corpus.json"), "utf8")) as { readonly cases: readonly { readonly name: string; readonly effect: Record<string, unknown> }[] };
 const metadataIndex = readFileSync(resolve(here, "../src/metadata/metadata-types.ts"), "utf8");
 
 // The page's type for each kind; a kind its type shares (the dialogs, the addresses) is checked against every case of that type.

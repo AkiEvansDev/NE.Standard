@@ -741,6 +741,9 @@ public static class CompiledViewWireSerializer
             if (dialog.TitleComponentId is UIComponentId titleId)
                 writer.WriteNumber("titleComponentId", titleId.Value);
 
+            if (dialog.LoadingMode != UISurfaceLoadingMode.Subtle)
+                writer.WriteString("loadingMode", dialog.LoadingMode.ToString());
+
             writer.WriteBoolean("closeOnEscape", dialog.CloseOnEscape);
             writer.WriteBoolean("closeOnBackdrop", dialog.CloseOnBackdrop);
             writer.WriteEndObject();
@@ -1961,6 +1964,7 @@ public static class CompiledViewWireSerializer
                 Modal = !item.TryGetProperty("modal", out JsonElement modalEl) || modalEl.GetBoolean(),
                 AccessibleName = item.TryGetProperty("accessibleName", out JsonElement accNameEl) ? accNameEl.Deserialize<UIPhrase>(ValueJsonOptions) : null,
                 TitleComponentId = titleId,
+                LoadingMode = item.TryGetProperty("loadingMode", out JsonElement loadingModeEl) ? Enum.Parse<UISurfaceLoadingMode>(loadingModeEl.GetString()!) : UISurfaceLoadingMode.Subtle,
                 CloseOnEscape = item.GetProperty("closeOnEscape").GetBoolean(),
                 CloseOnBackdrop = item.GetProperty("closeOnBackdrop").GetBoolean(),
             };

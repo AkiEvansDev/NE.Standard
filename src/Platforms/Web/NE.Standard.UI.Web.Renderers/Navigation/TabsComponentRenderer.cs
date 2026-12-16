@@ -76,11 +76,26 @@ public sealed class TabsComponentRenderer : WebComponentRendererBase
                         _ = page.Attribute("aria-labelledby", TabPartId(context, TabPart, index));
                     }
 
-                    // Hidden here as the engine would hide it, so the first paint shows one page rather than all of them stacked.
-                    if (selected is not null && !string.Equals(key, selected, StringComparison.Ordinal))
-                        _ = page.Attribute("hidden");
+                    // Hidden here as the engine would hide it, so the first paint shows one page rather than all of them stacked;
+                    // unselected pages stay inside an inert template until first shown so hidden tabs pay no DOM, style or layout cost.
+                    var deferred = !context.IsPresentationCopy && selected is not null && !string.Equals(key, selected, StringComparison.Ordinal);
 
-                    RenderRegion(context, page, TabRegionNames.Page(key));
+                    if (deferred)
+                    {
+                        _ = page.Attribute("hidden");
+                        _ = page.Element("template", template =>
+                        {
+                            _ = template.Attribute(WebAttributes.TabTemplate);
+                            RenderRegion(context, template, TabRegionNames.Page(key));
+                        });
+                    }
+                    else
+                    {
+                        if (selected is not null && !string.Equals(key, selected, StringComparison.Ordinal))
+                            _ = page.Attribute("hidden");
+
+                        RenderRegion(context, page, TabRegionNames.Page(key));
+                    }
                 });
             }
         });
@@ -153,7 +168,7 @@ public sealed class TabsComponentRenderer : WebComponentRendererBase
 
             _ = actions.Element("div", group =>
             {
-                _ = group.Class("ui-tabs__tab-actions");
+                _ = group.Class(WebClassNames.TabsTabActions);
                 _ = group.Attribute(WebAttributes.TabActions, key);
 
                 if (selected is not null && !string.Equals(key, selected, StringComparison.Ordinal))

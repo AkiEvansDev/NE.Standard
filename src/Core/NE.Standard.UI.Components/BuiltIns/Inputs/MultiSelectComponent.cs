@@ -16,8 +16,8 @@ namespace NE.Standard.UI.Components.BuiltIns.Inputs;
 /// <remarks>
 /// As <see cref="UIMultiSelectVariant.Chips"/>, the default, the chosen ones stand in the field as chips, each with its own remove
 /// button, and the list marks them with a check and stays open while options are toggled; <see cref="Variant"/> draws them as their
-/// badges instead, or every option as a checkbox in place of the field. The value is the chosen keys in the order they were chosen,
-/// each once. <c>Orientation</c>, <c>Spacing</c> and <c>ItemMinWidth</c> lay out the checkboxes and are read by that variant alone; the field's chrome —
+/// badges instead, or every option as a checkbox in place of the field. Chips stand in option order by default (<see cref="ChipOrder"/>),
+/// or in chosen order when set to <see cref="UIMultiSelectChipOrder.Chosen"/>. <c>Orientation</c>, <c>Spacing</c> and <c>ItemMinWidth</c> lay out the checkboxes and are read by that variant alone; the field's chrome —
 /// appearance, placeholder, affixes, clear, chevron, border, the list's placement — by the other two alone.
 /// </remarks>
 [UIComponentPropertyBlock(typeof(IOrientationComponent))]
@@ -91,6 +91,12 @@ public abstract partial class MultiSelectComponent<T, TItem> : SelectComponentBa
     /// <remarks>Decided at render, as <see cref="AllowFreeText"/> is: it is how the entry answers its keys.</remarks>
     [UIComponentProperty(IsBindable = false, DefaultValue = UITagEntry.TypedText)]
     public UITagEntry? TagEntry { get; set; }
+
+    /// <summary>
+    /// Gets or sets how chosen chips are ordered in the field and written on option toggle: by option order (the default) or by chosen order.
+    /// </summary>
+    [UIComponentProperty(IsBindable = false, DefaultValue = UIMultiSelectChipOrder.Options)]
+    public UIMultiSelectChipOrder? ChipOrder { get; set; }
 
     /// <summary>
     /// Sets what the input is drawn as, with the variant's option template — the badge row for <see cref="UIMultiSelectVariant.Badges"/>,

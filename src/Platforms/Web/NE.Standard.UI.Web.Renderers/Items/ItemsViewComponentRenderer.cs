@@ -26,6 +26,7 @@ public sealed class ItemsViewComponentRenderer : ItemsCollectionRendererBase
     private const string ItemClassName = WebClassNames.ItemsViewItem;
     private const string FirstVisibleClassName = "ui-items-view__first-visible";
     private const string LastVisibleClassName = "ui-items-view__last-visible";
+    private const string FadeYClassName = "ui-items-view__fade-y";
 
     // What a row may be drawn from and still be an option: words, marks, pictures and the boxes they stand in.
     private static readonly FrozenSet<string> PassiveTypeKeys = new[]
@@ -169,5 +170,7 @@ public sealed class ItemsViewComponentRenderer : ItemsCollectionRendererBase
                 }
             }, appendItem: grip ? (itemRoot, _, _) => RenderRowGrip(context, itemRoot) : null, limit: virtualized ? VirtualizedFirstPaintRows : null, publishValues: virtualized);
         });
+
+        RenderScrollFadeOverlay(context, root, FadeYClassName);
     }
 }

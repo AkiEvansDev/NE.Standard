@@ -18,7 +18,7 @@ namespace NE.Standard.UI.Shell.Localization;
 /// — the page writes it in the reader's zone, the web render's first paint in the application's patterns — and a file size as
 /// <see cref="UIFileSize.ToString"/>, the page's English, which the page writes again in the reader's language. Where the words are read as
 /// inline markup, an argument written as text is data (<see cref="EscapeMarkup"/>). Twin of the client's <c>format</c>, both pinned by
-/// <c>eng/Tests/Shared/words-format-corpus.json</c>.
+/// <c>Client/tests/words-format-corpus.json</c>.
 /// </remarks>
 public static class UIWords
 {
@@ -101,7 +101,7 @@ public static class UIWords
     /// <remarks>
     /// Escapes string arguments, author text resolved via <paramref name="translateText"/>, invariant scalar text and nested phrase
     /// arguments while leaving template text, numbers, flags and moments untouched; returns <paramref name="arguments"/> unchanged when
-    /// none holds text. Pinned alongside the client's <c>formatWords</c> by <c>eng/Tests/Shared/words-format-corpus.json</c>.
+    /// none holds text. Pinned alongside the client's <c>formatWords</c> by <c>Client/tests/words-format-corpus.json</c>.
     /// </remarks>
     public static IReadOnlyDictionary<string, object?>? EscapeMarkup(IReadOnlyDictionary<string, object?>? arguments, Func<string, string> translateText)
     {

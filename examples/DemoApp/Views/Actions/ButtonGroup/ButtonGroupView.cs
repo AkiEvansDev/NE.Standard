@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Actions.ButtonGroup;
 using DemoApp.Controllers.Base;
 using DemoApp.Views.Base;
@@ -50,6 +51,9 @@ internal sealed class ButtonGroupView : DemoComponentView, IUIViewDefinition
 
     protected override IVisualComponent[] CreateExamples()
         => [.. DemoUI.CreateColumns([CreateToolbarGroup()], [CreatePeriodGroup()]), CreateFieldGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateSizeAndDarkMatrixGroup()])];
 
     /// <summary>
     /// The shape the control exists for: how a list is shown, chosen by glyph at the end of a toolbar.
@@ -138,4 +142,51 @@ internal sealed class ButtonGroupView : DemoComponentView, IUIViewDefinition
             note: "The group sits at the far end of the row the field fills, which is only a row once it has the page's width."
         );
     }
+
+    private static ContainerComponent CreateSizeAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Size × SelectionStyle & Dark-theme segmented matrix",
+            UILayout.Columns(16,
+                UILayout.Stack(12,
+                    new ButtonGroupComponent()
+                        .SetSize(UISize.Small)
+                        .SetSelectedKey("1h")
+                        .SetItems([
+                            new ButtonItem { Id = "15m", Title = "15 m" },
+                            new ButtonItem { Id = "1h", Title = "1 h" },
+                            new ButtonItem { Id = "24h", Title = "24 h" }
+                        ]),
+                    new ButtonGroupComponent()
+                        .SetSize(UISize.Medium)
+                        .SetSelectionStyle(UISelectionStyle.Ground(UIThemeColor.Primary))
+                        .SetSelectedKey("eu")
+                        .SetItems([
+                            new ButtonItem { Id = "eu", Icon = DemoIcons.Outline(DemoIcons.Region), Title = "Europe" },
+                            new ButtonItem { Id = "us", Icon = DemoIcons.Outline(DemoIcons.Region), Title = "Americas" },
+                            new ButtonItem { Id = "ap", Icon = DemoIcons.Outline(DemoIcons.Region), Title = "Asia" }
+                        ])
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Label("Dark theme segmented controls"),
+                        new ButtonGroupComponent()
+                            .SetSelectedKey("board")
+                            .SetItems([
+                                new ButtonItem { Id = "list", Icon = DemoIcons.Outline(DemoIcons.List), Title = "List" },
+                                new ButtonItem { Id = "board", Icon = DemoIcons.Outline(DemoIcons.LayoutDashboard), Title = "Board" },
+                                new ButtonItem { Id = "feed", Icon = DemoIcons.Outline(DemoIcons.History), Title = "Feed" }
+                            ]),
+                        new ButtonGroupComponent()
+                            .SetSelectionStyle(UISelectionStyle.Ground(UIThemeColor.Primary))
+                            .SetSelectedKey("live")
+                            .SetItems([
+                                new ButtonItem { Id = "live", Title = "Live" },
+                                new ButtonItem { Id = "replay", Title = "Replay" }
+                            ])
+                    ))
+            ),
+            columns: 24
+        );
 }

@@ -90,7 +90,7 @@ test("a quiet expander's header stands flush with its content and answers hover 
 
 test("a component that clips its children leaves an outside focus ring its reach in forced colours", () => {
     assert.match(css, /:where\(\.ui-container, \.ui-pane-container, \.ui-stack-panel, \.ui-wrap-panel, \.ui-surface, \.ui-card, \.ui-expander, \.ui-accordion, \.ui-key-value-action, \.ui-button:not\(\.ui-tab-caption\)\)\[data-ui-id\] \{\s*overflow: clip;/);
-    assert.match(css, /\[data-ui-id\]\[data-ui-clip-reach="contour"\]:not\(\[style\*="--ui-border-thickness"\], \[style\*="--ui-surface-color"\], \[style\*="--ui-bg-image"\]\) \{\s*overflow-clip-margin: 8px;/);
+    assert.match(css, /\[data-ui-id\]\[data-ui-clip-reach="contour"\]:not\(\[data-ui-has-border\], \[data-ui-has-surface-color\], \[data-ui-surface-image\]\) \{\s*overflow-clip-margin: 8px;/);
     assert.match(rules(".ui-expander--quiet[data-ui-id]"), /overflow-clip-margin: 0\.5rem;/);
     assert.match(rules(".ui-expander.ui-expander--quiet"), /border-radius: var\(--ui-border-radius-xxl, .*, 0\)+;/);
     assert.match(rules(".ui-items-view__host.ui-scroll-x--disabled.ui-scroll-y--disabled"), /overflow: clip;\s*overflow-clip-margin: 8px;/);

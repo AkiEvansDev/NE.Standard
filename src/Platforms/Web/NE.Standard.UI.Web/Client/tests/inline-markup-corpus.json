@@ -1,0 +1,1386 @@
+{
+  "$comment": "Inline-markup parse cases whose styles are the flag sum (bold 1, italic 2, underline 4, strikethrough 8, code 16), with an optional icon or fold, read by UIInlineMarkupParityTests (C#) and Client/tests/inline-markup.test.ts (node). \"externalLinks\": whether a link target opens beside the page (WebUrlSafety.IsExternalLink / isExternalLink), judged as the browser reads the address. \"escape\": a value with every marker escaped (UIInlineMarkup.Escape / escapeInlineMarkup), which reads back as the value itself. \"insideLink\": text standing inside an anchor (a linked card, a menu entry), drawn with no anchor of its own — its words, the styles kept and the elements named — by the server's render (SurfaceLinkRenderTests) and the client's markup (inline-markup.test.ts).",
+  "cases": [
+    {
+      "name": "plain text is one run",
+      "input": "All checks passed.",
+      "segments": [
+        {
+          "text": "All checks passed.",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "bold",
+      "input": "Deploy **now**.",
+      "segments": [
+        {
+          "text": "Deploy ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "now",
+          "styles": 1,
+          "url": null
+        },
+        {
+          "text": ".",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "italic",
+      "input": "*Staging* only",
+      "segments": [
+        {
+          "text": "Staging",
+          "styles": 2,
+          "url": null
+        },
+        {
+          "text": " only",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "underline",
+      "input": "__must__ be signed",
+      "segments": [
+        {
+          "text": "must",
+          "styles": 4,
+          "url": null
+        },
+        {
+          "text": " be signed",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "strikethrough",
+      "input": "~~deprecated~~ since 4.8",
+      "segments": [
+        {
+          "text": "deprecated",
+          "styles": 8,
+          "url": null
+        },
+        {
+          "text": " since 4.8",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "nested styles combine",
+      "input": "**bold and *both* again**",
+      "segments": [
+        {
+          "text": "bold and ",
+          "styles": 1,
+          "url": null
+        },
+        {
+          "text": "both",
+          "styles": 3,
+          "url": null
+        },
+        {
+          "text": " again",
+          "styles": 1,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a link",
+      "input": "See [the docs](https://nova.dev/docs) first.",
+      "segments": [
+        {
+          "text": "See ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "the docs",
+          "styles": 0,
+          "url": "https://nova.dev/docs"
+        },
+        {
+          "text": " first.",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "styles inside a link label",
+      "input": "[**Open** it](/deploys)",
+      "segments": [
+        {
+          "text": "Open",
+          "styles": 1,
+          "url": "/deploys"
+        },
+        {
+          "text": " it",
+          "styles": 0,
+          "url": "/deploys"
+        }
+      ]
+    },
+    {
+      "name": "arithmetic is not italics",
+      "input": "3 * 4 = 12",
+      "segments": [
+        {
+          "text": "3 * 4 = 12",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an identifier is not underlined",
+      "input": "read the deploy_log_file",
+      "segments": [
+        {
+          "text": "read the deploy_log_file",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an unclosed marker stays literal",
+      "input": "**almost bold",
+      "segments": [
+        {
+          "text": "**almost bold",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a marker with a space after it does not open",
+      "input": "a * b * c",
+      "segments": [
+        {
+          "text": "a * b * c",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an escaped marker is text",
+      "input": "literally \\*not italic\\*",
+      "segments": [
+        {
+          "text": "literally *not italic*",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a swapped link stays literal, url and all",
+      "input": "[link](link text)",
+      "segments": [
+        {
+          "text": "[link](link text)",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a javascript url is never a link",
+      "input": "[click](javascript:alert(1))",
+      "segments": [
+        {
+          "text": "[click](javascript:alert(1))",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a data url is never a link",
+      "input": "[x](data:text/html,<script>)",
+      "segments": [
+        {
+          "text": "[x](data:text/html,<script>)",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "the developer's own mixed-up line",
+      "input": "*BOLD* normal text \\* [link](link text)",
+      "segments": [
+        {
+          "text": "BOLD",
+          "styles": 2,
+          "url": null
+        },
+        {
+          "text": " normal text * [link](link text)",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a fragment is a link",
+      "input": "[top](#top)",
+      "segments": [
+        {
+          "text": "top",
+          "styles": 0,
+          "url": "#top"
+        }
+      ]
+    },
+    {
+      "name": "mailto is a link",
+      "input": "[write](mailto:team@nova.dev)",
+      "segments": [
+        {
+          "text": "write",
+          "styles": 0,
+          "url": "mailto:team@nova.dev"
+        }
+      ]
+    },
+    {
+      "name": "angle brackets are text, not markup",
+      "input": "compare <b>a</b> with b",
+      "segments": [
+        {
+          "text": "compare <b>a</b> with b",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an empty label is not a link",
+      "input": "[](https://nova.dev)",
+      "segments": [
+        {
+          "text": "[](https://nova.dev)",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "all four styles at once",
+      "input": "**__~~*everything*~~__**",
+      "segments": [
+        {
+          "text": "everything",
+          "styles": 15,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "code",
+      "input": "run `dotnet build` first",
+      "segments": [
+        {
+          "text": "run ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "dotnet build",
+          "styles": 16,
+          "url": null
+        },
+        {
+          "text": " first",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a code run does not nest",
+      "input": "`a_b_c` and `**x**`",
+      "segments": [
+        {
+          "text": "a_b_c",
+          "styles": 16,
+          "url": null
+        },
+        {
+          "text": " and ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "**x**",
+          "styles": 16,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a code run inside a bold one carries both",
+      "input": "**call `Save()` twice**",
+      "segments": [
+        {
+          "text": "call ",
+          "styles": 1,
+          "url": null
+        },
+        {
+          "text": "Save()",
+          "styles": 17,
+          "url": null
+        },
+        {
+          "text": " twice",
+          "styles": 1,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an escape puts a backtick inside a code run",
+      "input": "`a \\` b`",
+      "segments": [
+        {
+          "text": "a ` b",
+          "styles": 16,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an unclosed backtick stays literal",
+      "input": "a `lonely marker",
+      "segments": [
+        {
+          "text": "a `lonely marker",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a backtick with a space after it does not open",
+      "input": "press ` then Enter",
+      "segments": [
+        {
+          "text": "press ` then Enter",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an escaped backtick is text",
+      "input": "literally \\`not code\\`",
+      "segments": [
+        {
+          "text": "literally `not code`",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "code inside a link label",
+      "input": "[`Deploy()`](/api)",
+      "segments": [
+        {
+          "text": "Deploy()",
+          "styles": 16,
+          "url": "/api"
+        }
+      ]
+    },
+    {
+      "name": "empty text has no runs",
+      "input": "",
+      "segments": []
+    },
+    {
+      "name": "an icon in a sentence",
+      "input": "Ready ![ms-check] to deploy",
+      "segments": [
+        {
+          "text": "Ready ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "",
+          "styles": 0,
+          "url": null,
+          "icon": "ms-check"
+        },
+        {
+          "text": " to deploy",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an icon keeps the styles it stands in",
+      "input": "**Done ![ms-check]**",
+      "segments": [
+        {
+          "text": "Done ",
+          "styles": 1,
+          "url": null
+        },
+        {
+          "text": "",
+          "styles": 1,
+          "url": null,
+          "icon": "ms-check"
+        }
+      ]
+    },
+    {
+      "name": "an icon at the very start",
+      "input": "![ms-alert] Rolled back",
+      "segments": [
+        {
+          "text": "",
+          "styles": 0,
+          "url": null,
+          "icon": "ms-alert"
+        },
+        {
+          "text": " Rolled back",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an escaped bracket leaves the icon literal",
+      "input": "!\\[ms-check]",
+      "segments": [
+        {
+          "text": "![ms-check]",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a bang that opens nothing stays a bang",
+      "input": "Deployed! Twice.",
+      "segments": [
+        {
+          "text": "Deployed! Twice.",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an icon name may not carry a path",
+      "input": "![/images/logo.svg]",
+      "segments": [
+        {
+          "text": "![/images/logo.svg]",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an icon name may not carry a scheme",
+      "input": "![data:image/svg+xml,x]",
+      "segments": [
+        {
+          "text": "![data:image/svg+xml,x]",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an empty icon is text",
+      "input": "![]",
+      "segments": [
+        {
+          "text": "![]",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a link is still a link beside an icon",
+      "input": "![ms-link] [the plan](/plan)",
+      "segments": [
+        {
+          "text": "",
+          "styles": 0,
+          "url": null,
+          "icon": "ms-link"
+        },
+        {
+          "text": " ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "the plan",
+          "styles": 0,
+          "url": "/plan"
+        }
+      ]
+    },
+    {
+      "name": "a fold keeps its text unparsed",
+      "input": "Frozen until Monday. [Why?]{The **branch** is re-cut.}",
+      "segments": [
+        {
+          "text": "Frozen until Monday. ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "The **branch** is re-cut.",
+          "styles": 0,
+          "url": null,
+          "fold": "Why?"
+        }
+      ]
+    },
+    {
+      "name": "a fold inside a fold nests by its braces",
+      "input": "[Why?]{Re-cut, [and how]{by the pipeline}.} Ask.",
+      "segments": [
+        {
+          "text": "Re-cut, [and how]{by the pipeline}.",
+          "styles": 0,
+          "url": null,
+          "fold": "Why?"
+        },
+        {
+          "text": " Ask.",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a fold keeps the styles it stands in",
+      "input": "**See [why]{the disk was full}**",
+      "segments": [
+        {
+          "text": "See ",
+          "styles": 1,
+          "url": null
+        },
+        {
+          "text": "the disk was full",
+          "styles": 1,
+          "url": null,
+          "fold": "why"
+        }
+      ]
+    },
+    {
+      "name": "a caption holds no bracket, so the inner fold is the one",
+      "input": "[see [why]{the disk}](/why)",
+      "segments": [
+        {
+          "text": "[see ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "the disk",
+          "styles": 0,
+          "url": null,
+          "fold": "why"
+        },
+        {
+          "text": "](/why)",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an unclosed fold is text",
+      "input": "[Why?]{never closed",
+      "segments": [
+        {
+          "text": "[Why?]{never closed",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an empty caption is text",
+      "input": "[]{hidden}",
+      "segments": [
+        {
+          "text": "[]{hidden}",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an empty fold is text",
+      "input": "[Why?]{}",
+      "segments": [
+        {
+          "text": "[Why?]{}",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an escaped brace leaves the fold literal",
+      "input": "[Why?]\\{not a fold}",
+      "segments": [
+        {
+          "text": "[Why?]{not a fold}",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an escaped bracket in the caption",
+      "input": "[a \\] b]{text}",
+      "segments": [
+        {
+          "text": "text",
+          "styles": 0,
+          "url": null,
+          "fold": "a ] b"
+        }
+      ]
+    },
+    {
+      "name": "a brace on its own is text",
+      "input": "a {name} placeholder",
+      "segments": [
+        {
+          "text": "a {name} placeholder",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a fold eight deep is a fold",
+      "input": "[a]{[a]{[a]{[a]{[a]{[a]{[a]{[a]{x}}}}}}}}",
+      "segments": [
+        {
+          "text": "[a]{[a]{[a]{[a]{[a]{[a]{[a]{x}}}}}}}",
+          "styles": 0,
+          "url": null,
+          "fold": "a"
+        }
+      ]
+    },
+    {
+      "name": "a fold nine deep keeps its outer braces as text",
+      "input": "[a]{[a]{[a]{[a]{[a]{[a]{[a]{[a]{[a]{x}}}}}}}}}",
+      "segments": [
+        {
+          "text": "[a]{",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "[a]{[a]{[a]{[a]{[a]{[a]{[a]{x}}}}}}}",
+          "styles": 0,
+          "url": null,
+          "fold": "a"
+        },
+        {
+          "text": "}",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a single marker closes on the last of a pair",
+      "input": "*a**",
+      "segments": [
+        {
+          "text": "a*",
+          "styles": 2,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a triple marker closes as bold wrapping italic",
+      "input": "***a***",
+      "segments": [
+        {
+          "text": "a",
+          "styles": 3,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "italic wrapping bold",
+      "input": "*a **b** c*",
+      "segments": [
+        {
+          "text": "a ",
+          "styles": 2,
+          "url": null
+        },
+        {
+          "text": "b",
+          "styles": 3,
+          "url": null
+        },
+        {
+          "text": " c",
+          "styles": 2,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "an escaped bang leaves the icon literal",
+      "input": "\\![ms-check]",
+      "segments": [
+        {
+          "text": "![ms-check]",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a bare address is text unless the place reads autolinks",
+      "input": "Docs at https://nova.dev/docs.",
+      "segments": [
+        {
+          "text": "Docs at https://nova.dev/docs.",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: a bare address links",
+      "input": "Docs at https://nova.dev/docs.",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "Docs at ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "https://nova.dev/docs",
+          "styles": 0,
+          "url": "https://nova.dev/docs"
+        },
+        {
+          "text": ".",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: trailing punctuation stays outside",
+      "input": "See http://nova.dev/a?!,:;",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "See ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "http://nova.dev/a",
+          "styles": 0,
+          "url": "http://nova.dev/a"
+        },
+        {
+          "text": "?!,:;",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: an unbalanced parenthesis stays outside",
+      "input": "(see https://nova.dev/wiki/A_(b))",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "(see ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "https://nova.dev/wiki/A_(b)",
+          "styles": 0,
+          "url": "https://nova.dev/wiki/A_(b)"
+        },
+        {
+          "text": ")",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: an address ends at a space or <",
+      "input": "https://nova.dev/a<b c",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "https://nova.dev/a",
+          "styles": 0,
+          "url": "https://nova.dev/a"
+        },
+        {
+          "text": "<b c",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: only at a word's start",
+      "input": "xhttps://nova.dev",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "xhttps://nova.dev",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: a domain needs a dot and no underscore in its last two labels",
+      "input": "http://localhost:5100 https://a.b_c",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "http://localhost:5100 https://a.b_c",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: an underscore in an earlier label",
+      "input": "https://my_box.nova.dev",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "https://my_box.nova.dev",
+          "styles": 0,
+          "url": "https://my_box.nova.dev"
+        }
+      ]
+    },
+    {
+      "name": "autolink: an escaped underscore in an earlier label",
+      "input": "https://my\\_box.nova.dev",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "https://my_box.nova.dev",
+          "styles": 0,
+          "url": "https://my_box.nova.dev"
+        }
+      ]
+    },
+    {
+      "name": "autolink: a domain's closing dot before a path",
+      "input": "https://nova.dev./x",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "https://nova.dev./x",
+          "styles": 0,
+          "url": "https://nova.dev./x"
+        }
+      ]
+    },
+    {
+      "name": "autolink: a control character ends the address",
+      "input": "https://nova.dev/a\u0001b",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "https://nova.dev/a",
+          "styles": 0,
+          "url": "https://nova.dev/a"
+        },
+        {
+          "text": "\u0001b",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: inside guillemets",
+      "input": "«https://nova.dev»",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "«",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "https://nova.dev",
+          "styles": 0,
+          "url": "https://nova.dev"
+        },
+        {
+          "text": "»",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: inside straight quotes",
+      "input": "\"https://nova.dev\"",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "\"",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "https://nova.dev",
+          "styles": 0,
+          "url": "https://nova.dev"
+        },
+        {
+          "text": "\"",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: inside curly quotes",
+      "input": "“https://nova.dev”",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "“",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "https://nova.dev",
+          "styles": 0,
+          "url": "https://nova.dev"
+        },
+        {
+          "text": "”",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: inside single quotes",
+      "input": "'https://nova.dev'",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "'",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "https://nova.dev",
+          "styles": 0,
+          "url": "https://nova.dev"
+        },
+        {
+          "text": "'",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: inside brackets",
+      "input": "[https://nova.dev]",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "[",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "https://nova.dev",
+          "styles": 0,
+          "url": "https://nova.dev"
+        },
+        {
+          "text": "]",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: a bracket pair in the path stays",
+      "input": "https://nova.dev/a[1]",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "https://nova.dev/a[1]",
+          "styles": 0,
+          "url": "https://nova.dev/a[1]"
+        }
+      ]
+    },
+    {
+      "name": "autolink: after a no-break space",
+      "input": "see https://nova.dev",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "see ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "https://nova.dev",
+          "styles": 0,
+          "url": "https://nova.dev"
+        }
+      ]
+    },
+    {
+      "name": "autolink: a no-break space ends it",
+      "input": "https://nova.dev next",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "https://nova.dev",
+          "styles": 0,
+          "url": "https://nova.dev"
+        },
+        {
+          "text": " next",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: after a colon",
+      "input": "site:https://nova.dev",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "site:",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "https://nova.dev",
+          "styles": 0,
+          "url": "https://nova.dev"
+        }
+      ]
+    },
+    {
+      "name": "autolink: never after a digit",
+      "input": "1https://nova.dev",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "1https://nova.dev",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: the scheme in any case",
+      "input": "HTTPS://Nova.dev",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "HTTPS://Nova.dev",
+          "styles": 0,
+          "url": "HTTPS://Nova.dev"
+        }
+      ]
+    },
+    {
+      "name": "autolink: code keeps an address as text",
+      "input": "`https://nova.dev`",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "https://nova.dev",
+          "styles": 16,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: a link's label holds none",
+      "input": "[https://nova.dev](https://nova.dev/docs)",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "https://nova.dev",
+          "styles": 0,
+          "url": "https://nova.dev/docs"
+        }
+      ]
+    },
+    {
+      "name": "autolink: inside bold",
+      "input": "**https://nova.dev**",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "https://nova.dev",
+          "styles": 1,
+          "url": "https://nova.dev"
+        }
+      ]
+    },
+    {
+      "name": "autolink: after a marker, its trailing marker left out",
+      "input": "_https://nova.dev_",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "_",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "https://nova.dev",
+          "styles": 0,
+          "url": "https://nova.dev"
+        },
+        {
+          "text": "_",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: trailing underscores left out",
+      "input": "https://nova.dev/__init__",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "https://nova.dev/__init",
+          "styles": 0,
+          "url": "https://nova.dev/__init"
+        },
+        {
+          "text": "__",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: an escaped address still links",
+      "input": "https://nova.dev/a\\_b\\(c\\)",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "https://nova.dev/a_b(c)",
+          "styles": 0,
+          "url": "https://nova.dev/a_b(c)"
+        }
+      ]
+    },
+    {
+      "name": "autolink: an escaped closing parenthesis stays outside",
+      "input": "\\(see https://nova.dev\\)",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "(see ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "https://nova.dev",
+          "styles": 0,
+          "url": "https://nova.dev"
+        },
+        {
+          "text": ")",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "a relative link with a colon in its query is a link",
+      "input": "Open [slot](schedule?time=10:30) now",
+      "segments": [
+        {
+          "text": "Open ",
+          "styles": 0,
+          "url": null
+        },
+        {
+          "text": "slot",
+          "styles": 0,
+          "url": "schedule?time=10:30"
+        },
+        {
+          "text": " now",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    },
+    {
+      "name": "autolink: a scheme with no domain is text",
+      "input": "https:// and http://.",
+      "autolinks": true,
+      "segments": [
+        {
+          "text": "https:// and http://.",
+          "styles": 0,
+          "url": null
+        }
+      ]
+    }
+  ],
+  "externalLinks": [
+    {
+      "url": "https://example.test/a",
+      "external": true
+    },
+    {
+      "url": "HTTP://example.test",
+      "external": true
+    },
+    {
+      "url": "http:example.test",
+      "external": true
+    },
+    {
+      "url": "mailto:me@example.test",
+      "external": true
+    },
+    {
+      "url": "tel:+100",
+      "external": true
+    },
+    {
+      "url": "//evil.example/x",
+      "external": true
+    },
+    {
+      "url": "/\\evil.example/x",
+      "external": true
+    },
+    {
+      "url": "\\\\evil.example/x",
+      "external": true
+    },
+    {
+      "url": "\\/evil.example/x",
+      "external": true
+    },
+    {
+      "url": "/\t/evil.example/x",
+      "external": true
+    },
+    {
+      "url": "\u0001//evil.example/x",
+      "external": true
+    },
+    {
+      "url": " https://example.test",
+      "external": true
+    },
+    {
+      "url": "/docs/index.html",
+      "external": false
+    },
+    {
+      "url": "/",
+      "external": false
+    },
+    {
+      "url": "docs/index.html",
+      "external": false
+    },
+    {
+      "url": "#top",
+      "external": false
+    },
+    {
+      "url": "?tab=1",
+      "external": false
+    },
+    {
+      "url": "./a",
+      "external": false
+    }
+  ],
+  "escape": [
+    { "name": "prose with no marker stays as it is", "input": "All checks passed.", "escaped": "All checks passed." },
+    { "name": "a star in arithmetic", "input": "3 * 4 = 12", "escaped": "3 \\* 4 = 12" },
+    { "name": "a name with underscores", "input": "deploy_log_file", "escaped": "deploy\\_log\\_file" },
+    { "name": "a would-be link", "input": "[click](https://example.test)", "escaped": "\\[click\\]\\(https://example.test\\)" },
+    { "name": "a would-be fold and code", "input": "{hidden} and `code`", "escaped": "\\{hidden\\} and \\`code\\`" },
+    { "name": "a strikethrough and a backslash", "input": "~~old~~ C:\\temp", "escaped": "\\~\\~old\\~\\~ C:\\\\temp" },
+    { "name": "an emoji and a wide character beside a marker", "input": "*😀* 漢_", "escaped": "\\*😀\\* 漢\\_" },
+    { "name": "nothing", "input": "", "escaped": "" }
+  ],
+  "insideLink": [
+    { "name": "a link is its words alone", "input": "see [docs](/docs) first", "text": "see docs first", "elements": [] },
+    { "name": "a styled link keeps its styles", "input": "**[docs](/docs)** and *[help](/help)*", "text": "docs and help", "elements": ["strong", "em"] },
+    { "name": "an address read as a link stays its words", "input": "at https://nova.dev now", "autolinks": true, "text": "at https://nova.dev now", "elements": [] },
+    { "name": "a link in a fold's text is its words too", "input": "Frozen. [Why?]{see [docs](/docs)}", "text": "Frozen. Why?see docs", "elements": ["button"] }
+  ]
+}

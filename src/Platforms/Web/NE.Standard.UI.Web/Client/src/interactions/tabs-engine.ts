@@ -3,6 +3,7 @@
 import { BindSelectedKeyAttribute, TabActionsAttribute, TabCaptionClass, TabCaptionOverflowedClass, TabCaptionSelectedClass, TabKeyAttribute, TabOverflowClass, TabPageAttribute, TabsActionsClass, TabsActionsWrappedClass, TabsBandClass, TabsClass, TabsNoOverflowClass, TabsOverflowingClass, TabsSelectedAttribute, TabsStripClass, VisibilityTierAttributes } from "../addressing/dom-attributes.ts";
 import { listen } from "../runtime/cleanup-scope.ts";
 import { isFieldKey } from "./caret-fields.ts";
+import { mountDeferredSurface } from "./deferred-surface.ts";
 import { happenedInside, observeComponents } from "./dom-mutations.ts";
 import { isLaidOut } from "./element-visibility.ts";
 import { isInRenameField } from "./inline-rename.ts";
@@ -19,11 +20,13 @@ import { fadeInPage, reserveCaptionWidth, slideCaptionMark } from "./tab-switch.
 export type TabsEngineOptions = {
     readonly root?: ParentNode;
     readonly address?: AddressQuerySync;
+    readonly onMount?: (surface: HTMLElement) => void;
 };
 
 export class TabsEngine {
     private readonly root: ParentNode;
     private readonly address: AddressQuerySync | undefined;
+    private readonly onMount: ((surface: HTMLElement) => void) | undefined;
     private readonly fitter: StripFitter;
     private readonly initializedAddress = new WeakSet<HTMLElement>();
     private revisitingAddress = false;
@@ -31,6 +34,7 @@ export class TabsEngine {
     public constructor(options: TabsEngineOptions = {}) {
         this.root = options.root ?? document;
         this.address = options.address;
+        this.onMount = options.onMount;
         this.fitter = new StripFitter({
             rootClass: TabsClass,
             overflowingClass: TabsOverflowingClass,
@@ -136,8 +140,12 @@ export class TabsEngine {
         for (const page of this.ownPages(root)) {
             page.hidden = (page.getAttribute(TabPageAttribute) ?? "") !== selected;
 
-            if (!page.hidden && previous !== null && previous !== current)
-                fadeInPage(page);
+            if (!page.hidden) {
+                mountDeferredSurface(page, this.root, () => this.onMount?.(page));
+
+                if (previous !== null && previous !== current)
+                    fadeInPage(page);
+            }
         }
     }
 

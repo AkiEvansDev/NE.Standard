@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Feedback.Progress;
 using DemoApp.Views.Base;
@@ -41,7 +42,10 @@ internal sealed class ProgressView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        => DemoUI.CreateColumns([CreateQuotaGroup(), CreateKnownGroup()], [CreateScaleGroup(), CreateTileGroup()]);
+        => [.. DemoUI.CreateColumns([CreateQuotaGroup(), CreateKnownGroup()], [CreateScaleGroup(), CreateTileGroup()]), CreateRolloutGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateToneMatrixGroup()])];
 
     /// <summary>
     /// What most readings are: a line of prose with a bar under it.
@@ -227,4 +231,76 @@ internal sealed class ProgressView : DemoComponentView, IUIViewDefinition
                 )
         );
     }
+
+    private static ContainerComponent CreateRolloutGroup()
+        => DemoUI.CreateExample("Live multi-stage rollout simulator",
+            new SurfaceComponent()
+                .SetContent(UILayout.Row(20)
+                    .AddChild(new ProgressComponent()
+                        .SetVariant(UIProgressVariant.Circular)
+                        .BindValue<RolloutProgressGroupContext>(static x => x.Percent, UIBindingScope.Relative)
+                        .SetShowValue(true)
+                    )
+                    .AddChild(UILayout.Stack(8)
+                        .SetWidth(UILayoutLength.Absolute(320))
+                        .SetMaxWidth(UILayoutLength.Fill())
+                        .AddChild(new TextComponent()
+                            .BindTitle<RolloutProgressGroupContext>(static x => x.Stage, UIBindingScope.Relative)
+                            .AsBody()
+                        )
+                        .AddChild(new ProgressComponent()
+                            .BindValue<RolloutProgressGroupContext>(static x => x.Percent, UIBindingScope.Relative)
+                            .SetShowValue(true)
+                            .SetHorizontalAlignment(UIAlignment.Stretch)
+                        )
+                    )
+                ),
+            columns: 24,
+            context: nameof(ProgressController.RolloutGroup),
+            initControls: controls => DemoUI.InitControls(controls, new Dictionary<string, string>
+            {
+                ["+25 %"] = nameof(ProgressController.AdvanceRollout),
+                ["Indeterminate"] = nameof(ProgressController.MakeRolloutIndeterminate),
+                ["Reset"] = nameof(ProgressController.ResetRollout)
+            }),
+            note: "Both linear and circular gauges bind to the same nullable `double?` value: `null` switches both into indeterminate motion."
+        );
+
+    private static ContainerComponent CreateToneMatrixGroup()
+        => DemoUI.CreateExample("Semantic color × variant & dark-theme matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(12,
+                    CreateMatrixBar("Primary (64 %)", UIColorStyle.Primary, 64),
+                    CreateMatrixBar("Accent (48 %)", UIColorStyle.Accent, 48),
+                    CreateMatrixBar("Info (72 %)", UIColorStyle.Info, 72),
+                    CreateMatrixBar("Success (100 %)", UIColorStyle.Success, 100),
+                    CreateMatrixBar("Warning (84 %)", UIColorStyle.Warning, 84),
+                    CreateMatrixBar("Danger (96 %)", UIColorStyle.Danger, 96)
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(14,
+                        UIText.Label("Circular gauges on Dark island"),
+                        UILayout.Row(16)
+                            .AddChild(new ProgressComponent().SetVariant(UIProgressVariant.Circular).SetValue(28).SetShowValue(true).SetColor(UIThemeColor.FromStyle(UIColorStyle.Info)))
+                            .AddChild(new ProgressComponent().SetVariant(UIProgressVariant.Circular).SetValue(76).SetShowValue(true).SetColor(UIThemeColor.FromStyle(UIColorStyle.Success)))
+                            .AddChild(new ProgressComponent().SetVariant(UIProgressVariant.Circular).SetValue(92).SetShowValue(true).SetColor(UIThemeColor.FromStyle(UIColorStyle.Danger)))
+                            .AddChild(new ProgressComponent().SetVariant(UIProgressVariant.Circular).SetColor(UIThemeColor.FromStyle(UIColorStyle.Primary)))
+                    ))
+            ),
+            columns: 24,
+            note: "Compare determinate and indeterminate circular gauges alongside linear semantic bars."
+        );
+
+    private static StackPanelComponent CreateMatrixBar(string label, UIColorStyle style, decimal value)
+        => UILayout.Stack(4,
+            UIText.Label(label),
+            new ProgressComponent()
+                .SetValue(value)
+                .SetShowValue(true)
+                .SetColor(UIThemeColor.FromStyle(style))
+                .SetHorizontalAlignment(UIAlignment.Stretch)
+        );
 }

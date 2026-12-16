@@ -12,7 +12,7 @@ import { webDomConverters } from "../src/rendering/web-dom-converters.ts";
 type CorpusCase = { readonly name: string; readonly value: string; readonly url: string };
 
 const here = dirname(fileURLToPath(import.meta.url));
-const corpusPath = resolve(here, "../../../../../../eng/Tests/Shared/icon-value-corpus.json");
+const corpusPath = resolve(here, "icon-value-corpus.json");
 const corpus = JSON.parse(readFileSync(corpusPath, "utf8")) as { readonly cases: readonly CorpusCase[] };
 
 function convert(converterName: string, value: unknown): string | undefined {

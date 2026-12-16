@@ -14,21 +14,17 @@ internal sealed class ForbiddenView : DemoScreenView, IUIViewDefinition
 
     // Drawn as the framework's own not-found and error pages are, a step down the content under the page's header.
     protected override IVisualComponent CreateScreen()
-    {
-        StatusComponent status = UIPage.Status(
-            DemoIcons.Outline(DemoIcons.Lock),
-            UIColorStyle.Warning,
-            "Not for this account",
-            null,
-            UIButtons.Ghost("Back to the account").OnClick(nameof(ForbiddenController.BackToAccount)),
-            UIButtons.Primary("Sign in as someone else").OnClick(nameof(ForbiddenController.SwitchAccountAsync))
-        );
-
-        _ = status.Words.BindDescription<ForbiddenController>(static x => x.DeniedLine);
-
-        return new ContainerComponent()
+        => new ContainerComponent()
             .SetPadding(UIThickness.All(0, 64, 0, 24))
-            .AddChild(status.SetPlacement(1, 1, 24, 1))
+            .AddChild(UIPage.BoundStatus<ForbiddenController>(
+                    DemoIcons.Outline(DemoIcons.Lock),
+                    UIColorStyle.Warning,
+                    static x => x.DeniedTitle,
+                    static x => x.DeniedLine,
+                    UIButtons.Ghost("Back to the account").OnClick(nameof(ForbiddenController.BackToAccount)),
+                    UIButtons.Primary("Sign in as someone else").OnClick(nameof(ForbiddenController.SwitchAccountAsync))
+                )
+                .SetPlacement(1, 1, 24, 1)
+            )
             .SetPlacement(1, 1, 24, 1);
-    }
 }

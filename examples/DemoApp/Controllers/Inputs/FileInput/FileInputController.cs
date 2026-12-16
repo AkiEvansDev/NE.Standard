@@ -108,6 +108,13 @@ internal sealed partial class FileInputController() : DemoStandardController
     [RecursiveMember]
     public partial BorderGroupContext BorderGroup { get; set; } = new();
 
+    [RecursiveMember]
+    public partial DemoGroupContext ReviewFormGroup { get; set; } = new();
+
+    [UICommand]
+    public void SubmitReviewAttachment()
+        => ReviewFormGroup.LogEvent("Change review attachment submitted");
+
     /// <summary>
     /// Asks the upload service what <c>SelectionId</c> stands for; with nothing chosen the row says so.
     /// </summary>

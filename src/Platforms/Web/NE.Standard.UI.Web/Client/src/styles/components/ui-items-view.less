@@ -4,6 +4,7 @@
 @import "../mixins/placement.less";
 @import "../mixins/responsive.less";
 @import "../mixins/row-grip.less";
+@import "../mixins/scroll-fade.less";
 @import "../mixins/scroll-room.less";
 @import "../mixins/selected.less";
 
@@ -13,8 +14,13 @@
     .ui-responsive-reset(--ui-items-view-content-max-width);
     .ui-selected-scope();
 
+    position: relative;
     display: flex;
     flex-direction: column;
+}
+
+.ui-items-view__fade-y {
+    display: none;
 }
 
 .ui-items-view > .ui-items-view__host,
@@ -123,7 +129,7 @@
 
 // A list held at its end ends a step past its newest row: the scroller clips at its edge, so a raised row's shadow and the fraction of
 // a pixel a row's height rounds away would otherwise read as the list stopping short. A Padding of the view's own says its end instead.
-.ui-items-view > [data-ui-scroll-anchor="End"]:not([style*="--ui-items-view-padding"]) {
+.ui-items-view > [data-ui-scroll-anchor="End"]:not([data-ui-has-items-padding]) {
     padding-block-end: @ui-space-1;
 }
 
@@ -192,7 +198,7 @@
         content: "";
         position: absolute;
         inset: 0;
-        z-index: 1;
+        z-index: 2;
         border-radius: inherit;
         corner-shape: inherit;
         background-position: 50% 0;
@@ -231,7 +237,7 @@
     position: absolute;
     top: @ui-space-2;
     left: 50%;
-    z-index: 1;
+    z-index: 2;
     // A disc of the raised ground around the ring, so it reads over a message or a picture behind the list as well as over its ground.
     background-color: var(--ui-color-surface);
     box-shadow: 0 0 0 0.375rem var(--ui-color-surface);
@@ -323,6 +329,26 @@
 .ui-items-view@{ui-row-bleed} > .ui-items-view__host > [data-ui-group-header],
 .ui-items-view@{ui-row-bleed} > [data-ui-items-host] > [data-ui-group-header] {
     padding-inline: @ui-space-2;
+}
+
+@supports (animation-timeline: scroll()) {
+    @media (forced-colors: none) {
+        .ui-items-view {
+            timeline-scope: --ui-items-y;
+        }
+
+        .ui-items-view > [data-ui-items-host][data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always) {
+            scroll-timeline: --ui-items-y y;
+        }
+
+        .ui-items-view > [data-ui-items-host][data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-items-view__fade-y {
+            .ui-scroll-fade-overlay(--ui-items-y);
+        }
+
+        .ui-items-view@{ui-row-bleed} > [data-ui-items-host][data-ui-scroll-fade]:is(.ui-scroll-y--auto, .ui-scroll-y--always):not(:empty) + .ui-items-view__fade-y {
+            inset-inline: -@ui-space-2;
+        }
+    }
 }
 
 .ui-items-view__item > [data-ui-id] {

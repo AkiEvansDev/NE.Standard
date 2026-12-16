@@ -433,7 +433,7 @@ function listenForSight(): void {
 
         // Capturing: an anchor can sit inside any scrolling box, and scroll does not bubble.
         document.addEventListener("scroll", domEvent => {
-            if (watching.size === 0)
+            if (watching.size === 0 || (domEvent.target instanceof Element && isScrollInsideEveryWatchedPopup(domEvent.target)))
                 return;
 
             if (scrolledThisFrame !== null) {
@@ -452,6 +452,29 @@ function listenForSight(): void {
             });
         }, { capture: true, passive: true });
     });
+}
+
+function isScrollInsideEveryWatchedPopup(target: Element): boolean {
+    let anyOpen = false;
+
+    for (const each of watching) {
+        const held = each.holding(target);
+
+        if (held !== null) {
+            anyOpen = true;
+
+            for (const owner of each.owners()) {
+                if (owner !== held.owner)
+                    return false;
+            }
+        }
+        else {
+            for (const _ of each.owners())
+                return false;
+        }
+    }
+
+    return anyOpen;
 }
 
 /** Runs `then` before the next frame is drawn, or at the next task where nothing draws frames. */

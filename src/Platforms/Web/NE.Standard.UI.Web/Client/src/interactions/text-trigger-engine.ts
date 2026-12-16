@@ -120,7 +120,7 @@ export class TextTriggerEngine {
         listen(this.root, "mousedown", domEvent => this.handlePopupMouseDown(domEvent), true);
         listen(this.root, "pointermove", domEvent => this.handlePointerMove(domEvent as PointerEvent), true);
         listen(this.root, "pointerout", domEvent => this.handlePointerOut(domEvent as PointerEvent), true);
-        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), true);
+        listen(this.root, "scroll", domEvent => this.handleScroll(domEvent), { capture: true, passive: true });
 
         const doc = "getElementById" in this.root ? (this.root as Document) : (this.root as Node).ownerDocument ?? (typeof document === "undefined" ? null : document);
 

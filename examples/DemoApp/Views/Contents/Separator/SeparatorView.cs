@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DemoApp.Controllers.Base;
 using DemoApp.Controllers.Contents.Separator;
 using DemoApp.Views.Base;
@@ -51,6 +52,9 @@ internal sealed class SeparatorView : DemoComponentView, IUIViewDefinition
     protected override IVisualComponent[] CreateExamples()
         // The menu beside the two short groups stacked, as tall together: paired, the labelled rule stood alone in a row of its own.
         => [CreateSectionsGroup(), DemoUI.CreateHalf(CreateRowGroup(), CreateLabelledGroup())];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateColorAndDarkMatrixGroup()])];
 
     /// <summary>
     /// Down a column, which is what it is for: a menu, a settings panel, a form of several parts.
@@ -173,4 +177,26 @@ internal sealed class SeparatorView : DemoComponentView, IUIViewDefinition
                 )
         );
     }
+
+    private static ContainerComponent CreateColorAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Semantic rule colors, titled dividers & Dark-theme dividers",
+            UILayout.Columns(16,
+                UILayout.Stack(14,
+                    new SeparatorComponent().SetTitle("Default border"),
+                    new SeparatorComponent().SetTitle("Primary section").SetColor(UIThemeColor.Primary),
+                    new SeparatorComponent().SetTitle("Warning freeze").SetColor(UIThemeColor.FromStyle(UIColorStyle.Warning)),
+                    new SeparatorComponent().SetTitle("Danger zone").SetColor(UIThemeColor.FromStyle(UIColorStyle.Danger))
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        UIText.Caption("eu-west-1", "12 replicas"),
+                        new SeparatorComponent().SetTitle("Failover boundary"),
+                        UIText.Caption("us-east-2", "8 standby replicas")
+                    ))
+            ),
+            columns: 24
+        );
 }

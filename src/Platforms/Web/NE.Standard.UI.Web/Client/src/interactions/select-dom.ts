@@ -3,14 +3,14 @@
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
 import {
     ActiveAttribute, BadgeClass, BadgeIconAttribute, BadgeIconClass, BadgeSelectClass, BadgeSetAttribute, BadgeTitleAttribute,
-    BadgeTitleClass, BadgeSurfaceClass, BindingAttributePrefix, ClearableAttribute, ComponentContextAttribute,
+    BadgeTitleClass, BadgeSurfaceClass, BindingAttributePrefix, ClearableAttribute,
     ComponentIdAttribute, ComponentKeyAttribute, ComponentParameterCountAttribute, ensureElementId, HiddenClass, HostModeAttribute,
     IconClass, InputAffixIconPrefixClass, ListKeyboardAttribute, ListTriggerClass as TriggerClass,
     MultiSelectButtonClass, MultiSelectChipClass, MultiSelectChipLabelClass, MultiSelectChipRemoveClass, MultiSelectChipsClass,
     MultiSelectClass, MultiSelectEntryClass, PointerFocusAttribute, PopupPlacementAttribute, RowIdleAttribute, SearchClass,
     SearchInputClass, SelectActionClass, SelectChipAttribute, SelectChipsAttribute, SelectClass, SelectContentAttribute,
     SelectedKeysAttribute, SelectFreeTextAttribute, SelectListClass, SelectLockedAttribute, SelectMaxAttribute, SelectOpenClass, SelectOptionClass,
-    SelectOptionIdPrefix, SelectPlaceholderClass, SelectPopupClass, SelectTriggerContentClass, SelectValueAttribute,
+    SelectOptionIdPrefix, SelectOrderAttribute, SelectPlaceholderClass, SelectPopupClass, SelectTriggerContentClass, SelectValueAttribute,
     SelectValueInputClass, SplitButtonMainClass, TextBadgeClass, TextBadgeTitleAttribute, TextTypeOverlineClass,
     TooltipAttribute, TooltipPlacementAttribute, TooltipPlainAttribute, UnselectableAttribute, ValueBindingAttribute
 } from "../addressing/dom-attributes.ts";
@@ -19,7 +19,7 @@ import { writeBadgeCount, writeBadgeWords } from "../rendering/web-dom-converter
 import { dropWaiting } from "./debounced-commit-engine.ts";
 import { isInert, isItemDisabled, isReadOnly } from "./interactive-state.ts";
 import { isPlainKey } from "./keyboard-shortcut.ts";
-import { isChoiceFull, parseChosenKeys, parseMaxChosen } from "./multi-select-keys.ts";
+import { isChoiceFull, orderChosenKeys, parseChosenKeys, parseMaxChosen } from "./multi-select-keys.ts";
 import { ownDescendants } from "./own-descendants.ts";
 import { focusAsLastInput, isPointerLast, isTouchLast, markPointerFocus } from "./popup-focus.ts";
 import { removePressWaves } from "./press-wave.ts";
@@ -31,7 +31,7 @@ import { entryWords } from "./search-terms.ts";
 // What BadgeRenderer.RenderBadge falls back to for an item that says nothing: a neutral Surface style, an overline's words.
 const BlankBadgeClasses = `${BadgeSurfaceClass} ${TextTypeOverlineClass}`;
 
-export const ObservedAttributes = [SelectValueAttribute, SelectedKeysAttribute, SelectMaxAttribute];
+export const ObservedAttributes = [SelectValueAttribute, SelectedKeysAttribute, SelectMaxAttribute, SelectOrderAttribute];
 export const OptionAttributes = ["class", "style", ComponentKeyAttribute, TooltipAttribute, RowIdleAttribute, UnselectableAttribute];
 export const MultiOptionAttributes = ["class", ComponentKeyAttribute];
 // The multi-select's badges variant copies its options' badges into its chips, a badge's colour patched inline: a badge's variant is
@@ -111,6 +111,46 @@ export function currentOption(select: HTMLElement): HTMLElement | null {
     return options.find(option => option === document.activeElement) ?? options.find(option => option.hasAttribute(ActiveAttribute)) ?? null;
 }
 
+const activeOptionBySelect = new WeakMap<HTMLElement, HTMLElement>();
+const seededActiveSelects = new WeakSet<HTMLElement>();
+const rovingStopBySelect = new WeakMap<HTMLElement, HTMLElement>();
+
+/** Updates a select's single roving tab stop in O(1) when moving onto `option` by pointer. */
+export function moveSelectRovingStop(select: HTMLElement, option: HTMLElement): void {
+    const previous = rovingStopBySelect.get(select);
+
+    if (previous !== undefined && previous.isConnected && select.contains(previous)) {
+        if (previous !== option && previous.tabIndex !== -1)
+            previous.tabIndex = -1;
+
+        if (option.tabIndex !== 0)
+            option.tabIndex = 0;
+
+        rovingStopBySelect.set(select, option);
+        return;
+    }
+
+    applyRovingTabIndex(optionsOf(select).filter(candidate => !isItemDisabled(candidate)), option);
+    rovingStopBySelect.set(select, option);
+}
+
+/** Orders `keys` by `select`'s option list unless `data-ui-select-order="chosen"` is set on `select`. */
+export function orderSelectKeys(select: HTMLElement, keys: readonly string[]): string[] {
+    if (keys.length <= 1 || select.getAttribute(SelectOrderAttribute) === "chosen")
+        return [...keys];
+
+    const optionKeys: string[] = [];
+
+    for (const option of optionsOf(select)) {
+        const key = option.getAttribute(ComponentKeyAttribute);
+
+        if (key !== null && key.length > 0)
+            optionKeys.push(key);
+    }
+
+    return orderChosenKeys(keys, optionKeys);
+}
+
 /** Marks each of the select's lists whose current option is the keyboard's, not the pointer's; written only when it changes. */
 export function markListKeyboard(select: HTMLElement): void {
     for (const list of ownDescendants(select, `.${SelectListClass}`, SelectHostSelector)) {
@@ -123,16 +163,51 @@ export function markListKeyboard(select: HTMLElement): void {
 
 /** Marks the option Enter would choose, where the arrows or the pointer put it; `pointer` when the pointer did. */
 export function markActiveOption(select: HTMLElement, active: HTMLElement | null, pointer = false): void {
-    for (const option of optionsOf(select)) {
-        if (option === active)
-            option.setAttribute(ActiveAttribute, "");
-        else if (option.hasAttribute(ActiveAttribute))
-            option.removeAttribute(ActiveAttribute);
+    if (!seededActiveSelects.has(select)) {
+        seededActiveSelects.add(select);
 
-        markPointerFocus(option, option === active && pointer);
+        for (const option of optionsOf(select)) {
+            if (option !== active) {
+                if (option.hasAttribute(ActiveAttribute))
+                    option.removeAttribute(ActiveAttribute);
+
+                markPointerFocus(option, false);
+            }
+        }
+    }
+    else {
+        const previous = activeOptionBySelect.get(select) ?? null;
+
+        if (previous !== null && previous !== active) {
+            if (previous.hasAttribute(ActiveAttribute))
+                previous.removeAttribute(ActiveAttribute);
+
+            markPointerFocus(previous, false);
+        }
     }
 
-    markListKeyboard(select);
+    if (active !== null) {
+        if (!active.hasAttribute(ActiveAttribute))
+            active.setAttribute(ActiveAttribute, "");
+
+        markPointerFocus(active, pointer);
+        activeOptionBySelect.set(select, active);
+    }
+    else {
+        activeOptionBySelect.delete(select);
+    }
+
+    const ownList = active?.parentElement?.classList.contains(SelectListClass) === true ? active.parentElement : null;
+
+    if (ownList !== null) {
+        const keyboard = !pointer;
+
+        if (ownList.hasAttribute(ListKeyboardAttribute) !== keyboard)
+            ownList.toggleAttribute(ListKeyboardAttribute, keyboard);
+    }
+    else {
+        markListKeyboard(select);
+    }
 
     // The option a screen reader reads as current while a search's field or an entry keeps the keyboard.
     const field = typedFieldOf(select);
@@ -158,6 +233,7 @@ export function initializePopupFocus(select: HTMLElement, start: HTMLElement | n
     // keeps the keyboard (a press on some systems does not focus it).
     if (selected === undefined && isPointerLast()) {
         applyRovingTabIndex(options, null);
+        rovingStopBySelect.delete(select);
         markActiveOption(select, null);
         keepFieldFocus(select);
         return;
@@ -166,6 +242,7 @@ export function initializePopupFocus(select: HTMLElement, start: HTMLElement | n
     const target = selected ?? options[0];
 
     applyRovingTabIndex(options, target);
+    rovingStopBySelect.set(select, target);
     markActiveOption(select, target, isPointerLast());
     scrollIntoList(select, target);
     focusAsLastInput(target);
@@ -218,10 +295,13 @@ export function moveCurrentOption(select: HTMLElement, key: string): void {
     if (next === null)
         return;
 
-    if (typedFieldOf(select) !== null)
+    if (typedFieldOf(select) !== null) {
         scrollIntoList(select, next);
-    else
+    }
+    else {
         moveRovingFocus(options, next);
+        rovingStopBySelect.set(select, next);
+    }
 
     markActiveOption(select, next);
 }
@@ -306,7 +386,6 @@ function stripAddressingAttributes(element: Element): void {
         node.removeAttribute(ComponentIdAttribute);
         node.removeAttribute(ComponentKeyAttribute);
         node.removeAttribute(ComponentParameterCountAttribute);
-        node.removeAttribute(ComponentContextAttribute);
 
         for (const name of node.getAttributeNames()) {
             if (name.startsWith(BindingAttributePrefix))
@@ -367,7 +446,7 @@ function syncSingleLock(select: HTMLElement, value: string | null): void {
         select.toggleAttribute(SelectLockedAttribute, locked);
 }
 
-/** Draws a multi-select's value: its chips in chosen order, the chosen options checked, the rest refused once it is full. */
+/** Draws a multi-select's value: its chips in option order by default (or chosen order when configured), the chosen options checked, the rest refused once it is full. */
 export function syncMultipleSelect(select: HTMLElement): void {
     const keys = parseChosenKeys(select.getAttribute(SelectedKeysAttribute));
     const chosen = new Set(keys);
@@ -378,8 +457,9 @@ export function syncMultipleSelect(select: HTMLElement): void {
     const options = optionsOf(select);
     const byKey = new Map(options.map(option => [option.getAttribute(ComponentKeyAttribute) ?? "", option]));
     const entry = entryOf(select);
+    const ordered = orderSelectKeys(select, keys);
     // A key no option has is a tag the reader typed, where the field takes free text; anywhere else, nothing to show.
-    const shown = entry === null ? keys.filter(key => byKey.has(key)) : keys;
+    const shown = entry === null ? ordered.filter(key => byKey.has(key)) : ordered;
 
     if (select.classList.contains(MultiSelectButtonClass)) {
         syncButtonCountBadge(select, shown.length);
@@ -685,19 +765,62 @@ function renderChips(select: HTMLElement, chips: readonly ChipDraft[]): void {
         host.toggleAttribute(SelectChipsAttribute, chips.length > 0);
 
     const existing = [...host.querySelectorAll<HTMLElement>(`:scope > .${MultiSelectChipClass}`)];
-    const unchanged = existing.length === chips.length && existing.every((chip, index) =>
-        chip.getAttribute(SelectChipAttribute) === chips[index].key
-        && chip.querySelector(`.${MultiSelectChipLabelClass}`)?.textContent === chips[index].label
-        && (chips[index].badge === undefined || badgeLook(chip) === badgeLook(chips[index].badge ?? createBlankBadge()))
-    );
+    const unchanged = existing.length === chips.length && existing.every((chip, index) => matchesChipDraft(chip, chips[index]));
 
     if (unchanged)
         return;
 
-    for (const chip of existing)
-        chip.remove();
+    const existingByKey = new Map<string, HTMLElement>();
 
-    host.prepend(...chips.map(createChip));
+    for (const chip of existing) {
+        const key = chip.getAttribute(SelectChipAttribute);
+
+        if (key !== null && !existingByKey.has(key))
+            existingByKey.set(key, chip);
+        else
+            chip.remove();
+    }
+
+    const desiredNodes: HTMLElement[] = [];
+
+    for (const draft of chips) {
+        const current = existingByKey.get(draft.key);
+
+        if (current !== undefined) {
+            existingByKey.delete(draft.key);
+
+            if (matchesChipDraft(current, draft)) {
+                desiredNodes.push(current);
+                continue;
+            }
+
+            current.remove();
+        }
+
+        desiredNodes.push(createChip(draft));
+    }
+
+    for (const stale of existingByKey.values())
+        stale.remove();
+
+    const tail = host.querySelector(`:scope > :not(.${MultiSelectChipClass})`);
+    let cursor: Element | null = host.firstElementChild;
+
+    for (const node of desiredNodes) {
+        while (cursor !== null && cursor !== tail && !desiredNodes.includes(cursor as HTMLElement))
+            cursor = cursor.nextElementSibling;
+
+        if (cursor === node)
+            cursor = cursor.nextElementSibling;
+        else
+            host.insertBefore(node, cursor ?? tail);
+    }
+}
+
+function matchesChipDraft(chip: HTMLElement, draft: ChipDraft): boolean {
+    return chip.getAttribute(SelectChipAttribute) === draft.key
+        && chip.querySelector(`.${MultiSelectChipLabelClass}`)?.textContent === draft.label
+        && (draft.badge === undefined || badgeLook(chip) === badgeLook(draft.badge ?? createBlankBadge()));
 }
 
 function createChip(draft: ChipDraft): HTMLElement {
@@ -784,7 +907,7 @@ export function collectMutatedSelects(mutation: MutationRecord, selects: Set<HTM
         }
     }
 
-    if (mutation.type === "attributes" && (mutation.attributeName === SelectValueAttribute || mutation.attributeName === SelectedKeysAttribute || mutation.attributeName === SelectMaxAttribute)) {
+    if (mutation.type === "attributes" && (mutation.attributeName === SelectValueAttribute || mutation.attributeName === SelectedKeysAttribute || mutation.attributeName === SelectMaxAttribute || mutation.attributeName === SelectOrderAttribute)) {
         if (mutation.target instanceof HTMLElement && isSelectHost(mutation.target))
             selects.add(mutation.target);
 

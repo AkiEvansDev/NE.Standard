@@ -110,15 +110,20 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
     protected override IVisualComponent[] CreateExamples()
         => [CreateShapesGroup(), CreatePicturesGroup(), CreatePressGroup(), DemoUI.CreateHalf(CreateHoverGroup(), CreateRefreshGroup()), CreateHeldGroup()];
 
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateSurfaceAndDarkCardMatrixGroup()])];
+
     /// <summary>
     /// Common header, content, header-action and footer slot combinations.
     /// </summary>
     private static ContainerComponent CreateShapesGroup()
     {
         return DemoUI.CreateExample("Header, body & footer slots",
-            UILayout.Row(16)
+            new ContainerComponent()
+                .SetSpacing(16)
+                .SetRow(1, UIGridUnit.Auto())
+                .AddRow(UIGridUnit.Auto())
                 .AddChild(new CardComponent()
-                    .SetWidth(UILayoutLength.Absolute(300))
                     .ConfigureDefaultHeader(header => header
                         .SetTitle("Why Europe North runs on new disks")
                         .SetDescription("6 min read · Infrastructure")
@@ -127,9 +132,9 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
                         .SetDescription("Stockholm opened in 2023 on new disks from the first day, so its databases read faster than any other region's.")
                         .SetDescriptionType(UITextAppearance.Body)
                     )
+                    .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
                 )
                 .AddChild(new CardComponent()
-                    .SetWidth(UILayoutLength.Absolute(300))
                     .ConfigureDefaultHeader(header => header
                         .SetTitle("Robin Hale")
                         .SetDescription("Orvane Cloud staff")
@@ -141,9 +146,9 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
                         .AddChild(new TextComponent().SetIcon(DemoIcons.Mail).SetTitle("robin@orvane.example").SetTitleType(UITextAppearance.Caption))
                         .AddChild(new TextComponent().SetIcon(DemoIcons.Clock).SetTitle("UTC+2 · usually online 9-17").SetTitleType(UITextAppearance.Caption))
                     )
+                    .SetPlacement(1, 2, 24, 1, md: UIGridPlacement.At(13, 1, 12, 1))
                 )
                 .AddChild(new CardComponent()
-                    .SetWidth(UILayoutLength.Absolute(300))
                     .ConfigureDefaultHeader(header => header
                         .SetTitle("Deploys this week")
                         .SetBadgeTitle("+18%")
@@ -156,17 +161,22 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
                         .SetDescriptionType(UITextAppearance.Caption)
                         .SetDescriptionColor(UIThemeColor.Muted)
                     )
+                    .SetPlacement(1, 3, 24, 1, md: UIGridPlacement.At(1, 2, 12, 1))
                 )
                 .AddChild(new CardComponent()
-                    .SetWidth(UILayoutLength.Absolute(300))
                     .ConfigureDefaultHeader(header => header
                         .SetTitle("Change request · CHG-482")
                         .SetDescription("Resize db-us-east-2 to Dedicated")
                         .SetIcon(DemoIcons.Check)
                         .SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Success))
                     )
+                    .SetHeaderAction(new ButtonComponent()
+                        .SetVariant(UIButtonVariant.Ghost)
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Close))
+                        .SetTooltip("Dismiss")
+                    )
                     .SetContent(new ParagraphComponent()
-                        .SetDescription("Plan checked and the maintenance window booked — one approval left.")
+                        .SetDescription("Plan checked and the maintenance window booked — one approval left. `SetHeaderAction` pins a trailing control without wrapping the title.")
                         .SetDescriptionType(UITextAppearance.Body)
                     )
                     .SetFooter(new StackPanelComponent()
@@ -183,22 +193,7 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
                             .SetTitle("View plan")
                         )
                     )
-                )
-                .AddChild(new CardComponent()
-                    .SetWidth(UILayoutLength.Absolute(300))
-                    .ConfigureDefaultHeader(header => header
-                        .SetTitle("Release 483")
-                        .SetDescription("Scheduled for Friday")
-                    )
-                    .SetHeaderAction(new ButtonComponent()
-                        .SetVariant(UIButtonVariant.Ghost)
-                        .SetIcon(DemoIcons.Outline(DemoIcons.Close))
-                        .SetTooltip("Dismiss")
-                    )
-                    .SetContent(new ParagraphComponent()
-                        .SetDescription("`SetHeaderAction` pins a trailing control in the header without wrapping the title.")
-                        .SetDescriptionType(UITextAppearance.Body)
-                    )
+                    .SetPlacement(1, 4, 24, 1, md: UIGridPlacement.At(13, 2, 12, 1))
                 ),
             columns: 24,
             note: "Header and footer bands render only when populated; empty slots add neither divider lines nor padding."
@@ -212,21 +207,18 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Background image, dim & blur",
             UILayout.Stack(16)
-                .AddChild(UILayout.Row(16)
-                    .AddChild(CreatePictureCard("Northern harbour", "Vignette dim (0.9)")
+                .AddChild(UILayout.Columns(16,
+                    CreatePictureCard("Northern harbour", "Vignette dim (0.9)")
                         .SetBackgroundImageDim(0.9)
-                        .SetBackgroundImageDimMode(UIBackgroundDimMode.Vignette)
-                    )
-                    .AddChild(CreatePictureCard("Release notes", "Even dim (0.7) for full-card legibility.")
-                        .SetBackgroundImageDim(0.7)
-                    )
-                    .AddChild(CreatePictureCard("Quiet hours", "Live dim & blur bound to the sliders below.")
+                        .SetBackgroundImageDimMode(UIBackgroundDimMode.Vignette),
+                    CreatePictureCard("Release notes", "Even dim (0.7) for full-card legibility.")
+                        .SetBackgroundImageDim(0.7),
+                    CreatePictureCard("Quiet hours", "Live dim & blur bound to the sliders below.")
                         .BindBackgroundImageDim<CardPictureGroupContext>(static x => x.Dim, UIBindingScope.Relative)
                         .BindBackgroundImageBlur<CardPictureGroupContext>(static x => x.Blur, UIBindingScope.Relative)
                         .InteractCopyValue(PictureDimId, ISurfaceComponent.BackgroundImageDimProperty)
                         .InteractCopyValue(PictureBlurId, ISurfaceComponent.BackgroundImageBlurProperty)
-                    )
-                )
+                ))
                 .AddChild(UILayout.Columns(16,
                         new SliderComponent(PictureDimId)
                             .SetTitle("Quiet hours: dim")
@@ -254,7 +246,6 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
         => new CardComponent()
             .SetTheme(UIThemeMode.Dark)
             .SetBackgroundImage(DemoImages.HarbourSky)
-            .SetWidth(UILayoutLength.Absolute(300))
             .SetHeight(UILayoutLength.Absolute(200))
             .ConfigureDefaultHeader(header => header
                 .SetTitle(title)
@@ -292,7 +283,6 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
                             .SetTitle("Inner action")
                         )
                     )
-                    .SetMaxWidth(UILayoutLength.Absolute(380))
                 )
                 .AddChild(new CardComponent()
                     .SetSurface(UISurfaceStyle.Surface)
@@ -303,7 +293,6 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
                         .SetTitle("Production database")
                         .SetDescription("Changes open during the release window only.")
                     )
-                    .SetMaxWidth(UILayoutLength.Absolute(300))
                 ),
             note: "Clicks stop at the innermost interactive target (`ButtonComponent` before `CardComponent`), while `Enabled = false` dims the card and removes its Tab stop.",
             context: PressGroup,
@@ -365,8 +354,7 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
                             .SetTitle("Approve")
                         )
                     )
-                )
-                .SetMaxWidth(UILayoutLength.Absolute(380)),
+                ),
             note: "`UIVisibility.Hidden` reserves layout height while invisible so revealing the buttons on hover never resizes the card.",
             context: HoverGroup
         );
@@ -400,8 +388,7 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
                     .SetHorizontalAlignment(UIAlignment.Start)
                     .SetIcon(DemoIcons.Outline(DemoIcons.Refresh))
                     .SetTitle("Refresh")
-                )
-                .SetMaxWidth(UILayoutLength.Absolute(300)),
+                ),
             note: "Binding `Loading` on `CardComponent` masks the entire panel while stale metrics are reloaded.",
             context: RefreshGroup
         );
@@ -452,13 +439,13 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
                             .AddChild(new LinkComponent()
                                 .SetIcon(DemoIcons.Outline(DemoIcons.Download))
                                 .SetTitle("billing-db-before-481.snap · 14.2 GB")
-                                .SetUrl("https://orvane.example/snapshots/billing-db-before-481.snap")
+                                .SetUrl("/screens/files")
                                 .SetHorizontalAlignment(UIAlignment.Start)
                             )
                             .AddChild(new LinkComponent()
                                 .SetIcon(DemoIcons.Outline(DemoIcons.Download))
                                 .SetTitle("billing-481.config.json · 212 KB")
-                                .SetUrl("https://orvane.example/snapshots/billing-481.config.json")
+                                .SetUrl("/screens/files")
                                 .SetHorizontalAlignment(UIAlignment.Start)
                             )
                         )
@@ -477,4 +464,55 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
             columns: 24
         );
     }
+
+    private static ContainerComponent CreateSurfaceAndDarkCardMatrixGroup()
+        => DemoUI.CreateExample("Surface × HeaderSeparator & Dark-theme card matrix",
+            UILayout.Stack(16,
+                UILayout.Columns(16,
+                    new CardComponent()
+                        .SetSurface(UISurfaceStyle.Background)
+                        .SetShowHeaderSeparator(true)
+                        .ConfigureDefaultHeader(header => header
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Server))
+                            .SetTitle("Background + Header rule")
+                            .SetDescription("ShowHeaderSeparator(true)")
+                        )
+                        .SetContent(UIText.Caption("Framed by border & divider", "Clean rule separates header metadata from dense controls.")),
+                    new CardComponent()
+                        .SetSurface(UISurfaceStyle.Tinted)
+                        .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Info))
+                        .ConfigureDefaultHeader(header => header
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Cloud))
+                            .SetTitle("Tinted info card")
+                            .SetBadgeTitle("Active")
+                            .SetBadgeVariant(UIBadgeVariant.Info)
+                        )
+                        .SetContent(UIText.Caption("Tinted semantic ground", "Blends 8% semantic hue into the surrounding surface."))
+                ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Columns(16,
+                        new CardComponent()
+                            .SetSurface(UISurfaceStyle.Surface)
+                            .ConfigureDefaultHeader(header => header
+                                .SetTitle("Dark · Surface card")
+                                .SetDescription("eu-west · 12 replicas")
+                                .SetBadgeTitle("Healthy")
+                                .SetBadgeVariant(UIBadgeVariant.Success)
+                            )
+                            .SetContent(UIText.Caption("Primary cluster", "p99 11.4 ms")),
+                        new CardComponent()
+                            .SetSurface(UISurfaceStyle.Tinted)
+                            .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Warning))
+                            .ConfigureDefaultHeader(header => header
+                                .SetTitle("Dark · Tinted warning card")
+                                .SetDescription("Certificate expires in 6 days")
+                            )
+                            .SetContent(UIText.Caption("Auto-renewal queued", "Scheduled for 02:00 UTC"))
+                    ))
+            ),
+            columns: 24
+        );
 }

@@ -62,6 +62,9 @@ internal sealed class CollapsiblePanelView : DemoComponentView, IUIViewDefinitio
     protected override IVisualComponent[] CreateExamples()
         => [CreateWorkspaceGroup(), CreateBandGroup(), CreateDetailsGroup()];
 
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateSideAndDarkMatrixGroup()])];
+
     /// <summary>
     /// A workspace with three panes, each folding toward the edge it sits on; the side panes wear their titles beside their switches,
     /// and each pane's switch tells the controller which way it went.
@@ -216,4 +219,60 @@ internal sealed class CollapsiblePanelView : DemoComponentView, IUIViewDefinitio
             context: DetailsGroup
         );
     }
+
+    private static ContainerComponent CreateSideAndDarkMatrixGroup()
+        => DemoUI.CreateExample("Tinted top banner & Dark-theme collapsible inspector",
+            UILayout.Columns(16,
+                new ContainerComponent()
+                    .SetRow(1, UIGridUnit.Auto())
+                    .AddRow(UIGridUnit.Auto())
+                    .SetBorderThickness(UIThickness.Uniform(1))
+                    .SetBorderColor(UIThemeColor.Border)
+                    .SetBorderRadius(UICornerRadius.Uniform(8))
+                    .SetOverflow(UIOverflow.Hidden)
+                    .AddChild(new CollapsiblePanelComponent("demo-panel-matrix-top")
+                        .SetSide(UISide.Top)
+                        .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Info))
+                        .SetPadding(UIThickness.Uniform(12))
+                        .SetToggleContent(UIText.Label("Scheduled maintenance"))
+                        .SetContent(UIText.Caption("eu-north disk migration", "Saturday 02:00–04:00 UTC"))
+                        .SetPlacement(1, 1, 24, 1)
+                    )
+                    .AddChild(new SurfaceComponent()
+                        .SetSurface(UISurfaceStyle.Background)
+                        .SetBorderThickness(UIThickness.Uniform(0))
+                        .SetPadding(UIThickness.Uniform(12))
+                        .SetContent(UIText.Body("Cluster overview", "Fold the top banner to reclaim vertical room."))
+                        .SetPlacement(1, 2, 24, 1)
+                    ),
+                new SurfaceComponent()
+                    .SetTheme(UIThemeMode.Dark)
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetPadding(UIThickness.Uniform(0))
+                    .SetOverflow(UIOverflow.Hidden)
+                    .SetContent(new ContainerComponent()
+                        .SetColumn(1, UIGridUnit.Auto())
+                        .AddChild(new CollapsiblePanelComponent("demo-panel-matrix-dark")
+                            .SetSide(UISide.Left)
+                            .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Surface))
+                            .SetPadding(UIThickness.Uniform(12))
+                            .SetWidth(UILayoutLength.Absolute(180))
+                            .SetToggleContent(UIText.Label("Nodes"))
+                            .SetContent(UILayout.Stack(6,
+                                UIText.Caption("api-eu-west-1", "Healthy"),
+                                UIText.Caption("api-eu-west-2", "Healthy")
+                            ))
+                            .SetPlacement(1, 1, 1, 1)
+                        )
+                        .AddChild(new SurfaceComponent()
+                            .SetSurface(UISurfaceStyle.Background)
+                            .SetBorderThickness(UIThickness.Uniform(0))
+                            .SetPadding(UIThickness.Uniform(12))
+                            .SetContent(UIText.Body("Dark workspace", "Fold the left rail on a dark island."))
+                            .SetPlacement(2, 1, 23, 1)
+                        )
+                    )
+            ),
+            columns: 24
+        );
 }

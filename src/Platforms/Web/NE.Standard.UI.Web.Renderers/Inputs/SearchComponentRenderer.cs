@@ -69,7 +69,7 @@ public sealed class SearchComponentRenderer : ItemsCollectionRendererBase
     {
         _ = popup.Element("div", head =>
         {
-            _ = head.Class("ui-search__head");
+            _ = head.Class(WebClassNames.SearchHead);
 
             _ = RenderProperty<UIInputAppearance?>(context, head, SearchComponent.SearchFieldAppearanceProperty, static (target, value) =>
             {

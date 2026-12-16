@@ -11,7 +11,9 @@ internal sealed class PresetsView : PresetsViewBase, IUIViewDefinition
     {
         _ = container
             .AddChild(CreateHeading("UIPage — the regions of a page"))
-            .AddChildren(DemoUI.CreateColumns([CreateSectionGroup(), CreateLabelledGroup()], [CreateBannerGroup(), CreateBandGroup()]))
+            .AddChild(CreateSectionGroup())
+            .AddChild(DemoUI.CreateHalf(CreateBannerGroup(), CreateBandGroup()))
+            .AddChild(CreateLabelledGroup())
             .AddChildren(DemoUI.CreateColumns([CreateEmptyGroup()], [CreateOutcomeGroup()]))
             .AddChild(CreateStatusGroup())
             .AddChild(CreateColumnGroup())

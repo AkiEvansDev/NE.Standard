@@ -269,21 +269,39 @@ export class OverlayScrollbarEngine {
         }
 
         // Something around the shown scrollers moved — a page carrying on a wheel the scroller had no more room for — and them with it,
-        // and under a still pointer another element may stand now: both are read again on the next frame.
-        if (this.hovered || this.drag !== null) {
+        // and under a still pointer another element may stand now: both are read again on the next frame. A child or top-layer popup
+        // scrolling inside or over the page moves neither shown scroller.
+        if ((this.hovered || this.drag !== null) && this.movesShownScroller(scroller)) {
             this.repick = this.hovered && this.drag === null;
             this.schedule();
             return;
         }
 
+        if (this.hovered || this.drag !== null)
+            return;
+
         // A scroller the reader's keys moved while the pointer is elsewhere shows where it went, until it settles; a script's, nothing.
         if (!this.readerScrolled(domEvent))
             return;
 
-        this.pick(canScroll(scroller, "y") ? scroller : null, canScroll(scroller, "x") ? scroller : null, false);
+        const y = canScroll(scroller, "y") ? scroller : null;
+        const x = canScroll(scroller, "x") ? scroller : null;
+
+        if (y === null && x === null)
+            return;
+
+        this.pick(y, x, false);
         this.flash();
         this.settleLater();
         this.schedule();
+    }
+
+    private movesShownScroller(scroller: Element): boolean {
+        if (scroller === this.doc.scrollingElement || scroller === this.doc.documentElement)
+            return true;
+
+        return (this.bars.y.scroller !== null && scroller.contains(this.bars.y.scroller))
+            || (this.bars.x.scroller !== null && scroller.contains(this.bars.x.scroller));
     }
 
     private noteInput(domEvent: Event): void {
@@ -603,11 +621,14 @@ export function nearsBar(point: Point, view: Box, axis: Axis): boolean {
     return point.x <= view.right && point.x > view.right - reach;
 }
 
-/** The nearest element at or above `start` that scrolls along `axis`: the document's scroller at the top. */
+/** The nearest element at or above `start` that scrolls along `axis`, stopping at top-layer popovers so hovering a popup never lights the page's bar behind it. */
 function nearestScroller(start: Element | null, axis: Axis): Element | null {
     for (let current = start; current !== null; current = current.parentElement) {
         if (canScroll(current, axis))
             return current;
+
+        if (current.matches(":popover-open, dialog:modal"))
+            return null;
     }
 
     return null;

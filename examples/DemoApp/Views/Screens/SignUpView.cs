@@ -92,7 +92,7 @@ internal sealed class SignUpView : DemoScreenView, IUIViewDefinition
                     .SetFormId(FormId)
                     .BindValue<SignUpController>(static x => x.AcceptsTerms)
                     .Required("You have to agree before we can make the account.", UIValidationTrigger.Submit),
-                    "The [terms of service](https://orvane.example/terms) and the [privacy policy](https://orvane.example/privacy), a page each."
+                    "The [terms of service](/screens/article) and the [privacy settings](/screens/settings), a page each."
                 ),
                 UIButtons.Pair(
                     UIButtons.Link("I already have an account").SetUrl("/screens/sign-in"),

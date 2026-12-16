@@ -58,7 +58,7 @@ public sealed class ThemeSwitcherComponentRenderer : ButtonRendererBase
             return;
         }
 
-        _ = root.Class("ui-theme-switcher");
+        _ = root.Class(WebClassNames.ThemeSwitcher);
 
         // The engine's hook is a marker attribute, not the class: a class is styling.
         _ = root.Attribute(WebAttributes.ThemeSwitcher);

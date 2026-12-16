@@ -33,7 +33,15 @@ internal sealed class ArticleView : DemoScreenView, IUIViewDefinition
                 .SetShowQuoteLine(true),
             UIText.Title("What we changed"),
             CreateChanges(),
-            UIText.Paragraph("None of this is new — the pattern is described in [the rollout plan](https://docs.orvane.example/rollout) and in half the SRE books on the shelf. What was new for us was **doing all four at once**, and then *not* keeping the window as a comfort. The first release without one felt reckless. The fifth felt like Thursday."),
+            UIText.Paragraph("None of this is new — the pattern is described in [the rollout plan](/screens/notes) and in half the SRE books on the shelf. What was new for us was **doing all four at once**, and then *not* keeping the window as a comfort. The first release without one felt reckless. The fifth felt like Thursday."),
+            UIPage.Fold("Release 482 rollout telemetry", false,
+                UIDetails.List(
+                    ("Regions rolled out", "5 of 5 (eu-west → us-east)"),
+                    ("p99 latency", "18 ms (rollback gate: 45 ms)"),
+                    ("Error-rate delta", "0.00 %")
+                ),
+                new ProgressComponent().SetValue(100).SetShowValue(true)
+            ),
             new SeparatorComponent().SetTitle("Tags"),
             UILayout.Row(8, CreateTag("Deploys"), CreateTag("Reliability"), CreateTag("Platform")),
             CreateVote(),

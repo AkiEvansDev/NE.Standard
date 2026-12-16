@@ -19,12 +19,22 @@ internal sealed partial class InputsOverviewValidationGroupContext : DemoGroupCo
     [RecursiveMember]
     public partial UIValidationMessage? TierNote { get; set; } = UIValidationMessage.Info("Hourly snapshots are retained for 14 days.");
 
+    [RecursiveMember]
+    public partial string? MarkerPort { get; set; } = "70000";
+
+    [RecursiveMember]
+    public partial string? DraftEndpoint { get; set; } = "https://eu-west.api.orvane.cloud";
+
+    [RecursiveMember]
+    public partial decimal? DraftTimeoutSeconds { get; set; } = 30m;
+
     public void Reset()
     {
         Slug = "Billing_API";
         PoolSize = 240m;
         Tier = "hourly";
         TierNote = UIValidationMessage.Info("Hourly snapshots are retained for 14 days.");
+        MarkerPort = "70000";
         LogEvent("reset validation fields");
     }
 }
@@ -51,4 +61,8 @@ internal sealed partial class InputsOverviewController() : DemoController
     [UICommand]
     public void ResetValidation()
         => ValidationGroup.Reset();
+
+    [UICommand]
+    public void SaveDraft()
+        => ValidationGroup.LogEvent($"saved {ValidationGroup.DraftEndpoint} ({ValidationGroup.DraftTimeoutSeconds}s)");
 }

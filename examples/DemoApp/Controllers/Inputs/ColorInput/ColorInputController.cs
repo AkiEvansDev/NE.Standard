@@ -86,4 +86,14 @@ internal sealed partial class ColorInputController() : DemoStandardController
 
     [RecursiveMember]
     public partial BorderGroupContext BorderGroup { get; set; } = new();
+
+    [RecursiveMember]
+    public partial LiveTintColorGroupContext LiveTintGroup { get; set; } = new();
+}
+
+/// <summary>Live surface tinting bound to a <c>ColorInputComponent</c>.</summary>
+internal sealed partial class LiveTintColorGroupContext : DemoGroupContext
+{
+    [RecursiveMember]
+    public partial UIThemeColor? AccentColor { get; set; } = UIThemeColor.FromColorVariant(ColorName.AstralTeal);
 }

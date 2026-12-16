@@ -1,0 +1,12 @@
+{
+  "$comment": "A windowed host's group headers, between neighbours: a window's rows (key, group; null for none), the group the source reports before the window (null for none or unknown), and the rows a header goes over, in order. Read by WindowGroupsRenderTests (C#, the first paint) and Client/tests/group-runs.test.ts (node, regroupWindow).",
+  "cases": [
+    { "name": "the first row continues the group before the window", "groupBefore": "day-1", "rows": [["m1", "day-1"], ["m2", "day-2"], ["m3", "day-2"], ["m4", "day-1"]], "headers": ["m2", "m4"] },
+    { "name": "nothing known before the window heads its first row", "groupBefore": null, "rows": [["m1", "day-1"], ["m2", "day-1"]], "headers": ["m1"] },
+    { "name": "another group before the window heads its first row", "groupBefore": "day-0", "rows": [["m1", "day-1"], ["m2", "day-1"]], "headers": ["m1"] },
+    { "name": "a group met again after another is headed again, never merged", "groupBefore": null, "rows": [["m1", "a"], ["m2", "b"], ["m3", "a"]], "headers": ["m1", "m2", "m3"] },
+    { "name": "rows without a group take no header and end the run before them", "groupBefore": "a", "rows": [["m1", "a"], ["m2", null], ["m3", "a"], ["m4", null]], "headers": ["m3"] },
+    { "name": "a window of ungrouped rows has no header", "groupBefore": null, "rows": [["m1", null], ["m2", null]], "headers": [] },
+    { "name": "one row, the group before it the same", "groupBefore": "day-3", "rows": [["m9", "day-3"]], "headers": [] }
+  ]
+}

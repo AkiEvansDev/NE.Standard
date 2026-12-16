@@ -114,8 +114,11 @@ internal sealed class SelectView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        // Paired by height: the plain lists, field actions and crowded row beside the placements, quiet triggers and rich fields.
-        => DemoUI.CreateColumns([CreatePlainGroup(), CreateActionsGroup(), CreateNarrowGroup()], [CreatePlacementGroup(), CreateQuietGroup(), CreateRichGroup()]);
+        // Paired by height: plain | placement, cascading | rich templates, actions | quiet inline, closed by the full-width 4-column form row.
+        => [.. DemoUI.CreateColumns([CreatePlainGroup(), CreateCascadingGroup(), CreateActionsGroup()], [CreatePlacementGroup(), CreateRichGroup(), CreateQuietGroup()]), CreateNarrowGroup()];
+
+    protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
+        => [new DemoComponentTab("styles", "demo.tab.styles", [CreateVariantMatrixGroup()])];
 
     /// <summary>The ordinary case: a name per option, headed by the group each belongs to.</summary>
     private static ContainerComponent CreatePlainGroup()
@@ -201,6 +204,7 @@ internal sealed class SelectView : DemoComponentView, IUIViewDefinition
                     .SetTitle("Open the roster card")
                     .InteractOn(EventNames.Click, new OpenDialogEffect(SelectController.RosterKey))
                 ),
+            columns: 24,
             note: "`UIForm.Row(select, select, number, switch)`: each select's floor is 12rem or its cell, whichever is less, so neither covers its neighbour's help badge. The card opens the same rows in an 820px dialog, two of them."
         );
     }
@@ -212,23 +216,24 @@ internal sealed class SelectView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreatePlacementGroup()
     {
         return DemoUI.CreateExample("Popup placement",
-            UILayout.Stack(12)
-                .AddChild(new SelectComponent()
-                    .SetTitle("From the end edge")
-                    .SetPopupPlacement(UIPopupPlacement.BottomEnd)
-                    .SetOptions(RegionOptions())
-                    .SetValue("eu-west")
-                    .SetWidth(UILayoutLength.Absolute(160))
-                    .SetHorizontalAlignment(UIAlignment.End)
-                )
-                .AddChild(new SelectComponent()
-                    .SetTitle("Small, above")
-                    .SetSize(UISize.Small)
-                    .SetPopupPlacement(UIPopupPlacement.TopStart)
-                    .SetOptions(RegionOptions())
-                    .SetValue("eu-west")
-                    .SetWidth(UILayoutLength.Absolute(120))
-                )
+            new SurfaceComponent()
+                .SetSurface(UISurfaceStyle.Surface)
+                .SetContent(UILayout.Ends(
+                    new SelectComponent()
+                        .SetTitle("Small, above (TopStart)")
+                        .SetSize(UISize.Small)
+                        .SetPopupPlacement(UIPopupPlacement.TopStart)
+                        .SetOptions(RegionOptions())
+                        .SetValue("eu-west")
+                        .SetWidth(UILayoutLength.Absolute(140)),
+                    new SelectComponent()
+                        .SetTitle("From the end edge (BottomEnd)")
+                        .SetPopupPlacement(UIPopupPlacement.BottomEnd)
+                        .SetOptions(RegionOptions())
+                        .SetValue("eu-west")
+                        .SetWidth(UILayoutLength.Absolute(180))
+                )),
+            note: "A select pinned to the trailing edge uses `BottomEnd` so wider popups grow back over the bar; `TopStart` opens above when sitting near a footer."
         );
     }
 
@@ -294,7 +299,6 @@ internal sealed class SelectView : DemoComponentView, IUIViewDefinition
             UILayout.Stack(16)
                 .AddChild(DemoUI.CreateLabelled("The default row — glyph, second line and badge", new SelectComponent()
                     .SetTitle("Target environment")
-                    .SetWidth(UILayoutLength.Absolute(320))
                     .SetPlaceholder("Pick an environment")
                     .SetOptions(DemoSamples.Environments())
                     .SetValue("prod")
@@ -303,7 +307,6 @@ internal sealed class SelectView : DemoComponentView, IUIViewDefinition
                 )
                 .AddChild(DemoUI.CreateLabelled("A template of your own, over the same options", new SelectComponent()
                     .SetTitle("Target environment")
-                    .SetWidth(UILayoutLength.Absolute(320))
                     .SetPlaceholder("Pick an environment")
                     .SetTemplate(new TextComponent()
                         .BindText()
@@ -328,8 +331,18 @@ internal sealed class SelectView : DemoComponentView, IUIViewDefinition
         => [
             new() { Id = "eu-west", Title = "Amsterdam", Group = "Europe" },
             new() { Id = "eu-central", Title = "Frankfurt", Group = "Europe" },
+            new() { Id = "eu-north", Title = "Stockholm", Group = "Europe" },
+            new() { Id = "eu-south", Title = "Milan", Group = "Europe" },
+            new() { Id = "uk-south", Title = "London", Group = "Europe" },
             new() { Id = "us-east", Title = "Ashburn", Group = "Americas" },
-            new() { Id = "ap-south", Title = "Singapore", Group = "Asia Pacific" }
+            new() { Id = "us-central", Title = "Chicago", Group = "Americas" },
+            new() { Id = "us-west", Title = "Portland", Group = "Americas" },
+            new() { Id = "ca-central", Title = "Montreal", Group = "Americas" },
+            new() { Id = "sa-east", Title = "São Paulo", Group = "Americas" },
+            new() { Id = "ap-south", Title = "Singapore", Group = "Asia Pacific" },
+            new() { Id = "ap-northeast", Title = "Tokyo", Group = "Asia Pacific" },
+            new() { Id = "ap-southeast", Title = "Sydney", Group = "Asia Pacific" },
+            new() { Id = "me-central", Title = "Dubai", Group = "Middle East" }
         ];
 
     private static OptionItem[] Engineers()
@@ -338,4 +351,74 @@ internal sealed class SelectView : DemoComponentView, IUIViewDefinition
             new() { Id = "sam", Icon = DemoIcons.UserRound, Title = "Sam", Description = "Owner · until 22:00" },
             new() { Id = "alex", Icon = DemoIcons.UserRound, Title = "Alex", Description = "Admin · night shift" }
         ];
+
+    private static ContainerComponent CreateCascadingGroup()
+        => DemoUI.CreateExample("Cascading Region → Zone → Shape selects",
+            UILayout.Stack(12,
+                new SelectComponent()
+                    .SetAppearance(UIInputAppearance.Outline)
+                    .SetTitle("1. Cloud region")
+                    .SetOptions(
+                    [
+                        new OptionItem { Id = "eu-west", Title = "Europe West (Amsterdam)" },
+                        new OptionItem { Id = "us-east", Title = "US East (Ashburn)" },
+                        new OptionItem { Id = "ap-south", Title = "Asia South (Singapore)" }
+                    ])
+                    .BindValue<CascadingRegionGroupContext>(static x => x.Region, UIBindingScope.Relative)
+                    .OnChange(nameof(SelectController.ChangeCascadeRegion)),
+                new SelectComponent()
+                    .SetAppearance(UIInputAppearance.Outline)
+                    .SetTitle("2. Availability zone (rebuilt per region)")
+                    .BindOptions<CascadingRegionGroupContext>(static x => x.Zones, UIBindingScope.Relative)
+                    .BindValue<CascadingRegionGroupContext>(static x => x.Zone, UIBindingScope.Relative)
+                    .OnChange(nameof(SelectController.ChangeCascadeZone)),
+                new SelectComponent()
+                    .SetAppearance(UIInputAppearance.Outline)
+                    .SetTitle("3. Compute shape")
+                    .SetOptions(
+                    [
+                        new OptionItem { Id = "c4.large", Title = "c4.large · 4 vCPU · 16 GB" },
+                        new OptionItem { Id = "m4.xlarge", Title = "m4.xlarge · 8 vCPU · 32 GB" },
+                        new OptionItem { Id = "r4.2xlarge", Title = "r4.2xlarge · 16 vCPU · 128 GB" }
+                    ])
+                    .BindValue<CascadingRegionGroupContext>(static x => x.Shape, UIBindingScope.Relative)
+                    .OnChange(nameof(SelectController.ChangeCascadeZone)),
+                new BadgeComponent()
+                    .SetHorizontalAlignment(UIAlignment.Start)
+                    .SetVariant(UIBadgeVariant.Primary)
+                    .BindTitle<CascadingRegionGroupContext>(static x => x.Summary, UIBindingScope.Relative)
+            ),
+            context: nameof(SelectController.CascadeGroup),
+            note: "Changing Region repopulates Zones on the controller and selects the first available zone; draining/full zones carry `Enabled = false`."
+        );
+
+    private static ContainerComponent CreateVariantMatrixGroup()
+        => DemoUI.CreateExample("Field vs Quiet variant × appearance × size matrix",
+            UILayout.Columns(24,
+                UILayout.Stack(12,
+                    new SelectComponent().SetAppearance(UIInputAppearance.Filled).SetSize(UISize.Small).SetTitle("Filled · Small").SetOptions(RegionOptions()).SetValue("eu-west"),
+                    new SelectComponent().SetAppearance(UIInputAppearance.Filled).SetSize(UISize.Medium).SetTitle("Filled · Medium").SetOptions(RegionOptions()).SetValue("eu-north"),
+                    new SelectComponent().SetAppearance(UIInputAppearance.Outline).SetSize(UISize.Large).SetTitle("Outline · Large").SetOptions(RegionOptions()).SetValue("us-east"),
+                    new SelectComponent().SetAppearance(UIInputAppearance.Underline).SetTitle("Underline · Medium").SetOptions(RegionOptions()).SetValue("ap-south"),
+                    new SelectComponent().SetAppearance(UIInputAppearance.Ghost).SetTitle("Ghost · Inline").SetOptions(RegionOptions()).SetValue("uk-south")
+                ),
+                UILayout.Stack(14,
+                    UIText.Label("Compact Quiet variant (UISelectVariant.Quiet)"),
+                    UILayout.Row(10)
+                        .AddChild(new SelectComponent().SetVariant(UISelectVariant.Quiet).SetSize(UISize.Small).SetAccessibleName("Small filter").SetOptions(Engineers()).SetValue("robin"))
+                        .AddChild(new SelectComponent().SetVariant(UISelectVariant.Quiet).SetSize(UISize.Medium).SetAccessibleName("Medium filter").SetOptions(Engineers()).SetValue("sam")),
+                    new SurfaceComponent()
+                        .SetTheme(UIThemeMode.Dark)
+                        .SetSurface(UISurfaceStyle.Background)
+                        .SetPadding(UIThickness.Uniform(16))
+                        .SetContent(new SelectComponent()
+                            .SetAppearance(UIInputAppearance.Outline)
+                            .SetTitle("Dark theme island")
+                            .SetOptions(RegionOptions())
+                            .SetValue("eu-central")
+                        )
+                )
+            ),
+            columns: 24
+        );
 }

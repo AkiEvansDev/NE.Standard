@@ -1,5 +1,5 @@
 // `.ts` on the value imports, and types imported as types: `node --test` loads this module as it is.
-import { BindingAttributePrefix, ComponentContextAttribute, ComponentIdAttribute, ComponentParameterCountAttribute } from "../addressing/dom-attributes.ts";
+import { BindingAttributePrefix, ComponentIdAttribute, ComponentParameterCountAttribute } from "../addressing/dom-attributes.ts";
 import { readComponentId } from "../addressing/dom-registry.ts";
 import type { WebRenderItemsCompositeMetadata, WebRenderItemsCompositeSlotMetadata } from "../metadata/metadata-index.ts";
 import { logWarn } from "../metadata/logger.ts";
@@ -8,7 +8,7 @@ import { applyItemParameterAttributes, resolveTemplateKeyValue } from "./items-t
 import type { ItemsTemplateRenderer } from "./items-template-renderer.ts";
 import type { ItemsTemplateRegistry } from "./items-template-registry.ts";
 
-const StampedIdentityAttributes = [ComponentIdAttribute, ComponentContextAttribute, ComponentParameterCountAttribute];
+const StampedIdentityAttributes = [ComponentIdAttribute, ComponentParameterCountAttribute];
 
 export function renderCompositeItem(
     composite: WebRenderItemsCompositeMetadata,

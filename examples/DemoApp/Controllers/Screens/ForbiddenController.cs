@@ -8,6 +8,9 @@ namespace DemoApp.Controllers.Screens;
 internal sealed partial class ForbiddenController : UIControllerBase
 {
     [RecursiveMember]
+    public partial string DeniedTitle { get; set; } = "Not for this account";
+
+    [RecursiveMember]
     public partial string DeniedLine { get; set; } = "The page you asked for needs a role this session does not have.";
 
     protected override Task OnInitializeAsync(CancellationToken cancellationToken)

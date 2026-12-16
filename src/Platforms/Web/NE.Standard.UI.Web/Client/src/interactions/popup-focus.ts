@@ -5,7 +5,7 @@
 // focused element's ancestors up to its component root say whose the focus is (`data-ui-focus-within`), which a field's edge and a
 // list's quiet read in place of a `:has()`: that made Chrome re-check the page on every focus.
 
-import { ActiveAttribute, ComponentIdAttribute, ComponentSelector, DialogSurfaceClass, FlyoutContentClass, FocusHolderAttribute, FocusWithinAttribute, NestedMenuClass, PointerFocusAttribute, RegionAttribute } from "../addressing/dom-attributes.ts";
+import { ActiveAttribute, ComponentIdAttribute, ComponentSelector, DialogAttribute, DialogSurfaceClass, FlyoutContentClass, FocusHolderAttribute, FocusWithinAttribute, NestedMenuClass, PointerFocusAttribute, RegionAttribute, RootAttribute } from "../addressing/dom-attributes.ts";
 import { readComponentId } from "../addressing/dom-registry.ts";
 import type { DomRegistry } from "../addressing/dom-registry.ts";
 import { isCaretField } from "./caret-fields.ts";
@@ -29,12 +29,17 @@ const ModifierKeys = new Set([
 
 // What walks a combobox's list from its field rather than its caret.
 const ListWalkKeys = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp"]);
+const WheelHoverCooldown = 120;
 
 // Whether the reader's last input was a press of the pointer rather than a key, whether that press was a finger's, and what held the
 // focus as that press began.
 let pointerLast = false;
 let touchLast = false;
 let focusedBeforePress: Element | null = null;
+let lastWheelAt = Number.NEGATIVE_INFINITY;
+let lastMouseX = Number.NaN;
+let lastMouseY = Number.NaN;
+let lastAcceptedMove: Event | null = null;
 
 // Every element wearing the mark, the focused one or not (a search's current option): the first real key takes it off them all.
 const marked = new Set<Element>();
@@ -58,6 +63,10 @@ if (typeof window !== "undefined") {
     window.addEventListener("focus", domEvent => noteFocus(domEvent.target), true);
     window.addEventListener("focusin", domEvent => noteFocus(domEvent.target), true);
     window.addEventListener("focusout", domEvent => noteBlur(domEvent), true);
+    window.addEventListener("wheel", domEvent => {
+        if (typeof domEvent.timeStamp === "number")
+            lastWheelAt = domEvent.timeStamp;
+    }, { capture: true, passive: true });
     // Bubbling on the window, the last any key reaches: after every engine, popup and dialog that might take Escape.
     window.addEventListener("keydown", domEvent => noteUnclaimedEscape(domEvent));
 }
@@ -231,9 +240,12 @@ function sameFocusChain(focused: Element | null, value: "pointer" | "keyboard" |
     if (!focused.isConnected)
         return false;
 
+    if (isFocusChainBoundary(focused))
+        return focusChain.length === 0;
+
     let index = 0;
 
-    for (let current = focused.parentElement; current !== null && current !== document.body && !current.hasAttribute(RegionAttribute); current = current.parentElement) {
+    for (let current = focused.parentElement; current !== null && current !== document.body && !isFocusChainBoundary(current); current = current.parentElement) {
         if (index >= focusChain.length || focusChain[index] !== current || current.getAttribute(FocusWithinAttribute) !== value)
             return false;
 
@@ -248,13 +260,16 @@ function sameFocusChain(focused: Element | null, value: "pointer" | "keyboard" |
 
 /**
  * From an element's parent up to its component root, going on past a component that is part of another — a submenu's menu, one standing
- * in a field's box (a flyout, a split button beside the caret) — to that one's root; never the region or the body, whose whole content a
- * mark would re-style.
+ * in a field's box (a flyout, a split button beside the caret) — to that one's root; never a region, dialog, shell root or body, whose
+ * whole subtree a mark would re-style.
  */
 function focusWithinChain(element: Element): Element[] {
+    if (isFocusChainBoundary(element))
+        return [];
+
     const chain: Element[] = [];
 
-    for (let current = element.parentElement; current !== null && current !== document.body && !current.hasAttribute(RegionAttribute); current = current.parentElement) {
+    for (let current = element.parentElement; current !== null && current !== document.body && !isFocusChainBoundary(current); current = current.parentElement) {
         chain.push(current);
 
         if (current.hasAttribute(ComponentIdAttribute) && !isPartOfAnother(current))
@@ -262,6 +277,10 @@ function focusWithinChain(element: Element): Element[] {
     }
 
     return chain;
+}
+
+function isFocusChainBoundary(element: Element): boolean {
+    return element.hasAttribute(RegionAttribute) || element.hasAttribute(RootAttribute) || element.hasAttribute(DialogAttribute);
 }
 
 function isPartOfAnother(component: Element): boolean {
@@ -280,6 +299,34 @@ function focusMarked(element: HTMLElement): void {
     element.focus({ preventScroll: true });
     // An element that took no focus leaves the marks with what holds it.
     markFocusWithin(document.activeElement);
+}
+
+/** Whether `domEvent` is a genuine mouse cursor movement rather than touch/pen or a synthetic scroll-under-cursor `pointermove`. */
+export function isMouseMove(domEvent: Event): boolean {
+    if (domEvent === lastAcceptedMove)
+        return true;
+
+    const pointer = domEvent as PointerEvent;
+
+    if (pointer.pointerType !== undefined && pointer.pointerType !== "" && pointer.pointerType !== "mouse")
+        return false;
+
+    if (typeof domEvent.timeStamp === "number" && domEvent.timeStamp - lastWheelAt < WheelHoverCooldown)
+        return false;
+
+    const x = pointer.clientX;
+    const y = pointer.clientY;
+
+    if (typeof x === "number" && typeof y === "number") {
+        if (x === lastMouseX && y === lastMouseY)
+            return false;
+
+        lastMouseX = x;
+        lastMouseY = y;
+    }
+
+    lastAcceptedMove = domEvent;
+    return true;
 }
 
 /** Gives an entry the focus the pointer moved onto it — a list's current entry following the pointer, as a native menu's does. */
@@ -453,12 +500,12 @@ export function moveFocusIntoFromStart(surface: HTMLElement, preferred?: HTMLEle
     surface.scrollTop = 0;
     surface.scrollLeft = 0;
 
-    const target = preferred ?? firstFocusable(surface);
+    const target = preferred === undefined ? firstFocusable(surface) : preferred;
 
-    if (target !== null)
+    if (target !== null && target !== surface)
         revealWithin(surface, target);
 
-    return moveFocusInto(surface, target);
+    return moveFocusInto(surface, target ?? surface);
 }
 
 /** Scrolls a box down by the least that shows an element inside it, or to the element's top where it is taller than the box. */
