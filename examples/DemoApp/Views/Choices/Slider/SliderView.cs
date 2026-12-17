@@ -298,15 +298,11 @@ internal sealed class SliderView : DemoComponentView, IUIViewDefinition
                     new SliderComponent().SetSize(UISize.Medium).SetTitle("Medium · Single").SetRange(0, 100).SetValue(60).SetShowValue(),
                     new SliderComponent().SetSize(UISize.Large).SetTitle("Large · Range").SetIsRange().SetRange(0, 100).SetValue(20).SetEndValue(80).SetShowValue().SetShowRange()
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(14,
-                        UIText.Label("Dark theme island"),
-                        new SliderComponent().SetTitle("Dark Single").SetRange(0, 100).SetValue(45).SetShowValue(),
-                        new SliderComponent().SetTitle("Dark Range").SetIsRange().SetRange(0, 100).SetValue(25).SetEndValue(75).SetShowValue()
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(14,
+                    UIText.Label("Dark theme island"),
+                    new SliderComponent().SetTitle("Dark Single").SetRange(0, 100).SetValue(45).SetShowValue(),
+                    new SliderComponent().SetTitle("Dark Range").SetIsRange().SetRange(0, 100).SetValue(25).SetEndValue(75).SetShowValue()
+                ))
             ),
             columns: 24
         );

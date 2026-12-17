@@ -234,14 +234,10 @@ internal sealed class ColorInputView : DemoComponentView, IUIViewDefinition
                         .AddChild(new ColorInputComponent().AsSwatch().SetSize(UISize.Large).SetAccessibleName("Large Filled swatch").SetValue(UIThemeColor.FromColorVariant(ColorName.QuantumBlue)))
                         .AddChild(new ColorInputComponent().AsSwatch().SetAppearance(UIInputAppearance.Outline).SetAccessibleName("Outline swatch").SetValue(UIThemeColor.FromColorVariant(ColorName.AuroraGreen)))
                         .AddChild(new ColorInputComponent().AsSwatch().SetAppearance(UIInputAppearance.Ghost).SetAccessibleName("Ghost swatch").SetValue(UIThemeColor.FromColorVariant(ColorName.SolarGold))),
-                    new SurfaceComponent()
-                        .SetTheme(UIThemeMode.Dark)
-                        .SetSurface(UISurfaceStyle.Background)
-                        .SetPadding(UIThickness.Uniform(16))
-                        .SetContent(UILayout.Stack(10,
-                            UIText.Label("Dark theme island"),
-                            new ColorInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline").SetValue(UIThemeColor.FromColorVariant(ColorName.AstralTeal))
-                        ))
+                    DemoUI.CreateDarkIsland(UILayout.Stack(10,
+                        UIText.Label("Dark theme island"),
+                        new ColorInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline").SetValue(UIThemeColor.FromColorVariant(ColorName.AstralTeal))
+                    ))
                 )
             ),
             columns: 24

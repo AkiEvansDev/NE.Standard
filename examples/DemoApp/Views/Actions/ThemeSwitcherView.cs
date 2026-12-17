@@ -102,7 +102,7 @@ internal sealed class ThemeSwitcherView : DemoComponentView, IUIViewDefinition
                     )
                 ),
             columns: 24,
-            note: "A ghost button by default, as the bar's other icons are. A press switches the whole page, not the bar: the theme is the document's, and the session keeps it for the next page. Each glyph offers the theme it names — the sun while the page is dark."
+            note: "Ghost button by default: switches the document theme immediately and persists the preference in the session."
         );
     }
 
@@ -133,7 +133,7 @@ internal sealed class ThemeSwitcherView : DemoComponentView, IUIViewDefinition
                         )
                     )
                 ),
-            note: "Small, in a row of its own size: Size is the button's box, IconSize the glyph inside it. The glyphs are any icon, here the filled drawings rather than the outlined ones the head wears."
+            note: "`Size` sets the button box and `IconSize` scales the glyph; both accept any icon pair."
         );
     }
 
@@ -159,9 +159,8 @@ internal sealed class ThemeSwitcherView : DemoComponentView, IUIViewDefinition
                     .SetTitle("Reduce motion")
                     .SetDescription("Panels open without sliding.")
                     .SetDescriptionColor(UIThemeColor.Muted)
-            ), DemoIcons.Outline(DemoIcons.Palette))
-            .SetMaxWidth(UILayoutLength.Absolute(480)),
-            note: "AsField() draws the switcher as a form's field: its caption (\"Theme\" unless set), a box in the form's appearance, Filled unless set, and the list of Light, Dark and System. The current choice is the page's to show, and a choice switches as the button does — no command, no binding, no save."
+            ), DemoIcons.Outline(DemoIcons.Palette)),
+            note: "`AsField()` renders a Light / Dark / System selector for settings forms — switches live without a save command."
         );
     }
 

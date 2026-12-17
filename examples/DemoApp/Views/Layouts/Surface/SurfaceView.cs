@@ -48,7 +48,7 @@ internal sealed class SurfaceView : DemoComponentView, IUIViewDefinition
                 .SetWrapMode(UITextWrapMode.Wrap)
             )
             .SetPlacement(1, 1, 24, 1)
-        ), contentMinHeight: 260);
+        ), contentMinHeight: 260, framed: false);
 
     protected override ContainerComponent CreateOptions()
         => DemoUI.CreateOptions(
@@ -160,20 +160,31 @@ internal sealed class SurfaceView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateLinkGroup()
     {
         return DemoUI.CreateExample("Link surface (SetUrl)",
-            UILayout.Stack(8)
-                .AddChild(new CardComponent()
+            UILayout.Columns(12,
+                new SurfaceComponent()
                     .SetUrl("/layouts/card")
+                    .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetContent(new ParagraphComponent()
                         .SetIcon(DemoIcons.Outline(DemoIcons.Upload))
                         .SetTitle("Card")
                         .SetTitleType(UITextAppearance.Subtitle)
-                        .SetDescription("A surface with a header and a footer band.")
+                        .SetDescription("A bordered surface with header and footer bands.")
+                        .SetDescriptionType(UITextAppearance.Caption)
+                        .SetDescriptionColor(UIThemeColor.Muted)
+                    ),
+                new SurfaceComponent()
+                    .SetUrl("/layouts/expander")
+                    .SetVerticalAlignment(UIAlignment.Stretch)
+                    .SetContent(new ParagraphComponent()
+                        .SetIcon(DemoIcons.Outline(DemoIcons.LayoutDashboard))
+                        .SetTitle("Expander")
+                        .SetTitleType(UITextAppearance.Subtitle)
+                        .SetDescription("A collapsible disclosure section on native details.")
                         .SetDescriptionType(UITextAppearance.Caption)
                         .SetDescriptionColor(UIThemeColor.Muted)
                     )
-                )
-                .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetTitle("Expander").SetUrl("/layouts/expander")),
-            note: "`SetUrl` renders the root as an anchor (`<a>`); binding an `OnClick` command or nesting interactive controls inside it fails view compilation."
+            ),
+            note: "`SetUrl` renders the root as an anchor (`<a>`); combining `SetUrl` with `OnClick` or nested interactive controls fails compilation."
         );
     }
 
@@ -338,23 +349,19 @@ internal sealed class SurfaceView : DemoComponentView, IUIViewDefinition
                                     ))
                             ))
                     ),
-                    new SurfaceComponent()
-                        .SetTheme(UIThemeMode.Dark)
-                        .SetSurface(UISurfaceStyle.Background)
-                        .SetPadding(UIThickness.Uniform(14))
-                        .SetContent(UILayout.Stack(10,
-                            UIText.Label("Dark theme island (nested stepping)"),
-                            new SurfaceComponent()
-                                .SetSurface(UISurfaceStyle.Surface)
-                                .SetPadding(UIThickness.Uniform(12))
-                                .SetContent(UILayout.Stack(8,
-                                    UIText.Caption("Dark Level 1", "#191919 surface"),
-                                    new SurfaceComponent()
-                                        .SetSurface(UISurfaceStyle.Surface)
-                                        .SetPadding(UIThickness.Uniform(10))
-                                        .SetContent(UIText.Caption("Dark Level 2", "Stepped toward #F0F0EC"))
-                                ))
-                        ))
+                    DemoUI.CreateDarkIsland(UILayout.Stack(10,
+                        UIText.Label("Dark theme island (nested stepping)"),
+                        new SurfaceComponent()
+                            .SetSurface(UISurfaceStyle.Surface)
+                            .SetPadding(UIThickness.Uniform(12))
+                            .SetContent(UILayout.Stack(8,
+                                UIText.Caption("Dark Level 1", "#1E1E1E surface"),
+                                new SurfaceComponent()
+                                    .SetSurface(UISurfaceStyle.Surface)
+                                    .SetPadding(UIThickness.Uniform(10))
+                                    .SetContent(UIText.Caption("Dark Level 2", "Stepped automatically toward ink"))
+                            ))
+                    ), padding: 14)
                 ),
                 UILayout.Columns(12,
                     CreateTintCell("Primary", UIColorStyle.Primary),

@@ -35,18 +35,18 @@ test("a description that runs on under a title takes back the leading above its 
     assert.ok(wrap.every(rule => rule.includes("[data-ui-text-title][data-ui-text-description]")), "the trim reaches a description with no title over it");
 });
 
-test("a field's message stands a gap under the field, not a gap and a half-leading", () => {
-    const own = rules("\n.ui-validation-message {").find(rule => rule.includes("padding:"));
+test("a field's message stands flush at the field's edge and a gap under it, not a gap and a half-leading", () => {
+    const own = rules("\n.ui-validation-message {").find(rule => rule.includes("padding: 0;"));
 
-    assert.ok(own, "no rule for the message line");
+    assert.ok(own, "no zero-padding rule for the message line");
     assert.ok(own.includes(trim), "the message line keeps the leading above its first line");
 });
 
-test("a toggle's and a radio group's message start where their words do, not at a field's inset", () => {
-    for (const host of [".ui-checkbox > .ui-validation-message", ".ui-switch > .ui-validation-message", ".ui-radio-group > .ui-validation-message"]) {
+test("a toggle's message stands in its label's column, aligned with its words", () => {
+    for (const host of [".ui-checkbox > .ui-validation-message", ".ui-switch > .ui-validation-message"]) {
         const found = rules(host);
 
         assert.ok(found.length > 0, `no rule for ${host}`);
-        assert.ok(found.some(rule => rule.includes("padding-inline: 0;")), `${host} keeps the field's inset`);
+        assert.ok(found.some(rule => rule.includes("grid-column: 2 / -1;")), `${host} is not placed under the label column`);
     }
 });

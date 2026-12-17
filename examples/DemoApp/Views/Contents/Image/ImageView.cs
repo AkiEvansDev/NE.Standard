@@ -108,7 +108,7 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
                 .AddChild(CreateTile(1).SetPlacement(13, 1, 12, 1, md: UIGridPlacement.At(7, 1, 6, 1)))
                 .AddChild(CreateTile(2).SetPlacement(1, 2, 12, 1, md: UIGridPlacement.At(13, 1, 6, 1)))
                 .AddChild(CreateTile(DemoImages.Missing, "A picture that no longer loads").SetPlacement(13, 2, 12, 1, md: UIGridPlacement.At(19, 1, 6, 1))),
-            note: "Landscapes and portraits in fluid `UIAspectRatio.Square` grid cells: Cover fills each box and crops what is left over, where Contain would leave every tile bands of its own. A picture that fails keeps its box and shows a picture's glyph on the wash; `SetIconFallback` names another glyph."
+            note: "Fluid `UIAspectRatio.Square` cells with `Cover` crop uniformly; broken sources keep their box and render a fallback glyph."
         );
     }
 
@@ -170,7 +170,7 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
                     .AddChild(CreateFacelessRow(null, "Jordan Lee", "No picture yet"))
                     .AddChild(CreateFacelessRow(DemoImages.Missing, "Casey Moore", "A picture that no longer loads"))
                 ),
-            note: "A round picture with no picture — none given, or one that fails — shows the person's glyph on a neutral circle, with no visibility binding in the controller; `SetIconFallback` names another glyph."
+            note: "Missing or broken circular avatars keep their size and show the default person glyph (`SetIconFallback` overrides it)."
         );
     }
 
@@ -200,28 +200,30 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateLightboxGroup()
     {
         return DemoUI.CreateExample("Client lightbox (OnClickShowImage & ShowImageEffect)",
-            UILayout.Stack(16)
-                .AddChild(DemoUI.CreateLabelled("One picture: the image's own", new ImageComponent()
-                    .SetSource(DemoImages.SunsetRuins)
-                    .SetAltText("Europe North's banner")
-                    .SetFit(UIImageFit.Cover)
-                    .SetBorderRadius(UICornerRadius.Uniform(8))
-                    .SetWidth(UILayoutLength.Absolute(260))
-                    .SetHeight(UILayoutLength.Absolute(120))
-                    .OnClickShowImage()
+            new SurfaceComponent()
+                .SetContent(UILayout.Stack(16)
+                    .AddChild(DemoUI.CreateLabelled("One picture: the image's own", new ImageComponent()
+                        .SetSource(DemoImages.SunsetRuins)
+                        .SetAltText("Europe North's banner")
+                        .SetFit(UIImageFit.Cover)
+                        .SetBorderRadius(UICornerRadius.Uniform(8))
+                        .SetWidth(UILayoutLength.Fill())
+                        .SetHeight(UILayoutLength.Absolute(120))
+                        .OnClickShowImage()
+                        )
                     )
-                )
-                .AddChild(DemoUI.CreateLabelled("A set, from the one pressed", new StackPanelComponent()
-                    .SetOrientation(UIOrientation.Horizontal)
-                    .SetWrap(true)
-                    .SetSpacing(8)
-                    .AddChild(CreateThumbnail(0))
-                    .AddChild(CreateThumbnail(1))
-                    .AddChild(CreateThumbnail(2))
-                    .AddChild(CreateThumbnail(3))
+                    .AddChild(DemoUI.CreateLabelled("A set, from the one pressed", new StackPanelComponent()
+                        .SetOrientation(UIOrientation.Horizontal)
+                        .SetWrap(true)
+                        .SetSpacing(8)
+                        .AddChild(CreateThumbnail(0))
+                        .AddChild(CreateThumbnail(1))
+                        .AddChild(CreateThumbnail(2))
+                        .AddChild(CreateThumbnail(3))
+                        )
                     )
                 ),
-            note: "OnClickShowImage() makes an image (or a surface holding one) pressable and shows it full size; ShowImageEffect with a set and an index shows the set from that one, walked by the arrows at the picture's foot, ← and → or a swipe. A press beside the picture or Escape closes it. In a list, OnClickShowImage(amongRows: true) walks the pictures of the rows drawn — the Chat screen's photos."
+            note: "`OnClickShowImage()` opens a single image full-screen; `ShowImageEffect(gallery, index)` opens a swipeable gallery with keyboard navigation."
         );
     }
 
@@ -253,28 +255,24 @@ internal sealed class ImageView : DemoComponentView, IUIViewDefinition
                             .SetWidth(UILayoutLength.Absolute(96))
                     )
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Row(12,
-                        new ImageComponent()
-                            .SetSource(DemoImages.NightStreet)
-                            .SetAltText("Night street on dark")
-                            .SetFit(UIImageFit.Cover)
-                            .SetBorderRadius(UICornerRadius.Uniform(8))
-                            .SetWidth(UILayoutLength.Absolute(180))
-                            .SetHeight(UILayoutLength.Absolute(104))
-                            .OnClickShowImage(),
-                        new ImageComponent()
-                            .SetSource(DemoImages.MeteorShore)
-                            .SetAltText("Meteor shore on dark")
-                            .SetFit(UIImageFit.Cover)
-                            .SetBorderRadius(UICornerRadius.Uniform(8))
-                            .SetWidth(UILayoutLength.Absolute(180))
-                            .SetHeight(UILayoutLength.Absolute(104))
-                            .OnClickShowImage()
-                    ).SetWrap(true))
+                DemoUI.CreateDarkIsland(UILayout.Row(12,
+                    new ImageComponent()
+                        .SetSource(DemoImages.NightStreet)
+                        .SetAltText("Night street on dark")
+                        .SetFit(UIImageFit.Cover)
+                        .SetBorderRadius(UICornerRadius.Uniform(8))
+                        .SetWidth(UILayoutLength.Absolute(180))
+                        .SetHeight(UILayoutLength.Absolute(104))
+                        .OnClickShowImage(),
+                    new ImageComponent()
+                        .SetSource(DemoImages.MeteorShore)
+                        .SetAltText("Meteor shore on dark")
+                        .SetFit(UIImageFit.Cover)
+                        .SetBorderRadius(UICornerRadius.Uniform(8))
+                        .SetWidth(UILayoutLength.Absolute(180))
+                        .SetHeight(UILayoutLength.Absolute(104))
+                        .OnClickShowImage()
+                ).SetWrap(true))
             ),
             columns: 24
         );

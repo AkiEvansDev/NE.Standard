@@ -55,8 +55,6 @@ internal sealed class ProgressView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Labeled quota bars",
             new SurfaceComponent()
                 .SetContent(UILayout.Stack(16)
-                    .SetWidth(UILayoutLength.Absolute(360))
-                .SetMaxWidth(UILayoutLength.Fill())
                     .AddChild(UILayout.Stack(6)
                         .AddChild(new TextComponent()
                             .SetTitle("Bandwidth")
@@ -108,34 +106,34 @@ internal sealed class ProgressView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateScaleGroup()
     {
         return DemoUI.CreateExample("Custom Min & Max ranges",
-            UILayout.Stack(16)
-                .SetWidth(UILayoutLength.Absolute(360))
-                .SetMaxWidth(UILayoutLength.Fill())
-                .AddChild(UILayout.Stack(6)
-                    .AddChild(UIText.Label("0 to 100"))
-                    .AddChild(new ProgressComponent()
-                        .SetRange(0, 100)
-                        .SetValue(62)
-                        .SetShowValue(true)
-                        .SetHorizontalAlignment(UIAlignment.Stretch)
+            new SurfaceComponent()
+                .SetContent(UILayout.Stack(16)
+                    .AddChild(UILayout.Stack(6)
+                        .AddChild(UIText.Label("0 to 100"))
+                        .AddChild(new ProgressComponent()
+                            .SetRange(0, 100)
+                            .SetValue(62)
+                            .SetShowValue(true)
+                            .SetHorizontalAlignment(UIAlignment.Stretch)
+                        )
                     )
-                )
-                .AddChild(UILayout.Stack(6)
-                    .AddChild(UIText.Label("0 to 200"))
-                    .AddChild(new ProgressComponent()
-                        .SetRange(0, 200)
-                        .SetValue(62)
-                        .SetShowValue(true)
-                        .SetHorizontalAlignment(UIAlignment.Stretch)
+                    .AddChild(UILayout.Stack(6)
+                        .AddChild(UIText.Label("0 to 200"))
+                        .AddChild(new ProgressComponent()
+                            .SetRange(0, 200)
+                            .SetValue(62)
+                            .SetShowValue(true)
+                            .SetHorizontalAlignment(UIAlignment.Stretch)
+                        )
                     )
-                )
-                .AddChild(UILayout.Stack(6)
-                    .AddChild(UIText.Label("50 to 100"))
-                    .AddChild(new ProgressComponent()
-                        .SetRange(50, 100)
-                        .SetValue(62)
-                        .SetShowValue(true)
-                        .SetHorizontalAlignment(UIAlignment.Stretch)
+                    .AddChild(UILayout.Stack(6)
+                        .AddChild(UIText.Label("50 to 100"))
+                        .AddChild(new ProgressComponent()
+                            .SetRange(50, 100)
+                            .SetValue(62)
+                            .SetShowValue(true)
+                            .SetHorizontalAlignment(UIAlignment.Stretch)
+                        )
                     )
                 )
         );
@@ -147,21 +145,21 @@ internal sealed class ProgressView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateKnownGroup()
     {
         return DemoUI.CreateExample("Determinate vs indeterminate (null Value)",
-            UILayout.Stack(16)
-                .SetWidth(UILayoutLength.Absolute(360))
-                .SetMaxWidth(UILayoutLength.Fill())
-                .AddChild(UIText.Label("Known — the value is a number"))
-                .AddChild(new ProgressComponent()
-                    .SetValue(62)
-                    .SetShowValue(true)
-                    .SetHorizontalAlignment(UIAlignment.Stretch)
-                )
-                .AddChild(UIText.Label("Not known — the value is unset"))
-                // No SetValue: null is indeterminate, where zero would be a bar that is simply empty.
-                .AddChild(new ProgressComponent()
-                    .SetHorizontalAlignment(UIAlignment.Stretch)
+            new SurfaceComponent()
+                .SetContent(UILayout.Stack(16)
+                    .AddChild(UIText.Label("Known — the value is a number"))
+                    .AddChild(new ProgressComponent()
+                        .SetValue(62)
+                        .SetShowValue(true)
+                        .SetHorizontalAlignment(UIAlignment.Stretch)
+                    )
+                    .AddChild(UIText.Label("Not known — the value is unset"))
+                    // No SetValue: null is indeterminate, where zero would be a bar that is simply empty.
+                    .AddChild(new ProgressComponent()
+                        .SetHorizontalAlignment(UIAlignment.Stretch)
+                    )
                 ),
-            note: "An unset bar is still a shape that promises a number. Work that will never know its total is a spinner's: it says only that something is running, and implies no total."
+            note: "A null value renders indeterminate motion; use `SpinnerComponent` when work never has a known total."
         );
     }
 
@@ -171,10 +169,9 @@ internal sealed class ProgressView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateTileGroup()
     {
         return DemoUI.CreateExample("Circular variant (UIProgressVariant.Circular)",
-            UILayout.Row(12)
-                .AddChild(new SurfaceComponent()
+            UILayout.Columns(12,
+                new SurfaceComponent()
                     .SetSurface(UISurfaceStyle.Surface)
-                    .SetWidth(UILayoutLength.Absolute(150))
                     .SetContent(UILayout.Stack(10)
                         .SetHorizontalAlignment(UIAlignment.Center)
                         .AddChild(new ProgressComponent()
@@ -189,11 +186,9 @@ internal sealed class ProgressView : DemoComponentView, IUIViewDefinition
                             .SetTitleColor(UIThemeColor.Muted)
                             .SetTextAlignment(UITextAlignment.Center)
                         )
-                    )
-                )
-                .AddChild(new SurfaceComponent()
+                    ),
+                new SurfaceComponent()
                     .SetSurface(UISurfaceStyle.Surface)
-                    .SetWidth(UILayoutLength.Absolute(150))
                     .SetContent(UILayout.Stack(10)
                         .SetHorizontalAlignment(UIAlignment.Center)
                         .AddChild(new ProgressComponent()
@@ -208,11 +203,9 @@ internal sealed class ProgressView : DemoComponentView, IUIViewDefinition
                             .SetTitleColor(UIThemeColor.Muted)
                             .SetTextAlignment(UITextAlignment.Center)
                         )
-                    )
-                )
-                .AddChild(new SurfaceComponent()
+                    ),
+                new SurfaceComponent()
                     .SetSurface(UISurfaceStyle.Surface)
-                    .SetWidth(UILayoutLength.Absolute(150))
                     .SetContent(UILayout.Stack(10)
                         .SetHorizontalAlignment(UIAlignment.Center)
                         .AddChild(new ProgressComponent()
@@ -228,22 +221,25 @@ internal sealed class ProgressView : DemoComponentView, IUIViewDefinition
                             .SetTextAlignment(UITextAlignment.Center)
                         )
                     )
-                )
+            )
         );
     }
 
     private static ContainerComponent CreateRolloutGroup()
         => DemoUI.CreateExample("Live multi-stage rollout simulator",
             new SurfaceComponent()
-                .SetContent(UILayout.Row(20)
+                .SetContent(new ContainerComponent()
+                    .SetSpacing(20)
+                    .SetColumn(1, UIGridUnit.Auto())
                     .AddChild(new ProgressComponent()
                         .SetVariant(UIProgressVariant.Circular)
                         .BindValue<RolloutProgressGroupContext>(static x => x.Percent, UIBindingScope.Relative)
                         .SetShowValue(true)
+                        .SetVerticalAlignment(UIAlignment.Center)
+                        .SetPlacement(1, 1, 1, 1)
                     )
                     .AddChild(UILayout.Stack(8)
-                        .SetWidth(UILayoutLength.Absolute(320))
-                        .SetMaxWidth(UILayoutLength.Fill())
+                        .SetVerticalAlignment(UIAlignment.Center)
                         .AddChild(new TextComponent()
                             .BindTitle<RolloutProgressGroupContext>(static x => x.Stage, UIBindingScope.Relative)
                             .AsBody()
@@ -253,6 +249,7 @@ internal sealed class ProgressView : DemoComponentView, IUIViewDefinition
                             .SetShowValue(true)
                             .SetHorizontalAlignment(UIAlignment.Stretch)
                         )
+                        .SetPlacement(2, 1, 23, 1)
                     )
                 ),
             columns: 24,
@@ -277,18 +274,14 @@ internal sealed class ProgressView : DemoComponentView, IUIViewDefinition
                     CreateMatrixBar("Warning (84 %)", UIColorStyle.Warning, 84),
                     CreateMatrixBar("Danger (96 %)", UIColorStyle.Danger, 96)
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(14,
-                        UIText.Label("Circular gauges on Dark island"),
-                        UILayout.Row(16)
-                            .AddChild(new ProgressComponent().SetVariant(UIProgressVariant.Circular).SetValue(28).SetShowValue(true).SetColor(UIThemeColor.FromStyle(UIColorStyle.Info)))
-                            .AddChild(new ProgressComponent().SetVariant(UIProgressVariant.Circular).SetValue(76).SetShowValue(true).SetColor(UIThemeColor.FromStyle(UIColorStyle.Success)))
-                            .AddChild(new ProgressComponent().SetVariant(UIProgressVariant.Circular).SetValue(92).SetShowValue(true).SetColor(UIThemeColor.FromStyle(UIColorStyle.Danger)))
-                            .AddChild(new ProgressComponent().SetVariant(UIProgressVariant.Circular).SetColor(UIThemeColor.FromStyle(UIColorStyle.Primary)))
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(14,
+                    UIText.Label("Circular gauges on Dark island"),
+                    UILayout.Row(16)
+                        .AddChild(new ProgressComponent().SetVariant(UIProgressVariant.Circular).SetValue(28).SetShowValue(true).SetColor(UIThemeColor.FromStyle(UIColorStyle.Info)))
+                        .AddChild(new ProgressComponent().SetVariant(UIProgressVariant.Circular).SetValue(76).SetShowValue(true).SetColor(UIThemeColor.FromStyle(UIColorStyle.Success)))
+                        .AddChild(new ProgressComponent().SetVariant(UIProgressVariant.Circular).SetValue(92).SetShowValue(true).SetColor(UIThemeColor.FromStyle(UIColorStyle.Danger)))
+                        .AddChild(new ProgressComponent().SetVariant(UIProgressVariant.Circular).SetColor(UIThemeColor.FromStyle(UIColorStyle.Primary)))
+                ))
             ),
             columns: 24,
             note: "Compare determinate and indeterminate circular gauges alongside linear semantic bars."

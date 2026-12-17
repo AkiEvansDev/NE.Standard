@@ -16,7 +16,7 @@ internal sealed class AccountView : DemoScreenView, IUIViewDefinition
     protected override string HeaderDescription => "demo.screens.account.description";
 
     protected override IVisualComponent CreateScreen()
-        => UILayout.Stack(16, UILayout.Board([CreateSession()], [CreateReports()]), CreateTokens(), CreateAudit()).SetPlacement(1, 1, 24, 1);
+        => UILayout.Stack(16, UILayout.Columns(16, UIAlignment.Stretch, CreateSession(), CreateReports()), CreateTokens(), CreateAudit()).SetPlacement(1, 1, 24, 1);
 
     private static CardComponent CreateSession()
         => UICard.Create("This session", "What SignInAsync was handed, read back from the session.", UILayout.Stack(12,
@@ -46,9 +46,15 @@ internal sealed class AccountView : DemoScreenView, IUIViewDefinition
             new TableComponent()
                 .SetHorizontalScroll(UIScrollMode.Auto)
                 .BindItems<AccountController>(static x => x.ApiTokens)
-                .AddTextColumn("Token", nameof(DemoApiTokenRow.Name), UIGridUnit.Auto(min: 140))
-                .AddTextColumn("Scope", nameof(DemoApiTokenRow.Scope), UIGridUnit.Absolute(130))
-                .AddTextColumn("Last used", nameof(DemoApiTokenRow.LastUsed), UIGridUnit.Absolute(120))
+                .AddTextColumn("Token", nameof(DemoApiTokenRow.Name), UIGridUnit.Star(1.6, min: 180))
+                .AddTextColumn("Scope", nameof(DemoApiTokenRow.Scope), UIGridUnit.Star(1.1, min: 130))
+                .AddTextColumn("Created", nameof(DemoApiTokenRow.Created), UIGridUnit.Absolute(124))
+                .AddTextColumn("Last used", nameof(DemoApiTokenRow.LastUsed), UIGridUnit.Absolute(124))
+                .AddColumn("Status", new TextComponent()
+                    .BindBadgeTitle<DemoApiTokenRow>(static x => x.Status, UIBindingScope.Relative)
+                    .BindBadgeVariant<DemoApiTokenRow>(static x => x.StatusVariant, UIBindingScope.Relative),
+                    UIGridUnit.Absolute(112)
+                )
                 .AddColumn("", new ButtonComponent()
                     .SetVariant(UIButtonVariant.Ghost)
                     .SetSize(UISize.Small)

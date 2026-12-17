@@ -196,15 +196,11 @@ internal sealed class FileInputView : DemoComponentView, IUIViewDefinition
                     new FileInputComponent().SetAppearance(UIInputAppearance.Underline).SetTitle("Underline · Medium").SetPlaceholder("Choose bundle"),
                     new FileInputComponent().SetAppearance(UIInputAppearance.Ghost).SetTitle("Ghost · Inline").SetPlaceholder("Choose bundle")
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Label("Dark theme island"),
-                        new FileInputComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled").SetPlaceholder("Choose bundle"),
-                        new FileInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline").SetPlaceholder("Choose bundle")
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Label("Dark theme island"),
+                    new FileInputComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled").SetPlaceholder("Choose bundle"),
+                    new FileInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline").SetPlaceholder("Choose bundle")
+                ))
             ),
             columns: 24
         );

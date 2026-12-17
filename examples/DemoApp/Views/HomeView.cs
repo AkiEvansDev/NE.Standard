@@ -106,7 +106,7 @@ internal sealed class HomeView : DemoView, IUIViewDefinition
                             ("Primary region", "eu-west · 12 replicas"),
                             ("Wire protocol", "SSR + SignalR binary/JSON"),
                             ("p95 latency", "18 ms")
-                        ),
+                        ).SetBorderThickness(UIThickness.Uniform(0)),
                         new ProgressComponent().SetValue(76).SetShowValue(true)
                     ))
                     .AddTab("routes", "Flagship routes", UILayout.Row(8,

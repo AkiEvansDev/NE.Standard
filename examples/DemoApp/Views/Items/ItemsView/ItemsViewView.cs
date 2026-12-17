@@ -192,7 +192,7 @@ internal sealed class ItemsViewView : DemoComponentView, IUIViewDefinition
                         .SetPlacement(24, 1, 1, 1)
                     )
                 ),
-            note: "The group is the row's own (`Group`), its header a labelled rule. Pin a service: it is taken out and put back at the head under Pinned, a group the list did not hold, and the list draws that group first because the source has it first. Unpin it and it goes back to its region. Double-click a row, or put the keyboard on it and press Enter, to open it (`OnItemOpenWithItemKey`); a press on the pin is the pin's alone.",
+            note: "Group headers render from each item's `Group` property; pin any service to hoist it into a dynamic `Pinned` section, or double-click / Enter to open.",
             context: ServicesGroup
         );
     }
@@ -242,7 +242,7 @@ internal sealed class ItemsViewView : DemoComponentView, IUIViewDefinition
                     )
                 )
             ),
-            note: "Drag a row between two others, or put the keyboard on it and press Alt+Up or Alt+Down: it moves at once, and the controller has the last word. Drop panel #311 above the running deploy: it stands first, then settles second, where the controller put it. Drag dns #97 anywhere: it moves, then goes back, because the controller refused. The running deploy itself cannot be dragged (`CanDrag = false`). In the second list only the grip at a row's end drags it; the rest of the row keeps its words, which `SetTextSelectable(true)` lets the reader select and copy — a row's are not selected by default. The grip may stand at the start instead (`SetDragHandle(UIDragHandlePlacement.Start)`, or DragHandlePlacement among the options).",
+            note: "Drag rows or use Alt+Up/Down (`CanDrag = false` locks running deploys; controller can adjust or reject drops). In the second list, `SetDragHandle(true)` limits dragging to the grip so row text remains selectable.",
             context: OrderGroup
         );
     }
@@ -256,22 +256,26 @@ internal sealed class ItemsViewView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Cross-list drag and drop",
             UILayout.Stack(16)
-                .AddChild(UILayout.Columns(24,
-                        DemoUI.CreateLabelled(BoardGroupContext.RoutinesTitle, new ItemsViewComponent(BoardGroupContext.Routines)
-                            .BindItems<BoardGroupContext>(static x => x.RoutineCards, UIBindingScope.Relative)
-                            .SetDragKind(BoardGroupContext.CardKind)
-                            .SetDragEffects(UIDragEffects.Copy)
-                            .SetSpacing(4)
-                            .SetMinHeight(UILayoutLength.Absolute(160))
-                            .SetTemplate(new TextComponent()
-                                .SetIcon(DemoIcons.Outline(DemoIcons.History))
-                                .SetIconColor(UIThemeColor.Muted)
-                                .BindTitle<TextItem>(static x => x.Title, UIBindingScope.Relative)
-                                .AsBody()
-                                .BindDescription<TextItem>(static x => x.Description, UIBindingScope.Relative)
-                                .SetDescriptionColor(UIThemeColor.Muted)
-                            )
-                        ),
+                .AddChild(UILayout.Columns(16,
+                        new SurfaceComponent()
+                            .SetSurface(UISurfaceStyle.Surface)
+                            .SetPadding(UIThickness.Uniform(14))
+                            .SetVerticalAlignment(UIAlignment.Stretch)
+                            .SetContent(DemoUI.CreateLabelled(BoardGroupContext.RoutinesTitle, new ItemsViewComponent(BoardGroupContext.Routines)
+                                .BindItems<BoardGroupContext>(static x => x.RoutineCards, UIBindingScope.Relative)
+                                .SetDragKind(BoardGroupContext.CardKind)
+                                .SetDragEffects(UIDragEffects.Copy)
+                                .SetSpacing(6)
+                                .SetMinHeight(UILayoutLength.Absolute(160))
+                                .SetTemplate(new TextComponent()
+                                    .SetIcon(DemoIcons.Outline(DemoIcons.History))
+                                    .SetIconColor(UIThemeColor.Muted)
+                                    .BindTitle<TextItem>(static x => x.Title, UIBindingScope.Relative)
+                                    .AsBody()
+                                    .BindDescription<TextItem>(static x => x.Description, UIBindingScope.Relative)
+                                    .SetDescriptionColor(UIThemeColor.Muted)
+                                )
+                            )),
                         CreateBoardList(BoardGroupContext.Todo, BoardGroupContext.TodoTitle, nameof(BoardGroupContext.TodoCards)),
                         CreateBoardList(BoardGroupContext.Doing, BoardGroupContext.DoingTitle, nameof(BoardGroupContext.DoingCards)),
                         CreateBoardList(BoardGroupContext.Done, BoardGroupContext.DoneTitle, nameof(BoardGroupContext.DoneCards))
@@ -284,29 +288,33 @@ internal sealed class ItemsViewView : DemoComponentView, IUIViewDefinition
                     .OnDrop(BoardGroupContext.CardKind, nameof(ItemsViewController.NoteCards))
                 ),
             columns: 24,
-            note: "Drag a card from one list into another: it moves there at once, and stays if the controller moves it too. Ctrl+click chooses several, and they go together. Hold Ctrl (⌥ on a Mac) as you let go to copy instead. The routines lend copies only (`SetDragEffects(UIDragEffects.Copy)`): drag one onto the board and a new card stands there, the routine staying where it was, Ctrl or not. Drop a card on the notes and its title is written there: the notes are no list of cards, so they take a copy. From the keyboard: Ctrl+X or Ctrl+C on a card, then Ctrl+V in another list, after its keyboard's card; a routine takes Ctrl+C alone.",
+            note: "Drag or Ctrl+X/C/V cards across lanes (`SetDragEffects(Copy)` keeps routines intact); drop onto `Notes` to append titles.",
             context: BoardGroup
         );
     }
 
-    /// <summary>One list of the board: it offers its cards as the kind it takes back, and moves its own among themselves.</summary>
-    private static StackPanelComponent CreateBoardList(string id, string title, string items)
-        => DemoUI.CreateLabelled(title, new ItemsViewComponent(id)
-            .BindItems(items, UIBindingScope.Relative)
-            .SetDragKind(BoardGroupContext.CardKind)
-            .SetDraggable(true)
-            .SetSelectionMode(UISelectionMode.Many)
-            .OnItemMove(nameof(ItemsViewController.MoveCard), UIAction.Arg("list", id), UIAction.ArgCurrentItemKey("id"), UIAction.ArgEventValue("index"))
-            .OnDrop(BoardGroupContext.CardKind, nameof(ItemsViewController.DropCards), UIAction.Arg("list", id))
-            .SetSpacing(4)
-            .SetMinHeight(UILayoutLength.Absolute(160))
-            .SetTemplate(new TextComponent()
-                .BindTitle<TextItem>(static x => x.Title, UIBindingScope.Relative)
-                .AsBody()
-                .BindDescription<TextItem>(static x => x.Description, UIBindingScope.Relative)
-                .SetDescriptionColor(UIThemeColor.Muted)
-            )
-        );
+    /// <summary>One lane of the board: framed surface holding cards that reorder locally and transfer across lanes.</summary>
+    private static SurfaceComponent CreateBoardList(string id, string title, string items)
+        => new SurfaceComponent()
+            .SetSurface(UISurfaceStyle.Surface)
+            .SetPadding(UIThickness.Uniform(14))
+            .SetVerticalAlignment(UIAlignment.Stretch)
+            .SetContent(DemoUI.CreateLabelled(title, new ItemsViewComponent(id)
+                .BindItems(items, UIBindingScope.Relative)
+                .SetDragKind(BoardGroupContext.CardKind)
+                .SetDraggable(true)
+                .SetSelectionMode(UISelectionMode.Many)
+                .OnItemMove(nameof(ItemsViewController.MoveCard), UIAction.Arg("list", id), UIAction.ArgCurrentItemKey("id"), UIAction.ArgEventValue("index"))
+                .OnDrop(BoardGroupContext.CardKind, nameof(ItemsViewController.DropCards), UIAction.Arg("list", id))
+                .SetSpacing(6)
+                .SetMinHeight(UILayoutLength.Absolute(160))
+                .SetTemplate(new TextComponent()
+                    .BindTitle<TextItem>(static x => x.Title, UIBindingScope.Relative)
+                    .AsBody()
+                    .BindDescription<TextItem>(static x => x.Description, UIBindingScope.Relative)
+                    .SetDescriptionColor(UIThemeColor.Muted)
+                )
+            ));
 
     /// <summary>
     /// A row's own menu, two ways. A file's frequent actions stand in a bar above its row's end, the rest behind the bar's "…" (which
@@ -396,9 +404,7 @@ internal sealed class ItemsViewView : DemoComponentView, IUIViewDefinition
                 )
             ),
             columns: 24,
-            note: "Press a file, or Tab into the list and arrow to one: share, download and delete stand in a bar above the row's end, and the … opens the rest of the menu (a right click opens all of it); Tab again goes into the bar. A press on the row opens the file and shows its bar; a press on the bar runs only its entry. On a phone a tap does the same, and a long press opens the menu with the bar's icons atop it. "
-                + "Right-click or long-press a feed entry: a note offers copy and pin, a picture open and save — the menu is the entry's own list. Flip the newest and right-click it again: the row is drawn in the other kind with the other kind's menu. Post a picture: its size is not known until it has loaded, and the feed stays at its end as the row grows. "
-                + "Scroll the feed: once it comes to rest, the line under it names the entries at its top and its foot — the page writes the keys back (`BindFirstVisibleKey`, `BindLastVisibleKey`), and the controller's setters word them.",
+            note: "Click or focus a file for its floating action bar (`SetActionBar`) and right-click for the full menu; the feed renders template variants by `Kind` and reports visible bounds via `BindFirstVisibleKey` / `BindLastVisibleKey`.",
             context: RowMenusGroup,
             initControls: controls => DemoUI.InitControls(controls, new Dictionary<string, string>
             {

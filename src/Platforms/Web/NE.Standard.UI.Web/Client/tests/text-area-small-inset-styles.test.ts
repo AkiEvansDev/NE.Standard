@@ -1,5 +1,5 @@
-// Read back from the compiled stylesheet: a small text area keeps its box's padding, so its message and the note under it start where
-// its words do, not at a small field's narrower inset.
+// Read back from the compiled stylesheet: a small text area keeps its box's horizontal padding, so `--ui-field-inset` stays at the
+// area's own inset for in-place setback rather than narrowing to a small single-line field's inset, while field notes stay flush.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -21,17 +21,10 @@ function declarations(selector: string): string {
     return found;
 }
 
-test("a small text area's message starts at the area's own inset, its box keeping its padding", () => {
+test("a small text area publishes the area's own inset, its box keeping its horizontal padding", () => {
     assert.match(declarations(".ui-text-area__field"), /padding: 0\.3125rem 0\.75rem;/);
     assert.match(declarations(".ui-text-area.ui-input--small"), /--ui-field-inset: var\(--ui-text-area-inset\);/);
-});
-
-test("the note under a small text area starts there too, by its appearance", () => {
-    const boxed = declarations(".ui-text-area:is(.ui-input--filled, .ui-input--outline).ui-input--small + .ui-paragraph--field-note");
-    const ghost = declarations(".ui-text-area.ui-input--ghost.ui-input--small + .ui-paragraph--field-note");
-
-    assert.match(boxed, /--ui-field-inset: calc\(0\.75rem \+ var\(--ui-border-width, 1px\)\);/);
-    assert.match(ghost, /--ui-field-inset: calc\(0\.5rem \+ var\(--ui-border-width, 1px\)\);/);
     assert.match(declarations(".ui-text-area"), /--ui-text-area-inset: calc\(0\.75rem \+ var\(--ui-border-width, 1px\)\);/);
     assert.match(declarations(".ui-text-area.ui-input--ghost"), /--ui-text-area-inset: calc\(0\.5rem \+ var\(--ui-border-width, 1px\)\);/);
+    assert.doesNotMatch(css, /\.ui-text-area[^{]*\+\s*\.ui-paragraph--field-note/);
 });

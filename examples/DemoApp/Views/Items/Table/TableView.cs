@@ -40,8 +40,8 @@ internal sealed class TableView : DemoComponentView, IUIViewDefinition
         => DemoUI.CreatePreview(frame => frame.AddChild(new TableComponent("deployments")
             .BindItems<TableController>(static x => x.ItemsGroup.Items)
             .AddTextColumn("Service", nameof(DemoDeploymentRow.Service), UIGridUnit.Auto(min: 112), key: "service")
-            .AddTextColumn("Region", nameof(DemoDeploymentRow.Region), UIGridUnit.Auto(min: 88), key: "region")
-            .AddTextColumn("Replicas", nameof(DemoDeploymentRow.Replicas), UIGridUnit.Absolute(110), UITextAlignment.End, key: "replicas")
+            .AddTextColumn("Region", nameof(DemoDeploymentRow.Region), UIGridUnit.Auto(min: 96), key: "region")
+            .AddTextColumn("Replicas", nameof(DemoDeploymentRow.Replicas), UIGridUnit.Absolute(104), UITextAlignment.End, key: "replicas")
             .AddTextColumn("Status", nameof(DemoDeploymentRow.Status), UIGridUnit.Absolute(120), key: "status")
             .BindStandard()
             .BindSurface<TableController>(static x => x.AppearanceGroup.Surface)
@@ -59,9 +59,9 @@ internal sealed class TableView : DemoComponentView, IUIViewDefinition
             .BindReorder(ReorderGroup)
             .OnItemMoveWithItemKey(nameof(TableController.MoveRow))
             .BindBorder(BorderGroup)
-            .SetMaxHeight(UILayoutLength.Absolute(200))
+            .SetMaxHeight(UILayoutLength.Absolute(228))
             .SetPlacement(1, 1, 24, 1)
-        ), contentMinHeight: 280);
+        ), contentMinHeight: 280, framed: false);
 
     protected override ContainerComponent CreateOptions()
         => DemoUI.CreateOptions(
@@ -75,17 +75,15 @@ internal sealed class TableView : DemoComponentView, IUIViewDefinition
         );
 
     protected override IVisualComponent[] CreateExamples()
-        // The seven-column typed table across the full width, followed by two balanced pairs of focused behaviour tables.
+        // The multi-column typed fleet table across full width, followed by two balanced pairs of focused behaviour tables.
         => [CreateColumnKindsGroup(), .. DemoUI.CreateColumns([CreateChosenGroup(), CreateGripGroup()], [CreatePressedGroup(), CreateCellListGroup()])];
 
     protected override IReadOnlyList<DemoComponentTab> CreateExtraTabs()
         => [new DemoComponentTab("styles", "demo.tab.styles", [CreateBulkFilterSortGroup(), CreateCrossTableDropGroup()])];
 
     /// <summary>
-    /// A column is any template bound to the row: a glyph, words, a number against the right edge, a badge, a button; a caption may wear
-    /// an icon of its own. The viewer puts the columns in the order they read best, and a narrower screen drops the ones it can spare.
+    /// Typed columns across full width: icons, row header, version, region, right-aligned metrics, status badge, link and row action.
     /// </summary>
-    /// <remarks>Named, so the order a viewer drags is kept in the browser between visits, as the widths are.</remarks>
     private static ContainerComponent CreateColumnKindsGroup()
     {
         return DemoUI.CreateExample("Typed columns (text, badge, link, actions)",
@@ -95,22 +93,25 @@ internal sealed class TableView : DemoComponentView, IUIViewDefinition
                 .AddColumn("", new TextComponent()
                     .BindIcon<DemoDeploymentRow>(static x => x.Icon, UIBindingScope.Relative)
                     .SetIconColor(UIThemeColor.Default),
-                    UIGridUnit.Absolute(48), UITextAlignment.Center
+                    UIGridUnit.Absolute(44), UITextAlignment.Center
                 )
-                .AddTextColumn("Service", nameof(DemoDeploymentRow.Service), key: "service", icon: DemoIcons.Outline(DemoIcons.Server))
+                .AddTextColumn("Service", nameof(DemoDeploymentRow.Service), UIGridUnit.Star(1.6), key: "service", icon: DemoIcons.Outline(DemoIcons.Server))
                 .SetRowHeaderColumn("service")
-                .AddTextColumn("Region", nameof(DemoDeploymentRow.Region), UIGridUnit.Auto(min: 96), key: "region", icon: DemoIcons.Outline(DemoIcons.Region))
-                .AddTextColumn("Replicas", nameof(DemoDeploymentRow.Replicas), UIGridUnit.Absolute(120), UITextAlignment.End, key: "replicas", icon: DemoIcons.Outline(DemoIcons.Replicas))
+                .AddTextColumn("Version", nameof(DemoDeploymentRow.Version), UIGridUnit.Star(0.9), key: "version")
+                .AddTextColumn("Region", nameof(DemoDeploymentRow.Region), UIGridUnit.Star(1.0), key: "region", icon: DemoIcons.Outline(DemoIcons.Region))
+                .AddTextColumn("Replicas", nameof(DemoDeploymentRow.Replicas), UIGridUnit.Absolute(104), UITextAlignment.End, key: "replicas", icon: DemoIcons.Outline(DemoIcons.Replicas))
+                .AddTextColumn("p95", nameof(DemoDeploymentRow.Latency), UIGridUnit.Absolute(92), UITextAlignment.End, key: "latency")
                 .AddColumn("Status", new TextComponent()
                     .BindBadgeTitle<DemoDeploymentRow>(static x => x.Status, UIBindingScope.Relative)
                     .BindBadgeVariant<DemoDeploymentRow>(static x => x.StatusVariant, UIBindingScope.Relative),
                     UIGridUnit.Absolute(120), key: "status"
                 )
+                .AddTextColumn("Updated", nameof(DemoDeploymentRow.Updated), UIGridUnit.Absolute(96), UITextAlignment.End, key: "updated")
                 .AddColumn("Runbook", new LinkComponent()
                     .SetTitle("Notes")
                     .SetUrl("/screens/notes")
                     .SetVerticalAlignment(UIAlignment.Center),
-                    UIGridUnit.Absolute(84), key: "runbook"
+                    UIGridUnit.Absolute(80), key: "runbook"
                 )
                 // The button's click is its own, never the row's: a control inside a row keeps its press.
                 .AddColumn("", new ButtonComponent()
@@ -119,23 +120,23 @@ internal sealed class TableView : DemoComponentView, IUIViewDefinition
                     .SetIcon(DemoIcons.Outline(DemoIcons.Refresh))
                     .SetTooltip("Restart")
                     .OnClick(nameof(TableController.RestartRow), UIAction.ArgCurrentItemKey("id")),
-                    UIGridUnit.Absolute(56), UITextAlignment.End
+                    UIGridUnit.Absolute(48), UITextAlignment.End
                 )
-                // The column a reader watches, its icon in the warning colour.
                 .SetColumnIcon("status", DemoIcons.Outline(DemoIcons.Alert), UIThemeColor.Warning)
-                .HideColumnBelow("region", UIResponsiveTier.Xxl)
-                .HideColumnBelow("replicas", UIResponsiveTier.Md)
+                .HideColumnBelow("updated", UIResponsiveTier.Xl)
+                .HideColumnBelow("latency", UIResponsiveTier.Xl)
+                .HideColumnBelow("region", UIResponsiveTier.Md)
+                .HideColumnBelow("replicas", UIResponsiveTier.Sm)
                 .SetReorderableColumns(true)
                 .SetShowColumnSeparators(true),
             columns: 24,
-            note: "The icons are the columns' own (`icon:`), drawn before the caption; Status's is set after the column, in a colour of its own (`SetColumnIcon`). Drag a caption to put its column elsewhere (`SetReorderableColumns(true)`): the order is kept in the browser under the table's name. Region gives way below the widest screens and Replicas on a phone (`HideColumnBelow`): narrow the window and they go.",
+            note: "Drag headers to reorder columns (`SetReorderableColumns`, persisted per browser); narrow the viewport to watch secondary columns step down via `HideColumnBelow`.",
             context: ActionGroup
         );
     }
 
     /// <summary>
-    /// Rows chosen with the items view's vocabulary: a leading column of checkboxes ticks a row, the header's box ticks them all, and the chosen ground and ink name the chosen ones. A row is
-    /// also the control that opens it, so the pointer's wash says so; striped as well, since that is the pair most tables are built from.
+    /// Multi-row checkbox selection paired with striped rows, row hover wash, and double-click / Enter open.
     /// </summary>
     private static ContainerComponent CreateChosenGroup()
     {
@@ -143,45 +144,43 @@ internal sealed class TableView : DemoComponentView, IUIViewDefinition
             new TableComponent()
                 .SetHorizontalScroll(UIScrollMode.Auto)
                 .SetItems(DemoDeploymentRow.CreateDeployments().GetRange(0, 6))
-                .AddTextColumn("Service", nameof(DemoDeploymentRow.Service))
-                .AddTextColumn("Region", nameof(DemoDeploymentRow.Region))
-                .AddTextColumn("Replicas", nameof(DemoDeploymentRow.Replicas), UIGridUnit.Absolute(96), UITextAlignment.End)
-                .AddTextColumn("Status", nameof(DemoDeploymentRow.Status), UIGridUnit.Absolute(110))
+                .AddTextColumn("Service", nameof(DemoDeploymentRow.Service), UIGridUnit.Star(1.4))
+                .AddTextColumn("Region", nameof(DemoDeploymentRow.Region), UIGridUnit.Star(1.0))
+                .AddTextColumn("Replicas", nameof(DemoDeploymentRow.Replicas), UIGridUnit.Absolute(88), UITextAlignment.End)
+                .AddTextColumn("Status", nameof(DemoDeploymentRow.Status), UIGridUnit.Absolute(104))
                 .SetSelectionMode(UISelectionMode.Many)
                 .SetSelectedKeys(["panel", "status-page"])
                 .SetRowHoverable(true)
                 .SetStriped(true)
-                // The row Enter and a double click open, so the group's line says which one that was and what stayed chosen.
                 .OnItemOpenWithItemKey(nameof(TableController.OpenChosenRow)),
-            note: "A leading column of checkboxes ticks a row, Shift-clicking a box ticks or clears the range from the last one, and the header's box ticks them all; clicking a row leaves selection alone so Enter or a double click opens it. The pointer's wash answers on a striped row too.",
+            note: "Header checkbox toggles all rows and Shift-click selects ranges; double-click or Enter opens a row without altering selection.",
             context: ChosenGroup
         );
     }
 
     /// <summary>
-    /// Rows that do something on a press without being chosen: a grid to a reader, one stop of the Tab order, Enter or Space on the
-    /// keyboard's row running the row's click as the pointer's press does.
+    /// Clickable rows without selection, resizable headers, and full ARIA grid keyboard navigation.
     /// </summary>
     private static ContainerComponent CreatePressedGroup()
     {
         return DemoUI.CreateExample("Row click & keyboard grid navigation",
             new TableComponent()
                 .SetHorizontalScroll(UIScrollMode.Auto)
-                .SetItems(DemoDeploymentRow.CreateDeployments().GetRange(0, 5))
-                .AddTextColumn("Service", nameof(DemoDeploymentRow.Service))
-                .AddTextColumn("Region", nameof(DemoDeploymentRow.Region))
-                .AddTextColumn("Replicas", nameof(DemoDeploymentRow.Replicas), UIGridUnit.Absolute(96), UITextAlignment.End)
+                .SetItems(DemoDeploymentRow.CreateDeployments().GetRange(0, 6))
+                .AddTextColumn("Service", nameof(DemoDeploymentRow.Service), UIGridUnit.Star(1.4))
+                .AddTextColumn("Region", nameof(DemoDeploymentRow.Region), UIGridUnit.Star(1.0))
+                .AddTextColumn("Version", nameof(DemoDeploymentRow.Version), UIGridUnit.Absolute(92))
+                .AddTextColumn("Replicas", nameof(DemoDeploymentRow.Replicas), UIGridUnit.Absolute(88), UITextAlignment.End)
                 .SetRowHoverable(true)
                 .SetResizableColumns(true)
                 .OnItemClickWithItemKey(nameof(TableController.OpenPressedRow)),
-            note: "Nothing is chosen here: a click on a row, or Enter or Space on the keyboard's cell, runs the row's click. The table is one stop of the Tab order and a grid to the keyboard: the arrows walk its cells, Home and End the row's ends, Ctrl+Home and Ctrl+End the first and last row, Page Up and Page Down a page; Up from the first row goes to the caption of the cell's column, where Shift with Left or Right sizes a column, and Down comes back.",
+            note: "Arrow keys navigate cells, Enter/Space activates a row, and Shift+Left/Right on a focused header resizes its column.",
             context: PressedGroup
         );
     }
 
     /// <summary>
-    /// The same rows moved by a grip in a narrow column before the first (<c>DragHandle</c> at the start), which stays with the pinned
-    /// first column; a press on the rest of the row chooses it rather than lifting it.
+    /// Leading drag handle pinned alongside the first column; fits half-width desktop without clipping while pinning cleanly on phones.
     /// </summary>
     private static ContainerComponent CreateGripGroup()
     {
@@ -189,22 +188,21 @@ internal sealed class TableView : DemoComponentView, IUIViewDefinition
             new TableComponent()
                 .SetHorizontalScroll(UIScrollMode.Auto)
                 .BindItems<TableRolloutGroupContext>(static x => x.Rows, UIBindingScope.Relative)
-                .AddTextColumn("Service", nameof(DemoDeploymentRow.Service), UIGridUnit.Absolute(160), pinned: true)
-                .AddTextColumn("Region", nameof(DemoDeploymentRow.Region), UIGridUnit.Absolute(180))
-                .AddTextColumn("Replicas", nameof(DemoDeploymentRow.Replicas), UIGridUnit.Absolute(128), UITextAlignment.End)
-                .AddTextColumn("Status", nameof(DemoDeploymentRow.Status), UIGridUnit.Absolute(128))
+                .AddTextColumn("Service", nameof(DemoDeploymentRow.Service), UIGridUnit.Absolute(120), pinned: true)
+                .AddTextColumn("Region", nameof(DemoDeploymentRow.Region), UIGridUnit.Star(1.0))
+                .AddTextColumn("Replicas", nameof(DemoDeploymentRow.Replicas), UIGridUnit.Absolute(88), UITextAlignment.End)
+                .AddTextColumn("Status", nameof(DemoDeploymentRow.Status), UIGridUnit.Absolute(104))
                 .SetSelectionMode(UISelectionMode.One)
                 .SetDraggable(true)
                 .SetDragHandle(UIDragHandlePlacement.Start)
                 .OnItemMoveWithItemKey(nameof(TableController.MoveGripRow)),
-            note: "The grip is a column of its own before the author's, not one of them: the columns engine never counts it, and it stays with the pinned Service column as the table scrolls sideways. Only it drags a row; a press on the rest of the row chooses it, and the keyboard moves the chosen row by Alt+Up and Alt+Down. `SetDragHandle(UIDragHandlePlacement.Start)`; the end is the default.",
+            note: "Leading drag grip (`UIDragHandlePlacement.Start`) stays pinned with `Service`; use Alt+Up/Down to reorder the selected row via keyboard.",
             context: GripGroup
         );
     }
 
     /// <summary>
-    /// A cell whose template is a list, bound to a collection the row holds: each row shows its own servers, whose names the reader
-    /// may select and copy, as a table's words are not by default.
+    /// A cell hosting a nested wrapping <c>ItemsViewComponent</c> bound to the row's own server list, with text selection enabled.
     /// </summary>
     private static ContainerComponent CreateCellListGroup()
     {
@@ -214,16 +212,17 @@ internal sealed class TableView : DemoComponentView, IUIViewDefinition
                 .SetItems(
                 [
                     new DemoServiceServers { Id = "billing", Service = "Billing", Servers = { new TextItem { Id = "api-eu-west-1", Title = "api-eu-west-1" }, new TextItem { Id = "api-eu-west-2", Title = "api-eu-west-2" }, new TextItem { Id = "db-eu-west-1", Title = "db-eu-west-1" } } },
+                    new DemoServiceServers { Id = "panel", Service = "Panel", Servers = { new TextItem { Id = "panel-eu-west-1", Title = "panel-eu-west-1" }, new TextItem { Id = "panel-eu-west-2", Title = "panel-eu-west-2" } } },
                     new DemoServiceServers { Id = "dns", Service = "DNS", Servers = { new TextItem { Id = "web-eu-west-1", Title = "web-eu-west-1" } } },
-                    new DemoServiceServers { Id = "metrics", Service = "Metrics", Servers = { new TextItem { Id = "api-us-east-1", Title = "api-us-east-1" }, new TextItem { Id = "db-us-east-2", Title = "db-us-east-2" } } }
+                    new DemoServiceServers { Id = "metrics", Service = "Metrics", Servers = { new TextItem { Id = "api-us-east-1", Title = "api-us-east-1" }, new TextItem { Id = "db-us-east-2", Title = "db-us-east-2" } } },
+                    new DemoServiceServers { Id = "scheduler", Service = "Scheduler", Servers = { new TextItem { Id = "sched-ap-south-1", Title = "sched-ap-south-1" } } }
                 ])
-                .AddTextColumn("Service", nameof(DemoServiceServers.Service), UIGridUnit.Absolute(120))
+                .AddTextColumn("Service", nameof(DemoServiceServers.Service), UIGridUnit.Absolute(112))
                 .AddColumn("Servers", new ItemsViewComponent()
                     .BindItems<DemoServiceServers>(static x => x.Servers, UIBindingScope.Relative)
                     .SetOrientation(UIOrientation.Horizontal)
                     .SetLayoutType(UIItemsLayoutType.Wrap)
                     .SetSpacing(4)
-                    // Stretched to the cell's line, a list starts its chips at the line's top, above the row's other words.
                     .SetVerticalAlignment(UIAlignment.Center)
                     .SetTemplate(new TextComponent()
                         .BindBadgeTitle<TextItem>(static x => x.Title, UIBindingScope.Relative)
@@ -231,7 +230,7 @@ internal sealed class TableView : DemoComponentView, IUIViewDefinition
                     )
                 )
                 .SetTextSelectable(true),
-            note: "The list in the column's template is bound to the row's own collection, so every row lists its servers and no other's. A table's words are not selected by default; `SetTextSelectable(true)` lets the reader select and copy these."
+            note: "Each cell binds a nested `ItemsViewComponent` to the row's own collection; `SetTextSelectable(true)` enables copy selection."
         );
     }
 
@@ -242,35 +241,28 @@ internal sealed class TableView : DemoComponentView, IUIViewDefinition
 
         return DemoUI.CreateExample("Client FilterBy + SortBy & live BindSelectedKeys bulk actions",
             UILayout.Stack(12,
-                UILayout.Row(12)
-                    .AddChild(new TextInputComponent(FilterId)
-                        .SetAppearance(UIInputAppearance.Filled)
-                        .SetTitle("Filter services")
-                        .SetPlaceholder("Type DNS or Billing")
-                        .SetWidth(UILayoutLength.Absolute(200))
-                    )
-                    .AddChild(new SelectComponent(SortId)
-                        .SetAppearance(UIInputAppearance.Filled)
-                        .SetTitle("Sort by")
-                        .SetWidth(UILayoutLength.Absolute(180))
-                        .SetValue("service-asc")
-                        .SetOptions(
-                        [
-                            new OptionItem { Id = "service-asc", Title = "Service (A → Z)" },
-                            new OptionItem { Id = "service-desc", Title = "Service (Z → A)" },
-                            new OptionItem { Id = "region-asc", Title = "Region" }
-                        ])
-                    )
-                    .AddChild(UIButtons.Primary("Mark selected healthy")
-                        .SetVerticalAlignment(UIAlignment.End)
-                        .SetMargin(UIThickness.All(0, 0, 0, 2))
-                        .OnClick(nameof(TableController.RestartBulkSelected))
-                    )
-                    .AddChild(UIButtons.Ghost("Clear selection")
-                        .SetVerticalAlignment(UIAlignment.End)
-                        .SetMargin(UIThickness.All(0, 0, 0, 2))
-                        .OnClick(nameof(TableController.ClearBulkSelection))
+                UILayout.Ends(
+                    UILayout.Row(12,
+                        new TextInputComponent(FilterId)
+                            .SetAppearance(UIInputAppearance.Filled)
+                            .SetTitle("Filter services")
+                            .SetPlaceholder("Type DNS or Billing")
+                            .SetWidth(UILayoutLength.Absolute(220)),
+                        new SelectComponent(SortId)
+                            .SetAppearance(UIInputAppearance.Filled)
+                            .SetTitle("Sort by")
+                            .SetWidth(UILayoutLength.Absolute(180))
+                            .SetValue("service-asc")
+                            .SetOptions(
+                            [
+                                new OptionItem { Id = "service-asc", Title = "Service (A → Z)" },
+                                new OptionItem { Id = "service-desc", Title = "Service (Z → A)" },
+                                new OptionItem { Id = "region-asc", Title = "Region" }
+                            ])
                     ),
+                    UIButtons.Primary("Mark selected healthy").OnClick(nameof(TableController.RestartBulkSelected)),
+                    UIButtons.Outline("Clear selection").OnClick(nameof(TableController.ClearBulkSelection))
+                ),
                 new TableComponent()
                     .SetHorizontalScroll(UIScrollMode.Auto)
                     .BindItems<TableBulkAndWaveGroupContext>(static x => x.Fleet, UIBindingScope.Relative)
@@ -280,9 +272,12 @@ internal sealed class TableView : DemoComponentView, IUIViewDefinition
                     .SortBy(SortId, IInputComponent.ValueProperty, nameof(DemoDeploymentRow.Service), UIItemsSortDirection.Ascending, UIComparisonOperator.Equal, "service-asc", priority: 0)
                     .SortBy(SortId, IInputComponent.ValueProperty, nameof(DemoDeploymentRow.Service), UIItemsSortDirection.Descending, UIComparisonOperator.Equal, "service-desc", priority: 1)
                     .SortBy(SortId, IInputComponent.ValueProperty, nameof(DemoDeploymentRow.Region), UIItemsSortDirection.Ascending, UIComparisonOperator.Equal, "region-asc", priority: 2)
-                    .AddTextColumn("Service", nameof(DemoDeploymentRow.Service), key: "service")
+                    .AddTextColumn("Service", nameof(DemoDeploymentRow.Service), UIGridUnit.Star(1.5), key: "service")
                     .SetRowHeaderColumn("service")
-                    .AddTextColumn("Region", nameof(DemoDeploymentRow.Region))
+                    .AddTextColumn("Version", nameof(DemoDeploymentRow.Version), UIGridUnit.Star(0.9))
+                    .AddTextColumn("Region", nameof(DemoDeploymentRow.Region), UIGridUnit.Star(1.0))
+                    .AddTextColumn("Replicas", nameof(DemoDeploymentRow.Replicas), UIGridUnit.Absolute(104), UITextAlignment.End)
+                    .AddTextColumn("p95", nameof(DemoDeploymentRow.Latency), UIGridUnit.Absolute(96), UITextAlignment.End)
                     .AddColumn("Status", new TextComponent()
                         .BindBadgeTitle<DemoDeploymentRow>(static x => x.Status, UIBindingScope.Relative)
                         .BindBadgeVariant<DemoDeploymentRow>(static x => x.StatusVariant, UIBindingScope.Relative),
@@ -314,6 +309,7 @@ internal sealed class TableView : DemoComponentView, IUIViewDefinition
             .SetDraggable(true)
             .SetDragKind(TableBulkAndWaveGroupContext.DragKind)
             .OnDrop(TableBulkAndWaveGroupContext.DragKind, dropCommand)
-            .AddTextColumn("Service", nameof(DemoDeploymentRow.Service))
-            .AddTextColumn("Region", nameof(DemoDeploymentRow.Region), UIGridUnit.Absolute(110));
+            .AddTextColumn("Service", nameof(DemoDeploymentRow.Service), UIGridUnit.Star(1.4))
+            .AddTextColumn("Version", nameof(DemoDeploymentRow.Version), UIGridUnit.Absolute(96))
+            .AddTextColumn("Region", nameof(DemoDeploymentRow.Region), UIGridUnit.Absolute(104));
 }

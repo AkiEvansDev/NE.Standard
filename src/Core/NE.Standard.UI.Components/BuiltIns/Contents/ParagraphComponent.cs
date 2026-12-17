@@ -20,8 +20,8 @@ public abstract partial class ParagraphComponent<T>(string? id = null) : TextCom
     private static readonly UIResponsive<UIAlignment> DefaultVerticalAlignment = UIAlignment.Start;
 
     /// <summary>
-    /// Gets or sets whether the paragraph is the note under the field before it — what may be typed, what it is for — set back to
-    /// start where that field's words and its message do.
+    /// Gets or sets whether the paragraph is the note under the control before it — flush with a field's edge and caption, or aligned
+    /// with a checkbox's or switch's label.
     /// </summary>
     /// <remarks>Render-time only: where a note stands is how the form is built.</remarks>
     [UIComponentProperty(IsBindable = false, DefaultValue = false)]

@@ -40,8 +40,7 @@ test("a note under a switch or a checkbox starts past the box and the row's gap,
         const width = valueOf(box, "width");
 
         assert.ok(width, box);
-        assert.equal(valueOf(`${root} + .ui-paragraph--field-note`, "--ui-field-inset"), `calc(${width} + 0.5rem)`, root);
-        assert.equal(valueOf(`${root} + .ui-paragraph--field-note`, "--ui-field-note-end"), "0px", root);
+        assert.equal(valueOf(`${root} + .ui-paragraph--field-note`, "--ui-field-note-inset"), `calc(${width} + 0.5rem)`, root);
     }
 
     // The switch the demo measured: a 36 px track and an 8 px gap, the 44 px its note was set in by hand.
@@ -53,6 +52,6 @@ test("the row's gap the inset counts is the toggle row's own", () => {
     assert.match(rules.find(rule => rule.selectors.includes(".ui-switch"))?.body ?? "", /gap: 0\.25rem 0\.5rem;/);
 });
 
-test("the note reads the inset as a field's note does, a toggle's at its start only", () => {
-    assert.equal(valueOf(".ui-paragraph--field-note > .ui-text__body", "padding-inline"), "var(--ui-field-inset, 0px) var(--ui-field-note-end, var(--ui-field-inset, 0px))");
+test("a note is flush by default and steps in at its start only when preceded by a toggle", () => {
+    assert.equal(valueOf(".ui-paragraph--field-note > .ui-text__body", "padding-inline-start"), "var(--ui-field-note-inset, 0px)");
 });

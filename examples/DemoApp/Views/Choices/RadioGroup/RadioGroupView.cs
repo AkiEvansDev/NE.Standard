@@ -176,15 +176,11 @@ internal sealed class RadioGroupView : DemoComponentView, IUIViewDefinition
                     new RadioGroupComponent().SetSize(UISize.Medium).SetOrientation(UIOrientation.Horizontal).SetTitle("Medium · Horizontal").SetOptions(Plans()).SetValue("standard"),
                     new RadioGroupComponent().SetSize(UISize.Large).SetOrientation(UIOrientation.Horizontal).SetTitle("Large · Horizontal").SetOptions(Plans()).SetValue("pro")
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(new RadioGroupComponent()
-                        .SetTitle("Dark theme island")
-                        .SetOptions(Strategies())
-                        .SetValue("blue-green")
-                    )
+                DemoUI.CreateDarkIsland(new RadioGroupComponent()
+                    .SetTitle("Dark theme island")
+                    .SetOptions(Strategies())
+                    .SetValue("blue-green")
+                )
             ),
             columns: 24
         );

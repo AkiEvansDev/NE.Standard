@@ -96,7 +96,7 @@ internal sealed class LanguageSwitcherView : DemoComponentView, IUIViewDefinitio
                     )
                 ),
             columns: 24,
-            note: "Languages narrows the offer to two, so a press switches straight to the other and the code shows which is on. The page is rewritten in place and the session keeps the choice for the next page; numbers and dates keep their culture until then. Offered one language, the button is not drawn: there is nothing to switch."
+            note: "With two `Languages`, pressing switches directly to the other language and rewrites the page in place."
         );
     }
 
@@ -105,7 +105,6 @@ internal sealed class LanguageSwitcherView : DemoComponentView, IUIViewDefinitio
     {
         return DemoUI.CreateExample("More than two open a list",
             new CardComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(400))
                 .ConfigureDefaultHeader(header => header
                     .SetTitle("Sign in")
                     .SetDescription("The Orvane Cloud admin panel, for its staff.")
@@ -124,7 +123,7 @@ internal sealed class LanguageSwitcherView : DemoComponentView, IUIViewDefinitio
                         .SetIcon(DemoIcons.Outline(DemoIcons.Region))
                     )
                 ),
-            note: "With every language the translator lists, a press opens the list, each named in itself and never translated. Display(Name) shows the page's language by its name, the glyph before it."
+            note: "With three or more languages, pressing opens a native-named list; `Display(Name)` shows the active language name."
         );
     }
 
@@ -157,9 +156,8 @@ internal sealed class LanguageSwitcherView : DemoComponentView, IUIViewDefinitio
                         ])
                         .SetValue("monday")
                 )
-            ), DemoIcons.Outline(DemoIcons.Region))
-            .SetMaxWidth(UILayoutLength.Absolute(520)),
-            note: "AsField() draws the switcher as a form's field: its caption (\"Language\" unless set), a box in the form's appearance, Filled unless set, and the list, whatever the number of languages. The current choice is the session's, and a choice switches as the button does — no command, no binding, no save."
+            ), DemoIcons.Outline(DemoIcons.Region)),
+            note: "`AsField()` renders the switcher as a form select field and updates the active language immediately."
         );
     }
 

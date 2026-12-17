@@ -244,15 +244,11 @@ internal sealed class NumberInputView : DemoComponentView, IUIViewDefinition
                     new NumberInputComponent().SetAppearance(UIInputAppearance.Underline).SetTitle("Underline · Inline").SetValue(99.9m).SetAllowDecimals().SetSuffixText("%"),
                     new NumberInputComponent().SetAppearance(UIInputAppearance.Ghost).SetTitle("Ghost · Quiet cell").SetValue(42).SetShowStepper()
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Label("Dark theme island"),
-                        new NumberInputComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled + stepper").SetValue(12).SetShowStepper(),
-                        new NumberInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline + currency").SetPrefixText("€").SetValue(640).SetAllowThousandsSeparator()
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Label("Dark theme island"),
+                    new NumberInputComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled + stepper").SetValue(12).SetShowStepper(),
+                    new NumberInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline + currency").SetPrefixText("€").SetValue(640).SetAllowThousandsSeparator()
+                ))
             ),
             columns: 24
         );

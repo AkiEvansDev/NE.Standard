@@ -62,7 +62,7 @@ internal sealed class AccordionView : DemoComponentView, IUIViewDefinition
                 )
             )
             .SetPlacement(1, 1, 24, 1)
-        ), contentMinHeight: 300);
+        ), contentMinHeight: 300, framed: false);
 
     protected override ContainerComponent CreateOptions()
         => DemoUI.CreateOptions(
@@ -85,8 +85,6 @@ internal sealed class AccordionView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("One open at a time",
             new AccordionComponent()
-                .SetWidth(UILayoutLength.Absolute(380))
-                .SetMaxWidth(UILayoutLength.Fill())
                 .AddChild(new ExpanderComponent()
                     .SetExpanded(true)
                     .ConfigureDefaultHeader(header => header.SetTitle("Disk"))
@@ -114,7 +112,7 @@ internal sealed class AccordionView : DemoComponentView, IUIViewDefinition
                         .SetDescriptionColor(UIThemeColor.Muted)
                     )
                 ),
-            note: "Open another section and the open one closes, on the page with no round trip: the sections are expanders, and the rule is the accordion's. Closing the open one leaves none open."
+            note: "Opening one section closes its sibling client-side with zero round trips; clicking the open header collapses all."
         );
     }
 
@@ -125,8 +123,6 @@ internal sealed class AccordionView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Headers that say what is inside",
             new AccordionComponent()
-                .SetWidth(UILayoutLength.Absolute(420))
-                .SetMaxWidth(UILayoutLength.Fill())
                 .AddChild(new ExpanderComponent()
                     .SetExpanded(true)
                     .ConfigureDefaultHeader(header => header
@@ -160,7 +156,7 @@ internal sealed class AccordionView : DemoComponentView, IUIViewDefinition
                     )
                     .SetContent(UIDetails.List(("Owner", "ops@bramble.example"), ("Billing", "accounts@bramble.example"), ("Viewer", "studio@bramble.example")))
                 ),
-            note: "Bramble Studio's account, one section a subject. Each header's line and badge say what is inside while it is closed, so the one that needs reading is found without opening the others."
+            note: "Summary subtitles and status badges surface key state while sections remain collapsed."
         );
     }
 
@@ -170,107 +166,135 @@ internal sealed class AccordionView : DemoComponentView, IUIViewDefinition
     /// </summary>
     private static ContainerComponent CreateStepsGroup()
     {
-        return DemoUI.CreateExample("A release set up in steps",
-            new AccordionComponent()
-                .SetWidth(UILayoutLength.Absolute(480))
-                .SetMaxWidth(UILayoutLength.Fill())
-                .AddChild(new ExpanderComponent()
-                    .BindExpanded<ReleaseStepsGroupContext>(static x => x.ImageOpen, UIBindingScope.Relative)
-                    .ConfigureDefaultHeader(header => header
-                        .SetTitle("1 · Image")
-                        .BindDescription<ReleaseStepsGroupContext>(static x => x.ImageSummary, UIBindingScope.Relative)
+        return DemoUI.CreateExample("Multi-step release wizard",
+            UILayout.Columns(24,
+                new AccordionComponent()
+                    .AddChild(new ExpanderComponent()
+                        .BindExpanded<ReleaseStepsGroupContext>(static x => x.ImageOpen, UIBindingScope.Relative)
+                        .ConfigureDefaultHeader(header => header
+                            .SetTitle("1 · Image")
+                            .BindDescription<ReleaseStepsGroupContext>(static x => x.ImageSummary, UIBindingScope.Relative)
+                        )
+                        .SetContent(UILayout.Stack(12)
+                            .AddChild(new SelectComponent()
+                                .SetTitle("Image")
+                                .SetOptions(
+                                [
+                                    new OptionItem { Id = "billing:2.5.0", Title = "billing:2.5.0 · built today" },
+                                    new OptionItem { Id = "billing:2.4.1", Title = "billing:2.4.1 · running now" }
+                                ])
+                                .BindValue<ReleaseStepsGroupContext>(static x => x.SelectedImage, UIBindingScope.Relative)
+                                .OnChange(nameof(AccordionController.SyncWizardSelection))
+                            )
+                            .AddChild(new ButtonComponent()
+                                .OnClick(nameof(AccordionController.OpenRegions))
+                                .SetVariant(UIButtonVariant.Primary)
+                                .SetSize(UISize.Small)
+                                .SetHorizontalAlignment(UIAlignment.Start)
+                                .SetTitle("Next")
+                            )
+                        )
                     )
-                    .SetContent(UILayout.Stack(12)
-                        .AddChild(new SelectComponent()
+                    .AddChild(new ExpanderComponent()
+                        .BindExpanded<ReleaseStepsGroupContext>(static x => x.RegionsOpen, UIBindingScope.Relative)
+                        .ConfigureDefaultHeader(header => header
+                            .SetTitle("2 · Regions")
+                            .BindDescription<ReleaseStepsGroupContext>(static x => x.RegionsSummary, UIBindingScope.Relative)
+                        )
+                        .SetContent(UILayout.Stack(12)
+                            .AddChild(new CheckboxComponent()
+                                .SetTitle("Europe West")
+                                .BindValue<ReleaseStepsGroupContext>(static x => x.EuWest, UIBindingScope.Relative)
+                                .OnChange(nameof(AccordionController.SyncWizardSelection))
+                            )
+                            .AddChild(new CheckboxComponent()
+                                .SetTitle("Europe Central")
+                                .BindValue<ReleaseStepsGroupContext>(static x => x.EuCentral, UIBindingScope.Relative)
+                                .OnChange(nameof(AccordionController.SyncWizardSelection))
+                            )
+                            .AddChild(new CheckboxComponent()
+                                .SetTitle("US East")
+                                .BindValue<ReleaseStepsGroupContext>(static x => x.UsEast, UIBindingScope.Relative)
+                                .OnChange(nameof(AccordionController.SyncWizardSelection))
+                            )
+                            .AddChild(new CheckboxComponent()
+                                .SetTitle("Europe North")
+                                .BindValue<ReleaseStepsGroupContext>(static x => x.EuNorth, UIBindingScope.Relative)
+                                .OnChange(nameof(AccordionController.SyncWizardSelection))
+                            )
+                            .AddChild(new CheckboxComponent()
+                                .SetTitle("Asia South")
+                                .BindValue<ReleaseStepsGroupContext>(static x => x.ApSouth, UIBindingScope.Relative)
+                                .OnChange(nameof(AccordionController.SyncWizardSelection))
+                            )
+                            .AddChild(new ButtonComponent()
+                                .OnClick(nameof(AccordionController.OpenWindow))
+                                .BindEnabled<ReleaseStepsGroupContext>(static x => x.HasSelectedRegion, UIBindingScope.Relative)
+                                .SetVariant(UIButtonVariant.Primary)
+                                .SetSize(UISize.Small)
+                                .SetHorizontalAlignment(UIAlignment.Start)
+                                .SetTitle("Next")
+                            )
+                        )
+                    )
+                    .AddChild(new ExpanderComponent()
+                        .BindExpanded<ReleaseStepsGroupContext>(static x => x.WindowOpen, UIBindingScope.Relative)
+                        .ConfigureDefaultHeader(header => header
+                            .SetTitle("3 · Window")
+                            .BindDescription<ReleaseStepsGroupContext>(static x => x.WindowSummary, UIBindingScope.Relative)
+                        )
+                        .SetContent(UILayout.Stack(12)
+                            .AddChild(new SelectComponent()
+                                .SetTitle("Release window")
+                                .SetOptions(
+                                [
+                                    new OptionItem { Id = "tonight", Title = "Tonight, 02:00–04:00 UTC" },
+                                    new OptionItem { Id = "saturday", Title = "Saturday, 02:00–04:00 UTC" }
+                                ])
+                                .BindValue<ReleaseStepsGroupContext>(static x => x.SelectedWindow, UIBindingScope.Relative)
+                                .OnChange(nameof(AccordionController.SyncWizardSelection))
+                            )
+                            .AddChild(new ButtonComponent()
+                                .OnClick(nameof(AccordionController.ScheduleRelease))
+                                .BindEnabled<ReleaseStepsGroupContext>(static x => x.HasSelectedRegion, UIBindingScope.Relative)
+                                .SetVariant(UIButtonVariant.Primary)
+                                .SetSize(UISize.Small)
+                                .SetHorizontalAlignment(UIAlignment.Start)
+                                .SetTitle("Schedule the release")
+                            )
+                        )
+                    ),
+                new CardComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetVerticalAlignment(UIAlignment.Start)
+                    .ConfigureDefaultHeader(header => header
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Upload))
+                        .SetTitle("Live release summary")
+                        .SetDescription("Updates as each accordion step changes")
+                    )
+                    .SetContent(UILayout.Stack(12,
+                        new TextComponent()
                             .SetTitle("Image")
-                            .SetOptions(
-                            [
-                                new OptionItem { Id = "billing:2.5.0", Title = "billing:2.5.0 · built today" },
-                                new OptionItem { Id = "billing:2.4.1", Title = "billing:2.4.1 · running now" }
-                            ])
-                            .BindValue<ReleaseStepsGroupContext>(static x => x.SelectedImage, UIBindingScope.Relative)
-                            .OnChange(nameof(AccordionController.SyncWizardSelection))
-                        )
-                        .AddChild(new ButtonComponent()
-                            .OnClick(nameof(AccordionController.OpenRegions))
-                            .SetVariant(UIButtonVariant.Primary)
-                            .SetSize(UISize.Small)
-                            .SetHorizontalAlignment(UIAlignment.Start)
-                            .SetTitle("Next")
-                        )
-                    )
-                )
-                .AddChild(new ExpanderComponent()
-                    .BindExpanded<ReleaseStepsGroupContext>(static x => x.RegionsOpen, UIBindingScope.Relative)
-                    .ConfigureDefaultHeader(header => header
-                        .SetTitle("2 · Regions")
-                        .BindDescription<ReleaseStepsGroupContext>(static x => x.RegionsSummary, UIBindingScope.Relative)
-                    )
-                    .SetContent(UILayout.Stack(12)
-                        .AddChild(new CheckboxComponent()
-                            .SetTitle("Europe West")
-                            .BindValue<ReleaseStepsGroupContext>(static x => x.EuWest, UIBindingScope.Relative)
-                            .OnChange(nameof(AccordionController.SyncWizardSelection))
-                        )
-                        .AddChild(new CheckboxComponent()
-                            .SetTitle("Europe Central")
-                            .BindValue<ReleaseStepsGroupContext>(static x => x.EuCentral, UIBindingScope.Relative)
-                            .OnChange(nameof(AccordionController.SyncWizardSelection))
-                        )
-                        .AddChild(new CheckboxComponent()
-                            .SetTitle("US East")
-                            .BindValue<ReleaseStepsGroupContext>(static x => x.UsEast, UIBindingScope.Relative)
-                            .OnChange(nameof(AccordionController.SyncWizardSelection))
-                        )
-                        .AddChild(new CheckboxComponent()
-                            .SetTitle("Europe North")
-                            .BindValue<ReleaseStepsGroupContext>(static x => x.EuNorth, UIBindingScope.Relative)
-                            .OnChange(nameof(AccordionController.SyncWizardSelection))
-                        )
-                        .AddChild(new CheckboxComponent()
-                            .SetTitle("Asia South")
-                            .BindValue<ReleaseStepsGroupContext>(static x => x.ApSouth, UIBindingScope.Relative)
-                            .OnChange(nameof(AccordionController.SyncWizardSelection))
-                        )
-                        .AddChild(new ButtonComponent()
-                            .OnClick(nameof(AccordionController.OpenWindow))
-                            .BindEnabled<ReleaseStepsGroupContext>(static x => x.HasSelectedRegion, UIBindingScope.Relative)
-                            .SetVariant(UIButtonVariant.Primary)
-                            .SetSize(UISize.Small)
-                            .SetHorizontalAlignment(UIAlignment.Start)
-                            .SetTitle("Next")
-                        )
-                    )
-                )
-                .AddChild(new ExpanderComponent()
-                    .BindExpanded<ReleaseStepsGroupContext>(static x => x.WindowOpen, UIBindingScope.Relative)
-                    .ConfigureDefaultHeader(header => header
-                        .SetTitle("3 · Window")
-                        .BindDescription<ReleaseStepsGroupContext>(static x => x.WindowSummary, UIBindingScope.Relative)
-                    )
-                    .SetContent(UILayout.Stack(12)
-                        .AddChild(new SelectComponent()
-                            .SetTitle("Release window")
-                            .SetOptions(
-                            [
-                                new OptionItem { Id = "tonight", Title = "Tonight, 02:00–04:00 UTC" },
-                                new OptionItem { Id = "saturday", Title = "Saturday, 02:00–04:00 UTC" }
-                            ])
-                            .BindValue<ReleaseStepsGroupContext>(static x => x.SelectedWindow, UIBindingScope.Relative)
-                            .OnChange(nameof(AccordionController.SyncWizardSelection))
-                        )
-                        .AddChild(new ButtonComponent()
-                            .OnClick(nameof(AccordionController.ScheduleRelease))
-                            .BindEnabled<ReleaseStepsGroupContext>(static x => x.HasSelectedRegion, UIBindingScope.Relative)
-                            .SetVariant(UIButtonVariant.Primary)
-                            .SetSize(UISize.Small)
-                            .SetHorizontalAlignment(UIAlignment.Start)
-                            .SetTitle("Schedule the release")
-                        )
-                    )
-                ),
+                            .SetTitleType(UITextAppearance.Overline)
+                            .SetTitleColor(UIThemeColor.Muted)
+                            .BindDescription<ReleaseStepsGroupContext>(static x => x.ImageSummary, UIBindingScope.Relative)
+                            .SetDescriptionType(UITextAppearance.Body),
+                        new TextComponent()
+                            .SetTitle("Target regions")
+                            .SetTitleType(UITextAppearance.Overline)
+                            .SetTitleColor(UIThemeColor.Muted)
+                            .BindDescription<ReleaseStepsGroupContext>(static x => x.RegionsSummary, UIBindingScope.Relative)
+                            .SetDescriptionType(UITextAppearance.Body),
+                        new TextComponent()
+                            .SetTitle("Maintenance window")
+                            .SetTitleType(UITextAppearance.Overline)
+                            .SetTitleColor(UIThemeColor.Muted)
+                            .BindDescription<ReleaseStepsGroupContext>(static x => x.WindowSummary, UIBindingScope.Relative)
+                            .SetDescriptionType(UITextAppearance.Body)
+                    ))
+            ),
             columns: 24,
-            note: "Each section's `Expanded` and form controls are bound two-way: changing the image, regions, or window updates the step headers live, unticking all regions disables advancing, and scheduling logs the exact selected configuration.",
+            note: "Two-way `Expanded` and form bindings update headers and the summary live; unchecking all regions disables advancing.",
             context: StepsGroup
         );
     }
@@ -300,28 +324,24 @@ internal sealed class AccordionView : DemoComponentView, IUIViewDefinition
                         )
                         .SetContent(UIText.Caption("eu-west-1a & 1b", "Allowlisted by partner webhooks"))
                     ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(new AccordionComponent()
-                        .AddChild(new ExpanderComponent()
-                            .SetExpanded(true)
-                            .ConfigureDefaultHeader(header => header
-                                .SetTitle("Dark · Compute quota")
-                                .SetDescription("32 of 64 vCPU allocated")
-                            )
-                            .SetContent(UIText.Caption("Standard & Pro pools", "Auto-scales up to 64 vCPU"))
+                DemoUI.CreateDarkIsland(new AccordionComponent()
+                    .AddChild(new ExpanderComponent()
+                        .SetExpanded(true)
+                        .ConfigureDefaultHeader(header => header
+                            .SetTitle("Dark · Compute quota")
+                            .SetDescription("32 of 64 vCPU allocated")
                         )
-                        .AddChild(new ExpanderComponent()
-                            .SetExpanded(false)
-                            .ConfigureDefaultHeader(header => header
-                                .SetTitle("Dark · Object storage")
-                                .SetDescription("1.4 TB across 3 buckets")
-                            )
-                            .SetContent(UIText.Caption("Snapshots & build artifacts", "Lifecycle rule: 30 days"))
-                        )
+                        .SetContent(UIText.Caption("Standard & Pro pools", "Auto-scales up to 64 vCPU"))
                     )
+                    .AddChild(new ExpanderComponent()
+                        .SetExpanded(false)
+                        .ConfigureDefaultHeader(header => header
+                            .SetTitle("Dark · Object storage")
+                            .SetDescription("1.4 TB across 3 buckets")
+                        )
+                        .SetContent(UIText.Caption("Snapshots & build artifacts", "Lifecycle rule: 30 days"))
+                    )
+                )
             ),
             columns: 24
         );

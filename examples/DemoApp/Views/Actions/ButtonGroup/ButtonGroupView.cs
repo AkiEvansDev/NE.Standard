@@ -165,27 +165,23 @@ internal sealed class ButtonGroupView : DemoComponentView, IUIViewDefinition
                             new ButtonItem { Id = "ap", Icon = DemoIcons.Outline(DemoIcons.Region), Title = "Asia" }
                         ])
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Label("Dark theme segmented controls"),
-                        new ButtonGroupComponent()
-                            .SetSelectedKey("board")
-                            .SetItems([
-                                new ButtonItem { Id = "list", Icon = DemoIcons.Outline(DemoIcons.List), Title = "List" },
-                                new ButtonItem { Id = "board", Icon = DemoIcons.Outline(DemoIcons.LayoutDashboard), Title = "Board" },
-                                new ButtonItem { Id = "feed", Icon = DemoIcons.Outline(DemoIcons.History), Title = "Feed" }
-                            ]),
-                        new ButtonGroupComponent()
-                            .SetSelectionStyle(UISelectionStyle.Ground(UIThemeColor.Primary))
-                            .SetSelectedKey("live")
-                            .SetItems([
-                                new ButtonItem { Id = "live", Title = "Live" },
-                                new ButtonItem { Id = "replay", Title = "Replay" }
-                            ])
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Label("Dark theme segmented controls"),
+                    new ButtonGroupComponent()
+                        .SetSelectedKey("board")
+                        .SetItems([
+                            new ButtonItem { Id = "list", Icon = DemoIcons.Outline(DemoIcons.List), Title = "List" },
+                            new ButtonItem { Id = "board", Icon = DemoIcons.Outline(DemoIcons.LayoutDashboard), Title = "Board" },
+                            new ButtonItem { Id = "feed", Icon = DemoIcons.Outline(DemoIcons.History), Title = "Feed" }
+                        ]),
+                    new ButtonGroupComponent()
+                        .SetSelectionStyle(UISelectionStyle.Ground(UIThemeColor.Primary))
+                        .SetSelectedKey("live")
+                        .SetItems([
+                            new ButtonItem { Id = "live", Title = "Live" },
+                            new ButtonItem { Id = "replay", Title = "Replay" }
+                        ])
+                ))
             ),
             columns: 24
         );

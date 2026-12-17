@@ -60,10 +60,94 @@ internal sealed class DemoFleetSource(int total) : UIItemSourceBase<TextItem>
         {
             Id = name,
             Title = name,
-            Description = string.Create(CultureInfo.InvariantCulture, $"{regionName} · {Plans[index * 7 / 3 % Plans.Length]} · CPU {(index * 37 % 91) + 4}%"),
+            Description = string.Create(CultureInfo.InvariantCulture, $"{regionName} · {Plans[index * 7 / 3 % Plans.Length]} · {(index * 37 % 91) + 4}%"),
             Icon = DemoIcons.Outline(DemoIcons.Server),
             BadgeTitle = status,
             BadgeVariant = variant
+        };
+    }
+}
+
+/// <summary>Structured server row for the paged <see cref="TableComponent"/> showcase.</summary>
+internal sealed partial class DemoFleetTableRow : RecursiveObservable, IBindableItem
+{
+    [RecursiveMember(false)]
+    public string Id { get; init; } = string.Empty;
+
+    [RecursiveMember]
+    public partial string Host { get; set; } = string.Empty;
+
+    [RecursiveMember]
+    public partial string Region { get; set; } = string.Empty;
+
+    [RecursiveMember]
+    public partial string Plan { get; set; } = string.Empty;
+
+    [RecursiveMember]
+    public partial string Cpu { get; set; } = string.Empty;
+
+    [RecursiveMember]
+    public partial string State { get; set; } = string.Empty;
+
+    [RecursiveMember]
+    public partial UIBadgeVariant? StateVariant { get; set; }
+}
+
+/// <summary>Windowed structured server rows backing the paged table example.</summary>
+internal sealed class DemoFleetTableSource(int total) : UIItemSourceBase<DemoFleetTableRow>
+{
+    private static readonly string[] Roles = ["api", "web", "db", "cache", "queue", "storage"];
+    private static readonly (string Id, string Name)[] Regions = [("eu-west", "Europe West"), ("eu-central", "Europe Central"), ("eu-north", "Europe North"), ("us-east", "US East"), ("ap-south", "Asia South")];
+    private static readonly string[] Plans = ["Starter", "Standard", "Pro", "Dedicated"];
+
+    protected override Task<UIItemWindow<DemoFleetTableRow>> GetWindowAsync(UIItemWindowRequest request, CancellationToken cancellationToken)
+    {
+        var start = request.Anchor.Kind switch
+        {
+            UIItemAnchorKind.Offset => request.Anchor.Offset,
+            UIItemAnchorKind.End => total - request.Count,
+            _ => 0
+        };
+
+        start = Math.Clamp(start, 0, Math.Max(0, total - 1));
+
+        var count = Math.Max(0, Math.Min(request.Count, total - start));
+        DemoFleetTableRow[] items = new DemoFleetTableRow[count];
+
+        for (var i = 0; i < count; i++)
+            items[i] = Row(start + i);
+
+        return Task.FromResult(new UIItemWindow<DemoFleetTableRow>(items)
+        {
+            Offset = start,
+            TotalCount = total,
+            HasMoreBefore = start > 0,
+            HasMoreAfter = start + count < total
+        });
+    }
+
+    private static DemoFleetTableRow Row(int index)
+    {
+        var role = Roles[index % Roles.Length];
+        (var region, var regionName) = Regions[index / Roles.Length % Regions.Length];
+        var name = string.Create(CultureInfo.InvariantCulture, $"{role}-{region}-{(index / (Roles.Length * Regions.Length)) + 1}");
+        (var status, UIBadgeVariant variant) = (index % 17, index % 23, index % 29) switch
+        {
+            (3, _, _) => ("Degraded", UIBadgeVariant.Warning),
+            (_, 5, _) => ("Maintenance", UIBadgeVariant.Info),
+            (_, _, 7) => ("Stopped", UIBadgeVariant.Surface),
+            _ => ("Running", UIBadgeVariant.Success)
+        };
+
+        return new DemoFleetTableRow
+        {
+            Id = name,
+            Host = name,
+            Region = regionName,
+            Plan = Plans[index * 7 / 3 % Plans.Length],
+            Cpu = string.Create(CultureInfo.InvariantCulture, $"{(index * 37 % 91) + 4}%"),
+            State = status,
+            StateVariant = variant
         };
     }
 }
@@ -112,7 +196,7 @@ internal sealed partial class PagerController() : DemoStandardController
     public DemoFleetSource Narrow { get; } = new(812);
 
     [RecursiveMember(false)]
-    public DemoFleetSource TableFleet { get; } = new(360);
+    public DemoFleetTableSource TableFleet { get; } = new(360);
 
     [RecursiveMember(false)]
     public DemoFleetSource DarkFleet { get; } = new(120);

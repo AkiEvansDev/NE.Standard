@@ -19,12 +19,21 @@ internal sealed partial class DemoDeploymentRow : RecursiveObservable, IBindable
     [RecursiveMember]
     public partial string Region { get; set; } = string.Empty;
 
+    [RecursiveMember]
+    public partial string Version { get; set; } = string.Empty;
+
     // Text rather than a number: a cell shows the row's own words, and a count is formatted by whoever owns the row.
     [RecursiveMember]
     public partial string Replicas { get; set; } = string.Empty;
 
     [RecursiveMember]
+    public partial string Latency { get; set; } = string.Empty;
+
+    [RecursiveMember]
     public partial string Status { get; set; } = string.Empty;
+
+    [RecursiveMember]
+    public partial string Updated { get; set; } = string.Empty;
 
     [RecursiveMember]
     public partial UIBadgeVariant? StatusVariant { get; set; }
@@ -32,14 +41,17 @@ internal sealed partial class DemoDeploymentRow : RecursiveObservable, IBindable
     [RecursiveMember]
     public partial string? Icon { get; set; }
 
-    public static DemoDeploymentRow Create(string id, string service, string region, int replicas, string status, UIBadgeVariant statusVariant, string icon)
+    public static DemoDeploymentRow Create(string id, string service, string region, int replicas, string status, UIBadgeVariant statusVariant, string icon, string version = "v2.4.0", string latency = "18 ms", string updated = "12m ago")
         => new()
         {
             Id = id,
             Service = service,
             Region = region,
+            Version = version,
             Replicas = replicas.ToString(CultureInfo.InvariantCulture),
+            Latency = latency,
             Status = status,
+            Updated = updated,
             StatusVariant = statusVariant,
             Icon = icon
         };
@@ -48,14 +60,14 @@ internal sealed partial class DemoDeploymentRow : RecursiveObservable, IBindable
     public static List<DemoDeploymentRow> CreateDeployments()
         =>
         [
-            Create("billing", "Billing", "eu-west", 12, "Healthy", UIBadgeVariant.Success, DemoIcons.Shield),
-            Create("panel", "Panel", "eu-west", 4, "Healthy", UIBadgeVariant.Success, DemoIcons.LayoutDashboard),
-            Create("dns", "DNS", "eu-west", 2, "Degraded", UIBadgeVariant.Warning, DemoIcons.Link),
-            Create("mail-relay", "Mail Relay", "us-east", 1, "Paused", UIBadgeVariant.Surface, DemoIcons.Mail),
-            Create("metrics", "Metrics", "us-east", 3, "Healthy", UIBadgeVariant.Success, DemoIcons.FileText),
-            Create("status-page", "Status Page", "us-east", 2, "Healthy", UIBadgeVariant.Success, DemoIcons.Bell),
-            Create("scheduler", "Scheduler", "ap-south", 1, "Healthy", UIBadgeVariant.Success, DemoIcons.Clock),
-            Create("audit-log", "Audit Log", "ap-south", 2, "Failing", UIBadgeVariant.Danger, DemoIcons.History),
+            Create("billing", "Billing", "eu-west", 12, "Healthy", UIBadgeVariant.Success, DemoIcons.Shield, "v2.5.0", "14 ms", "4m ago"),
+            Create("panel", "Panel", "eu-west", 4, "Healthy", UIBadgeVariant.Success, DemoIcons.LayoutDashboard, "v1.18.2", "22 ms", "18m ago"),
+            Create("dns", "DNS", "eu-west", 2, "Degraded", UIBadgeVariant.Warning, DemoIcons.Link, "v3.2.0", "184 ms", "2m ago"),
+            Create("mail-relay", "Mail Relay", "us-east", 1, "Paused", UIBadgeVariant.Surface, DemoIcons.Mail, "v2.1.4", "—", "3h ago"),
+            Create("metrics", "Metrics", "us-east", 3, "Healthy", UIBadgeVariant.Success, DemoIcons.FileText, "v4.0.2", "9 ms", "12m ago"),
+            Create("status-page", "Status Page", "us-east", 2, "Healthy", UIBadgeVariant.Success, DemoIcons.Bell, "v1.9.5", "18 ms", "41m ago"),
+            Create("scheduler", "Scheduler", "ap-south", 1, "Healthy", UIBadgeVariant.Success, DemoIcons.Clock, "v2.8.0", "31 ms", "1h ago"),
+            Create("audit-log", "Audit Log", "ap-south", 2, "Failing", UIBadgeVariant.Danger, DemoIcons.History, "v1.4.3", "Timeout", "Just now"),
         ];
 }
 

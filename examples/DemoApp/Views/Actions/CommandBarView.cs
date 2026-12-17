@@ -79,7 +79,7 @@ internal sealed class CommandBarView : DemoComponentView, IUIViewDefinition
                     )
                 ),
             context: ToolbarGroup,
-            note: "A row of tools that never changes needs no collection: UIButtons.Toolbar lays fixed buttons out the same way, and the inbox under Screens wears one over the open message."
+            note: "Use `UIButtons.Toolbar` for fixed tool rows; use `CommandBarComponent` when buttons come from bound state."
         );
     }
 
@@ -167,19 +167,15 @@ internal sealed class CommandBarView : DemoComponentView, IUIViewDefinition
                             new ButtonItem { Id = "drain", Icon = DemoIcons.Outline(DemoIcons.Alert), Title = "Drain", Variant = UIButtonVariant.Danger, Size = UISize.Small, Group = "danger" }
                         ])
                     ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(new CommandBarComponent()
-                        .SetSpacing(6)
-                        .SetGroupSeparator(UIGroupSeparator.Rule)
-                        .SetItems([
-                            new ButtonItem { Id = "promote", Icon = DemoIcons.Outline(DemoIcons.Upload), Title = "Promote", Variant = UIButtonVariant.Primary, Size = UISize.Small, Group = "main" },
-                            new ButtonItem { Id = "logs", Icon = DemoIcons.Outline(DemoIcons.FileText), Title = "Logs", Variant = UIButtonVariant.Outline, Size = UISize.Small, Group = "inspect" },
-                            new ButtonItem { Id = "rollback", Icon = DemoIcons.Outline(DemoIcons.Undo), Title = "Rollback", Variant = UIButtonVariant.Ghost, Size = UISize.Small, Group = "inspect" }
-                        ])
-                    )
+                DemoUI.CreateDarkIsland(new CommandBarComponent()
+                    .SetSpacing(6)
+                    .SetGroupSeparator(UIGroupSeparator.Rule)
+                    .SetItems([
+                        new ButtonItem { Id = "promote", Icon = DemoIcons.Outline(DemoIcons.Upload), Title = "Promote", Variant = UIButtonVariant.Primary, Size = UISize.Small, Group = "main" },
+                        new ButtonItem { Id = "logs", Icon = DemoIcons.Outline(DemoIcons.FileText), Title = "Logs", Variant = UIButtonVariant.Outline, Size = UISize.Small, Group = "inspect" },
+                        new ButtonItem { Id = "rollback", Icon = DemoIcons.Outline(DemoIcons.Undo), Title = "Rollback", Variant = UIButtonVariant.Ghost, Size = UISize.Small, Group = "inspect" }
+                    ])
+                )
             ),
             columns: 24
         );

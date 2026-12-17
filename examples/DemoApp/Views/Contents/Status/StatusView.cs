@@ -61,13 +61,15 @@ internal sealed class StatusView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateNotFoundGroup()
     {
         return DemoUI.CreateExample("Info status with primary action",
-            UIPage.Status(
-                DemoIcons.Outline(DemoIcons.Search),
-                UIColorStyle.Info,
-                "This project is gone",
-                "It was deleted or moved; the address you followed points nowhere now.",
-                UIButtons.Primary("Go to the home page").SetUrl("/")
-            )
+            new SurfaceComponent()
+                .SetPadding(UIThickness.Uniform(20))
+                .SetContent(UIPage.Status(
+                    DemoIcons.Outline(DemoIcons.Search),
+                    UIColorStyle.Info,
+                    "This project is gone",
+                    "It was deleted or moved; the address you followed points nowhere now.",
+                    UIButtons.Primary("Go to the home page").SetUrl("/")
+                ))
         );
     }
 
@@ -77,14 +79,16 @@ internal sealed class StatusView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateRefusalGroup()
     {
         return DemoUI.CreateExample("Warning status with secondary & primary actions",
-            UIPage.Status(
-                DemoIcons.Outline(DemoIcons.Lock),
-                UIColorStyle.Warning,
-                "Billing is for the owners",
-                "Ask one of the workspace's owners to open it for you, or sign in as one.",
-                UIButtons.Ghost("Back to the dashboard").SetUrl("/screens/admin"),
-                UIButtons.Primary("Sign in as someone else").SetUrl("/screens/sign-in")
-            ),
+            new SurfaceComponent()
+                .SetPadding(UIThickness.Uniform(20))
+                .SetContent(UIPage.Status(
+                    DemoIcons.Outline(DemoIcons.Lock),
+                    UIColorStyle.Warning,
+                    "Billing is for the owners",
+                    "Ask one of the workspace's owners to open it for you, or sign in as one.",
+                    UIButtons.Ghost("Back to the dashboard").SetUrl("/screens/admin"),
+                    UIButtons.Primary("Sign in as someone else").SetUrl("/screens/sign-in")
+                )),
             note: "The safe way on stands first and quiet; the one that changes something is the Primary after it."
         );
     }
@@ -95,7 +99,9 @@ internal sealed class StatusView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateFailureGroup()
     {
         return DemoUI.CreateExample("Danger status without actions",
-            new StatusComponent(DemoIcons.Outline(DemoIcons.Alert), UIColorStyle.Danger, "The report could not be built", "The warehouse did not answer in time. Nothing was lost; it is tried again in a minute."),
+            new SurfaceComponent()
+                .SetPadding(UIThickness.Uniform(20))
+                .SetContent(new StatusComponent(DemoIcons.Outline(DemoIcons.Alert), UIColorStyle.Danger, "The report could not be built", "The warehouse did not answer in time. Nothing was lost; it is tried again in a minute.")),
             note: "new StatusComponent(icon, tone, title, line) is what UIPage.Status builds; AddAction adds a way on."
         );
     }
@@ -106,13 +112,15 @@ internal sealed class StatusView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateSuccessGroup()
     {
         return DemoUI.CreateExample("Success status with built-in glyph",
-            UIPage.Status(
-                null,
-                UIColorStyle.Success,
-                "Your workspace is ready",
-                "Three projects and the team's invitations were copied from the old one.",
-                UIButtons.Primary("Open the workspace").SetUrl("/screens/settings")
-            )
+            new SurfaceComponent()
+                .SetPadding(UIThickness.Uniform(20))
+                .SetContent(UIPage.Status(
+                    null,
+                    UIColorStyle.Success,
+                    "Your workspace is ready",
+                    "Three projects and the team's invitations were copied from the old one.",
+                    UIButtons.Primary("Open the workspace").SetUrl("/screens/settings")
+                ))
         );
     }
 
@@ -123,17 +131,13 @@ internal sealed class StatusView : DemoComponentView, IUIViewDefinition
                     .SetSurface(UISurfaceStyle.Surface)
                     .SetPadding(UIThickness.Uniform(20))
                     .SetContent(new StatusComponent(DemoIcons.Outline(DemoIcons.Check), UIColorStyle.Primary, "Deployment complete", "All 12 replicas in eu-west are serving revision 2.5.0.")),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(20))
-                    .SetContent(UIPage.Status(
-                        DemoIcons.Outline(DemoIcons.Shield),
-                        UIColorStyle.Warning,
-                        "Session expired",
-                        "Re-authenticate to resume editing production firewall rules.",
-                        UIButtons.Primary("Sign in").SetUrl("/screens/sign-in")
-                    ))
+                DemoUI.CreateDarkIsland(UIPage.Status(
+                    DemoIcons.Outline(DemoIcons.Shield),
+                    UIColorStyle.Warning,
+                    "Session expired",
+                    "Re-authenticate to resume editing production firewall rules.",
+                    UIButtons.Primary("Sign in").SetUrl("/screens/sign-in")
+                ), padding: 20)
             ),
             columns: 24
         );

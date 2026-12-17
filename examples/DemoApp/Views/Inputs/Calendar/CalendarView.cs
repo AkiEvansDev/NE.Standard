@@ -141,30 +141,24 @@ internal sealed class CalendarView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateThemeComparisonGroup()
         => DemoUI.CreateExample("Light vs Dark island range & read-only matrix",
             UILayout.Columns(24,
-                new SurfaceComponent()
-                    .SetSurface(UISurfaceStyle.Surface)
-                    .SetContent(UILayout.Stack(10,
-                        UIText.Label("Read-only marked release schedule"),
-                        new CalendarComponent()
-                            .SetTitle("August 2026 releases")
-                            .SetMarkedDays(Paydays)
-                            .SetValue(Release)
-                            .SetIsReadOnly(true)
-                    )),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(10,
-                        UIText.Label("Dark theme range calendar (MinDistance = 3)"),
-                        new CalendarComponent()
-                            .SetTitle("Maintenance freeze")
-                            .SetIsRange()
-                            .SetMinDistance(TimeSpan.FromDays(3))
-                            .SetMarkedDays(Paydays)
-                            .SetValue(Release.AddDays(-4))
-                            .SetEndValue(Release)
-                    ))
+                UILayout.Stack(10,
+                    UIText.Label("Read-only marked release schedule"),
+                    new CalendarComponent()
+                        .SetTitle("August 2026 releases")
+                        .SetMarkedDays(Paydays)
+                        .SetValue(Release)
+                        .SetIsReadOnly(true)
+                ),
+                DemoUI.CreateDarkIsland(UILayout.Stack(10,
+                    UIText.Label("Dark theme range calendar (MinDistance = 3)"),
+                    new CalendarComponent()
+                        .SetTitle("Maintenance freeze")
+                        .SetIsRange()
+                        .SetMinDistance(TimeSpan.FromDays(3))
+                        .SetMarkedDays(Paydays)
+                        .SetValue(Release.AddDays(-4))
+                        .SetEndValue(Release)
+                ))
             ),
             columns: 24
         );

@@ -295,24 +295,20 @@ internal sealed class ParagraphView : DemoComponentView, IUIViewDefinition
                         .SetDescriptionType(UITextAppearance.Caption)
                         .SetDescriptionColor(UIThemeColor.Muted)
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        new ParagraphComponent()
-                            .SetShowQuoteLine(true)
-                            .SetQuoteLineColor(UIThemeColor.FromStyle(UIColorStyle.Info))
-                            .SetTitle("Info quote line on dark")
-                            .SetTitleType(UITextAppearance.Subtitle)
-                            .SetDescription("Zero-downtime livepatch is active across **eu-west** and **us-east**."),
-                        new ParagraphComponent()
-                            .SetShowQuoteLine(true)
-                            .SetQuoteLineColor(UIThemeColor.FromStyle(UIColorStyle.Success))
-                            .SetDescription("All 12 replicas passed post-deploy readiness checks.")
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    new ParagraphComponent()
+                        .SetShowQuoteLine(true)
+                        .SetQuoteLineColor(UIThemeColor.FromStyle(UIColorStyle.Info))
+                        .SetTitle("Info quote line on dark")
+                        .SetTitleType(UITextAppearance.Subtitle)
+                        .SetDescription("Zero-downtime livepatch is active across **eu-west** and **us-east**."),
+                    new ParagraphComponent()
+                        .SetShowQuoteLine(true)
+                        .SetQuoteLineColor(UIThemeColor.FromStyle(UIColorStyle.Success))
+                        .SetDescription("All 12 replicas passed post-deploy readiness checks.")
+                ))
             ),
             columns: 24,
-            note: "`SetFieldNote(true)` aligns a helper paragraph's horizontal inset and spacing with the input field above it (`UIForm.Field` sets it automatically)."
+            note: "`SetFieldNote(true)` marks a helper paragraph below a form control (`UIForm.Field` sets it automatically), staying flush with fields and stepping in to match a checkbox or switch label."
         );
 }

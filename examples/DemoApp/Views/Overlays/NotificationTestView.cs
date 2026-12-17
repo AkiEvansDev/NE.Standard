@@ -166,8 +166,7 @@ internal sealed class NotificationTestView : DemoTestView, IUIViewDefinition
     private static ContainerComponent CreateWrapGroup()
     {
         return DemoUI.CreateGroup(WrapGroup, Words + "wrap.title",
-            content => content.AddChild(new SurfaceComponent()
-                .SetContent(CreateButton(Words + "wrap.show", nameof(NotificationTestController.NotifyLong), UIButtonVariant.Outline))
+            content => content.AddChild(CreateButton(Words + "wrap.show", nameof(NotificationTestController.NotifyLong), UIButtonVariant.Outline)
                 .SetPlacement(1, 1, 24, 1)
             ),
             note: Words + "wrap.note",
@@ -177,11 +176,9 @@ internal sealed class NotificationTestView : DemoTestView, IUIViewDefinition
 
     private static ContainerComponent CreateDeliveryOptionsGroup()
         => DemoUI.CreateGroup(DeliveryGroup, Words + "delivery.title",
-            content => content.AddChild(new SurfaceComponent()
-                .SetContent(UILayout.Row(8)
-                    .AddChild(CreateButton(Words + "delivery.deep-link", nameof(NotificationTestController.NotifyDeepLink), UIButtonVariant.Primary))
-                    .AddChild(CreateButton(Words + "delivery.no-fallback", nameof(NotificationTestController.NotifySystemOnly), UIButtonVariant.Outline))
-                )
+            content => content.AddChild(UILayout.Row(8)
+                .AddChild(CreateButton(Words + "delivery.deep-link", nameof(NotificationTestController.NotifyDeepLink), UIButtonVariant.Primary))
+                .AddChild(CreateButton(Words + "delivery.no-fallback", nameof(NotificationTestController.NotifySystemOnly), UIButtonVariant.Outline))
                 .SetPlacement(1, 1, 24, 1)
             ),
             note: Words + "delivery.note",
@@ -190,14 +187,12 @@ internal sealed class NotificationTestView : DemoTestView, IUIViewDefinition
 
     private static ContainerComponent CreateAccountPushGroup()
         => DemoUI.CreateGroup(AccountPushGroup, Words + "delivery.account-heading",
-            content => content.AddChild(new SurfaceComponent()
-                .SetContent(UILayout.Row(12)
-                    .AddChild(CreateButton(Words + "delivery.push-account", nameof(NotificationTestController.NotifyAccountTabsAsync), UIButtonVariant.Primary))
-                    .AddChild(new LinkComponent()
-                        .SetVerticalAlignment(UIAlignment.Center)
-                        .SetTitle("demo.mechanisms.pages.user.sign-in")
-                        .SetUrl("/screens/sign-in?returnUrl=%2Foverlays%2Fnotification%3Ftab%3Ddelivery")
-                    )
+            content => content.AddChild(UILayout.Row(12)
+                .AddChild(CreateButton(Words + "delivery.push-account", nameof(NotificationTestController.NotifyAccountTabsAsync), UIButtonVariant.Primary))
+                .AddChild(new LinkComponent()
+                    .SetVerticalAlignment(UIAlignment.Center)
+                    .SetTitle("demo.mechanisms.pages.user.sign-in")
+                    .SetUrl("/screens/sign-in?returnUrl=%2Foverlays%2Fnotification%3Ftab%3Ddelivery")
                 )
                 .SetPlacement(1, 1, 24, 1)
             ),

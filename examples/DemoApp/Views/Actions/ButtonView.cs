@@ -72,7 +72,7 @@ internal sealed class ButtonView : DemoComponentView, IUIViewDefinition
                     )
                     .AddChild(DemoUI.CreateLabelled("Leaving with something unsaved", UIButtons.Pair(UIButtons.Ghost("Discard"), UIButtons.Primary("Keep editing"))))
                 ),
-            note: "The pair at a form's or a dialog's foot is UIButtons.Pair: the safe answer first, the committing one last, at the far edge. The sign-up and the checkout under Screens end in one; when the buttons are the controller's, the same foot is a command bar set to the end."
+            note: "`UIButtons.Pair` places the safe cancel action first and the committing primary action at the trailing edge."
         );
     }
 
@@ -294,7 +294,7 @@ internal sealed class ButtonView : DemoComponentView, IUIViewDefinition
                     .SetShortcut("Alt+S")
             ),
             columns: 24,
-            note: "SetShortcut(\"Ctrl+B\") on any button: the page's one registry presses it, the same one a menu entry's chord and the view's own CreateShortcuts go through. A modified chord fires from a field too, what was typed sent first; an unmodified key typed into a field is the field's; an open dialog keeps the page's chords out of reach. The tooltip names the chord, ⌘ on a Mac, and a chord claimed twice, or one the browser keeps (Ctrl+T, Ctrl+W, Ctrl+Tab), is refused when the view compiles."
+            note: "`SetShortcut(\"Ctrl+B\")` binds a global keyboard chord on any button and displays the platform key in its tooltip."
         );
     }
 
@@ -322,17 +322,13 @@ internal sealed class ButtonView : DemoComponentView, IUIViewDefinition
                         new ButtonComponent().SetVariant(UIButtonVariant.Primary).SetEnabled(false).SetTitle("Disabled")
                     ).SetWrap(true)
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Row(8,
-                        new ButtonComponent().SetVariant(UIButtonVariant.Primary).SetIcon(DemoIcons.Outline(DemoIcons.Upload)).SetTitle("Dark Primary"),
-                        new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetTitle("Dark Outline"),
-                        new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetTitle("Dark Ghost"),
-                        new ButtonComponent().SetVariant(UIButtonVariant.Danger).SetTitle("Dark Danger"),
-                        new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetPressed(true).SetTitle("Dark Pressed")
-                    ).SetWrap(true))
+                DemoUI.CreateDarkIsland(UILayout.Row(8,
+                    new ButtonComponent().SetVariant(UIButtonVariant.Primary).SetIcon(DemoIcons.Outline(DemoIcons.Upload)).SetTitle("Dark Primary"),
+                    new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetTitle("Dark Outline"),
+                    new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetTitle("Dark Ghost"),
+                    new ButtonComponent().SetVariant(UIButtonVariant.Danger).SetTitle("Dark Danger"),
+                    new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetPressed(true).SetTitle("Dark Pressed")
+                ).SetWrap(true))
             ),
             columns: 24
         );

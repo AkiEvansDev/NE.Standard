@@ -117,28 +117,30 @@ internal sealed class FlyoutView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateLazyGroup()
         => DemoUI.CreateExample("Lazy OnOpen & OnClose probe (UISurfaceLoadingMode)",
             new SurfaceComponent()
-                .SetContent(new FlyoutComponent()
-                    .SetPopupPlacement(UIPopupPlacement.BottomStart)
-                    .SetHorizontalAlignment(UIAlignment.Start)
-                    .SetLoadingMode(UISurfaceLoadingMode.Subtle)
-                    .OnOpen(nameof(FlyoutController.LoadReplicaHealthAsync))
-                    .OnClose(nameof(FlyoutController.CloseReplicaHealth))
-                    .SetAnchor(new ButtonComponent()
-                        .SetVariant(UIButtonVariant.Outline)
-                        .SetIcon(DemoIcons.Outline(DemoIcons.Refresh))
-                        .SetTitle("Inspect replica latency")
-                    )
-                    .SetContent(new ContainerComponent()
-                        .SetWidth(UILayoutLength.Absolute(260))
-                        .AddChild(UILayout.Stack(8)
-                            .AddChild(UIText.Label("api-eu-west-1"))
-                            .AddChild(new ParagraphComponent()
-                                .BindDescription<LazyFlyoutGroupContext>(static x => x.ProbeLine, UIBindingScope.Relative)
-                                .SetDescriptionType(UITextAppearance.Body)
+                .SetContent(UILayout.Ends(
+                    UIText.Body("api-eu-west-1", "Production · eu-west"),
+                    new FlyoutComponent()
+                        .SetPopupPlacement(UIPopupPlacement.BottomEnd)
+                        .SetHorizontalAlignment(UIAlignment.End)
+                        .SetLoadingMode(UISurfaceLoadingMode.Subtle)
+                        .OnOpen(nameof(FlyoutController.LoadReplicaHealthAsync))
+                        .OnClose(nameof(FlyoutController.CloseReplicaHealth))
+                        .SetAnchor(new ButtonComponent()
+                            .SetVariant(UIButtonVariant.Outline)
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Refresh))
+                            .SetTitle("Inspect replica latency")
+                        )
+                        .SetContent(new ContainerComponent()
+                            .SetWidth(UILayoutLength.Absolute(260))
+                            .AddChild(UILayout.Stack(8)
+                                .AddChild(UIText.Label("api-eu-west-1"))
+                                .AddChild(new ParagraphComponent()
+                                    .BindDescription<LazyFlyoutGroupContext>(static x => x.ProbeLine, UIBindingScope.Relative)
+                                    .SetDescriptionType(UITextAppearance.Body)
+                                )
                             )
                         )
-                    )
-                ),
+                )),
             note: "`OnOpen` runs an async probe while the panel shows its top loading wave (`UISurfaceLoadingMode.Subtle`); dismissing fires `OnClose`.",
             context: nameof(FlyoutController.LazyGroup)
         );
@@ -286,7 +288,8 @@ internal sealed class FlyoutView : DemoComponentView, IUIViewDefinition
                     )
                     .AddChild(UIText.Label("ContextMenu — the same panel, opened by a right-click or a long press instead").SetTitleWrap(true))
                     .AddChild(new SurfaceComponent()
-                        .SetSurface(UISurfaceStyle.Surface)
+                        .SetSurface(UISurfaceStyle.Tinted)
+                        .SetBorderThickness(UIThickness.Uniform(0))
                         .SetContextMenu(new MenuComponent().SetItems(
                         [
                             new MenuItem { Id = "menu-release", Kind = UIMenuItemKind.Header, Title = "Release 481" },

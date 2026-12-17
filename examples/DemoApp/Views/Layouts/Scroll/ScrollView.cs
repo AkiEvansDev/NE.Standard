@@ -34,12 +34,16 @@ internal sealed class ScrollView : DemoComponentView, IUIViewDefinition
             .BindVerticalScroll<ScrollController>(static x => x.ScrollGroup.VerticalScroll)
             .BindScrollSnap<ScrollController>(static x => x.ScrollGroup.ScrollSnap)
             .BindScrollFade<ScrollController>(static x => x.ScrollGroup.ScrollFade)
+            .SetPadding(UIThickness.Uniform(12))
+            .SetBorderThickness(UIThickness.Uniform(1))
+            .SetBorderColor(UIThemeColor.Border)
+            .SetBorderRadius(UICornerRadius.Uniform(8))
             // MaxHeight rather than Height: the bound Height row would render its unset state as `auto`.
-            .SetMaxHeight(UILayoutLength.Absolute(200))
+            .SetMaxHeight(UILayoutLength.Absolute(220))
             // Bigger than the box on both axes, or neither scroll row would say anything.
             .AddChildren(CreateTileRows(rows: 6, columns: 12))
             .SetPlacement(1, 1, 24, 1)
-        ), contentMinHeight: 300);
+        ), contentMinHeight: 280, framed: false);
 
     /// <summary>
     /// The rows as children of the viewport itself: a scroll comes to rest on a child, so a wrapper would leave one stop.
@@ -84,29 +88,33 @@ internal sealed class ScrollView : DemoComponentView, IUIViewDefinition
                 UILayout.Columns(16,
                     // Down only: sideways would take each row's trailing state out of sight.
                     DemoUI.CreateLabelled("Down only — more rows than room", new ScrollContainerComponent()
-                        .SetHeight(UILayoutLength.Absolute(280))
+                        .SetHeight(UILayoutLength.Absolute(260))
                         .SetPadding(UIThickness.Uniform(12))
                         .SetBorderThickness(UIThickness.Uniform(1))
                         .SetBorderColor(UIThemeColor.Border)
+                        .SetBorderRadius(UICornerRadius.Uniform(8))
                         .VerticalScrollOnly()
                         .SetScrollFade(true)
                         .AddChild(CreateDeployRows())
                     ),
-                    // Sideways only: the rows are as tall as they need to be and the page carries them.
+                    // Sideways only: matching viewport frame height and radius beside the vertical list.
                     DemoUI.CreateLabelled("Sideways only — more columns than room", new ScrollContainerComponent()
+                        .SetHeight(UILayoutLength.Absolute(260))
                         .HorizontalScrollOnly()
                         .SetPadding(UIThickness.Uniform(12))
                         .SetBorderThickness(UIThickness.Uniform(1))
                         .SetBorderColor(UIThemeColor.Border)
+                        .SetBorderRadius(UICornerRadius.Uniform(8))
+                        .SetScrollFade(true)
                         .AddChild(CreateReleaseTable())
                     )
                 ),
-                // Both axes at once: the picture keeps its size and the box moves over it.
-                DemoUI.CreateLabelled("Both ways — a picture larger than its box", new ScrollContainerComponent()
+                // Both axes at once: the picture fills its viewport edge to edge inside one rounded border.
+                DemoUI.CreateLabelled("Both ways — panning a large image", new ScrollContainerComponent()
                     .SetHeight(UILayoutLength.Absolute(240))
-                    .SetPadding(UIThickness.Uniform(12))
                     .SetBorderThickness(UIThickness.Uniform(1))
                     .SetBorderColor(UIThemeColor.Border)
+                    .SetBorderRadius(UICornerRadius.Uniform(8))
                     .SetScroll(UIScrollMode.Auto, UIScrollMode.Auto)
                     .AddChild(new ImageComponent()
                         .SetSource(DemoImages.HarbourSky)
@@ -116,7 +124,8 @@ internal sealed class ScrollView : DemoComponentView, IUIViewDefinition
                     )
                 )
             ),
-            columns: 24
+            columns: 24,
+            note: "Lock scrolling to the axis that actually overflows (`VerticalScrollOnly`, `HorizontalScrollOnly`, or both) with soft `ScrollFade` masks."
         );
     }
 
@@ -220,13 +229,15 @@ internal sealed class ScrollView : DemoComponentView, IUIViewDefinition
                     DemoUI.CreateLabelled("None — stays where it was", CreateChat(anchored: false))
                 ),
                 // A job that has not finished: the anchor alone keeps the newest line in sight.
-                DemoUI.CreateLabelled("End — a job that is still running", new ScrollContainerComponent()
+                DemoUI.CreateLabelled("End — live job output", new ScrollContainerComponent()
                     .VerticalScrollOnly()
                     .AnchorToEnd()
+                    .SetScrollFade(true)
                     .SetHeight(UILayoutLength.Absolute(200))
                     .SetPadding(UIThickness.Uniform(12))
                     .SetBorderThickness(UIThickness.Uniform(1))
                     .SetBorderColor(UIThemeColor.Border)
+                    .SetBorderRadius(UICornerRadius.Uniform(8))
                     .AddChild(new ParagraphComponent()
                         .BindDescription<ScrollAnchorGroupContext>(static x => x.Output, UIBindingScope.Relative)
                         .SetDescriptionType(UITextAppearance.Caption)
@@ -234,7 +245,7 @@ internal sealed class ScrollView : DemoComponentView, IUIViewDefinition
                     )
                 )
             ),
-            note: "Send a message: one viewport is showing what just arrived, the other is still where it was left — the only difference between them is ScrollAnchor. Scroll the anchored one up and send again: it stays where you left it, and takes the pin back when you return to the bottom. Append output: the newest line stays in sight without the reader chasing it down the pane.",
+            note: "`AnchorToEnd()` keeps new messages and log lines pinned to the bottom until the user scrolls up, then re-pins upon returning.",
             columns: 24,
             context: AnchorGroup,
             initControls: controls => DemoUI.InitControls(controls, new Dictionary<string, string>
@@ -249,11 +260,13 @@ internal sealed class ScrollView : DemoComponentView, IUIViewDefinition
     {
         ScrollContainerComponent viewport = new ScrollContainerComponent()
             .VerticalScrollOnly()
+            .SetScrollFade(true)
             .SetScrollAnchor(anchored ? UIScrollAnchor.End : UIScrollAnchor.None)
             .SetHeight(UILayoutLength.Absolute(220))
             .SetPadding(UIThickness.Uniform(12))
             .SetBorderThickness(UIThickness.Uniform(1))
-            .SetBorderColor(UIThemeColor.Border);
+            .SetBorderColor(UIThemeColor.Border)
+            .SetBorderRadius(UICornerRadius.Uniform(8));
 
         return viewport.AddChild(UILayout.Stack(10)
             .AddChild(CreateMessage("Robin", "The staging deploy is stuck on the health check again.", false))
@@ -298,28 +311,34 @@ internal sealed class ScrollView : DemoComponentView, IUIViewDefinition
     /// <remarks>The rows are not wrapped in a stack: a scroll rests on the viewport's children, and a wrapper would be one stop.</remarks>
     private static ContainerComponent CreateSnapGroup()
     {
-        return DemoUI.CreateExample("Scroll snapping",
-            new ScrollContainerComponent()
-                .VerticalScrollOnly()
-                .SetScrollSnap(UIScrollSnapMode.Mandatory)
-                .SetWidth(UILayoutLength.Absolute(420))
-                .SetMaxWidth(UILayoutLength.Fill())
-                .SetHeight(UILayoutLength.Absolute(236))
-                .SetPadding(UIThickness.All(8, 0, 8, 0))
-                .SetBorderThickness(UIThickness.Uniform(1))
-                .SetBorderColor(UIThemeColor.Border)
-                .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Danger)).SetTitle("INC-2207 · web-eu-west-1 down").SetDescription("Resolved in 14 minutes · Robin Hale").SetShowChevron(false))
-                .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("INC-2206 · slow API in Europe West").SetDescription("Resolved in 52 minutes · Grace Kim").SetShowChevron(false))
-                .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("INC-2205 · db-us-east-2 disk full").SetDescription("Resolved in 3 hours · Alex Warren").SetShowChevron(false))
-                .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("INC-2204 · mail-relay queue backed up").SetDescription("Resolved in 25 minutes · Ada Lin").SetShowChevron(false))
-                .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Danger)).SetTitle("INC-2203 · edge-router dropped us-east").SetDescription("Resolved in 9 minutes · Sam Ortega").SetShowChevron(false))
-                .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("INC-2202 · billing-worker retries").SetDescription("Resolved in 1 hour · Priya Nair").SetShowChevron(false))
-                .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("INC-2201 · certificate renewal failed").SetDescription("Resolved in 40 minutes · Robin Hale").SetShowChevron(false))
-                .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("INC-2200 · scheduler missed a backup").SetDescription("Resolved in 2 hours · Grace Kim").SetShowChevron(false)),
+        return DemoUI.CreateExample("Scroll snapping (Mandatory vs Proximity)",
+            UILayout.Columns(16,
+                DemoUI.CreateLabelled("Mandatory — always aligns to a whole row", CreateSnapList(UIScrollSnapMode.Mandatory)),
+                DemoUI.CreateLabelled("Proximity — snaps only near a row edge", CreateSnapList(UIScrollSnapMode.Proximity))
+            ),
             columns: 24,
-            note: "Mandatory snap with each incident a child of the viewport itself: however far a wheel or a finger throws it, the list stops with a whole row at its top, never half a title. On a long list that is read rather than skimmed, Proximity stops only when the scroll ends near a row."
+            note: "Place items directly as children of `ScrollContainerComponent` so `ScrollSnap` lands cleanly on row boundaries without clipping titles."
         );
     }
+
+    private static ScrollContainerComponent CreateSnapList(UIScrollSnapMode mode)
+        => new ScrollContainerComponent()
+            .VerticalScrollOnly()
+            .SetScrollSnap(mode)
+            .SetScrollFade(true)
+            .SetHeight(UILayoutLength.Absolute(240))
+            .SetPadding(UIThickness.All(8, 4, 8, 4))
+            .SetBorderThickness(UIThickness.Uniform(1))
+            .SetBorderColor(UIThemeColor.Border)
+            .SetBorderRadius(UICornerRadius.Uniform(8))
+            .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Danger)).SetTitle("INC-2207 · web-eu-west-1 down").SetDescription("Resolved in 14 minutes · Robin Hale").SetShowChevron(false))
+            .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("INC-2206 · slow API in Europe West").SetDescription("Resolved in 52 minutes · Grace Kim").SetShowChevron(false))
+            .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("INC-2205 · db-us-east-2 disk full").SetDescription("Resolved in 3 hours · Alex Warren").SetShowChevron(false))
+            .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("INC-2204 · mail-relay queue backed up").SetDescription("Resolved in 25 minutes · Ada Lin").SetShowChevron(false))
+            .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Danger)).SetTitle("INC-2203 · edge-router dropped us-east").SetDescription("Resolved in 9 minutes · Sam Ortega").SetShowChevron(false))
+            .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("INC-2202 · billing-worker retries").SetDescription("Resolved in 1 hour · Priya Nair").SetShowChevron(false))
+            .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("INC-2201 · certificate renewal failed").SetDescription("Resolved in 40 minutes · Robin Hale").SetShowChevron(false))
+            .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("INC-2200 · scheduler missed a backup").SetDescription("Resolved in 2 hours · Grace Kim").SetShowChevron(false));
 
     private static ContainerComponent CreateSyncDiffGroup()
         => DemoUI.CreateExample("Synchronized side-by-side scrolling (SetScrollGroup)",
@@ -373,6 +392,7 @@ internal sealed class ScrollView : DemoComponentView, IUIViewDefinition
             .SetPadding(UIThickness.Uniform(12))
             .SetBorderThickness(UIThickness.Uniform(1))
             .SetBorderColor(UIThemeColor.Border)
+            .SetBorderRadius(UICornerRadius.Uniform(8))
             .AddChild(lines);
     }
 
@@ -387,23 +407,21 @@ internal sealed class ScrollView : DemoComponentView, IUIViewDefinition
                         .SetPadding(UIThickness.Uniform(12))
                         .SetBorderThickness(UIThickness.Uniform(1))
                         .SetBorderColor(UIThemeColor.Border)
+                        .SetBorderRadius(UICornerRadius.Uniform(8))
                         .AddChild(CreateMatrixLogRows())
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(12))
-                    .SetContent(DemoUI.CreateLabelled("Dark-theme log viewport (ScrollSnap.Proximity)",
-                        new ScrollContainerComponent()
-                            .VerticalScrollOnly()
-                            .SetScrollSnap(UIScrollSnapMode.Proximity)
-                            .SetScrollFade(true)
-                            .SetHeight(UILayoutLength.Absolute(156))
-                            .SetPadding(UIThickness.Uniform(10))
-                            .SetBorderThickness(UIThickness.Uniform(1))
-                            .SetBorderColor(UIThemeColor.Border)
-                            .AddChildren(CreateSnapLogChildren())
-                    ))
+                DemoUI.CreateDarkIsland(DemoUI.CreateLabelled("Dark-theme log viewport (ScrollSnap.Proximity)",
+                    new ScrollContainerComponent()
+                        .VerticalScrollOnly()
+                        .SetScrollSnap(UIScrollSnapMode.Proximity)
+                        .SetScrollFade(true)
+                        .SetHeight(UILayoutLength.Absolute(156))
+                        .SetPadding(UIThickness.Uniform(10))
+                        .SetBorderThickness(UIThickness.Uniform(1))
+                        .SetBorderColor(UIThemeColor.Border)
+                        .SetBorderRadius(UICornerRadius.Uniform(8))
+                        .AddChildren(CreateSnapLogChildren())
+                ), padding: 14)
             ),
             columns: 24
         );

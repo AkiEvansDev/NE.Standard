@@ -175,23 +175,21 @@ internal sealed class ContainerView : DemoComponentView, IUIViewDefinition
                     )
                     .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 1, 1))
                 )
-                .AddChild(new SurfaceComponent()
+                .AddChild(new CardComponent()
                     .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetMargin(UIResponsive<UIThickness>.Create(UIThickness.All(0, 16, 0, 0), md: UIThickness.All(16, 0, 0, 0)))
-                    .SetContent(UILayout.Stack(12)
-                        .AddChild(new TextComponent()
-                            .SetTitle("api-eu-west-1")
-                            .SetTitleType(UITextAppearance.Subtitle)
-                            .SetDescription("The public API in Amsterdam, one of two replicas")
-                            .SetDescriptionType(UITextAppearance.Caption)
-                            .SetDescriptionColor(UIThemeColor.Muted)
-                        )
-                        .AddChild(UIDetails.List(("Plan", "Pro · 4 vCPU · 16 GB"), ("Region", "eu-west"), ("CPU", "42%"), ("Uptime", "31 days")))
+                    .ConfigureDefaultHeader(header => header
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Server))
+                        .SetTitle("api-eu-west-1")
+                        .SetDescription("Public API in Amsterdam · 1 of 2 replicas")
+                        .SetBadgeTitle("Running")
+                        .SetBadgeVariant(UIBadgeVariant.Success)
                     )
+                    .SetContent(UIDetails.List(("Plan", "Pro · 4 vCPU · 16 GB"), ("Region", "eu-west"), ("CPU", "42%"), ("Uptime", "31 days")))
                     .SetPlacement(1, 2, 24, 1, md: UIGridPlacement.At(2, 1, 23, 1))
                 ),
             columns: 24,
-            note: "SetScrollbarAir(16) on the list's cell, which leaves 16 px before the detail: the scroller in it hangs its overlay bar's room into that air, so its rows end where the search field does rather than 12 px short of it. On a phone the two stand one under the other and there is no air to lend; UILayout.Panes sets it for you."
+            note: "`SetScrollbarAir(16)` reserves gutter space for the list's overlay scrollbar so rows end flush with the search input above them."
         );
     }
 
@@ -284,7 +282,7 @@ internal sealed class ContainerView : DemoComponentView, IUIViewDefinition
                     .SetPlacement(1, 5, 24, 1, md: UIGridPlacement.At(17, 2, 8, 1))
                 ),
             columns: 24,
-            note: "One grid of twenty-four columns with a Spacing of 16. From the medium width the readings take eight columns each, and the events sixteen beside the details' eight, the two stretched to one height; on a phone every part takes all twenty-four, one under another. Only the first row is declared: the rows past it are added as the placements reach them, five on a phone and two above it."
+            note: "One 24-column grid (`Spacing = 16`): three 8-column metrics over a 16+8 split from `md` up, collapsing to full-width rows on phones."
         );
     }
 
@@ -360,7 +358,7 @@ internal sealed class ContainerView : DemoComponentView, IUIViewDefinition
                     )
                     .AddChild(UIText.Body("US East", "Ashburn · us-east").SetMargin(UIThickness.All(0, 8, 0, 0)).SetPlacement(1, 2, 24, 1))
             ),
-            note: "The badge is placed in the picture's own cell and added after it, so it stands over it, held to the corner by its alignment and a margin; nothing is positioned. Added first, it would stand under the picture."
+            note: "Placing two children in the same grid cell layers the later child on top via alignment and margin — no absolute positioning required."
         );
     }
 
@@ -389,6 +387,7 @@ internal sealed class ContainerView : DemoComponentView, IUIViewDefinition
                     )
                     .AddChild(new ScrollContainerComponent()
                         .VerticalScrollOnly()
+                        .SetScrollFade(true)
                         .SetPadding(UIThickness.All(8, 0, 8, 0))
                         .AddChild(UILayout.Stack(2)
                             .AddChild(new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("Disk at 78% on api-eu-west-1").SetDescription("eu-west · 12 minutes ago").SetShowChevron(false))
@@ -408,7 +407,7 @@ internal sealed class ContainerView : DemoComponentView, IUIViewDefinition
                         .SetPlacement(1, 3, 24, 1)
                     )
                 ),
-            note: "Three rows in a panel 260 px tall: the head and the foot are Auto, as tall as they are, and the middle is a Star row that takes what is left, its scroller scrolling inside it."
+            note: "Three rows inside a fixed 260 px shell (`Auto`, `Star`, `Auto`): header and footer stay pinned while the middle row scrolls."
         );
     }
 
@@ -452,30 +451,26 @@ internal sealed class ContainerView : DemoComponentView, IUIViewDefinition
 
     private static ContainerComponent CreateDarkGridMatrixGroup()
         => DemoUI.CreateExample("Responsive 24-column grid on Dark surface island",
-            new SurfaceComponent()
-                .SetTheme(UIThemeMode.Dark)
-                .SetSurface(UISurfaceStyle.Background)
-                .SetPadding(UIThickness.Uniform(16))
-                .SetContent(new ContainerComponent()
-                    .SetSpacing(12)
-                    .AddRow(UIGridUnit.Auto())
-                    .AddChild(new SurfaceComponent()
-                        .SetSurface(UISurfaceStyle.Surface)
-                        .SetContent(UIText.Subtitle("eu-west · 412 nodes", "Primary production pool"))
-                        .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 8, 1))
-                    )
-                    .AddChild(new SurfaceComponent()
-                        .SetSurface(UISurfaceStyle.Surface)
-                        .SetContent(UIText.Subtitle("us-east · 340 nodes", "Failover warm pool"))
-                        .SetPlacement(1, 2, 24, 1, md: UIGridPlacement.At(9, 1, 8, 1))
-                    )
-                    .AddChild(new SurfaceComponent()
-                        .SetSurface(UISurfaceStyle.Tinted)
-                        .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Success))
-                        .SetContent(UIText.Subtitle("99.98% SLA", "Zero packet loss"))
-                        .SetPlacement(1, 3, 24, 1, md: UIGridPlacement.At(17, 1, 8, 1))
-                    )
-                ),
+            DemoUI.CreateDarkIsland(new ContainerComponent()
+                .SetSpacing(12)
+                .AddRow(UIGridUnit.Auto())
+                .AddChild(new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetContent(UIText.Subtitle("eu-west · 412 nodes", "Primary production pool"))
+                    .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 8, 1))
+                )
+                .AddChild(new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetContent(UIText.Subtitle("us-east · 340 nodes", "Failover warm pool"))
+                    .SetPlacement(1, 2, 24, 1, md: UIGridPlacement.At(9, 1, 8, 1))
+                )
+                .AddChild(new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Tinted)
+                    .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Success))
+                    .SetContent(UIText.Subtitle("99.98% SLA", "Zero packet loss"))
+                    .SetPlacement(1, 3, 24, 1, md: UIGridPlacement.At(17, 1, 8, 1))
+                )
+            ),
             columns: 24
         );
 }

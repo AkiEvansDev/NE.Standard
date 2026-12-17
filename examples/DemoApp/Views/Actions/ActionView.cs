@@ -53,15 +53,11 @@ internal sealed class ActionView : DemoComponentView, IUIViewDefinition
     /// </summary>
     private static ContainerComponent CreateSettingsGroup()
     {
-        UIResponsive<UILayoutLength> columnWidth = UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), sm: UILayoutLength.Absolute(380));
-
         return DemoUI.CreateExample("A settings screen",
-            // The sections run across rather than down: three columns of rows is a settings screen, one column is a list.
-            UILayout.Row(32)
-                .AddChild(new StackPanelComponent()
+            UILayout.Columns(24,
+                new StackPanelComponent()
                     .SetOrientation(UIOrientation.Vertical)
                     .SetVerticalAlignment(UIAlignment.Start)
-                    .SetWidth(columnWidth)
                     .SetSpacing(4)
                     .AddChild(new TextComponent()
                         .SetTitle("Account")
@@ -91,12 +87,10 @@ internal sealed class ActionView : DemoComponentView, IUIViewDefinition
                         .SetBadgeTitle("Recommended")
                         .SetBadgeVariant(UIBadgeVariant.Warning)
                         .SetUrl("/screens/settings")
-                    )
-                )
-                .AddChild(new StackPanelComponent()
+                    ),
+                new StackPanelComponent()
                     .SetOrientation(UIOrientation.Vertical)
                     .SetVerticalAlignment(UIAlignment.Start)
-                    .SetWidth(columnWidth)
                     .SetSpacing(4)
                     .AddChild(new TextComponent()
                         .SetTitle("Notifications")
@@ -120,12 +114,10 @@ internal sealed class ActionView : DemoComponentView, IUIViewDefinition
                         // A named glyph replaces the built-in chevron, saying the row leaves the current panel.
                         .SetTrailingIcon(DemoIcons.ExternalLink)
                         .SetUrl("/screens/admin")
-                    )
-                )
-                .AddChild(new StackPanelComponent()
+                    ),
+                new StackPanelComponent()
                     .SetOrientation(UIOrientation.Vertical)
                     .SetVerticalAlignment(UIAlignment.Start)
-                    .SetWidth(columnWidth)
                     .SetSpacing(4)
                     .AddChild(new TextComponent()
                         .SetTitle("Danger zone")
@@ -133,12 +125,18 @@ internal sealed class ActionView : DemoComponentView, IUIViewDefinition
                         .SetTitleColor(UIThemeColor.Muted)
                     )
                     .AddChild(new ActionComponent()
+                        .SetIcon(DemoIcons.Download)
+                        .SetTitle("Export workspace data")
+                        .SetDescription("Snapshots, audit logs & keys")
+                        .SetTrailingText("Archive")
+                    )
+                    .AddChild(new ActionComponent()
                         .SetIcon(DemoIcons.Alert)
                         .SetVariant(UIButtonVariant.Danger)
                         .SetTitle("Delete this server")
                         .SetDescription("Cannot be undone")
                     )
-                ),
+            ),
             columns: 24
         );
     }
@@ -151,10 +149,8 @@ internal sealed class ActionView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Frameless action rows inside a card",
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Surface)
-                .SetHorizontalAlignment(UIAlignment.Start)
                 .SetPadding(UIThickness.Uniform(6))
                 .SetContent(UILayout.Stack(2)
-                    .SetWidth(UILayoutLength.Absolute(260))
                     // No chevron: in a popover it would promise a submenu, and TrailingIcon cannot say that (unset draws it).
                     .AddChild(new ActionComponent()
                         .SetVariant(UIButtonVariant.Ghost)
@@ -198,11 +194,8 @@ internal sealed class ActionView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateAgainstButtonGroup()
     {
         return DemoUI.CreateExample("ActionComponent vs ButtonComponent",
-            // One column and one width for both, or how much of the offered width each takes cannot be seen.
             new SurfaceComponent()
-                .SetHorizontalAlignment(UIAlignment.Start)
                 .SetContent(UILayout.Stack(8)
-                    .SetWidth(UILayoutLength.Absolute(300))
                     .AddChild(UIText.Label("ButtonComponent"))
                     .AddChild(new ButtonComponent()
                         .SetVariant(UIButtonVariant.Ghost)
@@ -234,15 +227,11 @@ internal sealed class ActionView : DemoComponentView, IUIViewDefinition
                     new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.FileText)).SetTitle("Ghost navigation row").SetTrailingText("Read"),
                     new ActionComponent().SetEnabled(false).SetIcon(DemoIcons.Outline(DemoIcons.Lock)).SetTitle("Disabled row").SetTrailingText("Locked")
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(8,
-                        new ActionComponent().SetIcon(DemoIcons.Outline(DemoIcons.Shield)).SetTitle("Dark · TLS certificates").SetTrailingText("Valid"),
-                        new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.History)).SetTitle("Dark · Audit log").SetTrailingText("48 events"),
-                        new ActionComponent().SetVariant(UIButtonVariant.Danger).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetTitle("Dark · Drain node").SetDescription("Graceful 60 s timeout")
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(8,
+                    new ActionComponent().SetIcon(DemoIcons.Outline(DemoIcons.Shield)).SetTitle("Dark · TLS certificates").SetTrailingText("Valid"),
+                    new ActionComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Outline(DemoIcons.History)).SetTitle("Dark · Audit log").SetTrailingText("48 events"),
+                    new ActionComponent().SetVariant(UIButtonVariant.Danger).SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetTitle("Dark · Drain node").SetDescription("Graceful 60 s timeout")
+                ))
             ),
             columns: 24
         );

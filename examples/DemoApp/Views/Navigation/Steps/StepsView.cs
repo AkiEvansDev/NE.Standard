@@ -54,8 +54,6 @@ internal sealed class StepsView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Switching sections on the page",
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Surface)
-                .SetWidth(UILayoutLength.Absolute(420))
-                .SetMaxWidth(UILayoutLength.Fill())
                 .SetContent(UILayout.Stack(16)
                     .AddChild(new StepsComponent(WizardStepsId)
                         .SetSelectedKey("region")
@@ -97,8 +95,6 @@ internal sealed class StepsView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Unlocking future steps",
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Surface)
-                .SetWidth(UILayoutLength.Absolute(420))
-                .SetMaxWidth(UILayoutLength.Fill())
                 .SetContent(UILayout.Stack(16)
                     .AddChild(new StepsComponent()
                         .BindItems<LockedStepsContext>(static x => x.Steps, UIBindingScope.Relative)
@@ -121,8 +117,6 @@ internal sealed class StepsView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Vertical steps",
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Surface)
-                .SetWidth(UILayoutLength.Absolute(340))
-                .SetMaxWidth(UILayoutLength.Fill())
                 .SetContent(new StepsComponent()
                     .SetOrientation(UIOrientation.Vertical)
                     .SetSelectedKey("restore")
@@ -144,8 +138,6 @@ internal sealed class StepsView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Running a command on a step",
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Surface)
-                .SetWidth(UILayoutLength.Absolute(420))
-                .SetMaxWidth(UILayoutLength.Fill())
                 .SetContent(new StepsComponent()
                     .BindItems<CommandStepsContext>(static x => x.Steps, UIBindingScope.Relative)
                     .BindSelectedKey<CommandStepsContext>(static x => x.SelectedKey, UIBindingScope.Relative)
@@ -171,26 +163,22 @@ internal sealed class StepsView : DemoComponentView, IUIViewDefinition
                             .SetItems(
                             [
                                 new TextItem { Id = "compile", Title = "Compile", Description = "0 warnings · 1.8 s" },
-                                new TextItem { Id = "verify", Title = "Smoke tests", Description = "32 checks running", BadgeTitle = "Active", BadgeVariant = UIBadgeVariant.Info },
+                                new TextItem { Id = "verify", Title = "Verify", Description = "32 checks running", BadgeTitle = "Active", BadgeVariant = UIBadgeVariant.Info },
                                 new TextItem { Id = "ship", Title = "Promote", Description = "eu-west & us-east" }
                             ])
                     )),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Label("Dark runbook steps (Vertical)"),
-                        new StepsComponent()
-                            .SetOrientation(UIOrientation.Vertical)
-                            .SetSelectedKey("drain")
-                            .SetItems(
-                            [
-                                new TextItem { Id = "freeze", Title = "Freeze schema migrations", Description = "Completed at 18:00 UTC" },
-                                new TextItem { Id = "drain", Title = "Drain edge connections", Description = "2 of 12 nodes remaining" },
-                                new TextItem { Id = "cutover", Title = "Cut over primary VIP", Description = "Awaiting drain completion", CanSelect = false }
-                            ])
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Label("Dark runbook steps (Vertical)"),
+                    new StepsComponent()
+                        .SetOrientation(UIOrientation.Vertical)
+                        .SetSelectedKey("drain")
+                        .SetItems(
+                        [
+                            new TextItem { Id = "freeze", Title = "Freeze schema migrations", Description = "Completed at 18:00 UTC" },
+                            new TextItem { Id = "drain", Title = "Drain edge connections", Description = "2 of 12 nodes remaining" },
+                            new TextItem { Id = "cutover", Title = "Cut over primary VIP", Description = "Awaiting drain completion", CanSelect = false }
+                        ])
+                ))
             ),
             columns: 24,
             note: "`ConfigureDefaultTemplate` customises step typography and badges without replacing the built-in step indicator track."

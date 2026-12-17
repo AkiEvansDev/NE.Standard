@@ -61,7 +61,6 @@ internal sealed class LinkView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Standalone, external & download links",
             new SurfaceComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(372))
                 .SetContent(UILayout.Stack(14)
                     .AddChild(new ParagraphComponent()
                         .SetTitle("Rollout paused")
@@ -99,7 +98,6 @@ internal sealed class LinkView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("LinkComponent vs UIButtons.Link",
             new SurfaceComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(372))
                 .SetContent(UILayout.Stack(12)
                     .AddChild(UIText.Label("LinkComponent — an address"))
                     .AddChild(new LinkComponent()
@@ -176,25 +174,21 @@ internal sealed class LinkView : DemoComponentView, IUIViewDefinition
                         .SetUrl("/screens/settings")
                         .SetHorizontalAlignment(UIAlignment.Start)
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(10,
-                        UIText.Label("Dark theme links"),
-                        new LinkComponent()
-                            .SetIcon(DemoIcons.Outline(DemoIcons.Server))
-                            .SetTitle("Open fleet console")
-                            .SetUrl("/screens/admin")
-                            .SetHorizontalAlignment(UIAlignment.Start),
-                        new LinkComponent()
-                            .SetIcon(DemoIcons.Outline(DemoIcons.Download))
-                            .SetTitle("Browse snapshot archive")
-                            .SetBadgeTitle("14 files")
-                            .SetBadgeVariant(UIBadgeVariant.Surface)
-                            .SetUrl("/screens/files")
-                            .SetHorizontalAlignment(UIAlignment.Start)
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(10,
+                    UIText.Label("Dark theme links"),
+                    new LinkComponent()
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Server))
+                        .SetTitle("Open fleet console")
+                        .SetUrl("/screens/admin")
+                        .SetHorizontalAlignment(UIAlignment.Start),
+                    new LinkComponent()
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Download))
+                        .SetTitle("Browse snapshot archive")
+                        .SetBadgeTitle("14 files")
+                        .SetBadgeVariant(UIBadgeVariant.Surface)
+                        .SetUrl("/screens/files")
+                        .SetHorizontalAlignment(UIAlignment.Start)
+                ))
             ),
             columns: 24
         );

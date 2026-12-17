@@ -325,34 +325,20 @@ public class TableComponentRenderer : ItemsCollectionRendererBase
             return;
 
         List<UIGridUnit> units = [with(columns.Count)];
-        List<UIGridUnit> tracks = [with(columns.Count)];
 
         for (var i = 0; i < columns.Count; i++)
-        {
             units.Add(columns[i].Width);
-            tracks.Add(ToColumnTrack(columns[i]));
-        }
 
-        _ = root.Style(ColumnsVariable, ContainerComponentRenderer.ToCssGridTemplate(tracks));
+        _ = root.Style(ColumnsVariable, ContainerComponentRenderer.ToCssGridTemplate(units));
 
-        if (ZeroHiddenTracks(columns, tracks) is List<UIGridUnit> sized)
+        if (ZeroHiddenTracks(columns, units) is List<UIGridUnit> sized)
             _ = root.Style(SizedColumnsVariable, ContainerComponentRenderer.ToCssGridTemplate(sized));
 
-        // The splitter's bounds are the author's own, not the floor the track carries: a column may be dragged below the width it was given.
         var limits = WebCssValues.GridTrackLimits(units);
 
         if (limits.Length > 0)
             _ = root.Attribute(WebAttributes.ColumnLimits, limits);
     }
-
-    /// <summary>
-    /// An authored column's width is a floor and a share, not an exact size: an absolute width becomes a star with that width as its floor,
-    /// so a hidden column's width redistributes rather than vanishing; a fixed column (checkbox, detail chevron) keeps its exact width.
-    /// </summary>
-    private static UIGridUnit ToColumnTrack(UITableColumn column)
-        => !column.Fixed && column.Width is { Unit: UIGridUnitType.Absolute, Value: > 0 } width
-            ? UIGridUnit.Star(width.Value, min: width.Value)
-            : column.Width;
 
     private static List<UIGridUnit>? ZeroHiddenTracks(IReadOnlyList<UITableColumn> columns, List<UIGridUnit> tracks)
     {

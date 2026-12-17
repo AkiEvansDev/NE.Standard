@@ -120,14 +120,19 @@ internal sealed partial class InboxController : UIControllerBase
     {
         ArgumentNullException.ThrowIfNull(navigation);
 
-        if (!navigation.TryGetParameter(MessageParameter, out var id) || !Open(id))
+        if (navigation.TryGetParameter(MessageParameter, out var id) && Open(id, bringForward: true))
+            return Task.CompletedTask;
+
+        if (Messages.Count > 0)
+            _ = Open(Messages[0].Id, bringForward: false);
+        else
             Close();
 
         return Task.CompletedTask;
     }
 
     /// <summary>The pane fills from the message, and the row stops being unread.</summary>
-    private bool Open(string id)
+    private bool Open(string id, bool bringForward)
     {
         foreach (DemoMessageItem message in Messages)
         {
@@ -152,7 +157,12 @@ internal sealed partial class InboxController : UIControllerBase
                 Attachments.Add(new TextItem { Id = attachment, Icon = DemoIcons.Outline(DemoIcons.File), Title = attachment });
 
             AttachmentsVisibility = message.Attachments.Length == 0 ? UIVisibility.Collapsed : UIVisibility.Visible;
-            Panes.ShowDetail();
+
+            if (bringForward)
+                Panes.ShowDetail();
+            else
+                Panes.ShowList();
+
             return true;
         }
 
@@ -166,9 +176,9 @@ internal sealed partial class InboxController : UIControllerBase
     [UICommand]
     public UICommandResult OpenMessage(string id)
     {
-        var replacing = _open is not null;
+        var replacing = _open is not null && Panes.DetailInFront;
 
-        if (!Open(id))
+        if (!Open(id, bringForward: true))
             return UICommandResult.Ok();
 
         Dictionary<string, object?> address = new(StringComparer.Ordinal) { [MessageParameter] = id };

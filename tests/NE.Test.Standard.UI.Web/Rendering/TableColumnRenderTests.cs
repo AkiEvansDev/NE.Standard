@@ -83,12 +83,14 @@ public sealed partial class TableColumnRenderTests
     }
 
     [Fact]
-    public async Task FixedSelectionColumnKeepsItsExactWidthWhileAuthoredAbsoluteColumnsTakeAFloorAndShare()
+    public async Task ColumnTracksRenderExactAuthoredGridUnits()
     {
         var html = await RenderedView.RenderAsync<ColumnView>();
         var root = RenderedView.FirstTag(RenderedView.From(html, "ui-table"));
 
-        Assert.Contains("--ui-table-columns: 34px auto auto minmax(112px, 112fr)", root, StringComparison.Ordinal);
+        Assert.Contains("--ui-table-columns: 34px auto auto 112px minmax(96px, auto) minmax(140px, 2fr)", root, StringComparison.Ordinal);
+        Assert.Contains("--ui-table-sized-columns: 34px auto 0px 112px minmax(96px, auto) minmax(140px, 2fr)", root, StringComparison.Ordinal);
+        Assert.Contains($"{WebAttributes.ColumnLimits}=\"5:96: 6:140:\"", root, StringComparison.Ordinal);
 
         var boundHtml = await RenderedView.RenderAsync<BoundSelectionView, BoundSelectionController>();
         var boundRoot = RenderedView.FirstTag(RenderedView.From(boundHtml, "ui-table"));
@@ -139,6 +141,8 @@ public sealed partial class TableColumnRenderTests
                     .AddTextColumn("Name", nameof(TextItem.Title), UIGridUnit.Auto(), key: "name", icon: UIGlyphs.Sort)
                     .AddTextColumn("Note", nameof(TextItem.Title), key: "note", hidden: true)
                     .AddTextColumn("Size", nameof(TextItem.Title), UIGridUnit.Absolute(112), key: "size")
+                    .AddTextColumn("Region", nameof(TextItem.Title), UIGridUnit.Auto(min: 96), key: "region")
+                    .AddTextColumn("Share", nameof(TextItem.Title), UIGridUnit.Star(2, min: 140), key: "share")
                     .SetColumnIcon("name", UIGlyphs.Sort, UIThemeColor.FromStyle(UIColorStyle.Primary))
                     .SetItems([new TextItem { Id = "r", Title = "Row" }])
                 )

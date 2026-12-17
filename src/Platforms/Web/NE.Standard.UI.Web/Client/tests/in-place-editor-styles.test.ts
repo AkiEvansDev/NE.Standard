@@ -67,8 +67,8 @@ function escape(text: string): string {
     return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-test("a field's note stands where the field's words and message do: the field's inset, read off the field before it", () => {
-    assert.match(rule(":is(.ui-input--filled, .ui-input--outline) + .ui-paragraph--field-note"), new RegExp(`--ui-field-inset: calc\\(0\\.75rem \\+ ${escape(Border)}\\);`));
-    assert.match(rule(".ui-input--underline + .ui-paragraph--field-note"), /--ui-field-inset: 0px;/);
-    assert.match(rule(".ui-paragraph--field-note > .ui-text__body"), /padding-inline: var\(--ui-field-inset, 0px\) var\(--ui-field-note-end, var\(--ui-field-inset, 0px\)\);/);
+test("a field's note and validation message stand flush with the field's edge, never inheriting the field's inner text inset", () => {
+    assert.doesNotMatch(css, /\.ui-input--(?:filled|outline|ghost|underline)[^{]*\+\s*\.ui-paragraph--field-note/);
+    assert.match(rule(".ui-paragraph--field-note > .ui-text__body"), /padding-inline-start: var\(--ui-field-note-inset, 0px\);/);
+    assert.match(rule(".ui-validation-message"), /padding: 0;/);
 });

@@ -28,7 +28,7 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
             .HorizontalScrollOnly()
             .AddChild(CreateWorkspace())
             .SetPlacement(1, 1, 24, 1)
-        ), 380);
+        ), 380, framed: false);
 
     /// <summary>
     /// The chat across three rows on the left; on the right the tasks over the tree, a bar between the two columns and one between the
@@ -43,10 +43,34 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
             .SetRow(1, UIGridUnit.Star())
             .AddRow(UIGridUnit.Auto())
             .AddRow(UIGridUnit.Star())
+            .SetBorderThickness(UIThickness.Uniform(1))
+            .SetBorderColor(UIThemeColor.Border)
+            .SetBorderRadius(UICornerRadius.Uniform(8))
             .SetOverflow(UIOverflow.Hidden)
-            .AddPane("chat", UIGridPlacement.At(1, 1, 15, 3), Pane("Chat", "The main pane. Drag the bar at the top of any pane onto another pane: the two trade places."))
-            .AddPane("tasks", UIGridPlacement.At(17, 1, 8, 1), Pane("Background tasks", "Or press Tab to a grip, then Space, an arrow to choose the place, and Space again."))
-            .AddPane("tree", UIGridPlacement.At(17, 3, 8, 1), Pane("Working tree", "The bars size the places, not the panes: a pane takes the size of the place it lands in."))
+            .AddPane("chat", UIGridPlacement.At(1, 1, 15, 3), WorkspacePane(UISurfaceStyle.Background, UILayout.Stack(12,
+                UIText.Subtitle("Release chat", "Drag any top grip onto another pane to swap places."),
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetBorderThickness(UIThickness.Uniform(0))
+                    .SetPadding(UIThickness.All(12, 8, 12, 8))
+                    .SetContent(UIText.Caption("Robin Hale · 12:04", "Canary in eu-west passed all 12 probes.")),
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Tinted)
+                    .SetBackground(UIThemeColor.Primary)
+                    .SetBorderThickness(UIThickness.Uniform(0))
+                    .SetPadding(UIThickness.All(12, 8, 12, 8))
+                    .SetContent(UIText.Caption("Grace Kim · 12:05", "Promoting wave 2 to eu-central now."))
+            )))
+            .AddPane("tasks", UIGridPlacement.At(17, 1, 8, 1), WorkspacePane(UISurfaceStyle.Surface, UILayout.Stack(8,
+                UIText.Label("Tasks"),
+                new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Check)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Success)).SetTitle("Build billing:2.5.0").SetTitleType(UITextAppearance.Caption),
+                new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Clock)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("Drain eu-central-1").SetTitleType(UITextAppearance.Caption)
+            )))
+            .AddPane("tree", UIGridPlacement.At(17, 3, 8, 1), WorkspacePane(UISurfaceStyle.Surface, UILayout.Stack(8,
+                UIText.Label("Working tree"),
+                new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.FileText)).SetTitle("deploy.yaml").SetTitleType(UITextAppearance.Caption),
+                new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.FileText)).SetTitle("health-check.cs").SetTitleType(UITextAppearance.Caption)
+            )))
             .AddChild(new GridSplitterComponent()
                 .BindPosition<PaneContainerController>(static x => x.PaneGroup.SidePosition)
                 .SetPlacement(16, 1, 1, 3)
@@ -65,27 +89,22 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
             .SetPlacement(1, 1, 24, 1);
 
     /// <summary>
-    /// A pane's content on one shared workspace background; every pane paints an opaque ground so a pane sliding over another hides it.
+    /// A pane's opaque ground inside a split workspace so a lifted pane slides cleanly over its neighbours without double borders.
     /// </summary>
-    private static SurfaceComponent Pane(string title, string description)
+    private static SurfaceComponent WorkspacePane(UISurfaceStyle surface, IVisualComponent content)
         => new SurfaceComponent()
-            .SetSurface(UISurfaceStyle.Background)
-            .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Background))
+            .SetSurface(surface)
+            .SetBackground(UIThemeColor.FromStyle(surface == UISurfaceStyle.Surface ? UIColorStyle.Surface : UIColorStyle.Background))
             .SetVerticalAlignment(UIAlignment.Stretch)
             .SetBorderThickness(UIThickness.Uniform(0))
             .SetBorderRadius(UICornerRadius.Uniform(0))
-            .SetPadding(UIThickness.All(12, 16, 12, 12))
-            .SetContent(new ParagraphComponent()
-                .SetTitle(title)
-                .SetDescription(description)
-                .SetDescriptionType(UITextAppearance.Body)
-                .SetWrapMode(UITextWrapMode.Wrap)
-            );
+            .SetPadding(UIThickness.All(14, 18, 14, 14))
+            .SetContent(content);
 
     protected override ContainerComponent CreateOptions()
         => DemoUI.CreateOptions(
             DemoUI.CreateOptionSection(MainGroup, "Standard"),
-            DemoUI.CreateOptionSection(PaneGroup, "Panes", note: "Bound both ways: move a pane or a bar in the preview and its row here changes; step a row and the preview moves.")
+            DemoUI.CreateOptionSection(PaneGroup, "Panes", note: "Two-way bound: drag a pane or splitter and its row updates here.")
         );
 
     // The board across the page; the wall beside the overview, both read at half of it.
@@ -96,7 +115,7 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
         => [new DemoComponentTab("styles", "demo.tab.styles", [CreateDarkCommandCenterGroup()])];
 
     /// <summary>
-    /// Four panes in a square and no bars: a pane trades places across, down or corner to corner, and the layout is the browser's.
+    /// Four operational dashboard panes in a 2×2 grid: drag any top grip to rearrange, persisted locally by the browser.
     /// </summary>
     private static ContainerComponent CreateBoardGroup()
     {
@@ -104,32 +123,50 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
             new PaneContainerComponent("demo-panes-board")
                 .SetRow(1, UIGridUnit.Star())
                 .AddRow(UIGridUnit.Star())
-                .SetSpacing(8)
+                .SetSpacing(12)
                 .SetHeight(UILayoutLength.Absolute(260))
-                .AddPane("deploys", UIGridPlacement.At(1, 1, 12, 1), BoardPane("Deploys", "3 running"))
-                .AddPane("alerts", UIGridPlacement.At(13, 1, 12, 1), BoardPane("Alerts", "1 open"))
-                .AddPane("costs", UIGridPlacement.At(1, 2, 12, 1), BoardPane("Costs", "Under budget"))
-                .AddPane("on-call", UIGridPlacement.At(13, 2, 12, 1), BoardPane("On call", "Platform team")),
+                .AddPane("deploys", UIGridPlacement.At(1, 1, 12, 1), BoardTile(
+                    DemoIcons.Upload, UIColorStyle.Primary, "Deploys", "3 running", UIBadgeVariant.Success,
+                    "billing #482 · 12/12 healthy in eu-west"
+                ))
+                .AddPane("alerts", UIGridPlacement.At(13, 1, 12, 1), BoardTile(
+                    DemoIcons.Alert, UIColorStyle.Warning, "Alerts", "1 open", UIBadgeVariant.Warning,
+                    "db-us-east-2 disk at 78% · snapshot queued"
+                ))
+                .AddPane("costs", UIGridPlacement.At(1, 2, 12, 1), BoardTile(
+                    DemoIcons.Clock, UIColorStyle.Info, "Monthly spend", "€1 420", UIBadgeVariant.Surface,
+                    "Under €1 800 forecast · 14 days remaining"
+                ))
+                .AddPane("on-call", UIGridPlacement.At(13, 2, 12, 1), BoardTile(
+                    DemoIcons.User, UIColorStyle.Default, "On call", "Platform", UIBadgeVariant.Surface,
+                    "Robin Hale · eu-west shift until 18:00 UTC"
+                )),
             columns: 24,
-            note: "Unbound and named: the order you leave is kept in this browser for the next visit."
+            note: "Named and unbound: hover the top edge of any tile to reveal its grip and drag to swap; order is saved per browser."
         );
     }
 
-    private static SurfaceComponent BoardPane(string title, string status)
+    private static SurfaceComponent BoardTile(string icon, UIColorStyle iconTone, string title, string badge, UIBadgeVariant badgeVariant, string summary)
         => new SurfaceComponent()
             .SetSurface(UISurfaceStyle.Surface)
             .SetVerticalAlignment(UIAlignment.Stretch)
-            .SetPadding(UIThickness.All(12, 16, 12, 12))
-            .SetContent(new ParagraphComponent()
-                .SetTitle(title)
-                .SetDescription(status)
-                .SetDescriptionType(UITextAppearance.Body)
-            );
+            .SetPadding(UIThickness.All(16, 18, 16, 14))
+            .SetContent(UILayout.Stack(8,
+                new TextComponent()
+                    .SetIcon(DemoIcons.Outline(icon))
+                    .SetIconColor(UIThemeColor.FromStyle(iconTone))
+                    .SetTitle(title)
+                    .SetTitleType(UITextAppearance.Subtitle)
+                    .SetBadgeTitle(badge)
+                    .SetBadgeVariant(badgeVariant),
+                new ParagraphComponent()
+                    .SetDescription(summary)
+                    .SetDescriptionType(UITextAppearance.Caption)
+                    .SetDescriptionColor(UIThemeColor.Muted)
+            ));
 
     /// <summary>
-    /// A document and a 240 px outline beside it that keeps its size: carried to the other side, the outline stays as narrow and the
-    /// document as wide, where a pane without the option would take the size of the place it lands in. On a phone the container keeps
-    /// its 480 px minimum width inside a horizontal scroller so the side-by-side relationship stays readable.
+    /// A document and a 240 px outline beside it that keeps its size when swapped to the opposite edge.
     /// </summary>
     private static ContainerComponent CreateKeptGroup()
     {
@@ -138,16 +175,38 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
                 .HorizontalScrollOnly()
                 .AddChild(new PaneContainerComponent("demo-panes-kept")
                     .SetWidth(UILayoutLength.Fill())
-                    .SetMinWidth(UILayoutLength.Absolute(480))
+                    .SetMinWidth(UILayoutLength.Absolute(520))
                     .SetColumn(UIGridPlacement.GridColumns, UIGridUnit.Absolute(240))
                     .AddRow(UIGridUnit.Auto())
-                    .SetSpacing(8)
+                    .SetSpacing(12)
                     .SetHeight(UILayoutLength.Absolute(220))
-                    .AddPane("document", UIGridPlacement.At(1, 1, 23, 2), BoardPane("Release notes", "The page you write"))
-                    .AddPane("outline", UIGridPlacement.At(24, 1, 1, 2), BoardPane("Outline", "240 px on either side"), keepsSize: true)
+                    .AddPane("document", UIGridPlacement.At(1, 1, 23, 2), new SurfaceComponent()
+                        .SetSurface(UISurfaceStyle.Background)
+                        .SetVerticalAlignment(UIAlignment.Stretch)
+                        .SetPadding(UIThickness.All(16, 18, 16, 16))
+                        .SetContent(UILayout.Stack(8,
+                            UIText.Subtitle("Release notes · 2.5.0", "eu-west, eu-central and us-east"),
+                            new ParagraphComponent()
+                                .SetDescription("Zero-downtime rolling cutover with a 10-minute canary health gate. Database index rebuilds now run off the deploy path.")
+                                .SetDescriptionType(UITextAppearance.Body)
+                                .SetDescriptionColor(UIThemeColor.Muted)
+                        )), keepsSize: false
+                    )
+                    .AddPane("outline", UIGridPlacement.At(24, 1, 1, 2), new SurfaceComponent()
+                        .SetSurface(UISurfaceStyle.Surface)
+                        .SetVerticalAlignment(UIAlignment.Stretch)
+                        .SetPadding(UIThickness.All(16, 18, 16, 16))
+                        .SetContent(UILayout.Stack(6,
+                            UIText.Label("Outline · 240 px"),
+                            UIText.Caption("1 · Canary health gate"),
+                            UIText.Caption("2 · Regional rollout order"),
+                            UIText.Caption("3 · Rollback triggers"),
+                            UIText.Caption("4 · Post-deploy metrics")
+                        )), keepsSize: true
+                    )
                 ),
             columns: 24,
-            note: "The outline is added with `keepsSize: true`: drag it by its grip onto the document and it stays 240 px on the other side, the document as wide as before."
+            note: "The outline pane sets `keepsSize: true`: swap it onto the left edge and it remains 240 px wide while the document takes the rest."
         );
     }
 
@@ -160,45 +219,51 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
             new PaneContainerComponent("demo-panes-wall")
                 .SetRow(1, UIGridUnit.Star())
                 .AddRow(UIGridUnit.Star())
-                .SetSpacing(8)
+                .SetSpacing(10)
                 .SetHeight(UILayoutLength.Absolute(260))
-                .AddPane("cpu", UIGridPlacement.At(1, 1, 16, 2), new SurfaceComponent()
+                .AddPane("cpu", UIGridPlacement.At(1, 1, 15, 2), new SurfaceComponent()
                     .SetSurface(UISurfaceStyle.Surface)
                     .SetVerticalAlignment(UIAlignment.Stretch)
-                    .SetPadding(UIThickness.All(12, 16, 12, 12))
-                    .SetContent(new TextComponent()
-                        .SetTitle("42%")
-                        .SetTitleType(UITextAppearance.Display)
-                        .SetDescription("CPU · api-eu-west-1")
-                        .SetDescriptionType(UITextAppearance.Caption)
-                        .SetDescriptionColor(UIThemeColor.Muted)
-                    )
+                    .SetPadding(UIThickness.All(16, 18, 16, 16))
+                    .SetContent(UILayout.Stack(10,
+                        new TextComponent()
+                            .SetTitle("42%")
+                            .SetTitleType(UITextAppearance.Display)
+                            .SetDescription("CPU · api-eu-west-1")
+                            .SetDescriptionType(UITextAppearance.Caption)
+                            .SetDescriptionColor(UIThemeColor.Muted),
+                        new ProgressComponent().SetValue(42)
+                    ))
                 )
-                .AddPane("memory", UIGridPlacement.At(17, 1, 8, 1), new SurfaceComponent()
+                .AddPane("memory", UIGridPlacement.At(16, 1, 9, 1), new SurfaceComponent()
                     .SetSurface(UISurfaceStyle.Surface)
                     .SetVerticalAlignment(UIAlignment.Stretch)
-                    .SetPadding(UIThickness.All(12, 16, 12, 12))
+                    .SetPadding(UIThickness.All(14, 18, 14, 12))
                     .SetContent(new TextComponent()
                         .SetTitle("61%")
                         .SetTitleType(UITextAppearance.Title)
+                        .SetBadgeTitle("9.8 GB")
+                        .SetBadgeVariant(UIBadgeVariant.Surface)
                         .SetDescription("Memory · db-us-east-2")
                         .SetDescriptionType(UITextAppearance.Caption)
                         .SetDescriptionColor(UIThemeColor.Muted)
                     )
                 )
-                .AddPane("requests", UIGridPlacement.At(17, 2, 8, 1), new SurfaceComponent()
+                .AddPane("requests", UIGridPlacement.At(16, 2, 9, 1), new SurfaceComponent()
                     .SetSurface(UISurfaceStyle.Surface)
                     .SetVerticalAlignment(UIAlignment.Stretch)
-                    .SetPadding(UIThickness.All(12, 16, 12, 12))
+                    .SetPadding(UIThickness.All(14, 18, 14, 12))
                     .SetContent(new TextComponent()
                         .SetTitle("18.4k")
                         .SetTitleType(UITextAppearance.Title)
-                        .SetDescription("Requests a minute · edge-router")
+                        .SetBadgeTitle("+6%")
+                        .SetBadgeVariant(UIBadgeVariant.Success)
+                        .SetDescription("Req / min · edge-router")
                         .SetDescriptionType(UITextAppearance.Caption)
                         .SetDescriptionColor(UIThemeColor.Muted)
                     )
                 ),
-            note: "Drag a small pane onto the large slot: it adopts the large slot's size while the previous occupant moves to the small slot."
+            note: "Drag any compact metric pane onto the large slot to promote it; the displaced pane adopts the smaller slot automatically."
         );
     }
 
@@ -209,64 +274,81 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Two-way bound layout",
             UILayout.Stack(12)
-                .AddChild(UIPage.Heading("Overview", "Drag a pane by its grip to put it where you look first.", new ButtonComponent()
+                .AddChild(UIPage.Heading("Overview", "Drag a pane by its top grip to reorder.", new ButtonComponent()
                         .OnClick(nameof(PaneContainerController.RestoreOverview))
-                        .SetVariant(UIButtonVariant.Ghost)
+                        .SetVariant(UIButtonVariant.Outline)
                         .SetSize(UISize.Small)
                         .SetIcon(DemoIcons.Outline(DemoIcons.Undo))
                         .SetTitle("Restore")
                     )
                 )
                 .AddChild(new PaneContainerComponent()
-                    .SetSpacing(8)
-                    .SetHeight(UILayoutLength.Absolute(120))
-                    .AddPane("alerts", UIGridPlacement.At(1, 1, 8, 1), new SurfaceComponent()
-                        .SetSurface(UISurfaceStyle.Surface)
-                        .SetVerticalAlignment(UIAlignment.Stretch)
-                        .SetPadding(UIThickness.All(12, 16, 12, 12))
-                        .SetContent(new ParagraphComponent().SetTitle("Alerts").SetDescription("5 open").SetDescriptionType(UITextAppearance.Body))
-                    )
-                    .AddPane("deploys", UIGridPlacement.At(9, 1, 8, 1), new SurfaceComponent()
-                        .SetSurface(UISurfaceStyle.Surface)
-                        .SetVerticalAlignment(UIAlignment.Stretch)
-                        .SetPadding(UIThickness.All(12, 16, 12, 12))
-                        .SetContent(new ParagraphComponent().SetTitle("Deploys").SetDescription("3 running").SetDescriptionType(UITextAppearance.Body))
-                    )
-                    .AddPane("on-call", UIGridPlacement.At(17, 1, 8, 1), new SurfaceComponent()
-                        .SetSurface(UISurfaceStyle.Surface)
-                        .SetVerticalAlignment(UIAlignment.Stretch)
-                        .SetPadding(UIThickness.All(12, 16, 12, 12))
-                        .SetContent(new ParagraphComponent().SetTitle("On call").SetDescription("Grace Kim").SetDescriptionType(UITextAppearance.Body))
-                    )
+                    .SetSpacing(10)
+                    .SetHeight(UILayoutLength.Absolute(140))
+                    .AddPane("alerts", UIGridPlacement.At(1, 1, 8, 1), OverviewTile("5", "Alerts", "open", UIColorStyle.Warning))
+                    .AddPane("deploys", UIGridPlacement.At(9, 1, 8, 1), OverviewTile("3", "Deploys", "running", UIColorStyle.Success))
+                    .AddPane("on-call", UIGridPlacement.At(17, 1, 8, 1), OverviewTile("Grace", "On call", "eu-west", UIColorStyle.Info))
                     .BindLayout<PaneOverviewGroupContext>(static x => x.Layout, UIBindingScope.Relative)
                 )
                 .AddChild(new TextComponent()
-                    .SetTitle("Kept for you")
+                    .SetTitle("Bound layout")
                     .SetTitleType(UITextAppearance.Caption)
                     .SetTitleColor(UIThemeColor.Muted)
                     .BindDescription<PaneOverviewGroupContext>(static x => x.Layout, UIBindingScope.Relative)
                     .SetDescriptionType(UITextAppearance.Caption)
                 ),
-            note: "`BindLayout` synchronizes every swap back to the controller; pressing Restore resets the bound layout string to its default.",
+            note: "`BindLayout` syncs every swap back to the controller; Restore writes the default layout string back to move panes.",
             context: OverviewGroup
         );
     }
 
+    private static SurfaceComponent OverviewTile(string figure, string label, string sub, UIColorStyle tone)
+        => new SurfaceComponent()
+            .SetSurface(UISurfaceStyle.Surface)
+            .SetVerticalAlignment(UIAlignment.Stretch)
+            .SetPadding(UIThickness.All(14, 18, 14, 12))
+            .SetContent(UILayout.Stack(4,
+                UIText.Label(label),
+                new TextComponent()
+                    .SetTitle(figure)
+                    .SetTitleType(UITextAppearance.Title)
+                    .SetTitleColor(UIThemeColor.FromStyle(tone))
+                    .SetDescription(sub)
+                    .SetDescriptionType(UITextAppearance.Caption)
+                    .SetDescriptionColor(UIThemeColor.Muted)
+            ));
+
     private static ContainerComponent CreateDarkCommandCenterGroup()
         => DemoUI.CreateExample("Dark-theme command center board",
-            new SurfaceComponent()
-                .SetTheme(UIThemeMode.Dark)
-                .SetSurface(UISurfaceStyle.Background)
-                .SetPadding(UIThickness.Uniform(16))
-                .SetContent(new PaneContainerComponent("demo-panes-dark-matrix")
-                    .SetRow(1, UIGridUnit.Star())
-                    .AddRow(UIGridUnit.Star())
-                    .SetSpacing(8)
-                    .SetHeight(UILayoutLength.Absolute(240))
-                    .AddPane("topology", UIGridPlacement.At(1, 1, 12, 2), BoardPane("Cluster topology", "eu-west · 12 healthy pods"))
-                    .AddPane("latency", UIGridPlacement.At(13, 1, 12, 1), BoardPane("p99 latency", "14.2 ms · nominal"))
-                    .AddPane("events", UIGridPlacement.At(13, 2, 12, 1), BoardPane("Recent events", "TLS certificate renewed"))
-                ),
-            columns: 24
+            DemoUI.CreateDarkIsland(new PaneContainerComponent("demo-panes-dark-matrix")
+                .SetRow(1, UIGridUnit.Star())
+                .AddRow(UIGridUnit.Star())
+                .SetSpacing(12)
+                .SetHeight(UILayoutLength.Absolute(260))
+                .AddPane("topology", UIGridPlacement.At(1, 1, 12, 2), new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetVerticalAlignment(UIAlignment.Stretch)
+                    .SetPadding(UIThickness.All(16, 18, 16, 16))
+                    .SetContent(UILayout.Stack(10,
+                        new TextComponent()
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Server))
+                            .SetTitle("Cluster topology")
+                            .SetTitleType(UITextAppearance.Subtitle)
+                            .SetBadgeTitle("Healthy")
+                            .SetBadgeVariant(UIBadgeVariant.Success),
+                        UIDetails.List(("Primary", "eu-west · 12 pods"), ("Warm standby", "eu-central · 6 pods"), ("Edge ingress", "5 PoPs active"))
+                    ))
+                )
+                .AddPane("latency", UIGridPlacement.At(13, 1, 12, 1), BoardTile(
+                    DemoIcons.Bolt, UIColorStyle.Success, "p99 latency", "14.2 ms", UIBadgeVariant.Success,
+                    "Nominal across all 5 regions · SLO 50 ms"
+                ))
+                .AddPane("events", UIGridPlacement.At(13, 2, 12, 1), BoardTile(
+                    DemoIcons.Shield, UIColorStyle.Info, "Recent events", "TLS", UIBadgeVariant.Info,
+                    "Wildcard certificate renewed · valid 90 days"
+                ))
+            ),
+            columns: 24,
+            note: "Dark-theme telemetry panes inside a borderless dark stage — zero nested frame double-borders."
         );
 }

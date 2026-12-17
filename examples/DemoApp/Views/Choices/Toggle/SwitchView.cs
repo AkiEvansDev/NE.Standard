@@ -153,15 +153,11 @@ internal sealed class SwitchView : ToggleView, IUIViewDefinition
                     new SwitchComponent().SetTitle("Read-only · On").SetValue(true).SetIsReadOnly(true),
                     new SwitchComponent().SetTitle("Disabled · Off").SetValue(false).SetEnabled(false)
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Label("Dark theme island"),
-                        new SwitchComponent().SetTitle("Active on dark").SetValue(true),
-                        new SwitchComponent().SetTitle("Inactive on dark").SetValue(false)
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Label("Dark theme island"),
+                    new SwitchComponent().SetTitle("Active on dark").SetValue(true),
+                    new SwitchComponent().SetTitle("Inactive on dark").SetValue(false)
+                ))
             ),
             columns: 24
         );

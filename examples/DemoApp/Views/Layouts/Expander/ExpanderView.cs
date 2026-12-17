@@ -47,7 +47,7 @@ internal sealed class ExpanderView : DemoComponentView, IUIViewDefinition
                 .SetWrapMode(UITextWrapMode.Wrap)
             )
             .SetPlacement(1, 1, 24, 1)
-        ), contentMinHeight: 300);
+        ), contentMinHeight: 300, framed: false);
 
     /// <summary>
     /// The header's own bindings; the chevron is bound on the expander, since it says what the expander does.
@@ -247,7 +247,7 @@ internal sealed class ExpanderView : DemoComponentView, IUIViewDefinition
                     .SetIcon(DemoIcons.Outline(DemoIcons.Undo))
                     .SetTitle("Forget it, so the next open reads again")
                 ),
-            note: "The contents cost a request: the first open goes to the server and every later one does not, so what arrives lands in a box the reader is already looking at. Opening raises Expand and closing raises Collapse — one command per press, and the state each reads is already the new one.",
+            note: "`OnExpand` fetches the log on first open and caches it; both `OnExpand` and `OnCollapse` read the already-updated `Expanded` state.",
             context: LoadGroup
         );
     }
@@ -272,29 +272,26 @@ internal sealed class ExpanderView : DemoComponentView, IUIViewDefinition
                         .SetShowChevron(false)
                         .ConfigureDefaultHeader(header => header
                             .SetIcon(DemoIcons.Outline(DemoIcons.History))
-                            .SetTitle("Chevron-free expander (ShowChevron = false)")
+                            .SetTitle("Chevron-free header")
+                            .SetDescription("ShowChevron = false · click anywhere to toggle")
                             .SetBadgeTitle("Click header")
                             .SetBadgeVariant(UIBadgeVariant.Surface)
                         )
                         .SetContent(UIText.Caption("Hidden disclosure arrow", "Header remains keyboard and pointer toggleable."))
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(10,
-                        new ExpanderComponent()
-                            .SetExpanded(true)
-                            .SetSurface(UISurfaceStyle.Surface)
-                            .ConfigureDefaultHeader(header => header
-                                .SetTitle("Dark · Framed expander")
-                                .SetDescription("eu-west backup policy")
-                            )
-                            .SetContent(UIText.Caption("Nightly snapshots", "Retained 30 days in local object storage.")),
-                        UIPage.Fold("Dark · Quiet fold", false,
-                            UIText.Caption("Quiet variant on dark", "Zero border chrome around nested controls.")
+                DemoUI.CreateDarkIsland(UILayout.Stack(10,
+                    new ExpanderComponent()
+                        .SetExpanded(true)
+                        .SetSurface(UISurfaceStyle.Surface)
+                        .ConfigureDefaultHeader(header => header
+                            .SetTitle("Dark · Framed expander")
+                            .SetDescription("eu-west backup policy")
                         )
-                    ))
+                        .SetContent(UIText.Caption("Nightly snapshots", "Retained 30 days in local object storage.")),
+                    UIPage.Fold("Dark · Quiet fold", false,
+                        UIText.Caption("Quiet variant on dark", "Zero border chrome around nested controls.")
+                    )
+                ))
             ),
             columns: 24
         );

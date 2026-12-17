@@ -370,15 +370,11 @@ internal sealed class MultiSelectView : DemoComponentView, IUIViewDefinition
                     new MultiSelectComponent().SetVariant(UIMultiSelectVariant.Badges).SetAppearance(UIInputAppearance.Outline).SetTitle("Badges · Tinted").SetOptions(BadgeTicketLabels()).SetValue(["outage", "docs"]),
                     new MultiSelectComponent().SetVariant(UIMultiSelectVariant.Button).SetAccessibleName("Filter labels").SetPlaceholder("Labels").SetOptions(Labels()).SetValue(["billing", "frontend"])
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Label("Dark theme island"),
-                        new MultiSelectComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Chips").SetOptions(Labels()).SetValue(["security", "docs"]),
-                        new MultiSelectComponent().SetVariant(UIMultiSelectVariant.Badges).SetTitle("Dark Badges").SetOptions(BadgeTicketLabels()).SetValue(["outage", "resolved"])
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Label("Dark theme island"),
+                    new MultiSelectComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Chips").SetOptions(Labels()).SetValue(["security", "docs"]),
+                    new MultiSelectComponent().SetVariant(UIMultiSelectVariant.Badges).SetTitle("Dark Badges").SetOptions(BadgeTicketLabels()).SetValue(["outage", "resolved"])
+                ))
             ),
             columns: 24
         );

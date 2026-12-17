@@ -249,7 +249,7 @@ internal sealed partial class BarsGroupContext : DemoGroupContext
 
     private static MenuItem[] CreateEntries()
     {
-        MenuItem admin = new() { Id = "admin", Title = "Administration", Icon = DemoIcons.Outline(DemoIcons.Admin) };
+        MenuItem admin = new() { Id = "admin", Title = "Admin", Icon = DemoIcons.Outline(DemoIcons.Admin) };
 
         admin.Items.Add(new MenuItem { Id = "admin/people", Title = "People", Icon = DemoIcons.Outline(DemoIcons.Groups) });
         admin.Items.Add(new MenuItem { Id = "admin/audit", Title = "Audit log", Icon = DemoIcons.Outline(DemoIcons.History) });
@@ -257,7 +257,7 @@ internal sealed partial class BarsGroupContext : DemoGroupContext
         return
         [
             new MenuItem { Id = "chat", Title = "Chat", Icon = DemoIcons.Outline(DemoIcons.MessageSquare), BadgeTitle = "19", BadgeVariant = UIBadgeVariant.Primary, Selected = true },
-            new MenuItem { Id = "archive", Title = "Archived conversations", Icon = DemoIcons.Outline(DemoIcons.Folder) },
+            new MenuItem { Id = "archive", Title = "Archive", Icon = DemoIcons.Outline(DemoIcons.Folder) },
             // Empty, not null: a dot on the icon's corner, something new with nothing to count.
             new MenuItem { Id = "profile", Title = "Profile", Icon = DemoIcons.Outline(DemoIcons.User), BadgeTitle = "" },
             new MenuItem { Id = "rule", Kind = UIMenuItemKind.Separator },

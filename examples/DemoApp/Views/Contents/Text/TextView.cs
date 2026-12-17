@@ -178,9 +178,8 @@ internal sealed class TextView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Overline/Subtitle hierarchy & icon/badge alignment",
             UILayout.Columns(24,
-                DemoUI.CreateLabelled("The small line first — an Overline title over a Subtitle description", UILayout.Row(16,
+                DemoUI.CreateLabelled("The small line first — an Overline title over a Subtitle description", UILayout.Columns(16,
                         new CardComponent()
-                            .SetWidth(UILayoutLength.Absolute(220))
                             .ConfigureDefaultHeader(header => header
                                 .SetIcon(DemoImages.Logo)
                                 .SetIconAlignment(UITextIconAlignment.Content)
@@ -197,7 +196,6 @@ internal sealed class TextView : DemoComponentView, IUIViewDefinition
                                 .SetDescriptionColor(UIThemeColor.Muted)
                             ),
                         new CardComponent()
-                            .SetWidth(UILayoutLength.Absolute(220))
                             .ConfigureDefaultHeader(header => header
                                 .SetIcon(DemoIcons.Shield)
                                 .SetIconAlignment(UITextIconAlignment.Content)
@@ -288,7 +286,7 @@ internal sealed class TextView : DemoComponentView, IUIViewDefinition
                 )
             ),
             columns: 24,
-            note: "A text's description is a label's second line, one line unless SetWrapMode(Wrap) lets it run on; its title runs on only with SetTitleWrap(true). A card's and an expander's header description is prose, and wraps with nothing set. Narrow the window to a phone's width to see the same at the page's own size."
+            note: "`TextComponent` truncates single-line unless `SetWrapMode(Wrap)` / `SetTitleWrap(true)` are set; Card and Expander headers wrap by default."
         );
     }
 
@@ -325,7 +323,7 @@ internal sealed class TextView : DemoComponentView, IUIViewDefinition
                 )
             ),
             columns: 24,
-            note: "Double-click any of the three titles, press F2 while one is focused, or press the pencil beside the first (`new RenameItemEffect(RenameHeadingId)`): the title turns into an inline field of the same font and height (`0 px` layout shift). Enter or blur commits; Escape cancels. The third runs a server command after the two-way bind and refuses `production`, restoring the previous title.",
+            note: "Double-click, press F2, or click the edit button (`RenameItemEffect`) to rename inline with zero layout shift; the third validates on the server and rejects `production`.",
             context: RenameGroup
         );
     }
@@ -336,12 +334,13 @@ internal sealed class TextView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateFoldGroup()
     {
         return DemoUI.CreateExample("Inline expandable fold ([caption]{body})",
-            new TextComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(470))
-                .SetIcon(DemoIcons.Shield)
-                .SetTitle("Two-factor authentication")
-                .SetDescription("Adds a second step when signing in from a new device. [Which devices count?]{A browser that has not signed in "
-                    + "for **thirty days**, or any device after the password changes.}"),
+            new SurfaceComponent()
+                .SetContent(new TextComponent()
+                    .SetIcon(DemoIcons.Shield)
+                    .SetTitle("Two-factor authentication")
+                    .SetDescription("Adds a second step when signing in from a new device. [Which devices count?]{A browser that has not signed in "
+                        + "for **thirty days**, or any device after the password changes.}")
+                ),
             columns: 24
         );
     }
@@ -358,17 +357,13 @@ internal sealed class TextView : DemoComponentView, IUIViewDefinition
                     new TextComponent().SetTitle("Caption role").SetTitleType(UITextAppearance.Caption).SetTitleColor(UIThemeColor.Muted),
                     new TextComponent().SetTitle("Overline role").SetTitleType(UITextAppearance.Overline).SetTitleColor(UIThemeColor.Muted)
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Label("Dark theme semantic ink scale"),
-                        new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Server)).SetTitle("Default ink on dark").SetDescription("Muted secondary description").SetDescriptionType(UITextAppearance.Caption).SetDescriptionColor(UIThemeColor.Muted),
-                        new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Check)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Success)).SetTitle("Success ink").SetTitleColor(UIThemeColor.FromStyle(UIColorStyle.Success)),
-                        new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("Warning ink").SetTitleColor(UIThemeColor.FromStyle(UIColorStyle.Warning)),
-                        new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Danger)).SetTitle("Danger ink").SetTitleColor(UIThemeColor.FromStyle(UIColorStyle.Danger))
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Label("Dark theme semantic ink scale"),
+                    new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Server)).SetTitle("Default ink on dark").SetDescription("Muted secondary description").SetDescriptionType(UITextAppearance.Caption).SetDescriptionColor(UIThemeColor.Muted),
+                    new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Check)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Success)).SetTitle("Success ink").SetTitleColor(UIThemeColor.FromStyle(UIColorStyle.Success)),
+                    new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning)).SetTitle("Warning ink").SetTitleColor(UIThemeColor.FromStyle(UIColorStyle.Warning)),
+                    new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Danger)).SetTitle("Danger ink").SetTitleColor(UIThemeColor.FromStyle(UIColorStyle.Danger))
+                ))
             ),
             columns: 24
         );

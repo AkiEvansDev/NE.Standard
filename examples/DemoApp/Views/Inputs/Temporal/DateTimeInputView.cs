@@ -203,15 +203,11 @@ internal sealed class DateTimeInputView : DemoComponentView, IUIViewDefinition
                     new DateTimeInputComponent().SetAppearance(UIInputAppearance.Underline).SetTitle("Underline · Medium").SetValue(Cutover),
                     new DateTimeInputComponent().SetAppearance(UIInputAppearance.Ghost).SetTitle("Ghost · Inline").SetValue(Cutover)
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Label("Dark theme island"),
-                        new DateTimeInputComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled").SetValue(Cutover),
-                        new DateTimeInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline Range").SetIsRange().SetValue(WindowOpens).SetEndValue(WindowCloses)
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Label("Dark theme island"),
+                    new DateTimeInputComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled").SetValue(Cutover),
+                    new DateTimeInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline Range").SetIsRange().SetValue(WindowOpens).SetEndValue(WindowCloses)
+                ))
             ),
             columns: 24
         );

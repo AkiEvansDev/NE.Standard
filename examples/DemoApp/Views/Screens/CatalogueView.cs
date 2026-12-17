@@ -32,14 +32,14 @@ internal sealed class CatalogueView : DemoScreenView, IUIViewDefinition
     /// <remarks>Its fields are Filled: the band frames them, a toolbar's lone controls, not a form whose fields stack.</remarks>
     private static SurfaceComponent CreateFilters()
         => UIPage.Band(
-            UILayout.Row(16,
+            UILayout.Row(12,
                 new TextInputComponent(SearchId)
                     .SetAppearance(UIInputAppearance.Filled)
-                    .SetSearch("Search the offers")
+                    .SetSearch("Search offers")
                     .SetDebounceMilliseconds(150)
                     .BindValue<CatalogueController>(static x => x.Search)
                     .OnChange(nameof(CatalogueController.WriteAddress))
-                    .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), sm: UILayoutLength.Absolute(200))),
+                    .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), sm: UILayoutLength.Absolute(172))),
                 new SelectComponent(RoleId)
                     .SetAppearance(UIInputAppearance.Filled)
                     .SetPlaceholder("Any role")
@@ -55,7 +55,7 @@ internal sealed class CatalogueView : DemoScreenView, IUIViewDefinition
                     ])
                     .BindValue<CatalogueController>(static x => x.Role)
                     .OnChange(nameof(CatalogueController.WriteAddress))
-                    .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), sm: UILayoutLength.Absolute(180))),
+                    .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), sm: UILayoutLength.Absolute(140))),
                 UILayout.Row(8,
                     UIText.Caption("Price, €/mo")
                         .Muted()
@@ -70,7 +70,7 @@ internal sealed class CatalogueView : DemoScreenView, IUIViewDefinition
                         .BindEndValue<CatalogueController>(static x => x.MaxPrice)
                         .OnChange(nameof(CatalogueController.WriteAddress))
                         .SetShowValue(true)
-                        .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), sm: UILayoutLength.Absolute(180)))
+                        .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), sm: UILayoutLength.Absolute(136)))
                 )
                 .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), sm: UILayoutLength.Auto()))
                 .SetVerticalAlignment(UIAlignment.Center),
@@ -89,7 +89,7 @@ internal sealed class CatalogueView : DemoScreenView, IUIViewDefinition
                     ])
                     .BindValue<CatalogueController>(static x => x.Sort)
                     .OnChange(nameof(CatalogueController.WriteAddress))
-                    .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), sm: UILayoutLength.Absolute(160))),
+                    .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), sm: UILayoutLength.Absolute(144))),
                 new TextComponent()
                     .SetIcon(DemoIcons.Outline(DemoIcons.Upload))
                     .SetTitle("Order")
@@ -135,45 +135,54 @@ internal sealed class CatalogueView : DemoScreenView, IUIViewDefinition
     private static SurfaceComponent CreateTile()
         => new SurfaceComponent()
             .SetSurface(UISurfaceStyle.Surface)
+            .SetVerticalAlignment(UIAlignment.Stretch)
             .SetPlacement(1, 1, 24, 1, sm: UIGridPlacement.At(1, 1, 12, 1), xl: UIGridPlacement.At(1, 1, 6, 1))
             .SetPadding(UIThickness.Uniform(0))
-            .SetContent(UILayout.Stack(0,
-                new ImageComponent()
+            .SetContent(new ContainerComponent()
+                .SetRow(1, UIGridUnit.Auto())
+                .AddRow(UIGridUnit.Star())
+                .AddRow(UIGridUnit.Auto())
+                .AddChild(new ImageComponent()
                     .BindSource<DemoOfferItem>(static x => x.Image, UIBindingScope.Relative)
                     .BindAltText<DemoOfferItem>(static x => x.Title, UIBindingScope.Relative)
                     .SetFit(UIImageFit.Cover)
                     .SetHeight(UILayoutLength.Absolute(132))
-                    .SetBorderRadius(UICornerRadius.Top(8)),
-                UILayout.Stack(10,
-                    new TextComponent()
-                        .BindTitle<DemoOfferItem>(static x => x.Title, UIBindingScope.Relative)
-                        .AsSubtitle()
-                        .BindDescription<DemoOfferItem>(static x => x.Description, UIBindingScope.Relative)
-                        .SetDescriptionColor(UIThemeColor.Muted),
-                    // The badge sits by the price, where there is room; beside the title it would cost the title its end.
-                    // A plain row, not a Split: a Split flips on the viewport's width, which says nothing about a tile's own.
-                    new ContainerComponent()
-                        .SetColumn(24, UIGridUnit.Auto())
-                        .AddChild(new TextComponent()
-                            .BindTitle<DemoOfferItem>(static x => x.PriceLine, UIBindingScope.Relative)
-                            .AsSubtitle()
-                            .BindBadgeTitle<DemoOfferItem>(static x => x.BadgeTitle, UIBindingScope.Relative)
-                            .BindBadgeVariant<DemoOfferItem>(static x => x.BadgeVariant, UIBindingScope.Relative)
-                            .SetVerticalAlignment(UIAlignment.Center)
-                            .SetPlacement(1, 1, 23, 1)
-                        )
-                        .AddChild(new ButtonComponent()
-                            .SetVariant(UIButtonVariant.Ghost)
-                            .SetSize(UISize.Small)
-                            .SetTitle("Add")
-                            .SetMargin(UIThickness.All(8, 0, 0, 0))
-                            .SetVerticalAlignment(UIAlignment.Center)
-                            .BindEnabled<DemoOfferItem>(static x => x.Available, UIBindingScope.Relative)
-                            .OnClick(nameof(CatalogueController.AddToOrder), UIAction.ArgCurrentItemKey("id"))
-                            .SetPlacement(24, 1, 1, 1)
-                        )
+                    .SetBorderRadius(UICornerRadius.Top(8))
+                    .SetPlacement(1, 1, 24, 1)
                 )
-                .SetPadding(UIThickness.All(12, 10, 12, 12))
+                .AddChild(new TextComponent()
+                    .BindTitle<DemoOfferItem>(static x => x.Title, UIBindingScope.Relative)
+                    .AsSubtitle()
+                    .BindDescription<DemoOfferItem>(static x => x.Description, UIBindingScope.Relative)
+                    .SetDescriptionColor(UIThemeColor.Muted)
+                    .SetWrapMode(UITextWrapMode.Wrap)
+                    .SetMargin(UIThickness.All(12, 10, 12, 6))
+                    .SetPlacement(1, 2, 24, 1)
+                )
+                // The badge sits by the price, where there is room; beside the title it would cost the title its end.
+                // A plain row, not a Split: a Split flips on the viewport's width, which says nothing about a tile's own.
+                .AddChild(new ContainerComponent()
+                    .SetColumn(24, UIGridUnit.Auto())
+                    .SetPadding(UIThickness.All(12, 4, 12, 12))
+                    .AddChild(new TextComponent()
+                        .BindTitle<DemoOfferItem>(static x => x.PriceLine, UIBindingScope.Relative)
+                        .AsSubtitle()
+                        .BindBadgeTitle<DemoOfferItem>(static x => x.BadgeTitle, UIBindingScope.Relative)
+                        .BindBadgeVariant<DemoOfferItem>(static x => x.BadgeVariant, UIBindingScope.Relative)
+                        .SetVerticalAlignment(UIAlignment.Center)
+                        .SetPlacement(1, 1, 23, 1)
+                    )
+                    .AddChild(new ButtonComponent()
+                        .SetVariant(UIButtonVariant.Ghost)
+                        .SetSize(UISize.Small)
+                        .SetTitle("Add")
+                        .SetMargin(UIThickness.All(8, 0, 0, 0))
+                        .SetVerticalAlignment(UIAlignment.Center)
+                        .BindEnabled<DemoOfferItem>(static x => x.Available, UIBindingScope.Relative)
+                        .OnClick(nameof(CatalogueController.AddToOrder), UIAction.ArgCurrentItemKey("id"))
+                        .SetPlacement(24, 1, 1, 1)
+                    )
+                    .SetPlacement(1, 3, 24, 1)
                 )
             );
 }

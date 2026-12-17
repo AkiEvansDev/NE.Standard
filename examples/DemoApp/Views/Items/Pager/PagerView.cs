@@ -111,54 +111,82 @@ internal sealed class PagerView : DemoComponentView, IUIViewDefinition
                     .SetPageSizes([8, 16, 32])
                     .SetHorizontalAlignment(UIAlignment.Center)
                 ),
-            note: "The pager is aimed at the list by its id (`SetTarget`) and asks the list's source for a page by offset, as the list's own window request does. It shows the first page, the last, and the ones around the one on show; an ellipsis stands for the rest. The current page is marked for a screen reader too (`aria-current`), and the pager is one stop of the Tab order that the arrows walk. Page Up and Page Down in the list turn its page, and its arrows walk the cards on both axes; the pointer's wash lies over a card's own ground. The size chosen is kept in the browser, so a reload lands on it.",
+            note: "`SetTarget` links the pager to a windowed `ItemsViewComponent` by id; page size persists per browser and Page Up / Page Down turn pages.",
             columns: 24
         );
     }
 
     /// <summary>
-    /// The compact look: the rows the page holds between previous and next, which is all a phone shows of any pager — a side column's
-    /// list, kept to a column's width across the page.
+    /// Compact mode (<c>UIPagerMode.Compact</c>) inside a realistic sidebar list paired with a summary panel.
     /// </summary>
     private static ContainerComponent CreateNarrowGroup()
     {
-        return DemoUI.CreateExample("Compact",
-            UILayout.Stack(8)
-                .AddChild(new ItemsViewComponent(NarrowId)
-                    .BindSource<PagerController>(static x => x.Narrow)
-                    .SetWindowSize(20)
-                    .SetPaging(true)
-                    .VerticalScrollOnly()
-                    .SetHeight(UILayoutLength.Absolute(300))
-                    .SetTemplate(ServerRow())
+        return DemoUI.CreateExample("Compact pager in a sidebar pane",
+            new ContainerComponent()
+                .SetSpacing(16)
+                .SetColumn(1, UIGridUnit.Star(), md: UIGridUnit.Absolute(360))
+                .AddChild(new CardComponent()
+                    .ConfigureDefaultHeader(header => header
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Server))
+                        .SetTitle("Fleet hosts")
+                        .SetDescription("812 servers across 5 regions")
+                    )
+                    .SetContent(new ItemsViewComponent(NarrowId)
+                        .BindSource<PagerController>(static x => x.Narrow)
+                        .SetWindowSize(20)
+                        .SetPaging(true)
+                        .VerticalScrollOnly()
+                        .SetScrollFade(true)
+                        .SetHeight(UILayoutLength.Absolute(260))
+                        .SetTemplate(ServerRow())
+                    )
+                    .SetFooter(new PagerComponent()
+                        .SetTarget(NarrowId)
+                        .SetMode(UIPagerMode.Compact)
+                        .SetHorizontalAlignment(UIAlignment.End)
+                    )
+                    .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 1, 1))
                 )
-                .AddChild(new PagerComponent()
-                    .SetTarget(NarrowId)
-                    .SetMode(UIPagerMode.Compact)
-                    .SetHorizontalAlignment(UIAlignment.End)
-                )
-                .SetMaxWidth(UILayoutLength.Absolute(420))
-                .SetHorizontalAlignment(UIAlignment.Start),
+                .AddChild(new CardComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetVerticalAlignment(UIAlignment.Start)
+                    .ConfigureDefaultHeader(header => header
+                        .SetIcon(DemoIcons.Outline(DemoIcons.LayoutDashboard))
+                        .SetTitle("When to use Compact mode")
+                        .SetDescription("Sidebar explorers, drawers and mobile viewports")
+                    )
+                    .SetContent(UILayout.Stack(10,
+                        new ParagraphComponent()
+                            .SetDescription("Compact mode shows only the active row range (`1–20 of 812`) between Previous and Next buttons so narrow sidebars stay uncluttered.")
+                            .SetDescriptionType(UITextAppearance.Body)
+                            .SetDescriptionColor(UIThemeColor.Muted),
+                        UIDetails.List(("Desktop mode", "Compact (explicit)"), ("Phone fallback", "Automatic below sm"), ("Window size", "20 rows per fetch"))
+                    ))
+                    .SetPlacement(1, 2, 24, 1, md: UIGridPlacement.At(2, 1, 23, 1))
+                ),
             columns: 24,
-            note: "`SetMode(UIPagerMode.Compact)`. On a phone every pager is compact, whatever its mode says."
+            note: "`SetMode(UIPagerMode.Compact)` keeps pagination tight inside narrow sidebars; on phones every pager switches to compact automatically."
         );
     }
 
     private static ContainerComponent CreatePagedTableGroup()
-        => DemoUI.CreateExample("Paged TableComponent with page-size selector (10 / 20 / 50)",
+        => DemoUI.CreateExample("Paged TableComponent (10 / 20 / 50)",
             UILayout.Stack(10)
                 .AddChild(new TableComponent(TableId)
                     .BindSource<PagerController>(static x => x.TableFleet)
                     .SetWindowSize(10)
                     .SetPaging(true)
                     .SetStriped(true)
+                    .SetRowHoverable(true)
                     .SetHorizontalScroll(UIScrollMode.Auto)
-                    .AddTextColumn("Host", nameof(TextItem.Title), UIGridUnit.Absolute(180))
-                    .AddTextColumn("Placement & CPU", nameof(TextItem.Description))
+                    .AddTextColumn("Host", nameof(DemoFleetTableRow.Host), UIGridUnit.Star(1.4, min: 150))
+                    .AddTextColumn("Region", nameof(DemoFleetTableRow.Region), UIGridUnit.Star(1.2, min: 124))
+                    .AddTextColumn("Plan", nameof(DemoFleetTableRow.Plan), UIGridUnit.Star(0.8, min: 96))
+                    .AddTextColumn("CPU", nameof(DemoFleetTableRow.Cpu), UIGridUnit.Absolute(96), UITextAlignment.End)
                     .AddColumn("State", new TextComponent()
-                        .BindBadgeTitle<TextItem>(static x => x.BadgeTitle, UIBindingScope.Relative)
-                        .BindBadgeVariant<TextItem>(static x => x.BadgeVariant, UIBindingScope.Relative),
-                        UIGridUnit.Absolute(130)
+                        .BindBadgeTitle<DemoFleetTableRow>(static x => x.State, UIBindingScope.Relative)
+                        .BindBadgeVariant<DemoFleetTableRow>(static x => x.StateVariant, UIBindingScope.Relative),
+                        UIGridUnit.Absolute(128)
                     )
                 )
                 .AddChild(new PagerComponent()
@@ -167,27 +195,23 @@ internal sealed class PagerView : DemoComponentView, IUIViewDefinition
                     .SetHorizontalAlignment(UIAlignment.End)
                 ),
             columns: 24,
-            note: "A `PagerComponent` targets a `TableComponent` identically to an `ItemsViewComponent`; switching page size requests a fresh window of 10, 20 or 50 servers."
+            note: "`PagerComponent` targets `TableComponent` identically to `ItemsViewComponent`; switching page size fetches a fresh window of 10, 20 or 50 rows."
         );
 
     private static ContainerComponent CreateDarkPagerGroup()
         => DemoUI.CreateExample("Dark theme island & page-size toolbar",
-            new SurfaceComponent()
-                .SetTheme(UIThemeMode.Dark)
-                .SetSurface(UISurfaceStyle.Background)
-                .SetPadding(UIThickness.Uniform(16))
-                .SetContent(UILayout.Stack(12,
-                    new ItemsViewComponent(DarkListId)
-                        .BindSource<PagerController>(static x => x.DarkFleet)
-                        .SetWindowSize(6)
-                        .SetPaging(true)
-                        .SetSpacing(4)
-                        .SetTemplate(ServerRow()),
-                    new PagerComponent()
-                        .SetTarget(DarkListId)
-                        .SetPageSizes([6, 12, 24])
-                        .SetHorizontalAlignment(UIAlignment.End)
-                )),
+            DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                new ItemsViewComponent(DarkListId)
+                    .BindSource<PagerController>(static x => x.DarkFleet)
+                    .SetWindowSize(6)
+                    .SetPaging(true)
+                    .SetSpacing(4)
+                    .SetTemplate(ServerRow()),
+                new PagerComponent()
+                    .SetTarget(DarkListId)
+                    .SetPageSizes([6, 12, 24])
+                    .SetHorizontalAlignment(UIAlignment.End)
+            )),
             columns: 24
         );
 }

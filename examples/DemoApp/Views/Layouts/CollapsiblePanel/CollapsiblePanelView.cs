@@ -66,8 +66,7 @@ internal sealed class CollapsiblePanelView : DemoComponentView, IUIViewDefinitio
         => [new DemoComponentTab("styles", "demo.tab.styles", [CreateSideAndDarkMatrixGroup()])];
 
     /// <summary>
-    /// A workspace with three panes, each folding toward the edge it sits on; the side panes wear their titles beside their switches,
-    /// and each pane's switch tells the controller which way it went.
+    /// A workspace with three panes, each folding toward the edge it sits on; one clean outer frame with hairline inner dividers.
     /// </summary>
     private static ContainerComponent CreateWorkspaceGroup()
     {
@@ -76,14 +75,17 @@ internal sealed class CollapsiblePanelView : DemoComponentView, IUIViewDefinitio
                 .SetColumn(1, UIGridUnit.Auto())
                 .SetColumn(24, UIGridUnit.Auto())
                 .AddRow(UIGridUnit.Auto())
+                .SetBorderThickness(UIThickness.Uniform(1))
+                .SetBorderColor(UIThemeColor.Border)
+                .SetBorderRadius(UICornerRadius.Uniform(8))
                 .SetOverflow(UIOverflow.Hidden)
                 .AddChild(LogFolds(new CollapsiblePanelComponent("demo-workspace-filters"), "Filters")
                     .SetSide(UISide.Left)
                     .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Surface))
-                    .SetPadding(UIThickness.Uniform(12))
-                    // The whole line while the panes stand one under another, a side's width once they stand beside the work.
+                    .SetBorderThickness(UIThickness.All(0, 0, 1, 0))
+                    .SetBorderColor(UIThemeColor.Border)
+                    .SetPadding(UIThickness.Uniform(14))
                     .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), md: UILayoutLength.Absolute(220)))
-                    // The pane's title beside its switch, gone with the content when the pane folds.
                     .SetToggleContent(UIText.Label("Filters"))
                     .SetContent(UILayout.Stack(8)
                         .AddChild(new SwitchComponent().SetTitle("Only failures").SetValue(true))
@@ -93,32 +95,44 @@ internal sealed class CollapsiblePanelView : DemoComponentView, IUIViewDefinitio
                     .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 1, 1))
                 )
                 .AddChild(new SurfaceComponent()
-                    .SetSurface(UISurfaceStyle.Surface)
-                    .SetContent(new ParagraphComponent()
-                        .SetTitle("Deploy #4821")
-                        .SetDescription("The work sits between the panes and takes whatever room they give back. Fold the filters and it grows to the left; fold the detail and it grows to the right; fold the log and it grows down.")
-                        .SetDescriptionType(UITextAppearance.Body)
-                        .SetWrapMode(UITextWrapMode.Wrap)
-                    )
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetVerticalAlignment(UIAlignment.Stretch)
+                    .SetBorderThickness(UIThickness.Uniform(0))
+                    .SetBorderRadius(UICornerRadius.Uniform(0))
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(10,
+                        new TextComponent()
+                            .SetTitle("Deploy #4821")
+                            .SetTitleType(UITextAppearance.Subtitle)
+                            .SetBadgeTitle("Running")
+                            .SetBadgeVariant(UIBadgeVariant.Success),
+                        new ParagraphComponent()
+                            .SetDescription("The center workspace automatically reclaims space as the left filters, right detail inspector or bottom log fold away.")
+                            .SetDescriptionType(UITextAppearance.Body)
+                            .SetDescriptionColor(UIThemeColor.Muted)
+                            .SetWrapMode(UITextWrapMode.Wrap)
+                    ))
                     .SetPlacement(1, 2, 24, 1, md: UIGridPlacement.At(2, 1, 22, 1))
                 )
                 .AddChild(LogFolds(new CollapsiblePanelComponent("demo-workspace-detail"), "Detail")
                     .SetSide(UISide.Right)
                     .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Surface))
-                    .SetPadding(UIThickness.Uniform(12))
+                    .SetBorderThickness(UIThickness.All(1, 0, 0, 0))
+                    .SetBorderColor(UIThemeColor.Border)
+                    .SetPadding(UIThickness.Uniform(14))
                     .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), md: UILayoutLength.Absolute(240)))
-                    // The pane's title beside its switch, gone with the content when the pane folds.
                     .SetToggleContent(UIText.Label("Detail"))
-                    // A detail pane is read, not operated: the key-value list, as a summary anywhere else would be.
                     .SetContent(UIDetails.List(("Started by", "Release bot"), ("Region", "eu-west"), ("Duration", "4 min 12 s")))
                     .SetPlacement(1, 3, 24, 1, md: UIGridPlacement.At(24, 1, 1, 1))
                 )
                 .AddChild(LogFolds(new CollapsiblePanelComponent("demo-workspace-log"), "Log")
                     .SetSide(UISide.Bottom)
                     .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Surface))
-                    .SetPadding(UIThickness.Uniform(12))
+                    .SetBorderThickness(UIThickness.All(0, 1, 0, 0))
+                    .SetBorderColor(UIThemeColor.Border)
+                    .SetPadding(UIThickness.Uniform(14))
+                    .SetToggleContent(UIText.Label("Deployment log"))
                     .SetContent(UILayout.Stack(4)
-                        .AddChild(UIText.Label("Log"))
                         .AddChild(new TextComponent().SetTitle("12:04:10  pulled image billing:4821").SetTitleType(UITextAppearance.Caption))
                         .AddChild(new TextComponent().SetTitle("12:04:31  migrations applied (3)").SetTitleType(UITextAppearance.Caption))
                         .AddChild(new TextComponent().SetTitle("12:08:22  health check passed").SetTitleType(UITextAppearance.Caption))
@@ -126,7 +140,7 @@ internal sealed class CollapsiblePanelView : DemoComponentView, IUIViewDefinitio
                     .SetPlacement(1, 4, 24, 1, md: UIGridPlacement.At(1, 2, 24, 1))
                 ),
             columns: 24,
-            note: "Each pane's switch raises Expand or Collapse, one command per press, the pane named by a literal argument; the line below is the last one. Only a press raises them: a bound Expanded the controller pushes raises neither.",
+            note: "Each panel sits in an `Auto` track and fires `OnExpand`/`OnCollapse` on user toggle; center content expands cleanly into freed tracks.",
             context: WorkspaceGroup
         );
     }
@@ -137,36 +151,51 @@ internal sealed class CollapsiblePanelView : DemoComponentView, IUIViewDefinitio
             .OnCollapseLiteral(nameof(CollapsiblePanelController.PaneCollapsed), new KeyValuePair<string, object?>("pane", pane));
 
     /// <summary>
-    /// A band across the top that folds upward, with its switch under the band at its start.
+    /// A band across the top that folds upward, framed together with the content beneath it.
     /// </summary>
     private static ContainerComponent CreateBandGroup()
     {
-        return DemoUI.CreateExample("A band across the top",
+        return DemoUI.CreateExample("Top collapsible banner",
             new ContainerComponent()
                 .AddRow(UIGridUnit.Auto())
                 .SetRow(1, UIGridUnit.Auto())
                 .SetRow(2, UIGridUnit.Star())
+                .SetBorderThickness(UIThickness.Uniform(1))
+                .SetBorderColor(UIThemeColor.Border)
+                .SetBorderRadius(UICornerRadius.Uniform(8))
+                .SetOverflow(UIOverflow.Hidden)
                 .AddChild(new CollapsiblePanelComponent("demo-band")
                     .SetSide(UISide.Top)
                     .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Surface))
-                    .SetPadding(UIThickness.Uniform(12))
-                    .SetContent(new StackPanelComponent()
-                        .SetOrientation(UIOrientation.Horizontal)
-                        .SetSpacing(16)
-                        .SetVerticalAlignment(UIAlignment.Center)
-                        .AddChild(new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Alert)).SetTitle("Maintenance window").SetDescription("Saturday 02:00–04:00 UTC — deploys are held while it runs.").SetWrapMode(UITextWrapMode.Wrap))
+                    .SetBorderThickness(UIThickness.All(0, 0, 0, 1))
+                    .SetBorderColor(UIThemeColor.Border)
+                    .SetPadding(UIThickness.All(16, 12, 16, 12))
+                    .SetToggleContent(UIText.Label("Maintenance notice"))
+                    .SetContent(new TextComponent()
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Alert))
+                        .SetIconColor(UIThemeColor.FromStyle(UIColorStyle.Warning))
+                        .SetTitle("Maintenance window")
+                        .SetTitleType(UITextAppearance.Subtitle)
+                        .SetDescription("Saturday 02:00–04:00 UTC — production deploys are paused during database migration.")
+                        .SetDescriptionType(UITextAppearance.Caption)
+                        .SetDescriptionColor(UIThemeColor.Muted)
+                        .SetWrapMode(UITextWrapMode.Wrap)
                     )
                     .SetPlacement(1, 1, 24, 1)
                 )
-                .AddChild(new ParagraphComponent()
-                    .SetTitle("Deploys")
-                    .SetDescription("What stays on screen when the band above it is folded away.")
-                    .SetDescriptionType(UITextAppearance.Body)
-                    .SetWrapMode(UITextWrapMode.Wrap)
-                    .SetMargin(UIThickness.All(0, 16, 0, 0))
+                .AddChild(new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Background)
+                    .SetBorderThickness(UIThickness.Uniform(0))
+                    .SetBorderRadius(UICornerRadius.Uniform(0))
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(8,
+                        UIText.Subtitle("Deploys", "Main workspace beneath the collapsible top band."),
+                        UIDetails.List(("billing · #482", "Healthy · eu-west"), ("panel · #902", "Queued for 04:00 UTC"))
+                    ))
                     .SetPlacement(1, 2, 24, 1)
                 ),
-            columns: 24
+            columns: 24,
+            note: "`SetSide(UISide.Top)` folds the top band into its toggle bar while the content below moves up smoothly."
         );
     }
 
@@ -176,19 +205,25 @@ internal sealed class CollapsiblePanelView : DemoComponentView, IUIViewDefinitio
     /// </summary>
     private static ContainerComponent CreateDetailsGroup()
     {
-        return DemoUI.CreateExample("Opened from the page's own button",
+        return DemoUI.CreateExample("External trigger (ShowCollapseToggle = false)",
             new ContainerComponent()
                 .SetColumn(24, UIGridUnit.Auto())
+                .SetBorderThickness(UIThickness.Uniform(1))
+                .SetBorderColor(UIThemeColor.Border)
+                .SetBorderRadius(UICornerRadius.Uniform(8))
                 .SetOverflow(UIOverflow.Hidden)
                 .AddChild(new SurfaceComponent()
-                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetSurface(UISurfaceStyle.Background)
                     .SetVerticalAlignment(UIAlignment.Stretch)
+                    .SetBorderThickness(UIThickness.Uniform(0))
+                    .SetBorderRadius(UICornerRadius.Uniform(0))
+                    .SetPadding(UIThickness.Uniform(16))
                     .SetContent(UILayout.Stack(12)
                         .AddChild(UILayout.Ends(
                                 UIText.Subtitle("db-us-east-2", "Dedicated · us-east · Maintenance"),
                                 new ButtonComponent()
                                     .OnClick(nameof(CollapsiblePanelController.ToggleDetails))
-                                    .SetVariant(UIButtonVariant.Ghost)
+                                    .SetVariant(UIButtonVariant.Outline)
                                     .SetSize(UISize.Small)
                                     .SetIcon(DemoIcons.Outline(DemoIcons.FileText))
                                     .SetTitle("Details")
@@ -197,6 +232,7 @@ internal sealed class CollapsiblePanelView : DemoComponentView, IUIViewDefinitio
                         .AddChild(new ParagraphComponent()
                             .SetDescription("The database is being resized to Dedicated under change request CHG-482. Writes are held for the window; reads are served from the replica in eu-central.")
                             .SetDescriptionType(UITextAppearance.Body)
+                            .SetDescriptionColor(UIThemeColor.Muted)
                             .SetWrapMode(UITextWrapMode.Wrap)
                         )
                     )
@@ -207,15 +243,15 @@ internal sealed class CollapsiblePanelView : DemoComponentView, IUIViewDefinitio
                     .SetShowCollapseToggle(false)
                     .BindExpanded<PanelDetailsGroupContext>(static x => x.Expanded, UIBindingScope.Relative)
                     .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Surface))
-                    .SetPadding(UIThickness.Uniform(12))
-                    // Under the work on a phone, a side's width beside it from the medium width up.
-                    .SetMargin(UIResponsive<UIThickness>.Create(UIThickness.All(0, 12, 0, 0), md: UIThickness.All(16, 0, 0, 0)))
-                    .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), md: UILayoutLength.Absolute(240)))
+                    .SetBorderThickness(UIResponsive<UIThickness>.Create(UIThickness.All(0, 1, 0, 0), md: UIThickness.All(1, 0, 0, 0)))
+                    .SetBorderColor(UIThemeColor.Border)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetWidth(UIResponsive<UILayoutLength>.Create(UILayoutLength.Fill(), md: UILayoutLength.Absolute(260)))
                     .SetContent(UIDetails.List(("Plan", "Dedicated"), ("Window", "Sat 02:00–04:00 UTC"), ("Approved by", "Grace Kim")))
                     .SetPlacement(1, 2, 24, 1, md: UIGridPlacement.At(24, 1, 1, 1))
                 ),
             columns: 24,
-            note: "SetShowCollapseToggle(false): the panel draws no switch of its own, so nothing on its edge says it is there. The Details button in the work's head writes Expanded on the controller, and the panel opens or folds to it; the work takes back the room it leaves.",
+            note: "`SetShowCollapseToggle(false)` hides the built-in toggle so an external button drives `Expanded` via controller binding.",
             context: DetailsGroup
         );
     }
@@ -241,37 +277,35 @@ internal sealed class CollapsiblePanelView : DemoComponentView, IUIViewDefinitio
                     .AddChild(new SurfaceComponent()
                         .SetSurface(UISurfaceStyle.Background)
                         .SetBorderThickness(UIThickness.Uniform(0))
-                        .SetPadding(UIThickness.Uniform(12))
+                        .SetBorderRadius(UICornerRadius.Uniform(0))
+                        .SetPadding(UIThickness.Uniform(14))
                         .SetContent(UIText.Body("Cluster overview", "Fold the top banner to reclaim vertical room."))
                         .SetPlacement(1, 2, 24, 1)
                     ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(0))
-                    .SetOverflow(UIOverflow.Hidden)
-                    .SetContent(new ContainerComponent()
-                        .SetColumn(1, UIGridUnit.Auto())
-                        .AddChild(new CollapsiblePanelComponent("demo-panel-matrix-dark")
-                            .SetSide(UISide.Left)
-                            .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Surface))
-                            .SetPadding(UIThickness.Uniform(12))
-                            .SetWidth(UILayoutLength.Absolute(180))
-                            .SetToggleContent(UIText.Label("Nodes"))
-                            .SetContent(UILayout.Stack(6,
-                                UIText.Caption("api-eu-west-1", "Healthy"),
-                                UIText.Caption("api-eu-west-2", "Healthy")
-                            ))
-                            .SetPlacement(1, 1, 1, 1)
-                        )
-                        .AddChild(new SurfaceComponent()
-                            .SetSurface(UISurfaceStyle.Background)
-                            .SetBorderThickness(UIThickness.Uniform(0))
-                            .SetPadding(UIThickness.Uniform(12))
-                            .SetContent(UIText.Body("Dark workspace", "Fold the left rail on a dark island."))
-                            .SetPlacement(2, 1, 23, 1)
-                        )
+                DemoUI.CreateDarkIsland(new ContainerComponent()
+                    .SetColumn(1, UIGridUnit.Auto())
+                    .AddChild(new CollapsiblePanelComponent("demo-panel-matrix-dark")
+                        .SetSide(UISide.Left)
+                        .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Surface))
+                        .SetPadding(UIThickness.Uniform(12))
+                        .SetWidth(UILayoutLength.Absolute(180))
+                        .SetToggleContent(UIText.Label("Nodes"))
+                        .SetContent(UILayout.Stack(6,
+                            UIText.Caption("api-eu-west-1", "Healthy"),
+                            UIText.Caption("api-eu-west-2", "Healthy")
+                        ))
+                        .SetPlacement(1, 1, 1, 1)
                     )
+                    .AddChild(new SurfaceComponent()
+                        .SetSurface(UISurfaceStyle.Background)
+                        .SetBorderThickness(UIThickness.Uniform(0))
+                        .SetBorderRadius(UICornerRadius.Uniform(0))
+                        .SetPadding(UIThickness.Uniform(14))
+                        .SetContent(UIText.Body("Dark workspace", "Fold the left rail on a dark island."))
+                        .SetPlacement(2, 1, 23, 1)
+                    ),
+                    padding: 0
+                ).SetOverflow(UIOverflow.Hidden)
             ),
             columns: 24
         );

@@ -56,7 +56,6 @@ internal sealed class BreadcrumbsView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("A folder browser",
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Surface)
-                .SetMaxWidth(UILayoutLength.Absolute(360))
                 .SetContent(UILayout.Stack(8)
                     .AddChild(new BreadcrumbsComponent()
                         .BindItems<FolderBrowserContext>(static x => x.Path, UIBindingScope.Relative)
@@ -90,7 +89,6 @@ internal sealed class BreadcrumbsView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("A page header",
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Surface)
-                .SetMaxWidth(UILayoutLength.Absolute(300))
                 .SetContent(UILayout.Stack(12)
                     .AddChild(new BreadcrumbsComponent().SetItems(
                     [
@@ -119,7 +117,6 @@ internal sealed class BreadcrumbsView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Breadcrumbs vs standalone links",
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Surface)
-                .SetMaxWidth(UILayoutLength.Absolute(340))
                 .SetContent(UILayout.Stack(12)
                     .AddChild(UIText.Label("Three links — three places"))
                     .AddChild(new StackPanelComponent()
@@ -165,7 +162,6 @@ internal sealed class BreadcrumbsView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Entity hierarchy trail",
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Surface)
-                .SetMaxWidth(UILayoutLength.Absolute(360))
                 .SetContent(UILayout.Stack(12)
                     .AddChild(new BreadcrumbsComponent().SetItems(
                     [
@@ -186,11 +182,21 @@ internal sealed class BreadcrumbsView : DemoComponentView, IUIViewDefinition
 
     private static ContainerComponent CreateSeparatorMatrixGroup()
         => DemoUI.CreateExample("Separator, spacing & badge matrix",
-            UILayout.Stack(14,
-                DemoUI.CreateLabelled("Default chevron separator", new BreadcrumbsComponent().SetItems(CreateMatrixSample())),
-                DemoUI.CreateLabelled("Slash separator (\"/\")", new BreadcrumbsComponent().SetSeparator("/").SetItems(CreateMatrixSample())),
-                DemoUI.CreateLabelled("Arrow separator (\"→\") · wider spacing (12 px)", new BreadcrumbsComponent().SetSeparator("→").SetSpacing(12).SetItems(CreateMatrixSample())),
-                DemoUI.CreateLabelled("Middle-dot separator (\"·\") · compact spacing (4 px)", new BreadcrumbsComponent().SetSeparator("·").SetSpacing(4).SetItems(CreateMatrixSample()))
+            UILayout.Columns(24,
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetContent(UILayout.Stack(14,
+                        DemoUI.CreateLabelled("Default chevron separator", new BreadcrumbsComponent().SetItems(CreateMatrixSample())),
+                        new SeparatorComponent(),
+                        DemoUI.CreateLabelled("Slash separator (\"/\")", new BreadcrumbsComponent().SetSeparator("/").SetItems(CreateMatrixSample()))
+                    )),
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetContent(UILayout.Stack(14,
+                        DemoUI.CreateLabelled("Arrow separator (\"→\") · wider spacing (12 px)", new BreadcrumbsComponent().SetSeparator("→").SetSpacing(12).SetItems(CreateMatrixSample())),
+                        new SeparatorComponent(),
+                        DemoUI.CreateLabelled("Middle-dot separator (\"·\") · compact spacing (4 px)", new BreadcrumbsComponent().SetSeparator("·").SetSpacing(4).SetItems(CreateMatrixSample()))
+                    ))
             ),
             columns: 24,
             note: "All ancestor steps point to live application routes; the leaf step renders non-interactive current-location text and optional status badge."

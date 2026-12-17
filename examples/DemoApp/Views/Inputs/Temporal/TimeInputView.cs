@@ -200,15 +200,11 @@ internal sealed class TimeInputView : DemoComponentView, IUIViewDefinition
                     new TimeInputComponent().SetAppearance(UIInputAppearance.Outline).SetSize(UISize.Large).SetTitle("Outline · Large (HH:mm:ss)").SetDisplayFormat("HH:mm:ss").SetValue(Window),
                     new TimeInputComponent().SetAppearance(UIInputAppearance.Ghost).SetTitle("Ghost · Inline").SetValue(Standup)
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Label("Dark theme island"),
-                        new TimeInputComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled").SetValue(Standup),
-                        new TimeInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline Range").SetIsRange().SetValue(new TimeOnly(22, 0)).SetEndValue(new TimeOnly(23, 30))
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Label("Dark theme island"),
+                    new TimeInputComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled").SetValue(Standup),
+                    new TimeInputComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline Range").SetIsRange().SetValue(new TimeOnly(22, 0)).SetEndValue(new TimeOnly(23, 30))
+                ))
             ),
             columns: 24
         );

@@ -444,13 +444,14 @@ internal abstract class PresetsViewBase : DemoView
     protected static ContainerComponent CreateCenteredGroup()
         => DemoUI.CreateExample("Centered",
             new SurfaceComponent()
-                .SetSurface(UISurfaceStyle.Background)
-                .SetPadding(UIThickness.All(16, 0, 16, 0))
+                .SetSurface(UISurfaceStyle.Tinted)
+                .SetBorderThickness(UIThickness.Uniform(0))
+                .SetPadding(UIThickness.Uniform(16))
                 .SetContent(UICard.Centered(UICard.Create("Sign in", null, UILayout.Stack(16,
                     new TextInputComponent().SetTitle("User name").SetAppearance(UIInputAppearance.Filled),
                     UIButtons.Primary("Sign in").SetHorizontalAlignment(UIAlignment.Stretch)
                 ), DemoIcons.Outline(DemoIcons.Lock)))),
-            note: "One card alone on an otherwise empty page — a sign-in, an outcome: a form's column (440 px, the whole width on a phone) in the middle, 24 px under the top on a phone and 96 px from md."
+            note: "Centers a single form-width card (440 px max) on an otherwise empty page."
         );
 
     protected static ContainerComponent CreateFieldGroup()
@@ -615,24 +616,29 @@ internal abstract class PresetsViewBase : DemoView
                     .InPanesList()
                     .BindVisibility<PresetsController>(static x => x.ServerPanes.ListVisibility),
                 UILayout.Panes(
-                    new MenuComponent()
-                        .SetItems(
-                        [
-                            new MenuItem { Id = "api-eu-west-1", Title = "api-eu-west-1", Icon = DemoIcons.Outline(DemoIcons.Server) },
-                            new MenuItem { Id = "db-us-east-2", Title = "db-us-east-2", Icon = DemoIcons.Outline(DemoIcons.Server) },
-                            new MenuItem { Id = "cache-eu-north-1", Title = "cache-eu-north-1", Icon = DemoIcons.Outline(DemoIcons.Server) }
-                        ])
-                        .OnItemClickWithItemKey(nameof(PresetsController.ShowServer)),
-                    UILayout.Stack(12,
-                        UIPage.BoundHeader(UIHeaderSize.Pane, UIIconButtons.Back().OnClick(nameof(PresetsController.BackToServers)).ShownBelow(UIResponsiveTier.Md), nameof(PresetsController.OpenServer)),
-                        UIText.Paragraph().BindDescription<PresetsController>(static x => x.OpenServerLine)
-                    ),
+                    new SurfaceComponent()
+                        .SetPadding(UIThickness.Uniform(4))
+                        .SetContent(new MenuComponent()
+                            .SetItems(
+                            [
+                                new MenuItem { Id = "api-eu-west-1", Title = "api-eu-west-1", Icon = DemoIcons.Outline(DemoIcons.Server) },
+                                new MenuItem { Id = "db-us-east-2", Title = "db-us-east-2", Icon = DemoIcons.Outline(DemoIcons.Server) },
+                                new MenuItem { Id = "cache-eu-north-1", Title = "cache-eu-north-1", Icon = DemoIcons.Outline(DemoIcons.Server) }
+                            ])
+                            .OnItemClickWithItemKey(nameof(PresetsController.ShowServer))
+                        ),
+                    new SurfaceComponent()
+                        .SetContent(UILayout.Stack(12,
+                            UIPage.BoundHeader(UIHeaderSize.Pane, UIIconButtons.Back().OnClick(nameof(PresetsController.BackToServers)).ShownBelow(UIResponsiveTier.Md), nameof(PresetsController.OpenServer)),
+                            UIText.Paragraph().BindDescription<PresetsController>(static x => x.OpenServerLine)
+                        )),
                     nameof(PresetsController.ServerPanes),
-                    UIPage.Empty(DemoIcons.Outline(DemoIcons.Server), "Pick a server", "Its health opens here.")
+                    new SurfaceComponent()
+                        .SetContent(UIPage.Empty(DemoIcons.Outline(DemoIcons.Server), "Pick a server", "Its health opens here."))
                 )
                 .SetHeight(UILayoutLength.Absolute(220))
             ),
-            note: "A list and the thing chosen in it: side by side from md, the list 280 px and 16 px of air (a bound splitter between them where given); below md one at a time, the detail in the list's place with its own Back. The controller holds a UIPanesState and moves it by ShowDetail, ShowList and ShowNothing; the placeholder is UIPage.Empty. The strip over them is the list's header, as wide as the list from md (InPanesList), shown while the list is.",
+            note: "Master-detail panes: 280 px list beside detail from md up; switches to one pane at a time below md via `UIPanesState`.",
             columns: 24
         );
 
@@ -640,42 +646,51 @@ internal abstract class PresetsViewBase : DemoView
         => DemoUI.CreateExample("Panes (splitter & stacked)",
             UILayout.Stack(20,
                 UILayout.Panes<PresetsController>(
-                    new MenuComponent()
-                        .SetItems(
-                        [
-                            new MenuItem { Id = "api-eu-west-1", Title = "api-eu-west-1", Icon = DemoIcons.Outline(DemoIcons.Server) },
-                            new MenuItem { Id = "db-us-east-2", Title = "db-us-east-2", Icon = DemoIcons.Outline(DemoIcons.Server) },
-                            new MenuItem { Id = "worker-ap-south-1", Title = "worker-ap-south-1", Icon = DemoIcons.Outline(DemoIcons.Server) }
-                        ])
-                        .OnItemClickWithItemKey(nameof(PresetsController.ShowResizableServer)),
-                    UILayout.Stack(12,
-                        UIPage.BoundHeader<PresetsController>(UIHeaderSize.Pane, UIIconButtons.Back().OnClick(nameof(PresetsController.BackToResizableServers)).ShownBelow(UIResponsiveTier.Md), static x => x.OpenResizableServer),
-                        UIText.Paragraph().BindDescription<PresetsController>(static x => x.OpenResizableServerLine)
-                    ),
+                    new SurfaceComponent()
+                        .SetPadding(UIThickness.Uniform(4))
+                        .SetContent(new MenuComponent()
+                            .SetItems(
+                            [
+                                new MenuItem { Id = "api-eu-west-1", Title = "api-eu-west-1", Icon = DemoIcons.Outline(DemoIcons.Server) },
+                                new MenuItem { Id = "db-us-east-2", Title = "db-us-east-2", Icon = DemoIcons.Outline(DemoIcons.Server) },
+                                new MenuItem { Id = "worker-ap-south-1", Title = "worker-ap-south-1", Icon = DemoIcons.Outline(DemoIcons.Server) }
+                            ])
+                            .OnItemClickWithItemKey(nameof(PresetsController.ShowResizableServer))
+                        ),
+                    new SurfaceComponent()
+                        .SetContent(UILayout.Stack(12,
+                            UIPage.BoundHeader<PresetsController>(UIHeaderSize.Pane, UIIconButtons.Back().OnClick(nameof(PresetsController.BackToResizableServers)).ShownBelow(UIResponsiveTier.Md), static x => x.OpenResizableServer),
+                            UIText.Paragraph().BindDescription<PresetsController>(static x => x.OpenResizableServerLine)
+                        )),
                     static x => x.ResizableServerPanes,
-                    UIPage.Empty(DemoIcons.Outline(DemoIcons.Server), "Pick a server", "Drag the vertical splitter to resize the list pane."),
+                    new SurfaceComponent()
+                        .SetContent(UIPage.Empty(DemoIcons.Outline(DemoIcons.Server), "Pick a server", "Drag the vertical splitter to resize the list pane.")),
                     splitter: true
                 )
                 .SetHeight(UILayoutLength.Absolute(180)),
                 UIPage.Column(UIColumnWidth.Form,
                     UILayout.Panes<PresetsController>(
-                        new MenuComponent()
-                            .SetItems(
-                            [
-                                new MenuItem { Id = "api-eu-west-1", Title = "api-eu-west-1", Icon = DemoIcons.Outline(DemoIcons.Server) },
-                                new MenuItem { Id = "db-us-east-2", Title = "db-us-east-2", Icon = DemoIcons.Outline(DemoIcons.Server) }
-                            ])
-                            .OnItemClickWithItemKey(nameof(PresetsController.ShowStackedServer)),
-                        UILayout.Stack(12,
-                            UIPage.BoundHeader<PresetsController>(UIHeaderSize.Pane, UIIconButtons.Back().OnClick(nameof(PresetsController.BackToStackedServers)), static x => x.OpenStackedServer),
-                            UIText.Paragraph().BindDescription<PresetsController>(static x => x.OpenStackedServerLine)
-                        ),
+                        new SurfaceComponent()
+                            .SetPadding(UIThickness.Uniform(4))
+                            .SetContent(new MenuComponent()
+                                .SetItems(
+                                [
+                                    new MenuItem { Id = "api-eu-west-1", Title = "api-eu-west-1", Icon = DemoIcons.Outline(DemoIcons.Server) },
+                                    new MenuItem { Id = "db-us-east-2", Title = "db-us-east-2", Icon = DemoIcons.Outline(DemoIcons.Server) }
+                                ])
+                                .OnItemClickWithItemKey(nameof(PresetsController.ShowStackedServer))
+                            ),
+                        new SurfaceComponent()
+                            .SetContent(UILayout.Stack(12,
+                                UIPage.BoundHeader<PresetsController>(UIHeaderSize.Pane, UIIconButtons.Back().OnClick(nameof(PresetsController.BackToStackedServers)), static x => x.OpenStackedServer),
+                                UIText.Paragraph().BindDescription<PresetsController>(static x => x.OpenStackedServerLine)
+                            )),
                         static x => x.StackedServerPanes,
                         stacked: true
                     )
                 )
             ),
-            note: "With splitter: true, a draggable GridSplitter stands between the list and detail from md up, bound to UIPanesState.ListWidth; with stacked: true, list and detail switch in one column at every breakpoint.",
+            note: "`splitter: true` adds a draggable splitter bound to `UIPanesState.ListWidth`; `stacked: true` swaps list and detail in one column at every width.",
             columns: 24
         );
 

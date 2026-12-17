@@ -401,17 +401,13 @@ internal sealed class TextInputView : DemoComponentView, IUIViewDefinition
                     CreateSampleField("Underline · Medium", UIInputAppearance.Underline, UISize.Medium),
                     CreateSampleField("Ghost · Medium", UIInputAppearance.Ghost, UISize.Medium)
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Label("Dark theme island (SetTheme)"),
-                        CreateSampleField("Dark Filled", UIInputAppearance.Filled, UISize.Medium),
-                        CreateSampleField("Dark Outline", UIInputAppearance.Outline, UISize.Medium),
-                        CreateSampleField("Dark Underline", UIInputAppearance.Underline, UISize.Medium),
-                        CreateSampleField("Dark Ghost", UIInputAppearance.Ghost, UISize.Medium)
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Label("Dark theme island (SetTheme)"),
+                    CreateSampleField("Dark Filled", UIInputAppearance.Filled, UISize.Medium),
+                    CreateSampleField("Dark Outline", UIInputAppearance.Outline, UISize.Medium),
+                    CreateSampleField("Dark Underline", UIInputAppearance.Underline, UISize.Medium),
+                    CreateSampleField("Dark Ghost", UIInputAppearance.Ghost, UISize.Medium)
+                ))
             ),
             columns: 24,
             note: "Compare all four `UIInputAppearance` values across sizes and Light/Dark surfaces."

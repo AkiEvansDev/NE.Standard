@@ -18,7 +18,16 @@ internal sealed partial class DemoApiTokenRow : RecursiveObservable, IBindableIt
     public partial string Scope { get; set; } = string.Empty;
 
     [RecursiveMember]
+    public partial string Created { get; set; } = string.Empty;
+
+    [RecursiveMember]
     public partial string LastUsed { get; set; } = string.Empty;
+
+    [RecursiveMember]
+    public partial string Status { get; set; } = "Active";
+
+    [RecursiveMember]
+    public partial UIBadgeVariant StatusVariant { get; set; } = UIBadgeVariant.Success;
 }
 
 /// <summary>
@@ -49,9 +58,9 @@ internal sealed partial class AccountController : UIControllerBase
     [RecursiveMember(false)]
     public RecursiveCollection<DemoApiTokenRow> ApiTokens { get; } =
     [
-        new() { Id = "tok-ci", Name = "orv_ci_deploy_eu", Scope = "deploys.write", LastUsed = "4 min ago" },
-        new() { Id = "tok-metrics", Name = "orv_grafana_ro", Scope = "metrics.read", LastUsed = "Today, 09:12" },
-        new() { Id = "tok-billing", Name = "orv_billing_sync", Scope = "reports.view", LastUsed = "Yesterday" }
+        new() { Id = "tok-ci", Name = "orv_ci_deploy_eu", Scope = "deploys.write", Created = "14 Sep 2026", LastUsed = "4 min ago", Status = "Active", StatusVariant = UIBadgeVariant.Success },
+        new() { Id = "tok-metrics", Name = "orv_grafana_ro", Scope = "metrics.read", Created = "02 Aug 2026", LastUsed = "Today, 09:12", Status = "Read-only", StatusVariant = UIBadgeVariant.Info },
+        new() { Id = "tok-billing", Name = "orv_billing_sync", Scope = "reports.view", Created = "18 Jul 2026", LastUsed = "Yesterday", Status = "Active", StatusVariant = UIBadgeVariant.Success }
     ];
 
     protected override Task OnInitializeAsync(CancellationToken cancellationToken)
@@ -98,7 +107,10 @@ internal sealed partial class AccountController : UIControllerBase
             Id = $"tok-issued-{suffix}",
             Name = $"orv_session_key_{suffix}",
             Scope = "reports.view",
-            LastUsed = "Just issued"
+            Created = "Today",
+            LastUsed = "Just issued",
+            Status = "Active",
+            StatusVariant = UIBadgeVariant.Success
         });
     }
 

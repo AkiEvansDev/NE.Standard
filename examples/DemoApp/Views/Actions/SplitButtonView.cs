@@ -192,7 +192,7 @@ internal sealed class SplitButtonView : DemoComponentView, IUIViewDefinition
                     .OnClick(nameof(SplitButtonController.AddTarget))
                 ),
             context: TargetsGroup,
-            note: "The main part deploys to the ticked target; an entry deploys there and takes the tick. Add a target and open the menu again: the entry is there, the list being the controller's."
+            note: "The primary segment deploys to the selected target; menu entries switch targets and track live controller additions."
         );
     }
 
@@ -230,7 +230,7 @@ internal sealed class SplitButtonView : DemoComponentView, IUIViewDefinition
                     )
             ),
             columns: 24,
-            note: "The field lays the control in its row and dresses it as an adornment: whatever Size a split button is given, among a field's actions it stands as tall as a plain one, so the row stays level with the text. The clipboard example on the Text input page is the other one."
+            note: "Inside `SetTrailingAction`, a split button automatically adopts compact input-adornment sizing aligned with the text baseline."
         );
     }
 
@@ -262,25 +262,21 @@ internal sealed class SplitButtonView : DemoComponentView, IUIViewDefinition
                         .SetTooltip("Chevron-free overflow menu")
                         .SetItems(CreateEntries())
                 ).SetWrap(true),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Row(10,
-                        new SplitButtonComponent()
-                            .SetIcon(DemoIcons.Outline(DemoIcons.Upload))
-                            .SetTitle("Dark Primary Split")
-                            .SetItems(CreateEntries()),
-                        new SplitButtonComponent()
-                            .SetVariant(UIButtonVariant.Outline)
-                            .SetMode(UISplitButtonMode.Menu)
-                            .SetTitle("Dark Menu")
-                            .SetItems(CreateEntries()),
-                        new SplitButtonComponent()
-                            .SetVariant(UIButtonVariant.Danger)
-                            .SetTitle("Dark Danger")
-                            .SetItems(CreateEntries())
-                    ).SetWrap(true))
+                DemoUI.CreateDarkIsland(UILayout.Row(10,
+                    new SplitButtonComponent()
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Upload))
+                        .SetTitle("Dark Primary Split")
+                        .SetItems(CreateEntries()),
+                    new SplitButtonComponent()
+                        .SetVariant(UIButtonVariant.Outline)
+                        .SetMode(UISplitButtonMode.Menu)
+                        .SetTitle("Dark Menu")
+                        .SetItems(CreateEntries()),
+                    new SplitButtonComponent()
+                        .SetVariant(UIButtonVariant.Danger)
+                        .SetTitle("Dark Danger")
+                        .SetItems(CreateEntries())
+                ).SetWrap(true))
             ),
             columns: 24
         );

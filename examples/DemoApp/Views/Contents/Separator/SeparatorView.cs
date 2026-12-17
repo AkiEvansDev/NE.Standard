@@ -64,7 +64,6 @@ internal sealed class SeparatorView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Horizontal section divider",
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Surface)
-                .SetWidth(UILayoutLength.Absolute(260))
                 .SetPadding(UIThickness.Uniform(6))
                 .SetContent(UILayout.Stack(2)
                     .AddChild(new ActionComponent()
@@ -155,7 +154,6 @@ internal sealed class SeparatorView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Labeled divider",
             new SurfaceComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(352))
                 .SetContent(UILayout.Stack(12)
                     .AddChild(new TextComponent()
                         .SetTitle("Billing")
@@ -187,15 +185,11 @@ internal sealed class SeparatorView : DemoComponentView, IUIViewDefinition
                     new SeparatorComponent().SetTitle("Warning freeze").SetColor(UIThemeColor.FromStyle(UIColorStyle.Warning)),
                     new SeparatorComponent().SetTitle("Danger zone").SetColor(UIThemeColor.FromStyle(UIColorStyle.Danger))
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Caption("eu-west-1", "12 replicas"),
-                        new SeparatorComponent().SetTitle("Failover boundary"),
-                        UIText.Caption("us-east-2", "8 standby replicas")
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Caption("eu-west-1", "12 replicas"),
+                    new SeparatorComponent().SetTitle("Failover boundary"),
+                    UIText.Caption("us-east-2", "8 standby replicas")
+                ))
             ),
             columns: 24
         );

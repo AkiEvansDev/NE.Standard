@@ -26,7 +26,7 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
     protected override string HeaderDescription => "demo.layouts.grid-splitter.description";
 
     protected override ContainerComponent CreatePreview()
-        => DemoUI.CreatePreview(520,
+        => DemoUI.CreatePreview(520, framed: false,
             ("Vertical: the columns either side", frame => frame.AddChild(CreateColumnsPane())),
             ("Horizontal: the rows either side", frame => frame.AddChild(CreateRowsPane()))
         );
@@ -37,10 +37,14 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateColumnsPane()
         => new ContainerComponent()
             .SetColumn(12, UIGridUnit.Auto())
+            .SetHeight(UILayoutLength.Absolute(180))
+            .SetBorderThickness(UIThickness.Uniform(1))
+            .SetBorderColor(UIThemeColor.Border)
+            .SetBorderRadius(UICornerRadius.Uniform(8))
             .SetOverflow(UIOverflow.Hidden)
-            .AddChild(Pane("Left", "Drag the bar, or click it and press Left or Right: each press moves it by Step. A double-click puts the authored split back.").SetPlacement(1, 1, 11, 1))
+            .AddChild(Pane("Left", "Drag the bar or press Left/Right by Step. Double-click to reset.", UISurfaceStyle.Surface).SetPlacement(1, 1, 11, 1))
             .AddChild(Bind(new GridSplitterComponent(), UIOrientation.Vertical).SetPlacement(12, 1, 1, 1))
-            .AddChild(Pane("Right", "Both sides are star tracks, so the window can be resized and the proportion holds.").SetPlacement(13, 1, 12, 1))
+            .AddChild(Pane("Right", "Both sides use star tracks, keeping proportion across viewport resizes.", UISurfaceStyle.Background).SetPlacement(13, 1, 12, 1))
             .SetPlacement(1, 1, 24, 1);
 
     /// <summary>
@@ -52,10 +56,13 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
             .AddRow(UIGridUnit.Auto())
             .AddRow(UIGridUnit.Star())
             .SetHeight(UILayoutLength.Absolute(200))
+            .SetBorderThickness(UIThickness.Uniform(1))
+            .SetBorderColor(UIThemeColor.Border)
+            .SetBorderRadius(UICornerRadius.Uniform(8))
             .SetOverflow(UIOverflow.Hidden)
-            .AddChild(Pane("Top", "The bar runs across and moves the rows.").SetPlacement(1, 1, 24, 1))
+            .AddChild(Pane("Top", "Horizontal splitter resizing two star rows.", UISurfaceStyle.Background).SetPlacement(1, 1, 24, 1))
             .AddChild(Bind(new GridSplitterComponent(), UIOrientation.Horizontal).SetPlacement(1, 2, 24, 1))
-            .AddChild(Pane("Bottom", "Up and Down move it by Step from the keyboard; Home and End take it to either end.").SetPlacement(1, 3, 24, 1))
+            .AddChild(Pane("Bottom", "Up/Down move by Step; Home and End jump to either limit.", UISurfaceStyle.Surface).SetPlacement(1, 3, 24, 1))
             .SetPlacement(1, 1, 24, 1);
 
     private static GridSplitterComponent Bind(GridSplitterComponent splitter, UIOrientation orientation)
@@ -66,23 +73,27 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
             .BindColor<GridSplitterController>(static x => x.SplitterGroup.Color)
             .BindPosition<GridSplitterController>(static x => x.SplitterGroup.Position);
 
-    /// <summary>On the page's own ground, with no edge of its own: the bar is the border between the two panes.</summary>
-    private static SurfaceComponent Pane(string title, string description)
+    /// <summary>A borderless inner pane; the outer workspace draws one crisp border and the splitter divides it.</summary>
+    private static SurfaceComponent Pane(string title, string description, UISurfaceStyle surface = UISurfaceStyle.Background)
         => new SurfaceComponent()
-            .SetSurface(UISurfaceStyle.Background)
+            .SetSurface(surface)
+            .SetBackground(UIThemeColor.FromStyle(surface == UISurfaceStyle.Surface ? UIColorStyle.Surface : UIColorStyle.Background))
+            .SetVerticalAlignment(UIAlignment.Stretch)
             .SetBorderThickness(UIThickness.Uniform(0))
-            .SetPadding(UIThickness.Uniform(12))
+            .SetBorderRadius(UICornerRadius.Uniform(0))
+            .SetPadding(UIThickness.Uniform(14))
             .SetContent(new ParagraphComponent()
                 .SetTitle(title)
                 .SetDescription(description)
                 .SetDescriptionType(UITextAppearance.Caption)
+                .SetDescriptionColor(UIThemeColor.Muted)
                 .SetWrapMode(UITextWrapMode.Wrap)
             );
 
     protected override ContainerComponent CreateOptions()
         => DemoUI.CreateOptions(
             DemoUI.CreateOptionSection(MainGroup, "Standard"),
-            DemoUI.CreateOptionSection(SplitterGroup, "Splitter", note: "Step is the keyboard's: focus a bar (Tab, or a click) and press the arrows — each press moves it by Step. A drag follows the pointer whatever Step says. Position is the share before the bar, written back by every drag; both bars bind it here.")
+            DemoUI.CreateOptionSection(SplitterGroup, "Splitter", note: "Step controls keyboard arrows; Position binds the leading share two-way.")
         );
 
     protected override IVisualComponent[] CreateExamples()
@@ -96,24 +107,25 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
     /// </summary>
     private static ContainerComponent CreateSidebarGroup()
     {
-        // Panes stand side by side or not at all: on a phone the example keeps its width and scrolls sideways.
-        return DemoUI.CreateExample("A sidebar you can widen",
+        return DemoUI.CreateExample("Resizable sidebar with min/max bounds",
             new ScrollContainerComponent().HorizontalScrollOnly().AddChild(new ContainerComponent("demo-split-sidebar")
                 .SetWidth(UILayoutLength.Fill())
                 .SetMinWidth(UILayoutLength.Absolute(560))
                 .SetColumn(1, UIGridUnit.Absolute(220, min: 160, max: 420))
                 .SetColumn(2, UIGridUnit.Auto())
-                // The height is the group's subject here, so it is written on the pane itself rather than as a floor under the group.
-                .SetHeight(UILayoutLength.Absolute(280))
+                .SetHeight(UILayoutLength.Absolute(240))
+                .SetBorderThickness(UIThickness.Uniform(1))
+                .SetBorderColor(UIThemeColor.Border)
+                .SetBorderRadius(UICornerRadius.Uniform(8))
                 .SetOverflow(UIOverflow.Hidden)
-                // The side panes are a tone off the page and square-edged, the way an editor's tool windows sit beside its document.
                 .AddChild(new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
                     .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Surface))
                     .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetBorderThickness(UIThickness.Uniform(0))
                     .SetBorderRadius(UICornerRadius.Uniform(0))
-                    .SetPadding(UIThickness.Uniform(12))
-                    .SetContent(UILayout.Stack(8)
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(10)
                         .AddChild(UIText.Label("Filters"))
                         .AddChild(new SwitchComponent().SetTitle("Only failures").SetValue(true))
                         .AddChild(new SwitchComponent().SetTitle("Include retries"))
@@ -122,23 +134,28 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
                     .SetPlacement(1, 1, 1, 1)
                 )
                 .AddChild(new GridSplitterComponent().SetPlacement(2, 1, 1, 1))
-                // A pane on the page's own ground: the bar beside it is its border, not a gap between two cards.
                 .AddChild(new SurfaceComponent()
                     .SetSurface(UISurfaceStyle.Background)
                     .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetBorderThickness(UIThickness.Uniform(0))
-                    .SetPadding(UIThickness.Uniform(12))
-                    .SetContent(new ParagraphComponent()
-                        .SetTitle("Deploy #4821")
-                        .SetDescription("The sidebar's column is 220px with a floor of 160 and a ceiling of 420; the bar stops at both. The work takes whatever is left.")
-                        .SetDescriptionType(UITextAppearance.Body)
-                        .SetWrapMode(UITextWrapMode.Wrap)
-                    )
+                    .SetBorderRadius(UICornerRadius.Uniform(0))
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(12,
+                        new TextComponent()
+                            .SetTitle("Deploy #4821")
+                            .SetTitleType(UITextAppearance.Subtitle)
+                            .SetDescription("Sidebar track is 220 px clamped between 160 px and 420 px; workspace takes remaining width.")
+                            .SetDescriptionType(UITextAppearance.Caption)
+                            .SetDescriptionColor(UIThemeColor.Muted)
+                            .SetBadgeTitle("Healthy")
+                            .SetBadgeVariant(UIBadgeVariant.Success),
+                        UIDetails.List(("Region", "eu-west · Amsterdam"), ("Image", "billing:2.5.0"), ("Duration", "4 min 12 s"))
+                    ))
                     .SetPlacement(3, 1, 22, 1)
                 )
             ),
             columns: 24,
-            note: "Named, so the width you choose is kept for the next visit and painted before the page's first frame. Double-click the bar to put 220 back."
+            note: "Named container persists the dragged width per browser before first paint; double-click the divider to reset to 220 px."
         );
     }
 
@@ -147,26 +164,30 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
     /// </summary>
     private static ContainerComponent CreatePanesGroup()
     {
-        return DemoUI.CreateExample("Three panes, two bars",
+        return DemoUI.CreateExample("Three panes, two splitters",
             new ScrollContainerComponent().HorizontalScrollOnly().AddChild(new ContainerComponent("demo-split-panes")
                 .SetWidth(UILayoutLength.Fill())
                 .SetMinWidth(UILayoutLength.Absolute(560))
                 .SetColumn(8, UIGridUnit.Auto())
                 .SetColumn(17, UIGridUnit.Auto())
                 .SetHeight(UILayoutLength.Absolute(220))
+                .SetBorderThickness(UIThickness.Uniform(1))
+                .SetBorderColor(UIThemeColor.Border)
+                .SetBorderRadius(UICornerRadius.Uniform(8))
                 .SetOverflow(UIOverflow.Hidden)
-                // A pane on the page's own ground: the bar beside it is its border, not a gap between two cards.
                 .AddChild(new SurfaceComponent()
-                    .SetSurface(UISurfaceStyle.Background)
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Surface))
                     .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetBorderThickness(UIThickness.Uniform(0))
-                    .SetPadding(UIThickness.Uniform(12))
-                    .SetContent(new ParagraphComponent()
-                        .SetTitle("Servers")
-                        .SetDescription("Seven star columns.")
-                        .SetDescriptionType(UITextAppearance.Body)
-                        .SetWrapMode(UITextWrapMode.Wrap)
-                    )
+                    .SetBorderRadius(UICornerRadius.Uniform(0))
+                    .SetPadding(UIThickness.Uniform(14))
+                    .SetContent(UILayout.Stack(8,
+                        UIText.Label("Servers"),
+                        new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Server)).SetTitle("api-eu-west-1").SetTitleType(UITextAppearance.Caption).SetBadgeTitle("OK").SetBadgeVariant(UIBadgeVariant.Success),
+                        new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Server)).SetTitle("db-us-east-2").SetTitleType(UITextAppearance.Caption).SetBadgeTitle("78%").SetBadgeVariant(UIBadgeVariant.Warning),
+                        new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Server)).SetTitle("edge-eu-north-1").SetTitleType(UITextAppearance.Caption).SetBadgeTitle("OK").SetBadgeVariant(UIBadgeVariant.Success)
+                    ))
                     .SetPlacement(1, 1, 7, 1)
                 )
                 .AddChild(new GridSplitterComponent().SetPlacement(8, 1, 1, 1))
@@ -174,31 +195,36 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
                     .SetSurface(UISurfaceStyle.Background)
                     .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetBorderThickness(UIThickness.Uniform(0))
-                    .SetPadding(UIThickness.Uniform(12))
-                    .SetContent(new ParagraphComponent()
-                        .SetTitle("Metrics")
-                        .SetDescription("Eight star columns between the two bars: moving either one re-weights the stars on its own two sides, and the far pane keeps its share.")
-                        .SetDescriptionType(UITextAppearance.Body)
-                        .SetWrapMode(UITextWrapMode.Wrap)
-                    )
+                    .SetBorderRadius(UICornerRadius.Uniform(0))
+                    .SetPadding(UIThickness.Uniform(14))
+                    .SetContent(UILayout.Stack(10,
+                        UIText.Label("Metrics"),
+                        UILayout.Stack(4, UIText.Caption("CPU load · 42%"), new ProgressComponent().SetValue(42)),
+                        UILayout.Stack(4, UIText.Caption("Memory · 61%"), new ProgressComponent().SetValue(61)),
+                        UILayout.Stack(4, UIText.Caption("Disk · 78%"), new ProgressComponent().SetValue(78).SetColor(UIThemeColor.FromStyle(UIColorStyle.Warning)))
+                    ))
                     .SetPlacement(9, 1, 8, 1)
                 )
                 .AddChild(new GridSplitterComponent().SetPlacement(17, 1, 1, 1))
                 .AddChild(new SurfaceComponent()
-                    .SetSurface(UISurfaceStyle.Background)
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Surface))
                     .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetBorderThickness(UIThickness.Uniform(0))
-                    .SetPadding(UIThickness.Uniform(12))
-                    .SetContent(new ParagraphComponent()
-                        .SetTitle("Logs")
-                        .SetDescription("Seven star columns.")
-                        .SetDescriptionType(UITextAppearance.Body)
-                        .SetWrapMode(UITextWrapMode.Wrap)
-                    )
+                    .SetBorderRadius(UICornerRadius.Uniform(0))
+                    .SetPadding(UIThickness.Uniform(14))
+                    .SetContent(UILayout.Stack(6,
+                        UIText.Label("Logs"),
+                        new TextComponent().SetTitle("12:04:10  pull billing:4821").SetTitleType(UITextAppearance.Caption).SetTitleColor(UIThemeColor.Muted),
+                        new TextComponent().SetTitle("12:04:31  migrations ok").SetTitleType(UITextAppearance.Caption).SetTitleColor(UIThemeColor.Muted),
+                        new TextComponent().SetTitle("12:08:22  12/12 probes ok").SetTitleType(UITextAppearance.Caption).SetTitleColor(UIThemeColor.Muted),
+                        new TextComponent().SetTitle("12:08:40  traffic shifted").SetTitleType(UITextAppearance.Caption).SetTitleColor(UIThemeColor.Muted)
+                    ))
                     .SetPlacement(18, 1, 7, 1)
                 )
             ),
-            columns: 24
+            columns: 24,
+            note: "Each splitter re-weights only the two star spans adjacent to it, leaving the third pane's share untouched."
         );
     }
 
@@ -207,37 +233,45 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
     /// </summary>
     private static ContainerComponent CreateLogGroup()
     {
-        return DemoUI.CreateExample("A log pane pulled up",
+        return DemoUI.CreateExample("Resizable bottom log drawer",
             new ContainerComponent("demo-split-log")
                 .SetRow(1, UIGridUnit.Star())
                 .AddRow(UIGridUnit.Auto())
-                .AddRow(UIGridUnit.Absolute(120, min: 56, max: 320))
-                .SetHeight(UILayoutLength.Absolute(400))
+                .AddRow(UIGridUnit.Absolute(148, min: 64, max: 280))
+                .SetHeight(UILayoutLength.Absolute(340))
+                .SetBorderThickness(UIThickness.Uniform(1))
+                .SetBorderColor(UIThemeColor.Border)
+                .SetBorderRadius(UICornerRadius.Uniform(8))
                 .SetOverflow(UIOverflow.Hidden)
-                // A pane on the page's own ground: the bar beside it is its border, not a gap between two cards.
                 .AddChild(new SurfaceComponent()
                     .SetSurface(UISurfaceStyle.Background)
                     .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetBorderThickness(UIThickness.Uniform(0))
-                    .SetPadding(UIThickness.Uniform(12))
-                    .SetContent(new ParagraphComponent()
-                        .SetTitle("api-eu-west-1 / server.json")
-                        .SetDescription("The editor takes what the log leaves. Pull the bar up for more log, down for more editor; the log's row has a floor of 56 and a ceiling of 320.")
-                        .SetDescriptionType(UITextAppearance.Body)
-                        .SetWrapMode(UITextWrapMode.Wrap)
-                    )
+                    .SetBorderRadius(UICornerRadius.Uniform(0))
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(10,
+                        new TextComponent()
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Code))
+                            .SetTitle("api-eu-west-1 / server.toml")
+                            .SetTitleType(UITextAppearance.Subtitle)
+                            .SetBadgeTitle("Saved")
+                            .SetBadgeVariant(UIBadgeVariant.Surface),
+                        new ParagraphComponent()
+                            .SetDescription("region = \"eu-west\"\nreplicas = 12\nhealth_gate_seconds = 600\ndrain_timeout_seconds = 45")
+                            .SetDescriptionType(UITextAppearance.Caption)
+                            .SetDescriptionColor(UIThemeColor.Muted)
+                    ))
                     .SetPlacement(1, 1, 24, 1)
                 )
                 .AddChild(new GridSplitterComponent().SetOrientation(UIOrientation.Horizontal).SetPlacement(1, 2, 24, 1))
-                // The side panes are a tone off the page and square-edged, the way an editor's tool windows sit beside its document.
-                // A scroller, not a surface: pulled down towards its floor the pane still reads to its last line.
                 .AddChild(new ScrollContainerComponent()
                     .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Surface))
                     .SetVerticalAlignment(UIAlignment.Stretch)
-                    .SetPadding(UIThickness.Uniform(12))
+                    .SetPadding(UIThickness.All(16, 12, 16, 12))
                     .VerticalScrollOnly()
+                    .SetScrollFade(true)
                     .AddChild(UILayout.Stack(4)
-                        .AddChild(UIText.Label("Log"))
+                        .AddChild(UIText.Label("Deployment log"))
                         .AddChild(new TextComponent().SetTitle("12:04:10  pulled image billing:4821").SetTitleType(UITextAppearance.Caption))
                         .AddChild(new TextComponent().SetTitle("12:04:31  migrations applied (3)").SetTitleType(UITextAppearance.Caption))
                         .AddChild(new TextComponent().SetTitle("12:08:22  health check passed").SetTitleType(UITextAppearance.Caption))
@@ -246,7 +280,8 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
                     )
                     .SetPlacement(1, 3, 24, 1)
                 ),
-            columns: 24
+            columns: 24,
+            note: "Pull the horizontal bar up or down: the log row clamps between 64 px and 280 px while the editor fills the remaining star height."
         );
     }
 
@@ -255,26 +290,28 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
     /// </summary>
     private static ContainerComponent CreateResponsiveGroup()
     {
-        return DemoUI.CreateExample("Stacked on tablet, side by side on desktop",
+        return DemoUI.CreateExample("Responsive orientation (vertical on desktop, horizontal on tablet)",
             new ContainerComponent("demo-split-responsive")
                 .SetColumn(12, UIGridUnit.Star(), xl: UIGridUnit.Auto())
                 .SetColumn(24, UIGridUnit.Star(), xl: UIGridUnit.Auto())
                 .SetRow(1, UIGridUnit.Star())
                 .AddRow(UIGridUnit.Auto())
                 .AddRow(UIGridUnit.Star(), xl: UIGridUnit.Auto())
-                .SetHeight(UILayoutLength.Absolute(320), xl: UILayoutLength.Absolute(220))
+                .SetHeight(UILayoutLength.Absolute(300), xl: UILayoutLength.Absolute(200))
+                .SetBorderThickness(UIThickness.Uniform(1))
+                .SetBorderColor(UIThemeColor.Border)
+                .SetBorderRadius(UICornerRadius.Uniform(8))
                 .SetOverflow(UIOverflow.Hidden)
                 .AddChild(new SurfaceComponent()
                     .SetSurface(UISurfaceStyle.Background)
                     .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetBorderThickness(UIThickness.Uniform(0))
-                    .SetPadding(UIThickness.Uniform(12))
-                    .SetContent(new ParagraphComponent()
-                        .SetTitle("Canvas")
-                        .SetDescription("Above the inspector below 1280px, and beside it from 1280px up.")
-                        .SetDescriptionType(UITextAppearance.Body)
-                        .SetWrapMode(UITextWrapMode.Wrap)
-                    )
+                    .SetBorderRadius(UICornerRadius.Uniform(0))
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(8,
+                        UIText.Subtitle("Canvas", "Top pane below 1280 px, left pane at desktop width."),
+                        UIDetails.List(("Viewport", "Adaptive"), ("Saved axis", "Per breakpoint"))
+                    ))
                     .SetPlacement(new UIGridPlacement(1, 1, 24, 1), xl: new UIGridPlacement(1, 1, 11, 1))
                 )
                 .AddChild(new GridSplitterComponent()
@@ -282,20 +319,20 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
                     .SetPlacement(new UIGridPlacement(1, 2, 24, 1), xl: new UIGridPlacement(12, 1, 1, 1))
                 )
                 .AddChild(new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
                     .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Surface))
                     .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetBorderThickness(UIThickness.Uniform(0))
                     .SetBorderRadius(UICornerRadius.Uniform(0))
-                    .SetPadding(UIThickness.Uniform(12))
-                    .SetContent(new ParagraphComponent()
-                        .SetTitle("Inspector")
-                        .SetDescription("Drag the bar at either width: each axis remembers its own division without bleeding across the breakpoint.")
-                        .SetDescriptionType(UITextAppearance.Body)
-                        .SetWrapMode(UITextWrapMode.Wrap)
-                    )
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetContent(UILayout.Stack(8,
+                        UIText.Subtitle("Inspector", "Each axis persists its own division independently."),
+                        UIDetails.List(("Selection", "edge-router"), ("Replicas", "12 healthy"))
+                    ))
                     .SetPlacement(new UIGridPlacement(1, 3, 24, 1), xl: new UIGridPlacement(13, 1, 11, 1))
                 ),
-            columns: 24
+            columns: 24,
+            note: "Switches automatically between horizontal and vertical splits across the `xl` (1280 px) breakpoint without sharing persisted ratios."
         );
     }
 
@@ -318,24 +355,21 @@ internal sealed class GridSplitterView : DemoComponentView, IUIViewDefinition
                         .SetStep(32)
                         .SetPlacement(1, 2, 24, 1)
                     )
-                    .AddChild(Pane("Lower inspector", "Double-click the bar to restore the initial 50 / 50 division.").SetPlacement(1, 3, 24, 1)),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(0))
-                    .SetContent(new ContainerComponent("demo-split-dark-matrix")
-                        .SetRow(1, UIGridUnit.Star())
-                        .AddRow(UIGridUnit.Auto())
-                        .AddRow(UIGridUnit.Star())
-                        .SetHeight(UILayoutLength.Absolute(200))
-                        .SetOverflow(UIOverflow.Hidden)
-                        .AddChild(Pane("Dark theme · Top pane", "Surface tokens adapt automatically under SetTheme(UIThemeMode.Dark).").SetPlacement(1, 1, 24, 1))
-                        .AddChild(new GridSplitterComponent()
-                            .SetOrientation(UIOrientation.Horizontal)
-                            .SetPlacement(1, 2, 24, 1)
-                        )
-                        .AddChild(Pane("Dark theme · Console output", "0 warnings · 0 errors · ready").SetPlacement(1, 3, 24, 1))
+                    .AddChild(Pane("Lower inspector", "Double-click the bar to restore the initial 50 / 50 division.", UISurfaceStyle.Surface).SetPlacement(1, 3, 24, 1)),
+                DemoUI.CreateDarkIsland(new ContainerComponent("demo-split-dark-matrix")
+                    .SetRow(1, UIGridUnit.Star())
+                    .AddRow(UIGridUnit.Auto())
+                    .AddRow(UIGridUnit.Star())
+                    .SetHeight(UILayoutLength.Absolute(200))
+                    .SetOverflow(UIOverflow.Hidden)
+                    .AddChild(Pane("Dark theme · Top pane", "Surface tokens adapt automatically under SetTheme(UIThemeMode.Dark).").SetPlacement(1, 1, 24, 1))
+                    .AddChild(new GridSplitterComponent()
+                        .SetOrientation(UIOrientation.Horizontal)
+                        .SetPlacement(1, 2, 24, 1)
                     )
+                    .AddChild(Pane("Dark theme · Console output", "0 warnings · 0 errors · ready", UISurfaceStyle.Surface).SetPlacement(1, 3, 24, 1)),
+                    padding: 0
+                ).SetOverflow(UIOverflow.Hidden)
             ),
             columns: 24
         );

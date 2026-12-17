@@ -407,16 +407,12 @@ internal sealed class SelectView : DemoComponentView, IUIViewDefinition
                     UILayout.Row(10)
                         .AddChild(new SelectComponent().SetVariant(UISelectVariant.Quiet).SetSize(UISize.Small).SetAccessibleName("Small filter").SetOptions(Engineers()).SetValue("robin"))
                         .AddChild(new SelectComponent().SetVariant(UISelectVariant.Quiet).SetSize(UISize.Medium).SetAccessibleName("Medium filter").SetOptions(Engineers()).SetValue("sam")),
-                    new SurfaceComponent()
-                        .SetTheme(UIThemeMode.Dark)
-                        .SetSurface(UISurfaceStyle.Background)
-                        .SetPadding(UIThickness.Uniform(16))
-                        .SetContent(new SelectComponent()
-                            .SetAppearance(UIInputAppearance.Outline)
-                            .SetTitle("Dark theme island")
-                            .SetOptions(RegionOptions())
-                            .SetValue("eu-central")
-                        )
+                    DemoUI.CreateDarkIsland(new SelectComponent()
+                        .SetAppearance(UIInputAppearance.Outline)
+                        .SetTitle("Dark theme island")
+                        .SetOptions(RegionOptions())
+                        .SetValue("eu-central")
+                    )
                 )
             ),
             columns: 24

@@ -38,7 +38,7 @@ internal sealed class MessageView : DemoComponentView, IUIViewDefinition
 
     // The tone is the preset's choice, made once, so the preview draws all four, each bound to the same words.
     protected override ContainerComponent CreatePreview()
-        => DemoUI.CreatePreview(640,
+        => DemoUI.CreatePreview(640, framed: false,
             ("Info", frame => frame.AddChild(Bind(UIColorStyle.Info))),
             ("Success", frame => frame.AddChild(Bind(UIColorStyle.Success))),
             ("Warning", frame => frame.AddChild(Bind(UIColorStyle.Warning))),
@@ -106,7 +106,7 @@ internal sealed class MessageView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Inline action",
             UIMessage.Warning("Your trial ends in 3 days", "Billing starts on the 14th.", UIButtons.Outline("Upgrade").OnClick(nameof(MessageController.Upgrade))),
-            note: "The action button defaults to `UISize.Small` and shares one vertical centreline with the icon, text and dismiss button from the medium breakpoint up, moving under the text on narrow screens.",
+            note: "Inline action buttons default to `UISize.Small`, center-align beside the message on desktop, and stack underneath on narrow screens.",
             context: ActionGroup
         );
     }
@@ -169,17 +169,13 @@ internal sealed class MessageView : DemoComponentView, IUIViewDefinition
                     UIMessage.Success(null, "All 12 replicas passed readiness checks."),
                     UIMessage.Create(UIColorStyle.Warning, "Custom icon override", "Rate limit reached 80 % in eu-west.", icon: DemoIcons.Outline(DemoIcons.Sliders))
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(10,
-                        UIText.Label("Dark theme island (SetTheme)"),
-                        UIMessage.Info("Dark Info", "Tinted surface over #131313 background."),
-                        UIMessage.Success("Dark Success", "TLS certificate renewed."),
-                        UIMessage.Warning("Dark Warning", "Replica lag 420 ms."),
-                        UIMessage.Danger("Dark Danger", "Connection pool exhausted.")
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(10,
+                    UIText.Label("Dark theme island (SetTheme)"),
+                    UIMessage.Info("Dark Info", "Tinted surface over #131313 background."),
+                    UIMessage.Success("Dark Success", "TLS certificate renewed."),
+                    UIMessage.Warning("Dark Warning", "Replica lag 420 ms."),
+                    UIMessage.Danger("Dark Danger", "Connection pool exhausted.")
+                ))
             ),
             columns: 24,
             note: "Every tone computes its tinted wash and icon foreground from the active theme or local `SetTheme` island."

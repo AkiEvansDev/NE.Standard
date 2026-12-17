@@ -37,7 +37,6 @@ test("every message colours a checkbox's, a switch's and a radio group's edge, a
     assert.match(bodiesOf(`.ui-slider${marked}`), /--ui-range-fill-color: var\(--ui-validation-color/);
     assert.match(bodiesOf(`.ui-slider${marked} .ui-slider__input::-webkit-slider-runnable-track`), /box-shadow: inset 0 0 0 1px var\(--ui-range-fill-color\);/);
     assert.doesNotMatch(bodiesOf(`.ui-slider${marked} .ui-slider__input::-webkit-slider-runnable-track`), /background-color: color-mix/);
-    assert.match(bodiesOf(".ui-slider > .ui-validation-message"), /padding-inline: 0;/);
 
     // Toggles react on :active rather than pointer :hover.
     assert.ok(css.includes(".ui-radio-group:not(.ui-disabled, .ui-readonly, .ui-loading):not(.ui-invalid, .ui-validation--warning, .ui-validation--info) .ui-radio-group__item"));
@@ -150,7 +149,6 @@ test("every toggle group, scrolling host and stacked switcher label shares its m
         [".ui-radio-group", ".ui-radio-group__host", ".ui-radio-group__item"],
         [".ui-multi-select--checkboxes", ".ui-multi-select__checks", ".ui-multi-select__check"]
     ]) {
-        assert.match(bodiesOf(`${root} > .ui-validation-message`), /padding-inline: 0;/, root);
         assert.match(bodiesOf(`${root}.ui-orientation--horizontal > ${host} > [data-ui-group-header]`), /flex-basis: 100%;/, root);
         assert.match(bodiesOf(`${root}.ui-input--small ${item} > .ui-text.ui-text-type--body`), /font-size: var\(--ui-text-caption-font-size\);/, root);
     }

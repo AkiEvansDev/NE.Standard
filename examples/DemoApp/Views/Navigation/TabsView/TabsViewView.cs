@@ -68,7 +68,6 @@ internal sealed class TabsViewView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Dynamic closable & reorderable tabs",
             new SurfaceComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(460))
                 .SetContent(new TabsViewComponent()
                     .BindItems<BrowserTabsGroupContext>(static x => x.Pages, UIBindingScope.Relative)
                     .SetDraggable(true)
@@ -115,10 +114,9 @@ internal sealed class TabsViewView : DemoComponentView, IUIViewDefinition
 
         return DemoUI.CreateExample("Inside a card",
             new CardComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(460))
                 .ConfigureDefaultHeader(header => header
                     .SetIcon(DemoIcons.Alert)
-                    .SetTitle("INC-4812 · Elevated errors in eu-west")
+                    .SetTitle("INC-4812 · Elevated latency")
                     .SetDescription("Resolved · 39 minutes")
                     .SetBadgeTitle("Sev 2")
                     .SetBadgeVariant(UIBadgeVariant.Warning)
@@ -195,13 +193,15 @@ internal sealed class TabsViewView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateDriveGroup()
     {
         return DemoUI.CreateGroup(DriveGroup, "The controller drives the strip",
-            content => content.AddChild(new TabsViewComponent()
-                .BindItems<DriveGroupContext>(static x => x.Steps, UIBindingScope.Relative)
-                .BindSelectedKey<DriveGroupContext>(static x => x.SelectedKey, UIBindingScope.Relative)
-                .SetPageTemplate(new ParagraphComponent()
-                    .BindDescription<DemoDocumentItem>(static x => x.Body, UIBindingScope.Relative)
-                    .SetDescriptionType(UITextAppearance.Body)
-                    .SetMargin(UIThickness.All(0, 4, 0, 0))
+            content => content.AddChild(new SurfaceComponent()
+                .SetContent(new TabsViewComponent()
+                    .BindItems<DriveGroupContext>(static x => x.Steps, UIBindingScope.Relative)
+                    .BindSelectedKey<DriveGroupContext>(static x => x.SelectedKey, UIBindingScope.Relative)
+                    .SetPageTemplate(new ParagraphComponent()
+                        .BindDescription<DemoDocumentItem>(static x => x.Body, UIBindingScope.Relative)
+                        .SetDescriptionType(UITextAppearance.Body)
+                        .SetMargin(UIThickness.All(0, 4, 0, 0))
+                    )
                 )
                 .SetVerticalAlignment(UIAlignment.Start)
                 .SetPlacement(1, 1, 24, 1)

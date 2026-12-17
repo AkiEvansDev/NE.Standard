@@ -383,15 +383,11 @@ internal sealed class TextAreaView : DemoComponentView, IUIViewDefinition
                     new TextAreaComponent().SetAppearance(UIInputAppearance.Underline).SetTitle("Underline · Compact note").SetRows(2).SetValue("Signed off by on-call."),
                     new TextAreaComponent().SetAppearance(UIInputAppearance.Ghost).SetTitle("Ghost · Inline prose").SetRows(2).SetValue("Click to reveal field chrome.")
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Label("Dark theme island"),
-                        new TextAreaComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled").SetRows(2).SetValue("Replica lag within budget."),
-                        new TextAreaComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline").SetRows(2).SetValue("No packet loss recorded.")
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Label("Dark theme island"),
+                    new TextAreaComponent().SetAppearance(UIInputAppearance.Filled).SetTitle("Dark Filled").SetRows(2).SetValue("Replica lag within budget."),
+                    new TextAreaComponent().SetAppearance(UIInputAppearance.Outline).SetTitle("Dark Outline").SetRows(2).SetValue("No packet loss recorded.")
+                ))
             ),
             columns: 24
         );

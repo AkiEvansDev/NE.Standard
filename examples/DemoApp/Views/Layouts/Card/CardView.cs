@@ -72,7 +72,7 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
                 )
             )
             .SetPlacement(1, 1, 24, 1)
-        ), contentMinHeight: 300);
+        ), contentMinHeight: 300, framed: false);
 
     private static void BindHeader(CardHeaderRegion header)
         => _ = header
@@ -489,29 +489,25 @@ internal sealed class CardView : DemoComponentView, IUIViewDefinition
                         )
                         .SetContent(UIText.Caption("Tinted semantic ground", "Blends 8% semantic hue into the surrounding surface."))
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Columns(16,
-                        new CardComponent()
-                            .SetSurface(UISurfaceStyle.Surface)
-                            .ConfigureDefaultHeader(header => header
-                                .SetTitle("Dark · Surface card")
-                                .SetDescription("eu-west · 12 replicas")
-                                .SetBadgeTitle("Healthy")
-                                .SetBadgeVariant(UIBadgeVariant.Success)
-                            )
-                            .SetContent(UIText.Caption("Primary cluster", "p99 11.4 ms")),
-                        new CardComponent()
-                            .SetSurface(UISurfaceStyle.Tinted)
-                            .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Warning))
-                            .ConfigureDefaultHeader(header => header
-                                .SetTitle("Dark · Tinted warning card")
-                                .SetDescription("Certificate expires in 6 days")
-                            )
-                            .SetContent(UIText.Caption("Auto-renewal queued", "Scheduled for 02:00 UTC"))
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Columns(16,
+                    new CardComponent()
+                        .SetSurface(UISurfaceStyle.Surface)
+                        .ConfigureDefaultHeader(header => header
+                            .SetTitle("Dark · Surface card")
+                            .SetDescription("eu-west · 12 replicas")
+                            .SetBadgeTitle("Healthy")
+                            .SetBadgeVariant(UIBadgeVariant.Success)
+                        )
+                        .SetContent(UIText.Caption("Primary cluster", "p99 11.4 ms")),
+                    new CardComponent()
+                        .SetSurface(UISurfaceStyle.Tinted)
+                        .SetBackground(UIThemeColor.FromStyle(UIColorStyle.Warning))
+                        .ConfigureDefaultHeader(header => header
+                            .SetTitle("Dark · Tinted warning card")
+                            .SetDescription("Certificate expires in 6 days")
+                        )
+                        .SetContent(UIText.Caption("Auto-renewal queued", "Scheduled for 02:00 UTC"))
+                ))
             ),
             columns: 24
         );

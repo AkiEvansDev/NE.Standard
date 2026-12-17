@@ -69,32 +69,34 @@ internal sealed class TimestampView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateStampGroup()
     {
         return DemoUI.CreateExample("All five UITimestampFormat modes",
-            UILayout.Stack(12)
-                .AddChild(DemoUI.CreateLabelled("DateTime", new TimestampComponent()
-                    .BindValue<StampGroupContext>(static x => x.Moment, UIBindingScope.Relative)
-                    )
-                )
-                .AddChild(DemoUI.CreateLabelled("Date", new TimestampComponent()
-                    .SetFormat(UITimestampFormat.Date)
-                    .BindValue<StampGroupContext>(static x => x.Moment, UIBindingScope.Relative)
-                    )
-                )
-                .AddChild(DemoUI.CreateLabelled("Time", new TimestampComponent()
-                    .SetFormat(UITimestampFormat.Time)
-                    .BindValue<StampGroupContext>(static x => x.Moment, UIBindingScope.Relative)
-                    )
-                )
-                .AddChild(DemoUI.CreateLabelled("Relative", new TimestampComponent()
-                    .SetFormat(UITimestampFormat.Relative)
-                    .BindValue<StampGroupContext>(static x => x.Moment, UIBindingScope.Relative)
-                    )
-                )
-                .AddChild(DemoUI.CreateLabelled("RelativeDate", new TimestampComponent()
-                    .SetFormat(UITimestampFormat.RelativeDate)
-                    .BindValue<StampGroupContext>(static x => x.Moment, UIBindingScope.Relative)
-                    )
+            new SurfaceComponent()
+                .SetContent(UILayout.Stack(10)
+                    .AddChild(UILayout.Ends(
+                        UIText.Label("DateTime"),
+                        new TimestampComponent().BindValue<StampGroupContext>(static x => x.Moment, UIBindingScope.Relative)
+                    ))
+                    .AddChild(new SeparatorComponent())
+                    .AddChild(UILayout.Ends(
+                        UIText.Label("Date"),
+                        new TimestampComponent().SetFormat(UITimestampFormat.Date).BindValue<StampGroupContext>(static x => x.Moment, UIBindingScope.Relative)
+                    ))
+                    .AddChild(new SeparatorComponent())
+                    .AddChild(UILayout.Ends(
+                        UIText.Label("Time"),
+                        new TimestampComponent().SetFormat(UITimestampFormat.Time).BindValue<StampGroupContext>(static x => x.Moment, UIBindingScope.Relative)
+                    ))
+                    .AddChild(new SeparatorComponent())
+                    .AddChild(UILayout.Ends(
+                        UIText.Label("Relative"),
+                        new TimestampComponent().SetFormat(UITimestampFormat.Relative).BindValue<StampGroupContext>(static x => x.Moment, UIBindingScope.Relative)
+                    ))
+                    .AddChild(new SeparatorComponent())
+                    .AddChild(UILayout.Ends(
+                        UIText.Label("RelativeDate"),
+                        new TimestampComponent().SetFormat(UITimestampFormat.RelativeDate).BindValue<StampGroupContext>(static x => x.Moment, UIBindingScope.Relative)
+                    ))
                 ),
-            note: "The page writes each in your own time zone and language, and the relative one again every fifteen seconds: it opens on \"5 minutes ago\" and moves on by itself. RelativeDate names the day as a messenger's day header does — \"Today\", \"Yesterday\", \"Tomorrow\", else the date. Stamp now, or switch the language in the header, and all five follow.",
+            note: "Formats in the browser's locale and time zone, ticking `Relative` every 15 s. Press Stamp now to update all five together.",
             context: StampGroup,
             initControls: controls => DemoUI.InitControls(controls, new Dictionary<string, string>
             {
@@ -109,33 +111,35 @@ internal sealed class TimestampView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateFeedGroup()
     {
         return DemoUI.CreateExample("Relative activity feed",
-            new ItemsViewComponent()
-                .BindItems<ActivityGroupContext>(static x => x.Entries, UIBindingScope.Relative)
-                .SetSpacing(12)
-                // A plain grid, not a split, which stacks by the window's width: on a phone the moment stood alone between two rows.
-                .SetTemplate(new ContainerComponent()
-                    // The moment's column as wide as its words, the rest the text's; no spacing, which twenty-three gaps would take from
-                    // the moment on a phone, but the air on the moment's own side.
-                    .SetColumn(24, UIGridUnit.Auto())
-                    .AddChild(new TextComponent()
-                        .BindIcon<TextItem>(static x => x.Icon, UIBindingScope.Relative)
-                        .SetIconColor(UIThemeColor.Muted)
-                        .BindTitle<TextItem>(static x => x.Title, UIBindingScope.Relative)
-                        .AsBody()
-                        .BindDescription<TextItem>(static x => x.Description, UIBindingScope.Relative)
-                        .SetDescriptionType(UITextAppearance.Caption)
-                        .SetDescriptionColor(UIThemeColor.Muted)
-                        .SetPlacement(1, 1, 23, 1)
-                    )
-                    .AddChild(new TimestampComponent()
-                        .SetFormat(UITimestampFormat.Relative)
-                        .BindValue<DemoActivityItem>(static x => x.At, UIBindingScope.Relative)
-                        .SetTextType(UITextAppearance.Caption)
-                        .SetColor(UIThemeColor.Muted)
-                        .SetHorizontalAlignment(UIAlignment.End)
-                        .SetVerticalAlignment(UIAlignment.Start)
-                        .SetMargin(UIThickness.All(12, 0, 0, 0))
-                        .SetPlacement(24, 1, 1, 1)
+            new SurfaceComponent()
+                .SetContent(new ItemsViewComponent()
+                    .BindItems<ActivityGroupContext>(static x => x.Entries, UIBindingScope.Relative)
+                    .SetSpacing(12)
+                    // A plain grid, not a split, which stacks by the window's width: on a phone the moment stood alone between two rows.
+                    .SetTemplate(new ContainerComponent()
+                        // The moment's column as wide as its words, the rest the text's; no spacing, which twenty-three gaps would take from
+                        // the moment on a phone, but the air on the moment's own side.
+                        .SetColumn(24, UIGridUnit.Auto())
+                        .AddChild(new TextComponent()
+                            .BindIcon<TextItem>(static x => x.Icon, UIBindingScope.Relative)
+                            .SetIconColor(UIThemeColor.Muted)
+                            .BindTitle<TextItem>(static x => x.Title, UIBindingScope.Relative)
+                            .AsBody()
+                            .BindDescription<TextItem>(static x => x.Description, UIBindingScope.Relative)
+                            .SetDescriptionType(UITextAppearance.Caption)
+                            .SetDescriptionColor(UIThemeColor.Muted)
+                            .SetPlacement(1, 1, 23, 1)
+                        )
+                        .AddChild(new TimestampComponent()
+                            .SetFormat(UITimestampFormat.Relative)
+                            .BindValue<DemoActivityItem>(static x => x.At, UIBindingScope.Relative)
+                            .SetTextType(UITextAppearance.Caption)
+                            .SetColor(UIThemeColor.Muted)
+                            .SetHorizontalAlignment(UIAlignment.End)
+                            .SetVerticalAlignment(UIAlignment.Start)
+                            .SetMargin(UIThickness.All(12, 0, 0, 0))
+                            .SetPlacement(24, 1, 1, 1)
+                        )
                     )
                 ),
             note: "A moment ahead reads as one: the certificate expires \"in 3 days\".",
@@ -208,15 +212,11 @@ internal sealed class TimestampView : DemoComponentView, IUIViewDefinition
                     new TimestampComponent().SetValue(Resolved.AddHours(6)).SetFormat(UITimestampFormat.DateTime).SetTextType(UITextAppearance.Caption).SetColor(UIThemeColor.FromStyle(UIColorStyle.Warning)),
                     new TimestampComponent().SetValue(Opened).SetFormat(UITimestampFormat.Date).SetTextType(UITextAppearance.Overline).SetColor(UIThemeColor.Muted)
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(10,
-                        UIText.Label("Dark theme audit timestamps"),
-                        UILayout.Ends(UIText.Caption("Incident opened"), new TimestampComponent().SetValue(Opened).SetTextType(UITextAppearance.Caption).SetColor(UIThemeColor.Muted)),
-                        UILayout.Ends(UIText.Caption("Mitigation live"), new TimestampComponent().SetValue(Resolved).SetFormat(UITimestampFormat.Time).SetTextType(UITextAppearance.Caption).SetColor(UIThemeColor.FromStyle(UIColorStyle.Success)))
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(10,
+                    UIText.Label("Dark theme audit timestamps"),
+                    UILayout.Ends(UIText.Caption("Incident opened"), new TimestampComponent().SetValue(Opened).SetTextType(UITextAppearance.Caption).SetColor(UIThemeColor.Muted)),
+                    UILayout.Ends(UIText.Caption("Mitigation live"), new TimestampComponent().SetValue(Resolved).SetFormat(UITimestampFormat.Time).SetTextType(UITextAppearance.Caption).SetColor(UIThemeColor.FromStyle(UIColorStyle.Success)))
+                ))
             ),
             columns: 24
         );

@@ -189,15 +189,11 @@ internal sealed class SearchView : DemoComponentView, IUIViewDefinition
                     CreateMatrixSearch("Outline · Large", UIInputAppearance.Outline, UISize.Large),
                     CreateMatrixSearch("Underline · Medium", UIInputAppearance.Underline, UISize.Medium)
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Label("Dark theme island"),
-                        CreateMatrixSearch("Dark Filled", UIInputAppearance.Filled, UISize.Medium),
-                        CreateMatrixSearch("Dark Outline", UIInputAppearance.Outline, UISize.Medium)
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Label("Dark theme island"),
+                    CreateMatrixSearch("Dark Filled", UIInputAppearance.Filled, UISize.Medium),
+                    CreateMatrixSearch("Dark Outline", UIInputAppearance.Outline, UISize.Medium)
+                ))
             ),
             columns: 24
         );

@@ -65,7 +65,7 @@ internal sealed class WrapPanelView : DemoComponentView, IUIViewDefinition
                     new SwitchComponent().SetTitle("Show whitespace")
                 ),
             columns: 24,
-            note: "`SetItemMinWidth(180)`: as many columns as fit at 180 px, each line's room shared out equally. Without it every switch takes its own words' width, and each wrapped line starts under a different neighbour."
+            note: "`SetItemMinWidth(180)` creates as many equal-width columns as fit, keeping wrapped lines aligned vertically."
         );
     }
 
@@ -116,7 +116,7 @@ internal sealed class WrapPanelView : DemoComponentView, IUIViewDefinition
                     .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1), xl: UIGridPlacement.At(1, 1, 6, 1))
                 ),
             columns: 24,
-            note: "Each card claims a span per width — all twenty-four on a phone, twelve from the medium width, six from the extra-large — and the panel puts as many on a line as their spans add up to. A span is read against the window, not the panel, as every responsive placement is."
+            note: "Each card claims 24 columns on phones, 12 on tablets (`md`), and 6 on desktop (`xl`), wrapping automatically at row boundaries."
         );
     }
 
@@ -165,7 +165,7 @@ internal sealed class WrapPanelView : DemoComponentView, IUIViewDefinition
                     )
                     .SetPlacement(1, 1, 8, 1)
                 ),
-            note: "Spacing 12 beside each other, LineSpacing 24 between the lines: each tile has its caption under it, and with no more air than 12 the caption would read as the next line's."
+            note: "`Spacing(12)` horizontally and `LineSpacing(24)` vertically keep each tile's caption visually bound to the tile above it."
         );
     }
 
@@ -216,7 +216,7 @@ internal sealed class WrapPanelView : DemoComponentView, IUIViewDefinition
                         .SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 12, 1))
                     )
                 ),
-            note: "Twelve columns each from the medium width, so two share a line; all twenty-four on a phone, so they stand one under another in the order they were added."
+            note: "Two 12-column fields per row from `md` up, collapsing cleanly to single-column reading order on phones."
         );
     }
 
@@ -249,20 +249,16 @@ internal sealed class WrapPanelView : DemoComponentView, IUIViewDefinition
                             )
                     )
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(new WrapPanelComponent()
-                        .SetSpacing(12)
-                        .SetItemMinWidth(160)
-                        .AddChildren(
-                            new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(12)).SetContent(UIText.Subtitle("Starter", "€6 / mo")),
-                            new SurfaceComponent().SetSurface(UISurfaceStyle.Tinted).SetBackground(UIThemeColor.FromStyle(UIColorStyle.Primary)).SetPadding(UIThickness.Uniform(12)).SetContent(UIText.Subtitle("Standard", "€18 / mo")),
-                            new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(12)).SetContent(UIText.Subtitle("Pro", "€64 / mo")),
-                            new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(12)).SetContent(UIText.Subtitle("Dedicated", "€290 / mo"))
-                        )
+                DemoUI.CreateDarkIsland(new WrapPanelComponent()
+                    .SetSpacing(12)
+                    .SetItemMinWidth(160)
+                    .AddChildren(
+                        new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(12)).SetContent(UIText.Subtitle("Starter", "€6 / mo")),
+                        new SurfaceComponent().SetSurface(UISurfaceStyle.Tinted).SetBackground(UIThemeColor.FromStyle(UIColorStyle.Primary)).SetPadding(UIThickness.Uniform(12)).SetContent(UIText.Subtitle("Standard", "€18 / mo")),
+                        new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(12)).SetContent(UIText.Subtitle("Pro", "€64 / mo")),
+                        new SurfaceComponent().SetSurface(UISurfaceStyle.Surface).SetPadding(UIThickness.Uniform(12)).SetContent(UIText.Subtitle("Dedicated", "€290 / mo"))
                     )
+                )
             ),
             columns: 24
         );

@@ -28,13 +28,10 @@ internal sealed class WordsView : DemoMechanismView, IUIViewDefinition
             .SetPlacement(1, 1, 24, 1)
             .AddTab("phrases", Words + "tab.phrases", DemoUI.CreateTabPanel(
             [
-                CreateSwitcherGroup(),
-                CreateContentGroup(),
-                CreateCommandKeyGroup(),
-                CreateCountGroup(),
-                CreateNameGroup(),
-                CreateSizeGroup(),
-                CreateCommandGroup(),
+                .. DemoUI.CreateColumns(
+                    [CreateSwitcherGroup(), CreateCommandKeyGroup(), CreateNameGroup(), CreateCommandGroup()],
+                    [CreateContentGroup(), CreateCountGroup(), CreateSizeGroup()]
+                ),
                 CreateMomentGroup()
             ]))
             .AddTab("controls", Words + "tab.controls", DemoUI.CreateTabPanel(
@@ -50,49 +47,62 @@ internal sealed class WordsView : DemoMechanismView, IUIViewDefinition
 
     private static ContainerComponent CreateSwitcherGroup()
         => DemoUI.CreateExample(Words + "group.switcher",
-            new LanguageSwitcherComponent(),
-            note: Words + "note.switcher",
-            columns: 24
+            new SurfaceComponent()
+                .SetContent(new LanguageSwitcherComponent()
+                    .SetButtonVariant(UIButtonVariant.Outline)
+                    .SetIcon(DemoIcons.Outline(DemoIcons.Region))
+                    .SetDisplay(UILanguageDisplay.Name)
+                    .SetHorizontalAlignment(UIAlignment.Start)
+                ),
+            note: Words + "note.switcher"
         );
 
     /// <summary>A string with the demo's prefix is a key; marked content, it is shown as written. Without the prefix it is content everywhere.</summary>
     private static ContainerComponent CreateContentGroup()
         => DemoUI.CreateExample(Words + "group.content",
-            UILayout.Row(24)
-                .AddChild(new TextComponent().SetTitle("demo.language.cards"))
-                .AddChild(new TextComponent().SetTitle("demo.language.cards").AsContent(ITextBaseComponent.TitleProperty)),
+            new SurfaceComponent()
+                .SetContent(UILayout.Row(24)
+                    .AddChild(new TextComponent().SetTitle("demo.language.cards").AsSubtitle())
+                    .AddChild(new TextComponent().SetTitle("demo.language.cards").AsSubtitle().AsContent(ITextBaseComponent.TitleProperty))
+                ),
             note: Words + "note.content"
         );
 
     private static ContainerComponent CreateCommandKeyGroup()
         => DemoUI.CreateExample(Words + "group.command-key",
-            UILayout.Row(8)
-                .AddChild(new BadgeComponent()
-                    .SetVerticalAlignment(UIAlignment.Center)
-                    .BindTitle<WordsController>(static x => x.Label)
-                )
-                .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetTitle("demo.language.cards").OnClick(nameof(WordsController.ShowCards)))
-                .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetTitle("demo.language.decks").OnClick(nameof(WordsController.ShowDecks))),
+            new SurfaceComponent()
+                .SetContent(UILayout.Row(8)
+                    .AddChild(new BadgeComponent()
+                        .SetVerticalAlignment(UIAlignment.Center)
+                        .BindTitle<WordsController>(static x => x.Label)
+                    )
+                    .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetTitle("demo.language.cards").OnClick(nameof(WordsController.ShowCards)))
+                    .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetTitle("demo.language.decks").OnClick(nameof(WordsController.ShowDecks)))
+                ),
             note: Words + "note.command-key",
             controller: [DemoCode.Of<WordsController>(nameof(WordsController.Label), nameof(WordsController.ShowCards), nameof(WordsController.ShowDecks))]
         );
 
     private static ContainerComponent CreateCountGroup()
         => DemoUI.CreateExample(Words + "group.count",
-            UILayout.Row(8)
-                .AddChild(new TextComponent()
-                    .SetVerticalAlignment(UIAlignment.Center)
-                    .BindTitle<WordsController>(static x => x.Files)
-                )
-                .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Remove).SetTooltip("demo.language.remove-file").OnClick(nameof(WordsController.RemoveFile)))
-                .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Add).SetTooltip("demo.language.add-file").OnClick(nameof(WordsController.AddFile))),
+            new SurfaceComponent()
+                .SetContent(UILayout.Row(8)
+                    .AddChild(new TextComponent()
+                        .SetVerticalAlignment(UIAlignment.Center)
+                        .AsSubtitle()
+                        .BindTitle<WordsController>(static x => x.Files)
+                    )
+                    .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Remove).SetTooltip("demo.language.remove-file").OnClick(nameof(WordsController.RemoveFile)))
+                    .AddChild(new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(DemoIcons.Add).SetTooltip("demo.language.add-file").OnClick(nameof(WordsController.AddFile)))
+                ),
             note: Words + "note.count",
             controller: [DemoCode.Of<WordsController>("_files", nameof(WordsController.Files), nameof(WordsController.AddFile), nameof(WordsController.RemoveFile), "FilesPhrase")]
         );
 
     private static ContainerComponent CreateNameGroup()
         => DemoUI.CreateExample(Words + "group.name",
-            new TextComponent().BindTitle<WordsController>(static x => x.Greeting),
+            new SurfaceComponent()
+                .SetContent(new TextComponent().AsSubtitle().BindTitle<WordsController>(static x => x.Greeting)),
             note: Words + "note.name",
             controller: [DemoCode.Of<WordsController>(nameof(WordsController.Greeting), "OnAttachedAsync", "GreetingFor", "OnLanguageChangedAsync")]
         );
@@ -219,27 +229,32 @@ internal sealed class WordsView : DemoMechanismView, IUIViewDefinition
 
     private static ContainerComponent CreateCommandGroup()
         => DemoUI.CreateExample(Words + "group.command",
-            new ButtonComponent()
-                .SetVariant(UIButtonVariant.Ghost)
-                .SetHorizontalAlignment(UIAlignment.Start)
-                .SetTitle("demo.language.switch-from-command")
-                .OnClick(nameof(WordsController.SwitchFromCommandAsync)),
+            new SurfaceComponent()
+                .SetContent(new ButtonComponent()
+                    .SetVariant(UIButtonVariant.Outline)
+                    .SetHorizontalAlignment(UIAlignment.Start)
+                    .SetTitle("demo.language.switch-from-command")
+                    .OnClick(nameof(WordsController.SwitchFromCommandAsync))
+                ),
             note: Words + "note.command",
             controller: [DemoCode.Of<WordsController>(nameof(WordsController.SwitchFromCommandAsync))]
         );
 
     private static ContainerComponent CreateSizeGroup()
         => DemoUI.CreateExample(Words + "group.size",
-            UILayout.Row(12)
-                .AddChild(new TextComponent()
-                    .SetVerticalAlignment(UIAlignment.Center)
-                    .BindTitle<WordsController>(static x => x.ArchiveLine)
-                )
-                .AddChild(new ButtonComponent()
-                    .SetVariant(UIButtonVariant.Ghost)
-                    .SetIcon(DemoIcons.Outline(DemoIcons.Refresh))
-                    .SetTitle(Words + "cycle-size")
-                    .OnClick(nameof(WordsController.CycleArchiveSize))
+            new SurfaceComponent()
+                .SetContent(UILayout.Row(12)
+                    .AddChild(new TextComponent()
+                        .SetVerticalAlignment(UIAlignment.Center)
+                        .AsSubtitle()
+                        .BindTitle<WordsController>(static x => x.ArchiveLine)
+                    )
+                    .AddChild(new ButtonComponent()
+                        .SetVariant(UIButtonVariant.Ghost)
+                        .SetIcon(DemoIcons.Outline(DemoIcons.Refresh))
+                        .SetTitle(Words + "cycle-size")
+                        .OnClick(nameof(WordsController.CycleArchiveSize))
+                    )
                 ),
             note: Words + "note.size",
             controller: [DemoCode.Of<WordsController>("SampleByteSizes", nameof(WordsController.ArchiveLine), nameof(WordsController.CycleArchiveSize), "ArchivePhrase")]

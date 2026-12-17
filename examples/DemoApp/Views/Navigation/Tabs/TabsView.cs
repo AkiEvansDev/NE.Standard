@@ -118,7 +118,6 @@ internal sealed class TabsView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("A settings page",
             new SurfaceComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(460))
                 .SetContent(new TabsComponent()
                     // A profile's fields, outlined as a settings form's are.
                     .AddTab("profile", "Profile", UILayout.Stack(10)
@@ -153,7 +152,6 @@ internal sealed class TabsView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Trailing tab-strip actions",
             new SurfaceComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(460))
                 .SetContent(new TabsComponent()
                     .AddTab("deploys", "Deploys", UILayout.Stack(10)
                         .AddChild(new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.Upload)).SetTitle("billing #482 to production").SetDescription("Today at 09:41 · Sam Ortega").SetDescriptionType(UITextAppearance.Caption).SetDescriptionColor(UIThemeColor.Muted))
@@ -186,7 +184,7 @@ internal sealed class TabsView : DemoComponentView, IUIViewDefinition
                         )
                     )
                 ),
-            note: "The filter is a flyout (`AddAction(FlyoutComponent)`): its panel opens from the button at the strip's end, whichever page is in front. The + is the releases page's own (`AddTabAction`), there only while that page is; a flyout may be a page's own as well."
+            note: "`AddAction` pins a shared action across all tabs; `AddTabAction` scopes an action to one active tab."
         );
     }
 
@@ -197,7 +195,6 @@ internal sealed class TabsView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Badges & counters on tabs",
             new SurfaceComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(460))
                 .SetContent(new TabsComponent()
                     .AddTab("inbox",
                         new TabCaptionComponent().SetTitle("Inbox").SetBadgeTitle("3").SetBadgeVariant(UIBadgeVariant.Danger),
@@ -254,7 +251,6 @@ internal sealed class TabsView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Per-tab segmented mode switch",
             new SurfaceComponent()
-                .SetMaxWidth(UILayoutLength.Absolute(460))
                 .SetContent(UILayout.Stack(10)
                     .AddChild(UILayout.Ends(
                         UIText.Label("Run statistics"),
@@ -319,19 +315,25 @@ internal sealed class TabsView : DemoComponentView, IUIViewDefinition
         ];
 
         return DemoUI.CreateExample("Static TabsComponent vs bound TabsViewComponent",
-            UILayout.Columns(32,
-                DemoUI.CreateLabelled("Tabs — pages are regions the view wrote", new TabsComponent()
-                    .AddTab("incident", "incident-report.md", UILayout.Stack(10).AddChild(new ParagraphComponent().SetDescription("A paragraph, written for this page.")))
-                    .AddTab("health", "health-check.cs", UILayout.Stack(10).AddChild(new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.File)).SetTitle("A text row, written for this one.")))
-                    .AddTab("server", "server.json", UILayout.Stack(10).AddChild(new SwitchComponent().SetTitle("And a switch for the third.")))
-                ),
-                DemoUI.CreateLabelled("TabsView — pages are one template over a collection", new TabsViewComponent()
-                    .SetItems(documents)
-                    .SetPageTemplate(new ParagraphComponent()
-                        .BindDescription<DemoDocumentItem>(static x => x.Body, UIBindingScope.Relative)
-                        .SetMargin(UIThickness.All(0, 4, 0, 0))
-                    )
-                )
+            UILayout.Columns(24,
+                new SurfaceComponent()
+                    .SetContent(UILayout.Stack(10,
+                        UIText.Label("Tabs — fixed pages declared in the view"),
+                        new TabsComponent()
+                            .AddTab("incident", "incident-report.md", UILayout.Stack(10).AddChild(new ParagraphComponent().SetDescription("A paragraph, written for this page.")))
+                            .AddTab("health", "health-check.cs", UILayout.Stack(10).AddChild(new TextComponent().SetIcon(DemoIcons.Outline(DemoIcons.File)).SetTitle("A text row, written for this one.")))
+                            .AddTab("server", "server.json", UILayout.Stack(10).AddChild(new SwitchComponent().SetTitle("And a switch for the third.")))
+                    )),
+                new SurfaceComponent()
+                    .SetContent(UILayout.Stack(10,
+                        UIText.Label("TabsView — one template over a collection"),
+                        new TabsViewComponent()
+                            .SetItems(documents)
+                            .SetPageTemplate(new ParagraphComponent()
+                                .BindDescription<DemoDocumentItem>(static x => x.Body, UIBindingScope.Relative)
+                                .SetMargin(UIThickness.All(0, 4, 0, 0))
+                            )
+                    ))
             ),
             columns: 24
         );

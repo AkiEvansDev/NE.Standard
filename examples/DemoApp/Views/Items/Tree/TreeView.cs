@@ -141,7 +141,7 @@ internal sealed class TreeView : DemoComponentView, IUIViewDefinition
                     .OnDrop(TreeFilesGroupContext.ObjectKind, nameof(TreeController.AttachObjects))
                     .SetMargin(UIThickness.All(0, 12, 0, 0))
                 ),
-            note: "Type in the box and only the matching objects stay, under the folders that hold them. Right-click or long-press a folder or an object for its menu; Enter opens; a double click or F2 renames; Delete removes; drag a node onto a folder to move it there (the folder opens under the drag), or onto the empty ground below to move it to the root. Shift and Ctrl choose several, and they drag and delete together. incident-report.md is pinned: it is neither dragged nor removed. Folders sort first and names alphabetically, whatever was dragged where. Drag objects onto the attachments below and their names are written there — a copy, the tree keeps them.",
+            note: "Client-side filtering keeps ancestor folders open; right-click for per-kind menus, double-click or F2 to rename, Delete to remove, or drag into Attachments.",
             context: FilesGroup
         );
     }
@@ -155,30 +155,42 @@ internal sealed class TreeView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateTransferGroup()
     {
         return DemoUI.CreateExample("Cross-tree & list drag and drop",
-            UILayout.Columns(24,
-                DemoUI.CreateLabelled("eu-west", CreateTransferTree(TreeTransferGroupContext.EuWest, nameof(TreeTransferGroupContext.EuWestNodes))),
-                DemoUI.CreateLabelled("us-east", CreateTransferTree(TreeTransferGroupContext.UsEast, nameof(TreeTransferGroupContext.UsEastNodes))),
-                DemoUI.CreateLabelled("To review", new ItemsViewComponent(TreeTransferGroupContext.Review)
-                    .BindItems<TreeTransferGroupContext>(static x => x.ReviewFiles, UIBindingScope.Relative)
-                    .SetDragKind(TreeTransferGroupContext.DragKind)
-                    .SetDraggable(true)
-                    .SetSelectionMode(UISelectionMode.Many)
-                    .OnItemMoveWithItemKey(nameof(TreeController.MoveReviewFile))
-                    .OnDrop(TreeTransferGroupContext.DragKind, nameof(TreeController.DropForReview))
-                    .SetSpacing(4)
-                    .SetMinHeight(UILayoutLength.Absolute(160))
-                    .SetTemplate(new TextComponent()
-                        .BindIcon<TextItem>(static x => x.Icon, UIBindingScope.Relative)
-                        .SetIconColor(UIThemeColor.Muted)
-                        .BindTitle<TextItem>(static x => x.Title, UIBindingScope.Relative)
-                        .AsBody()
-                        .BindDescription<TextItem>(static x => x.Description, UIBindingScope.Relative)
-                        .SetDescriptionColor(UIThemeColor.Muted)
-                    )
-                )
+            UILayout.Columns(16,
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetPadding(UIThickness.Uniform(14))
+                    .SetVerticalAlignment(UIAlignment.Stretch)
+                    .SetContent(DemoUI.CreateLabelled("eu-west", CreateTransferTree(TreeTransferGroupContext.EuWest, nameof(TreeTransferGroupContext.EuWestNodes)))),
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetPadding(UIThickness.Uniform(14))
+                    .SetVerticalAlignment(UIAlignment.Stretch)
+                    .SetContent(DemoUI.CreateLabelled("us-east", CreateTransferTree(TreeTransferGroupContext.UsEast, nameof(TreeTransferGroupContext.UsEastNodes)))),
+                new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetPadding(UIThickness.Uniform(14))
+                    .SetVerticalAlignment(UIAlignment.Stretch)
+                    .SetContent(DemoUI.CreateLabelled("To review", new ItemsViewComponent(TreeTransferGroupContext.Review)
+                        .BindItems<TreeTransferGroupContext>(static x => x.ReviewFiles, UIBindingScope.Relative)
+                        .SetDragKind(TreeTransferGroupContext.DragKind)
+                        .SetDraggable(true)
+                        .SetSelectionMode(UISelectionMode.Many)
+                        .OnItemMoveWithItemKey(nameof(TreeController.MoveReviewFile))
+                        .OnDrop(TreeTransferGroupContext.DragKind, nameof(TreeController.DropForReview))
+                        .SetSpacing(4)
+                        .SetMinHeight(UILayoutLength.Absolute(160))
+                        .SetTemplate(new TextComponent()
+                            .BindIcon<TextItem>(static x => x.Icon, UIBindingScope.Relative)
+                            .SetIconColor(UIThemeColor.Muted)
+                            .BindTitle<TextItem>(static x => x.Title, UIBindingScope.Relative)
+                            .AsBody()
+                            .BindDescription<TextItem>(static x => x.Description, UIBindingScope.Relative)
+                            .SetDescriptionColor(UIThemeColor.Muted)
+                        )
+                    ))
             ),
             columns: 24,
-            note: "Drag a node from one bucket onto a folder of the other, or onto the ground below its nodes for the top: it goes there with everything under it. Drag a file into the list and it becomes a row of the list, saying where it came from; drag a row back onto a folder of either bucket and it is a file there again. A folder is not reviewed: the list refuses it. Hold Ctrl (⌥ on a Mac) as you let go to copy instead. Within one bucket a drag onto a folder moves the node there.",
+            note: "Drag files or subtrees between buckets or drop files into the review list (hold Ctrl/⌥ to copy; folders are refused by the flat review list).",
             context: TransferGroup
         );
     }
@@ -205,22 +217,26 @@ internal sealed class TreeView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Single-click expand & command",
             UILayout.Columns(16,
-                new TreeComponent()
-                    .BindItems<TreeController>(static x => x.NotesGroup.Items)
-                    .SetSelectionMode(UISelectionMode.One)
-                    .BindSelectedKey<TreeController>(static x => x.NotesGroup.SelectedKey)
-                    .ConfigureDefaultEmptyTemplate(empty => empty
-                        .SetIcon(DemoIcons.Outline(DemoIcons.FileText))
-                        .SetTitle("No notes")
-                        .SetDescription("Bring them back from the actions.")
-                        .SetWrapMode(UITextWrapMode.Wrap)
-                    )
-                    .SetDraggable(true)
-                    .OnItemClickWithItemKey(nameof(TreeController.OpenNote))
-                    .OnItemMoveWithItemKey(nameof(TreeController.MoveNote)),
+                new SurfaceComponent()
+                    .SetPadding(UIThickness.Uniform(12))
+                    .SetVerticalAlignment(UIAlignment.Stretch)
+                    .SetContent(new TreeComponent()
+                        .BindItems<TreeController>(static x => x.NotesGroup.Items)
+                        .SetSelectionMode(UISelectionMode.One)
+                        .BindSelectedKey<TreeController>(static x => x.NotesGroup.SelectedKey)
+                        .ConfigureDefaultEmptyTemplate(empty => empty
+                            .SetIcon(DemoIcons.Outline(DemoIcons.FileText))
+                            .SetTitle("No notes")
+                            .SetDescription("Bring them back from the actions.")
+                            .SetWrapMode(UITextWrapMode.Wrap)
+                        )
+                        .SetDraggable(true)
+                        .OnItemClickWithItemKey(nameof(TreeController.OpenNote))
+                        .OnItemMoveWithItemKey(nameof(TreeController.MoveNote))
+                    ),
                 new SurfaceComponent()
                     .SetSurface(UISurfaceStyle.Surface)
-                    .SetVerticalAlignment(UIAlignment.Start)
+                    .SetVerticalAlignment(UIAlignment.Stretch)
                     .SetContent(new TextComponent()
                         .BindTitle<TreeController>(static x => x.NotesGroup.OpenTitle)
                         .AsBody()
@@ -229,7 +245,7 @@ internal sealed class TreeView : DemoComponentView, IUIViewDefinition
                         .SetWrapMode(UITextWrapMode.Wrap)
                     )
             ),
-            note: "Press a note: the command opens it beside the tree and its answer shows a notification. A folder is never chosen: a press on it only folds it, so the chosen row is always the open note. Drag a note between two others or onto a folder, or move it with Alt and an arrow — Up and Down among its neighbours, Left out of its folder, Right into the folder above: the move carries the place, and the controller puts it there. Clear the notes and the tree shows its empty template; bring them back and it goes.",
+            note: "Clicking a folder toggles it without selecting; clicking a note opens it beside the tree, and Alt+Arrow reorders or reparents nodes.",
             context: NotesGroup,
             initControls: controls => DemoUI.InitControls(controls, new Dictionary<string, string>
             {
@@ -291,14 +307,10 @@ internal sealed class TreeView : DemoComponentView, IUIViewDefinition
                     DemoUI.CreateLabelled("Compact indent (12 px) · chevrons shown", new TreeComponent().SetIndent(12).SetSurface(UISurfaceStyle.Surface).SetItems(sample)),
                     DemoUI.CreateLabelled("Wide indent (28 px) · ShowChevron = false", new TreeComponent().SetIndent(28).SetShowChevron(false).SetSurface(UISurfaceStyle.Surface).SetItems(sample))
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(10,
-                        UIText.Label("Dark theme explorer (SetTheme)"),
-                        new TreeComponent().SetSurface(UISurfaceStyle.Surface).SetRowHoverable(true).SetItems(sample)
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(10,
+                    UIText.Label("Dark theme explorer (SetTheme)"),
+                    new TreeComponent().SetSurface(UISurfaceStyle.Surface).SetRowHoverable(true).SetItems(sample)
+                ))
             ),
             columns: 24
         );

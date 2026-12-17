@@ -73,6 +73,11 @@ function table(): { root: FakeElement; edge: FakeElement } {
         .append(FakeElement.of("ui-table__scroll").append(FakeElement.of("ui-table__header").append(...captions)));
 
     (root.style.setProperty as (name: string, value: string) => void)("--ui-table-columns", "100px 100px 100px");
+    Object.assign(root.style, {
+        *[Symbol.iterator]() {
+            yield* Object.keys(root.style).filter(name => name.startsWith("--"));
+        }
+    });
     fakeDocument.body.replaceChildren(root);
 
     return { root, edge };
@@ -109,12 +114,6 @@ test("Alt with an arrow on a caption moves its column a place, and a screen read
     const captions = root.querySelectorAll(".ui-table__header-cell");
 
     root.classList.add("ui-table--reorderable");
-    // The stand-in's style lists the custom properties written on it, as the browser's does.
-    Object.assign(root.style, {
-        *[Symbol.iterator]() {
-            yield* Object.keys(root.style).filter(name => name.startsWith("--"));
-        }
-    });
     new TableColumnsEngine({ root: real<ParentNode>(root) });
 
     const moved = Object.assign(new FakeKeyboardEvent("ArrowRight", captions[0]), { altKey: true });
@@ -131,11 +130,6 @@ test("pointer reorder waits for SwipeSlop before lifting a compact column captio
     const captions = root.querySelectorAll(".ui-table__header-cell");
 
     root.classList.add("ui-table--reorderable");
-    Object.assign(root.style, {
-        *[Symbol.iterator]() {
-            yield* Object.keys(root.style).filter(name => name.startsWith("--"));
-        }
-    });
     new TableColumnsEngine({ root: real<ParentNode>(root) });
 
     // A plain press (before SwipeSlop) neither dims the cell nor mounts a floating drag pill.
@@ -156,4 +150,20 @@ test("pointer reorder waits for SwipeSlop before lifting a compact column captio
     assert.equal(captions[0].hasAttribute("data-ui-table-dragging"), false);
     assert.equal(fakeDocument.body.querySelector(".ui-drag-picture"), null);
     assert.equal((root.style.getPropertyValue as (name: string) => string)("--ui-table-order-0"), "1");
+});
+
+test("a sideways-scrolling table writes bare auto columns as minmax(max-content, auto) and resizes smoothly inside 32..120px", () => {
+    const { root, edge } = table();
+
+    root.classList.add("ui-scroll-x--auto");
+    (root.style.setProperty as (name: string, value: string) => void)("--ui-table-columns", "auto 100px 100px");
+    new TableColumnsEngine({ root: real<ParentNode>(fakeDocument.body) });
+
+    assert.equal(sized(root), "minmax(max-content, auto) 100px 100px");
+
+    edge.dispatchEvent(new FakePointerEvent("pointerdown", 100));
+    edge.dispatchEvent(new FakePointerEvent("pointermove", 88));
+    edge.dispatchEvent(new FakePointerEvent("pointerup", 88));
+
+    assert.equal(sized(root), "88px 112px 100px");
 });

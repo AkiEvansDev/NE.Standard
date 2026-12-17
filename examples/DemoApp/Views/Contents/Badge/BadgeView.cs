@@ -279,17 +279,13 @@ internal sealed class BadgeView : DemoComponentView, IUIViewDefinition
                     new BadgeComponent().SetVariant(UIBadgeVariant.Info).SetIcon(DemoIcons.Outline(DemoIcons.Cloud)).SetIconSize(UISize.Medium).SetTitle("Medium glyph"),
                     new BadgeComponent().SetVariant(UIBadgeVariant.Warning).SetTitleType(UITextAppearance.Caption).SetTitle("Mixed-case Caption")
                 ).SetWrap(true),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(10,
-                        UIText.Label("Dark theme · Filled / Tinted / Outline / Dot"),
-                        CreateFillRow(UIBadgeFill.Filled),
-                        CreateFillRow(UIBadgeFill.Tinted),
-                        CreateFillRow(UIBadgeFill.Outline),
-                        CreateFillRow(UIBadgeFill.Dot)
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(10,
+                    UIText.Label("Dark theme · Filled / Tinted / Outline / Dot"),
+                    CreateFillRow(UIBadgeFill.Filled),
+                    CreateFillRow(UIBadgeFill.Tinted),
+                    CreateFillRow(UIBadgeFill.Outline),
+                    CreateFillRow(UIBadgeFill.Dot)
+                ))
             ),
             columns: 24
         );

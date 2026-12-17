@@ -449,8 +449,10 @@ internal static class DemoUI
         if (initControls is not null)
         {
             controls = new StackPanelComponent()
-                .SetSpacing(4)
-                .SetHorizontalAlignment(UIAlignment.Stretch)
+                .SetOrientation(controlsBelow ? UIOrientation.Horizontal : UIOrientation.Vertical)
+                .SetWrap(controlsBelow)
+                .SetSpacing(8)
+                .SetHorizontalAlignment(controlsBelow ? UIAlignment.Start : UIAlignment.Stretch)
                 .SetPlacement(1, 1, 24, 1);
 
             initControls(controls);
@@ -538,30 +540,36 @@ internal static class DemoUI
     /// </remarks>
     private static void AddControls(ContainerComponent group, StackPanelComponent controls, bool beside, int contentRow, int slackRow)
     {
-        // A captioned block rather than a bare column of ghost buttons, and no frame: each control draws its own.
-        ContainerComponent panel = new ContainerComponent()
-            .SetVerticalAlignment(UIAlignment.Start)
-            .SetMargin(beside ? UIResponsive<UIThickness>.Create(UIThickness.All(0, 12, 0, 0), md: UIThickness.All(12, 0, 0, 0)) : UIThickness.All(0, 12, 0, 0))
-            .SetRow(1, UIGridUnit.Auto(min: 24))
-            .AddRow(UIGridUnit.Auto())
-            // The spacer keeps the frame the height of its rows rather than sharing the column's slack.
-            .AddRow(UIGridUnit.Star())
-            // Centred in its row, as the group's title is in the row beside it, so the two captions stand on one line.
-            .AddChild(UIText.Label("demo.group.actions")
-                .SetVerticalAlignment(UIAlignment.Center)
-                .SetPlacement(1, 1, 24, 1)
-            )
-            .AddChild(new ContainerComponent()
-                // A container starts with one Star row, so adding another leaves an empty row.
+        ContainerComponent panel = beside
+            ? new ContainerComponent()
+                .SetVerticalAlignment(UIAlignment.Start)
+                .SetMargin(UIResponsive<UIThickness>.Create(UIThickness.All(0, 12, 0, 0), md: UIThickness.All(16, 0, 0, 0)))
+                .SetRow(1, UIGridUnit.Auto(min: 24))
+                .AddRow(UIGridUnit.Auto())
+                // The spacer keeps the frame the height of its rows rather than sharing the column's slack.
+                .AddRow(UIGridUnit.Star())
+                // Centred in its row, as the group's title is in the row beside it, so the two captions stand on one line.
+                .AddChild(UIText.Label("demo.group.actions")
+                    .SetVerticalAlignment(UIAlignment.Center)
+                    .SetPlacement(1, 1, 24, 1)
+                )
+                .AddChild(new ContainerComponent()
+                    // A container starts with one Star row, so adding another leaves an empty row.
+                    .SetRow(1, UIGridUnit.Auto())
+                    .SetMargin(UIThickness.All(0, 8, 0, 0))
+                    .AddChild(controls)
+                    .SetPlacement(1, 2, 24, 1)
+                )
+                .SetPlacement(1, contentRow + 1, 24, 1, md: UIGridPlacement.At(24, 1, 1, slackRow))
+            : new ContainerComponent()
+                .SetVerticalAlignment(UIAlignment.Start)
+                .SetMargin(UIThickness.All(0, 10, 0, 0))
                 .SetRow(1, UIGridUnit.Auto())
-                .SetMargin(UIThickness.All(0, 8, 0, 0))
                 .AddChild(controls)
-                .SetPlacement(1, 2, 24, 1)
-            )
-            .SetPlacement(1, contentRow + 1, 24, 1, md: beside ? UIGridPlacement.At(24, 1, 1, slackRow) : null);
+                .SetPlacement(1, contentRow + 1, 24, 1);
 
         if (beside)
-            _ = group.SetColumn(24, UIGridUnit.Absolute(220));
+            _ = group.SetColumn(24, UIGridUnit.Absolute(200));
 
         _ = group
             .AddRow(UIGridUnit.Auto())
@@ -744,17 +752,35 @@ internal static class DemoUI
         => CreateGroup(context, title, content => content.AddChild(CreateStack(0).AddChild(example)), initControls, contentMinHeight, columns, note, code, controlsBelow, words, controller);
 
     /// <summary>
-    /// The preview half of a component's own page: the component under test, alone, inside a fixed frame.
+    /// A borderless dark-theme stage for matrix examples: separated by contrast on a light page and seamless on a dark page without
+    /// double-framing bordered children.
     /// </summary>
-    /// <remarks>The frame does not follow the component, so a hidden or moved one is still readable as such.</remarks>
-    public static ContainerComponent CreatePreview(Action<ContainerComponent> initContent, double contentMinHeight = 220)
-        => CreatePreview(contentMinHeight, (null, initContent));
+    public static SurfaceComponent CreateDarkIsland(IVisualComponent content, double padding = 16)
+        => new SurfaceComponent()
+            .SetTheme(UIThemeMode.Dark)
+            .SetSurface(UISurfaceStyle.Background)
+            .SetBorderThickness(UIThickness.Uniform(0))
+            .SetPadding(UIThickness.Uniform(padding))
+            .SetContent(content);
+
+    /// <summary>
+    /// The preview half of a component's own page: the component under test, inside a stage frame unless it frames itself.
+    /// </summary>
+    /// <remarks>The stage keeps its floor height, so a hidden or moved component stays readable without shifting the page.</remarks>
+    public static ContainerComponent CreatePreview(Action<ContainerComponent> initContent, double contentMinHeight = 220, bool framed = true)
+        => CreatePreview(contentMinHeight, framed, (null, initContent));
 
     /// <summary>
     /// The same preview drawn more than once — one captioned pane per entry, all bound to the same properties.
     /// </summary>
     /// <remarks>For what cannot be bound: a property the view decides once is reviewed by drawing both answers.</remarks>
     public static ContainerComponent CreatePreview(double contentMinHeight, params (string? Caption, Action<ContainerComponent> InitContent)[] panes)
+        => CreatePreview(contentMinHeight, framed: true, panes);
+
+    /// <summary>
+    /// The same preview drawn more than once, optionally omitting the outer stage border for self-framed components.
+    /// </summary>
+    public static ContainerComponent CreatePreview(double contentMinHeight, bool framed, params (string? Caption, Action<ContainerComponent> InitContent)[] panes)
     {
         ArgumentNullException.ThrowIfNull(panes);
 
@@ -770,10 +796,16 @@ internal static class DemoUI
                 _ = stack.AddChild(UIText.Label(caption).SetTitleWrap(true));
 
             ContainerComponent frame = new ContainerComponent()
-                .SetPadding(UIThickness.Uniform(12))
-                .SetBorderThickness(UIThickness.Uniform(1))
-                .SetBorderColor(UIThemeColor.Border)
                 .SetMinHeight(UILayoutLength.Absolute(panes.Length == 1 ? contentMinHeight - 40 : frameMinHeight));
+
+            if (framed)
+            {
+                _ = frame
+                    .SetPadding(UIThickness.Uniform(16))
+                    .SetBorderThickness(UIThickness.Uniform(1))
+                    .SetBorderRadius(UICornerRadius.Uniform(8))
+                    .SetBorderColor(UIThemeColor.Border);
+            }
 
             initContent(frame);
 
@@ -854,9 +886,8 @@ internal static class DemoUI
             .SetPlacement(1, 1, 24, 1);
 
     /// <summary>
-    /// The rows of a group's action panel — one <see cref="ActionComponent"/> per command.
+    /// The triggers of a group's action panel — compact outlined buttons rather than full-width navigation rows.
     /// </summary>
-    /// <remarks>Sized to the options list's row height rather than the control's own, to keep one rhythm.</remarks>
     public static void InitControls(StackPanelComponent controls, Dictionary<string, string> events)
     {
         ArgumentNullException.ThrowIfNull(controls);
@@ -864,10 +895,11 @@ internal static class DemoUI
 
         foreach ((var title, var command) in events)
         {
-            _ = controls.AddChild(new ActionComponent()
+            _ = controls.AddChild(new ButtonComponent()
                 .OnClick(command)
-                .SetMinHeight(UILayoutLength.Absolute(40))
-                .SetTitle(title).SetTitleType(UITextAppearance.Caption)
+                .SetVariant(UIButtonVariant.Outline)
+                .SetSize(UISize.Small)
+                .SetTitle(title)
             );
         }
     }

@@ -152,7 +152,7 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
                     ))
                     .SetPlacement(1, 2, 24, 1, md: UIGridPlacement.At(13, 1, 12, 1))
                 ),
-            note: "Kind = Select carries Value and its Items as the choices; Kind = Check carries Checked. Both click the entry command with their key, and the controller answers on the bound items.",
+            note: "Kind = Select carries Value and nested choices; Kind = Check toggles Checked. Both invoke the menu command with the entry key.",
             context: FiltersGroup
         );
     }
@@ -195,7 +195,7 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
                     .SetSubmenuDepth(2)
                     .BindItems<SidebarGroupContext>(static x => x.Entries, UIBindingScope.Relative)
                 ),
-            note: "Type into the box: a section stays while any of its entries matches, and opens to show it. Type what no entry holds and the menu says \"Nothing to show.\", the framework's own line, in the page's language. The switch folds the menu to its icons and raises Collapse, and back raises Expand, logged below; a section opening or closing is an entry's fold and raises neither.",
+            note: "Type to filter sections live. The collapse toggle folds the sidebar to icons and fires Collapse / Expand.",
             context: SidebarGroup,
             initControls: controls => DemoUI.InitControls(controls, new Dictionary<string, string>
             {
@@ -251,7 +251,7 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
                         .SetDescriptionType(UITextAppearance.Body)
                     )
                 ),
-            note: "`SetContextMenu` attaches the menu for right-click and long-press. Adding `SetActionBar(UIActionBarAlignment.End)` floats the entries marked `InActionBar = true` as small icon buttons above the host when chosen or focused, with `⋯` opening the full menu.",
+            note: "`SetContextMenu` attaches a right-click and long-press menu; `SetActionBar` floats `InActionBar` entries above the host.",
             context: ContextGroup
         );
     }
@@ -358,9 +358,7 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
                     .AddChild(DemoUI.CreateLabelled("Size = Large", CreateRail().SetSize(UISize.Large)))
                 ),
             columns: 24,
-            note: "`SetOrientation(UIOrientation.Horizontal)` lays the entries along a bar. `SetDisplay(UIMenuDisplay.Rail)`: each entry its icon over a one-line label, the badge on the icon's corner — a count on Chat, an empty `BadgeTitle` as the dot on Profile. "
-                + "A label cut short shows whole as its tooltip; the current entry wears a bar on the rail's edge and its icon filled; Administration's two entries fly out beside the rail. The buttons push a count and move the current mark, into the group and out. "
-                + "`SetSize` picks the rail's measures, Medium unless set: Small is a column of 48 px squares whose labels are only their tooltips, Large a 72 px column of larger glyphs and labels. The entries stand edge to edge at every size.",
+            note: "`Orientation = Horizontal` lays entries across a top bar; `Display = Rail` renders vertical icon rails across sides, surfaces, and sizes.",
             context: BarsGroup,
             initControls: controls => DemoUI.InitControls(controls, new Dictionary<string, string>
             {
@@ -383,7 +381,6 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
                 new SurfaceComponent()
                     .SetSurface(UISurfaceStyle.Surface)
                     .SetPadding(UIThickness.Uniform(4))
-                    .SetMaxWidth(UILayoutLength.Absolute(360))
                     .SetContent(new MenuComponent("demo-menu-custom-toggle")
                         .SetShowCollapseToggle(true)
                         .SetToggleContent(new BadgeComponent().SetTitle("Orvane Fleet").SetVariant(UIBadgeVariant.Primary))

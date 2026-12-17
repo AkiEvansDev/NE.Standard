@@ -63,10 +63,8 @@ internal sealed class FileTileView : DemoComponentView, IUIViewDefinition
         return DemoUI.CreateExample("Clickable message attachments",
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Tinted)
-                .SetPadding(UIThickness.Uniform(10))
-                .SetMaxWidth(UILayoutLength.Absolute(420))
-                .SetHorizontalAlignment(UIAlignment.Start)
-                .SetContent(UILayout.Stack(6,
+                .SetPadding(UIThickness.Uniform(12))
+                .SetContent(UILayout.Stack(8,
                     new TextComponent()
                         .SetTitle("Grace Kim")
                         .SetTitleType(UITextAppearance.Caption)
@@ -94,7 +92,7 @@ internal sealed class FileTileView : DemoComponentView, IUIViewDefinition
                         )
                     )
                 ),
-            note: "OnClick makes the whole tile pressable, a Tab stop Enter and Space press, and says what a press does. The name's extension picks the glyph, the whole name is the tile's tooltip, and the size is written in the reader's language.",
+            note: "`OnClick` makes the tile keyboard- and pointer-clickable; file extension picks the glyph and sizes localize automatically.",
             context: AttachmentsGroup
         );
     }
@@ -138,17 +136,17 @@ internal sealed class FileTileView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateExportGroup()
     {
         return DemoUI.CreateExample("Loading state during server export",
-            UILayout.Row(16)
-                .AddChild(new FileTileComponent()
-                    .SetFileName("subscriptions-2026-10.csv")
-                    .BindFileSize<FileTileExportGroupContext>(static x => x.Size, UIBindingScope.Relative)
-                    .BindLoading<FileTileExportGroupContext>(static x => x.Busy, UIBindingScope.Relative)
-                )
-                .AddChild(UIButtons.Outline("Export again", DemoIcons.Outline(DemoIcons.Refresh))
-                    .SetVerticalAlignment(UIAlignment.Center)
-                    .OnClick(nameof(FileTileController.ExportAsync))
-                ),
-            note: "Loading stands a ring where the glyph was and keeps the name, so the tile is in its place before the file is; the size is unset until there is one.",
+            new SurfaceComponent()
+                .SetContent(UILayout.Ends(
+                    new FileTileComponent()
+                        .SetFileName("subscriptions-2026-10.csv")
+                        .BindFileSize<FileTileExportGroupContext>(static x => x.Size, UIBindingScope.Relative)
+                        .BindLoading<FileTileExportGroupContext>(static x => x.Busy, UIBindingScope.Relative),
+                    UIButtons.Outline("Export again", DemoIcons.Outline(DemoIcons.Refresh))
+                        .SetVerticalAlignment(UIAlignment.Center)
+                        .OnClick(nameof(FileTileController.ExportAsync))
+                )),
+            note: "`Loading` replaces the file glyph with a spinner while preserving the tile layout until the server fills `FileSize`.",
             context: ExportGroup
         );
     }
@@ -160,30 +158,35 @@ internal sealed class FileTileView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateUploadGroup()
     {
         return DemoUI.CreateExample("Uploaded files via DefaultFileTemplate",
-            UILayout.Stack(12)
-                .AddChild(UILayout.Row(8)
-                    .AddChild(new FileInputComponent()
-                        .SetTitle("Attach to db-eu-west-2")
-                        .SetMultiple(true)
-                        .SetMaxFileSize(5 * 1024 * 1024)
-                        .SetPlaceholder("Up to 5 MB each")
-                        .BindValue<FileTileUploadGroupContext>(static x => x.Value, UIBindingScope.Relative)
-                        .BindSelectionId<FileTileUploadGroupContext>(static x => x.SelectionId, UIBindingScope.Relative)
-                        .SetWidth(UILayoutLength.Absolute(280))
+            new SurfaceComponent()
+                .SetContent(UILayout.Stack(12)
+                    .AddChild(new ContainerComponent()
+                        .SetSpacing(8)
+                        .SetColumn(24, UIGridUnit.Auto())
+                        .AddChild(new FileInputComponent()
+                            .SetTitle("Attach to db-eu-west-2")
+                            .SetMultiple(true)
+                            .SetMaxFileSize(5 * 1024 * 1024)
+                            .SetPlaceholder("Up to 5 MB each")
+                            .BindValue<FileTileUploadGroupContext>(static x => x.Value, UIBindingScope.Relative)
+                            .BindSelectionId<FileTileUploadGroupContext>(static x => x.SelectionId, UIBindingScope.Relative)
+                            .SetPlacement(1, 1, 23, 1)
+                        )
+                        .AddChild(UIButtons.Primary("Upload")
+                            .SetVerticalAlignment(UIAlignment.End)
+                            .OnClick(nameof(FileTileController.UploadAsync))
+                            .SetPlacement(24, 1, 1, 1)
+                        )
                     )
-                    .AddChild(UIButtons.Primary("Upload")
-                        .SetVerticalAlignment(UIAlignment.End)
-                        .OnClick(nameof(FileTileController.UploadAsync))
+                    .AddChild(new ItemsViewComponent()
+                        .BindItems<FileTileUploadGroupContext>(static x => x.Files, UIBindingScope.Relative)
+                        .SetOrientation(UIOrientation.Horizontal)
+                        .SetLayoutType(UIItemsLayoutType.Wrap)
+                        .SetSpacing(4)
+                        .SetTemplate(new DefaultFileTemplate())
                     )
-                )
-                .AddChild(new ItemsViewComponent()
-                    .BindItems<FileTileUploadGroupContext>(static x => x.Files, UIBindingScope.Relative)
-                    .SetOrientation(UIOrientation.Horizontal)
-                    .SetLayoutType(UIItemsLayoutType.Wrap)
-                    .SetSpacing(4)
-                    .SetTemplate(new DefaultFileTemplate())
                 ),
-            note: "Upload reads the selection on the server (Context.Uploads.GetSelectionAsync): each file comes back with the name, size and type the transfer measured, and a FileItem per file is a tile, drawn by DefaultFileTemplate in a list.",
+            note: "Upload reads `Context.Uploads.GetSelectionAsync` on the server and renders each uploaded `FileItem` with `DefaultFileTemplate`.",
             context: UploadGroup
         );
     }
@@ -199,14 +202,10 @@ internal sealed class FileTileView : DemoComponentView, IUIViewDefinition
                     new FileTileComponent().SetFileName("flamegraph.png").SetContentType("image/png").SetFileSize(512_000),
                     new FileTileComponent().SetFileName("quarantined.bin").SetFileSize(4_096).SetEnabled(false)
                 ).SetWrap(true),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Row(8,
-                        new FileTileComponent().SetFileName("postmortem-4812.md").SetFileSize(16_384).SetClickable(true),
-                        new FileTileComponent().SetFileName("heap-snapshot.json").SetFileSize(6_291_456).SetClickable(true)
-                    ).SetWrap(true))
+                DemoUI.CreateDarkIsland(UILayout.Row(8,
+                    new FileTileComponent().SetFileName("postmortem-4812.md").SetFileSize(16_384).SetClickable(true),
+                    new FileTileComponent().SetFileName("heap-snapshot.json").SetFileSize(6_291_456).SetClickable(true)
+                ).SetWrap(true))
             ),
             columns: 24
         );

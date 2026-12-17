@@ -20,7 +20,13 @@ internal sealed partial class DemoAdminNodeRow : RecursiveObservable, IBindableI
     public partial string Region { get; set; } = string.Empty;
 
     [RecursiveMember]
+    public partial string Plan { get; set; } = string.Empty;
+
+    [RecursiveMember]
     public partial decimal CpuPercent { get; set; }
+
+    [RecursiveMember]
+    public partial string Latency { get; set; } = string.Empty;
 
     [RecursiveMember]
     public partial string State { get; set; } = "Healthy";
@@ -66,14 +72,14 @@ internal sealed class DemoAdminFleetSource : UIItemSourceBase<DemoAdminNodeRow>
     private static List<DemoAdminNodeRow> CreateInitialNodes()
         =>
         [
-            new() { Id = "api-eu-west-1", Host = "api-eu-west-1", Region = "eu-west", CpuPercent = 42, State = "Healthy", StateVariant = UIBadgeVariant.Success },
-            new() { Id = "api-eu-west-2", Host = "api-eu-west-2", Region = "eu-west", CpuPercent = 38, State = "Healthy", StateVariant = UIBadgeVariant.Success },
-            new() { Id = "db-us-east-2", Host = "db-us-east-2", Region = "us-east", CpuPercent = 78, State = "Elevated", StateVariant = UIBadgeVariant.Warning },
-            new() { Id = "cache-eu-north-1", Host = "cache-eu-north-1", Region = "eu-north", CpuPercent = 24, State = "Healthy", StateVariant = UIBadgeVariant.Success },
-            new() { Id = "worker-ap-south-1", Host = "worker-ap-south-1", Region = "ap-south", CpuPercent = 64, State = "Healthy", StateVariant = UIBadgeVariant.Success },
-            new() { Id = "queue-eu-central-1", Host = "queue-eu-central-1", Region = "eu-central", CpuPercent = 52, State = "Healthy", StateVariant = UIBadgeVariant.Success },
-            new() { Id = "storage-eu-west-1", Host = "storage-eu-west-1", Region = "eu-west", CpuPercent = 30, State = "Healthy", StateVariant = UIBadgeVariant.Success },
-            new() { Id = "billing-eu-west-1", Host = "billing-eu-west-1", Region = "eu-west", CpuPercent = 46, State = "Healthy", StateVariant = UIBadgeVariant.Success }
+            new() { Id = "api-eu-west-1", Host = "api-eu-west-1", Region = "eu-west", Plan = "Pro · 4 vCPU", CpuPercent = 42, Latency = "14 ms", State = "Healthy", StateVariant = UIBadgeVariant.Success },
+            new() { Id = "api-eu-west-2", Host = "api-eu-west-2", Region = "eu-west", Plan = "Pro · 4 vCPU", CpuPercent = 38, Latency = "16 ms", State = "Healthy", StateVariant = UIBadgeVariant.Success },
+            new() { Id = "db-us-east-2", Host = "db-us-east-2", Region = "us-east", Plan = "Dedicated · 16 vCPU", CpuPercent = 78, Latency = "48 ms", State = "Elevated", StateVariant = UIBadgeVariant.Warning },
+            new() { Id = "cache-eu-north-1", Host = "cache-eu-north-1", Region = "eu-north", Plan = "Standard · 2 vCPU", CpuPercent = 24, Latency = "8 ms", State = "Healthy", StateVariant = UIBadgeVariant.Success },
+            new() { Id = "worker-ap-south-1", Host = "worker-ap-south-1", Region = "ap-south", Plan = "Pro · 4 vCPU", CpuPercent = 64, Latency = "31 ms", State = "Healthy", StateVariant = UIBadgeVariant.Success },
+            new() { Id = "queue-eu-central-1", Host = "queue-eu-central-1", Region = "eu-central", Plan = "Standard · 2 vCPU", CpuPercent = 52, Latency = "12 ms", State = "Healthy", StateVariant = UIBadgeVariant.Success },
+            new() { Id = "storage-eu-west-1", Host = "storage-eu-west-1", Region = "eu-west", Plan = "Dedicated · 16 vCPU", CpuPercent = 30, Latency = "22 ms", State = "Healthy", StateVariant = UIBadgeVariant.Success },
+            new() { Id = "billing-eu-west-1", Host = "billing-eu-west-1", Region = "eu-west", Plan = "Pro · 4 vCPU", CpuPercent = 46, Latency = "18 ms", State = "Healthy", StateVariant = UIBadgeVariant.Success }
         ];
 }
 

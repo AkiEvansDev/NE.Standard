@@ -10,6 +10,7 @@ import {
     FoldPixels,
     formatGridTracks,
     moveSplit,
+    moveTableColumn,
     narrowRunTracks,
     parseGridTrackLimits,
     parseGridTracks,
@@ -58,9 +59,12 @@ test("formatting writes what the renderer would have written", () => {
 test("a container that grows past its box writes a bare content track as its content's width, and reads it back", () => {
     const tracks = parseGridTracks("auto minmax(80px, auto) fit-content(300px) minmax(0, 1fr)")!;
     const wide = formatGridTracks(tracks, "max-content");
+    const sideways = formatGridTracks(tracks, "minmax(max-content, auto)");
 
     assert.equal(wide, "max-content minmax(80px, auto) fit-content(300px) minmax(0, 1fr)");
     assert.deepEqual(parseGridTracks(wide), tracks);
+    assert.equal(sideways, "minmax(max-content, auto) minmax(80px, auto) fit-content(300px) minmax(0, 1fr)");
+    assert.deepEqual(parseGridTracks(sideways), tracks);
 });
 
 test("limits are one-based on the attribute and land on the track", () => {
@@ -172,15 +176,60 @@ test("a pane is folded only while every track it covers has no room, and one the
     assert.equal(coversNoRoom("5", "6", sizes, new Set([4])), true, "a track a drag has taken too narrow counts as none");
 });
 
-test("a run is never left a sliver: shrunk into one it folds to nothing, grown out of nothing it opens past it", () => {
-    const tracks = parseGridTracks("minmax(0, 1fr) auto minmax(0, 1fr)")!;
-    const runs = { before: [0], after: [2] };
-    const width = (moved: ReturnType<typeof moveSplit>, sizes: readonly number[]): number => moved![0].value / (moved![0].value + moved![2].value) * (sizes[0] + sizes[2]);
+test("table column resizing moves only the two neighbours across mixed auto, pixel and star tracks without a 120px sliver jump", () => {
+    const emptyHidden: ReadonlySet<number> = new Set();
 
-    assert.equal(Math.round(width(moveSplit(tracks, [150, 8, 450], runs, -60), [150, 8, 450])), 0, "90 would be a sliver: folded");
-    assert.equal(Math.round(width(moveSplit(tracks, [0, 8, 600], runs, 16), [0, 8, 600])), 120, "one key's step opens it to the sliver's edge");
-    assert.equal(Math.round(width(moveSplit(tracks, [300, 8, 300], runs, 280), [300, 8, 300])), 600, "the other run folds the same way");
-    assert.equal(Math.round(width(moveSplit(tracks, [300, 8, 300], runs, -100), [300, 8, 300])), 200, "outside the sliver a move is as it was");
+    // Smooth resize inside (32, 120) px without jumping to 120 px or collapsing to 32 px.
+    const autoTracks = parseGridTracks("minmax(112px, auto) minmax(88px, auto) 110px 120px")!;
+    const limits = parseGridTrackLimits("1:112: 2:88:");
+    const nudged = moveTableColumn(autoTracks, [213, 88, 110, 120], 1, 2, limits, emptyHidden, 32, 6)!;
+
+    assert.deepEqual(nudged[1], { kind: "px", value: 94, min: 88 });
+    assert.deepEqual(nudged[2], { kind: "px", value: 104 });
+    assert.deepEqual(nudged[0], autoTracks[0], "non-neighbour auto column track untouched");
+    assert.deepEqual(nudged[3], autoTracks[3], "non-neighbour pixel column track untouched");
+
+    // Mixed auto | star boundary when another star column exists: reweights the star neighbour by the grid's active px/fr so the other star keeps its exact width.
+    const mixed = parseGridTracks("minmax(112px, auto) minmax(88px, auto) minmax(110px, 110fr) minmax(120px, 120fr)")!;
+    const mixedSizes = [112, 88, 220, 240];
+    const movedMixed = moveTableColumn(mixed, mixedSizes, 1, 2, limits, emptyHidden, 32, 80)!;
+
+    assert.equal(movedMixed[1].kind, "px");
+    assert.equal(movedMixed[1].value, 168);
+    assert.equal(movedMixed[2].kind, "star");
+    assert.equal(Math.round(movedMixed[2].value * (240 / 120)), 140, "star neighbour absorbs all -80 px at the active 2 px/fr rate");
+    assert.deepEqual(movedMixed[3], mixed[3], "untouched star column keeps its weight and 240 px width");
+
+    // star | star boundary when one neighbour was floor-clamped and a third star column is active: third star stays at 400 px.
+    const stars = parseGridTracks("minmax(240px, 100fr) minmax(100px, 200fr) minmax(100px, 200fr)")!;
+    const movedStars = moveTableColumn(stars, [240, 400, 400], 0, 1, [], emptyHidden, 32, 40)!;
+
+    assert.equal(movedStars[0].value, 140);
+    assert.equal(movedStars[1].value, 180);
+    assert.equal(movedStars[2].value, 200);
+
+    // Mixed px | star when a third star is floor-clamped: growing the star neighbour raises its weight so the clamped star never unclamps.
+    const clampedThird = parseGridTracks("160px minmax(0, 1fr) minmax(260px, 1fr)")!;
+    const movedClamped = moveTableColumn(clampedThird, [160, 180, 260], 0, 1, [], emptyHidden, 32, -120)!;
+    const nextRate = (160 + 180 - 40) / movedClamped[1].value;
+
+    assert.equal(movedClamped[0].value, 40);
+    assert.ok(nextRate <= 260 + 1e-9, "active px/fr never rises past the clamped third star's 260 px/fr floor");
+
+    // Single star column shrunk below its previous CSS floor lowers that floor when authored limits permit.
+    const singleStar = parseGridTracks("160px minmax(240px, 1fr)")!;
+    const shrunkStar = moveTableColumn(singleStar, [160, 260], 0, 1, [], emptyHidden, 32, 60)!;
+
+    assert.equal(shrunkStar[0].value, 220);
+    assert.equal(shrunkStar[1].min, 200);
+
+    // Hidden star columns are excluded from active px/fr reckoning.
+    const withHiddenStar = parseGridTracks("140px minmax(0, 1fr) minmax(0, 2fr)")!;
+    const movedWithHidden = moveTableColumn(withHiddenStar, [140, 360, 0], 0, 1, [], new Set([2]), 32, 40)!;
+
+    assert.equal(movedWithHidden[0].value, 180);
+    assert.equal(movedWithHidden[1].kind, "star");
+    assert.equal(movedWithHidden[1].value, 1);
 });
 
 test("a splitter's side follows a drag all the way, and is folded only once the bar is let go under the fold's width", () => {

@@ -39,7 +39,7 @@ internal sealed class KeyValueActionView : DemoComponentView, IUIViewDefinition
             .BindOverflow<KeyValueActionController>(static x => x.ListGroup.Overflow)
             .BindBorder(BorderGroup)
             .SetPlacement(1, 1, 24, 1)
-        ), contentMinHeight: 260);
+        ), contentMinHeight: 260, framed: false);
 
     protected override ContainerComponent CreateOptions()
         => DemoUI.CreateOptions(
@@ -169,33 +169,36 @@ internal sealed class KeyValueActionView : DemoComponentView, IUIViewDefinition
                     ])
                     )
                 )
-                .AddChild(DemoUI.CreateLabelled("ShowActions(false) & no separators: definition list", new KeyValueActionComponent()
-                    .SetShowActions(false)
-                    .SetShowRowSeparators(false)
-                    .SetBorderThickness(UIThickness.Uniform(0))
-                    .SetItems(
-                    [
-                        new KeyValueActionItem
-                        {
-                            Id = "owner",
-                            Key = new TextItem { Title = "Owner", TitleColor = UIThemeColor.Muted },
-                            Value = new TextItem { Title = "Robin Hale" }
-                        },
-                        new KeyValueActionItem
-                        {
-                            Id = "created",
-                            Key = new TextItem { Title = "Created", TitleColor = UIThemeColor.Muted },
-                            Value = new TextItem { Title = "2026-04-02" }
-                        },
-                        new KeyValueActionItem
-                        {
-                            Id = "visibility",
-                            Key = new TextItem { Title = "Visibility", TitleColor = UIThemeColor.Muted },
-                            Value = new TextItem { Title = "internal" }
-                        },
-                    ])
+                .AddChild(DemoUI.CreateLabelled("ShowActions(false) & no separators: definition list", new SurfaceComponent()
+                    .SetSurface(UISurfaceStyle.Surface)
+                    .SetPadding(UIThickness.All(14, 8, 14, 8))
+                    .SetContent(new KeyValueActionComponent()
+                        .SetShowActions(false)
+                        .SetShowRowSeparators(false)
+                        .SetBorderThickness(UIThickness.Uniform(0))
+                        .SetItems(
+                        [
+                            new KeyValueActionItem
+                            {
+                                Id = "owner",
+                                Key = new TextItem { Title = "Owner", TitleColor = UIThemeColor.Muted },
+                                Value = new TextItem { Title = "Robin Hale" }
+                            },
+                            new KeyValueActionItem
+                            {
+                                Id = "created",
+                                Key = new TextItem { Title = "Created", TitleColor = UIThemeColor.Muted },
+                                Value = new TextItem { Title = "2026-04-02" }
+                            },
+                            new KeyValueActionItem
+                            {
+                                Id = "visibility",
+                                Key = new TextItem { Title = "Visibility", TitleColor = UIThemeColor.Muted },
+                                Value = new TextItem { Title = "internal" }
+                            },
+                        ])
                     )
-                )
+                ))
         );
     }
 
@@ -311,17 +314,13 @@ internal sealed class KeyValueActionView : DemoComponentView, IUIViewDefinition
                         .FilterBy(FilterId, IInputComponent.ValueProperty, "Key.Title")
                         .SetItems(rows)
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(10,
-                        UIText.Label("Dark theme island (Surface = Tinted)"),
-                        new KeyValueActionComponent()
-                            .SetSurface(UISurfaceStyle.Tinted)
-                            .SetShowActions(false)
-                            .SetItems(rows)
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(10,
+                    UIText.Label("Dark theme island (Surface = Tinted)"),
+                    new KeyValueActionComponent()
+                        .SetSurface(UISurfaceStyle.Tinted)
+                        .SetShowActions(false)
+                        .SetItems(rows)
+                ))
             ),
             columns: 24
         );

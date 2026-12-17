@@ -231,16 +231,12 @@ internal sealed class CheckboxView : ToggleView, IUIViewDefinition
                     new CheckboxComponent().SetTitle("Read-only checked").SetValue(true).SetIsReadOnly(true),
                     new CheckboxComponent().SetTitle("Disabled checked").SetValue(true).SetEnabled(false)
                 ),
-                new SurfaceComponent()
-                    .SetTheme(UIThemeMode.Dark)
-                    .SetSurface(UISurfaceStyle.Background)
-                    .SetPadding(UIThickness.Uniform(16))
-                    .SetContent(UILayout.Stack(12,
-                        UIText.Label("Dark theme island"),
-                        new CheckboxComponent().SetTitle("Checked on dark").SetValue(true),
-                        new CheckboxComponent().SetTitle("Indeterminate on dark"),
-                        new CheckboxComponent().SetTitle("Unchecked on dark").SetValue(false)
-                    ))
+                DemoUI.CreateDarkIsland(UILayout.Stack(12,
+                    UIText.Label("Dark theme island"),
+                    new CheckboxComponent().SetTitle("Checked on dark").SetValue(true),
+                    new CheckboxComponent().SetTitle("Indeterminate on dark"),
+                    new CheckboxComponent().SetTitle("Unchecked on dark").SetValue(false)
+                ))
             ),
             columns: 24
         );

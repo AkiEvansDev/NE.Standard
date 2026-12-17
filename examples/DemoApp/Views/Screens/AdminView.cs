@@ -23,7 +23,7 @@ internal sealed class AdminView : DemoScreenView, IUIViewDefinition
             .SetAddressKey("tab")
             .SetPlacement(1, 1, 24, 1)
             .AddTab("operations", "Operations & Fleet", UILayout.Stack(20,
-                UILayout.Board([CreateKey()], [CreateAudit()]),
+                UILayout.Columns(16, UIAlignment.Stretch, CreateKey(), CreateAudit()),
                 CreateFleetCard()
             ))
             .AddTab("telemetry", "Dark Telemetry & Runbooks", CreateTelemetryConsole());
@@ -62,17 +62,19 @@ internal sealed class AdminView : DemoScreenView, IUIViewDefinition
                 .SetSelectionMode(UISelectionMode.Many)
                 .BindSelectedKeys<AdminController>(static x => x.SelectedNodes)
                 .SetRowHoverable(true)
-                .AddTextColumn("Host", nameof(DemoAdminNodeRow.Host), UIGridUnit.Auto(min: 140))
-                .AddTextColumn("Region", nameof(DemoAdminNodeRow.Region), UIGridUnit.Absolute(110))
+                .AddTextColumn("Host", nameof(DemoAdminNodeRow.Host), UIGridUnit.Star(1.4, min: 160))
+                .AddTextColumn("Region", nameof(DemoAdminNodeRow.Region), UIGridUnit.Absolute(112))
+                .AddTextColumn("Plan", nameof(DemoAdminNodeRow.Plan), UIGridUnit.Star(1.2, min: 150))
                 .AddColumn("CPU load", new ProgressComponent()
                     .BindValue<DemoAdminNodeRow>(static x => x.CpuPercent, UIBindingScope.Relative)
                     .SetShowValue(true),
-                    UIGridUnit.Auto(min: 160)
+                    UIGridUnit.Star(1.3, min: 160)
                 )
+                .AddTextColumn("p95", nameof(DemoAdminNodeRow.Latency), UIGridUnit.Absolute(88), UITextAlignment.End)
                 .AddColumn("State", new TextComponent()
                     .BindBadgeTitle<DemoAdminNodeRow>(static x => x.State, UIBindingScope.Relative)
                     .BindBadgeVariant<DemoAdminNodeRow>(static x => x.StateVariant, UIBindingScope.Relative),
-                    UIGridUnit.Absolute(120)
+                    UIGridUnit.Absolute(116)
                 ),
             UILayout.Ends(
                 UIText.Note().BindDescription<AdminController>(static x => x.FleetNote),
@@ -81,12 +83,7 @@ internal sealed class AdminView : DemoScreenView, IUIViewDefinition
         ), DemoIcons.Outline(DemoIcons.Server));
 
     private static SurfaceComponent CreateTelemetryConsole()
-        => new SurfaceComponent()
-            .SetTheme(UIThemeMode.Dark)
-            .SetSurface(UISurfaceStyle.Background)
-            .SetBorderThickness(UIThickness.Uniform(1))
-            .SetPadding(UIThickness.Uniform(20))
-            .SetContent(UILayout.Stack(16,
+        => DemoUI.CreateDarkIsland(UILayout.Stack(16,
                 UILayout.Ends(
                     UIText.WithBadges("NOC Telemetry Island · Forced Dark Theme",
                     [
@@ -118,26 +115,27 @@ internal sealed class AdminView : DemoScreenView, IUIViewDefinition
                         .SetWidth(UILayoutLength.Fill())
                         .SetMinWidth(UILayoutLength.Absolute(520))
                         .SetHeight(UILayoutLength.Absolute(180))
+                        .SetBorderThickness(UIThickness.Uniform(1))
+                        .SetBorderColor(UIThemeColor.Border)
+                        .SetBorderRadius(UICornerRadius.Uniform(8))
                         .SetColumn(13, UIGridUnit.Auto())
                         .SetRow(1, UIGridUnit.Star())
                         .SetOverflow(UIOverflow.Hidden)
-                        .AddPane("regions", UIGridPlacement.At(1, 1, 12, 1), new SurfaceComponent()
-                            .SetSurface(UISurfaceStyle.Surface)
+                        .AddPane("regions", UIGridPlacement.At(1, 1, 12, 1), new ContainerComponent()
                             .SetPadding(UIThickness.Uniform(12))
-                            .SetContent(UIDetails.List(
+                            .AddChild(UIDetails.List(
                                 ("eu-west · Amsterdam", "18 ms p95 · 4 replicas"),
                                 ("us-east · Ashburn", "24 ms p95 · 2 replicas"),
                                 ("ap-south · Singapore", "31 ms p95 · 2 replicas")
-                            ))
+                            ).SetBorderThickness(UIThickness.Uniform(0)).SetPlacement(1, 1, 24, 1))
                         )
-                        .AddPane("quorum", UIGridPlacement.At(14, 1, 11, 1), new SurfaceComponent()
-                            .SetSurface(UISurfaceStyle.Surface)
+                        .AddPane("quorum", UIGridPlacement.At(14, 1, 11, 1), new ContainerComponent()
                             .SetPadding(UIThickness.Uniform(12))
-                            .SetContent(UIDetails.List(
+                            .AddChild(UIDetails.List(
                                 ("etcd quorum", "3 of 3 voters healthy"),
                                 ("WAL replication lag", "0.4 MB"),
                                 ("Last snapshot", "12 min ago")
-                            ))
+                            ).SetBorderThickness(UIThickness.Uniform(0)).SetPlacement(1, 1, 24, 1))
                         )
                         .AddChild(new GridSplitterComponent().SetPlacement(13, 1, 1, 1))
                     ),
@@ -152,5 +150,5 @@ internal sealed class AdminView : DemoScreenView, IUIViewDefinition
                         .ConfigureDefaultHeader(static h => h.SetTitle("2. Signing key rotation checklist").SetBadgeTitle("Security").SetBadgeVariant(UIBadgeVariant.Info))
                         .SetContent(UIText.Paragraph("Rotate the Ed25519 signing key during low-churn hours; active SignalR sessions re-validate on their next token refresh."))
                     )
-            ));
+            ), padding: 20);
 }

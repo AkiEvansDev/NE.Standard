@@ -76,7 +76,7 @@ internal sealed class SpinnerView : DemoComponentView, IUIViewDefinition
                         )
                     )
                 ),
-            note: "Both of them are waiting. The top one says so inside its own shape, keeps its place in the row and stays the control you pressed; the pair below adds a second thing to look at, and a mark nobody can press."
+            note: "Prefer `SetLoading(true)` on buttons and controls so the indicator stays inside the trigger instead of adding a sibling spinner."
         );
     }
 
@@ -162,29 +162,31 @@ internal sealed class SpinnerView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateSizeAndToneMatrixGroup()
         => DemoUI.CreateExample("Size × semantic color & loading style matrix",
             UILayout.Columns(24,
-                UILayout.Stack(14,
-                    UIText.Label("Sizes (Small · Medium · Large)"),
-                    UILayout.Row(20)
-                        .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Small"))
-                        .AddChild(new SpinnerComponent().SetSize(UISize.Medium).SetTitle("Medium"))
-                        .AddChild(new SpinnerComponent().SetSize(UISize.Large).SetTitle("Large")),
-                    new SeparatorComponent(),
-                    UIText.Label("Semantic colors"),
-                    UILayout.Row(16)
-                        .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Primary").SetColor(UIThemeColor.Primary))
-                        .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Info").SetColor(UIThemeColor.Info))
-                        .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Success").SetColor(UIThemeColor.Success))
-                        .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Warning").SetColor(UIThemeColor.Warning))
-                ),
-                UILayout.Stack(14,
-                    UIText.Label("Control LoadingStyle (Ring vs Dots)"),
-                    UILayout.Row(12)
-                        .AddChild(UIButtons.Primary("Ring loading").SetLoading(true).SetLoadingStyle(UILoadingStyle.Ring))
-                        .AddChild(UIButtons.Primary("Dots loading").SetLoading(true).SetLoadingStyle(UILoadingStyle.Dots)),
-                    UILayout.Row(12)
-                        .AddChild(UIButtons.Outline("Outline ring").SetLoading(true).SetLoadingStyle(UILoadingStyle.Ring))
-                        .AddChild(UIButtons.Outline("Outline dots").SetLoading(true).SetLoadingStyle(UILoadingStyle.Dots))
-                )
+                new SurfaceComponent()
+                    .SetContent(UILayout.Stack(14,
+                        UIText.Label("Sizes (Small · Medium · Large)"),
+                        UILayout.Row(20)
+                            .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Small"))
+                            .AddChild(new SpinnerComponent().SetSize(UISize.Medium).SetTitle("Medium"))
+                            .AddChild(new SpinnerComponent().SetSize(UISize.Large).SetTitle("Large")),
+                        new SeparatorComponent(),
+                        UIText.Label("Semantic colors"),
+                        UILayout.Row(16)
+                            .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Primary").SetColor(UIThemeColor.Primary))
+                            .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Info").SetColor(UIThemeColor.Info))
+                            .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Success").SetColor(UIThemeColor.Success))
+                            .AddChild(new SpinnerComponent().SetSize(UISize.Small).SetTitle("Warning").SetColor(UIThemeColor.Warning))
+                    )),
+                new SurfaceComponent()
+                    .SetContent(UILayout.Stack(14,
+                        UIText.Label("Control LoadingStyle (Ring vs Dots)"),
+                        UILayout.Row(12)
+                            .AddChild(UIButtons.Primary("Ring loading").SetLoading(true).SetLoadingStyle(UILoadingStyle.Ring))
+                            .AddChild(UIButtons.Primary("Dots loading").SetLoading(true).SetLoadingStyle(UILoadingStyle.Dots)),
+                        UILayout.Row(12)
+                            .AddChild(UIButtons.Outline("Outline ring").SetLoading(true).SetLoadingStyle(UILoadingStyle.Ring))
+                            .AddChild(UIButtons.Outline("Outline dots").SetLoading(true).SetLoadingStyle(UILoadingStyle.Dots))
+                    ))
             ),
             columns: 24,
             note: "Standalone `SpinnerComponent` sizes and tones alongside `ButtonComponent.SetLoadingStyle` (`Ring` vs `Dots`)."
