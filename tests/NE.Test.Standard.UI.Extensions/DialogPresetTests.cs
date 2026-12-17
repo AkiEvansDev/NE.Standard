@@ -508,6 +508,69 @@ public sealed class DialogPresetTests
     }
 
     [Fact]
+    public void CustomHeadingPresetsComposeTitleAndBesideControlsWhileKeepingClosePinnedOnRowOne()
+    {
+        SwitchComponent toggle = new SwitchComponent().SetTitle("Default");
+        ButtonComponent copy = UIIconButtons.Copy().SetSize(UISize.Small);
+        StackPanelComponent heading = UIDialogs.Heading("persona", "Persona", UIGlyphs.Person, toggle);
+        UIDialog fill = UIDialogs.Fill("persona", heading, new TextAreaComponent(), UIColumnWidth.Wide, copy);
+        ContainerComponent fillBody = Assert.IsType<ContainerComponent>(fill.Content);
+        ContainerComponent fillHeader = Assert.IsType<ContainerComponent>(fillBody.Children[0]);
+        ContainerComponent ends = Assert.IsType<ContainerComponent>(fillHeader.Children[0]);
+        StackPanelComponent closeCell = Assert.IsType<StackPanelComponent>(fillHeader.Children[1]);
+        TextComponent title = Assert.IsType<TextComponent>(heading.Children[0]);
+
+        Assert.Equal(UIDialogs.TitleId("persona"), fill.TitleId);
+        Assert.Equal(UIDialogs.TitleId("persona"), title.Id);
+        Assert.Equal(UITextAppearance.Title, title.TitleType);
+        Assert.Equal(UIGlyphs.Person, title.Icon);
+        Assert.Same(toggle, heading.Children[1]);
+        Assert.True(heading.Wrap);
+        Assert.Equal(12, heading.Spacing?.Base);
+        Assert.Equal(UITextType.Title, heading.ControlOnTextLine?.Base);
+        Assert.Equal(UIAlignment.Start, ends.VerticalAlignment?.Base);
+        Assert.Equal(UIAlignment.Start, Assert.IsType<StackPanelComponent>(ends.Children[0]).VerticalAlignment?.Base);
+        Assert.Equal(UIAlignment.Start, Assert.IsType<StackPanelComponent>(ends.Children[1]).VerticalAlignment?.Base);
+        Assert.Equal(UITextType.Title, Assert.IsType<StackPanelComponent>(ends.Children[1]).ControlOnTextLine?.Base);
+        Assert.Equal(UIAlignment.Start, closeCell.VerticalAlignment?.Base);
+        Assert.Equal(UITextType.Title, closeCell.ControlOnTextLine?.Base);
+        AssertClosesAsViewer(Assert.IsType<ButtonComponent>(Assert.Single(closeCell.Children)), "persona");
+
+        // BoundHeading + Create without trailing actions, and Title with a bound subtitle line.
+        ButtonComponent randomize = UIButtons.Ghost("Randomize").SetSize(UISize.Small);
+        UIDialog bound = UIDialogs.Create("start", UIDialogs.BoundHeading("start", "StartTitle", randomize), new TextComponent(), UIColumnWidth.Reading);
+        ContainerComponent boundHeader = Assert.IsType<ContainerComponent>(Assert.IsType<StackPanelComponent>(bound.Content).Children[0]);
+        StackPanelComponent boundStart = Assert.IsType<StackPanelComponent>(boundHeader.Children[0]);
+        TextComponent boundTitle = Assert.IsType<TextComponent>(Assert.IsType<StackPanelComponent>(boundStart.Children[0]).Children[0]);
+
+        Assert.Equal(UIDialogs.TitleId("start"), bound.TitleId);
+        Assert.Equal("StartTitle", Assert.Single(boundTitle.Bindings).Source.ToString());
+        Assert.True(boundTitle.IsContent(TextComponent.TitleProperty));
+        Assert.Equal(UIAlignment.Start, boundStart.GlyphEdge);
+        Assert.Equal(UITextType.Title, Assert.IsType<StackPanelComponent>(boundHeader.Children[1]).ControlOnTextLine?.Base);
+
+        TextComponent described = UIDialogs.Title("prompt", "Compiled prompt").BindDescription("PromptSummary").SetDescriptionPlain(true);
+        UIDialog prompt = UIDialogs.Fill("prompt", described, new TextAreaComponent());
+        ContainerComponent promptHeader = Assert.IsType<ContainerComponent>(Assert.IsType<ContainerComponent>(prompt.Content).Children[0]);
+
+        Assert.Equal(UIDialogs.TitleId("prompt"), prompt.TitleId);
+        Assert.Equal(UIAlignment.Start, described.VerticalAlignment?.Base);
+        Assert.Equal(UITextType.Title, Assert.IsType<StackPanelComponent>(promptHeader.Children[1]).ControlOnTextLine?.Base);
+
+        // An ad-hoc heading row whose title did not call UIDialogs.Title still resolves TitleId to the first non-template TextComponent.
+        TextComponent adHocTitle = UIText.Title("Custom title");
+        UIDialog adHoc = UIDialogs.Create("custom", UILayout.Row(8, adHocTitle, new BadgeComponent().SetTitle("Beta")), new TextComponent());
+
+        Assert.Equal(adHocTitle.Id, adHoc.TitleId);
+
+        // A non-text custom heading leaves TitleId null so AccessibleName can name the dialog instead.
+        UIDialog iconOnly = UIDialogs.Create("graphic", new IconComponent().SetIcon(UIGlyphs.Info), new TextComponent()) with { AccessibleName = "Graphic preview" };
+
+        Assert.Null(iconOnly.TitleId);
+        Assert.Equal("Graphic preview", iconOnly.AccessibleName?.ToString());
+    }
+
+    [Fact]
     public void ABoundFormsTitleAndLineAreTheControllersOwnWords()
     {
         UIDialog phrase = UIDialogs.BoundForm("phrase", "EditTitle", null, new TextComponent(), UIButtons.Primary("Save"));

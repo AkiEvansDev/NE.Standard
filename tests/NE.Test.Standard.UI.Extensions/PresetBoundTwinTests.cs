@@ -237,6 +237,8 @@ public sealed class PresetBoundTwinTests
         ContainerComponent person = UIText.BoundPerson<PresetSampleController>(static x => x.Panel.Avatar, static x => x.Panel.Name, static x => x.Panel.Line);
         ContainerComponent badges = UIText.BoundWithBadges<PresetSampleController>(static x => x.Panel.Name, static x => x.Badges);
         UIDialog createdDialog = UIDialogs.BoundCreate<PresetSampleController>("edit", static x => x.Panel.Name, new TextComponent());
+        TextComponent dialogTitle = UIDialogs.BoundTitle<PresetSampleController>("edit", static x => x.Panel.Name, "ms-edit");
+        StackPanelComponent dialogHeading = UIDialogs.BoundHeading<PresetSampleController>("edit", static x => x.Panel.Name, UIButtons.Ghost("Reset"));
         UIDialog formDialog = UIDialogs.BoundForm<PresetSampleController>("rename", static x => x.Panel.Name, static x => x.Panel.Line, new TextInputComponent(), UIButtons.Primary("Save"));
         UIDialog confirmDialog = UIDialogs.BoundConfirm<PresetSampleController>("delete", "Delete?", static x => x.Panel.Line, "Delete", "DeleteItem");
         ContainerComponent amount = UIDetails.Amount<PresetSampleController>("Subtotal", static x => x.Panel.Amount);
@@ -261,6 +263,8 @@ public sealed class PresetBoundTwinTests
         Assert.Equal("Panel.Avatar", Source(person.Children[0], ImageComponent.SourceProperty));
         Assert.NotEmpty(badges.Children);
         Assert.Equal("edit", createdDialog.Key);
+        Assert.Equal("Panel.Name", Source(dialogTitle, ITextBaseComponent.TitleProperty));
+        Assert.Equal("Panel.Name", Source(dialogHeading.Children[0], ITextBaseComponent.TitleProperty));
         Assert.Equal("rename", formDialog.Key);
         Assert.Equal("delete", confirmDialog.Key);
         Assert.Equal("Panel.Amount", Source(amount.Children[1], ITextBaseComponent.TitleProperty));

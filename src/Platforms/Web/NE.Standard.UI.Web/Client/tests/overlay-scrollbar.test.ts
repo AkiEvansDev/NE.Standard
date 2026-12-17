@@ -46,7 +46,7 @@ test("a scroller under a zoom of a half gets its thumb on the box it is drawn in
     const thumb = thumbBox(real(editor), "y", client, false);
 
     assert.equal(thumb.left, 200 - 12);
-    assert.equal(thumb.top, 52);
+    assert.equal(thumb.top, 54);
     assert.equal(thumb.height, 24);
 });
 
@@ -99,13 +99,13 @@ test("a horizontal thumb starts at its left end, and a drag to the right scrolls
     const client = clientBox(real(strip));
     const start = thumbBox(real(strip), "x", client, false);
 
-    assert.equal(start.left, 2);
+    assert.equal(start.left, 4);
 
     strip.scrollLeft = 1200;
 
     const end = thumbBox(real(strip), "x", client, false);
 
-    assert.equal(end.left + end.width, 400 - 2);
+    assert.equal(end.left + end.width, 400 - 4);
 
     // Held at 100 and pulled 10 pixels to the right at 4 scroll pixels a pixel: 40 on.
     assert.equal(dragScroll(100, 10, 4), 140);
@@ -142,12 +142,12 @@ test("the thumb runs the full track between the insets", () => {
     const list = scroller({ left: 0, top: 0, width: 200, height: 300 }, { width: 200, height: 300 }, { width: 200, height: 900 });
     const client = clientBox(real(list));
 
-    assert.equal(thumbBox(real(list), "y", client, false).top, 2);
+    assert.equal(thumbBox(real(list), "y", client, false).top, 4);
 
     list.scrollTop = 600;
     const end = thumbBox(real(list), "y", client, false);
 
-    assert.equal(end.top + end.height, 300 - 2);
+    assert.equal(end.top + end.height, 300 - 4);
 });
 
 test("a table's upright bar runs beside its rows, under the header sticking over them and over a footer, as its scroll padding says", () => {
@@ -155,12 +155,78 @@ test("a table's upright bar runs beside its rows, under the header sticking over
     const client = clientBox(real(table));
     const thumb = thumbBox(real(table), "y", client, false);
 
-    // The header's 40 px and the bar's 2 px inset above the thumb.
-    assert.equal(thumb.top, 40 + 2);
+    // The header's 40 px and the bar's 4 px inset above the thumb.
+    assert.equal(thumb.top, 40 + 4);
 
     table.scrollTop = 1600;
     const end = thumbBox(real(table), "y", client, false);
 
-    // The footer's 32 px and the bar's 2 px inset under the thumb.
-    assert.equal(end.top + end.height, 400 - 32 - 2);
+    // The footer's 32 px and the bar's 4 px inset under the thumb.
+    assert.equal(end.top + end.height, 400 - 32 - 4);
+});
+
+test("a rounded clipping box pulls the thumb's ends 2px clear of its inner corner arc, and leaves interior edges at the base inset", () => {
+    const field = FakeElement.of("ui-code-input__field");
+
+    field.rect = { left: 0, top: 0, width: 400, height: 151 };
+    Object.defineProperty(field, "clientLeft", { value: 1 });
+    Object.defineProperty(field, "clientTop", { value: 1 });
+    Object.defineProperty(field, "clientWidth", { value: 398 });
+    Object.defineProperty(field, "clientHeight", { value: 149 });
+    styles.set(field, { overflowX: "hidden", overflowY: "hidden", borderTopRightRadius: "12px", borderBottomRightRadius: "12px", borderBottomLeftRadius: "12px" });
+
+    // Inside header of 36 px above the scroller, no status bar below: top keeps the 4 px base inset, bottom stops 8 px (`11 - 3`) above the inner border.
+    const editor = scroller({ left: 1, top: 37, width: 398, height: 113 }, { width: 398, height: 113 }, { width: 398, height: 452 });
+
+    field.append(editor);
+    fakeDocument.body.children.length = 0;
+    fakeDocument.body.append(field);
+
+    const client = clientBox(real(editor));
+
+    assert.equal(thumbBox(real(editor), "y", client, false).top, 37 + 4);
+
+    editor.scrollTop = 339;
+    const bottom = thumbBox(real(editor), "y", client, false);
+
+    assert.equal(bottom.top + bottom.height, 150 - 8);
+
+    // With a 24 px status bar below the scroller, the bottom edge no longer meets the corner arc and keeps the 4 px base inset.
+    const withStatus = scroller({ left: 1, top: 37, width: 398, height: 89 }, { width: 398, height: 89 }, { width: 398, height: 356 });
+
+    field.replaceChildren(withStatus);
+    withStatus.scrollTop = 267;
+    const aboveStatus = thumbBox(real(withStatus), "y", clientBox(real(withStatus)), false);
+
+    assert.equal(aboveStatus.top + aboveStatus.height, 126 - 4);
+
+    // A left pane inside the same rounded card stands far from the right corner arc, so its bottom inset stays 4 px too.
+    const leftPane = scroller({ left: 1, top: 1, width: 180, height: 149 }, { width: 180, height: 149 }, { width: 180, height: 596 });
+
+    field.replaceChildren(leftPane);
+    leftPane.scrollTop = 447;
+    const leftBottom = thumbBox(real(leftPane), "y", clientBox(real(leftPane)), false);
+
+    assert.equal(leftBottom.top + leftBottom.height, 150 - 4);
+});
+
+test("a resizable text area keeps its thumbs clear of the lower-right resize grip, while a non-resizable one uses the base inset", () => {
+    const fixed = scroller({ left: 0, top: 0, width: 300, height: 120 }, { width: 300, height: 120 }, { width: 300, height: 480 }, { resize: "none", borderTopRightRadius: "6px", borderBottomRightRadius: "6px" });
+
+    fixed.scrollTop = 360;
+    const fixedEnd = thumbBox(real(fixed), "y", clientBox(real(fixed)), false);
+
+    assert.equal(fixedEnd.top + fixedEnd.height, 120 - 4);
+
+    const resizable = scroller({ left: 0, top: 0, width: 300, height: 120 }, { width: 300, height: 120 }, { width: 900, height: 480 }, { resize: "vertical", borderTopRightRadius: "6px", borderBottomRightRadius: "6px" });
+
+    resizable.scrollTop = 360;
+    const verticalEnd = thumbBox(real(resizable), "y", clientBox(real(resizable)), false);
+
+    assert.equal(verticalEnd.top + verticalEnd.height, 120 - 14);
+
+    resizable.scrollLeft = 600;
+    const horizontalEnd = thumbBox(real(resizable), "x", clientBox(real(resizable)), false);
+
+    assert.equal(horizontalEnd.left + horizontalEnd.width, 300 - 14);
 });

@@ -24,6 +24,8 @@ internal sealed partial class PresetsController() : DemoController
     internal const string StaticHeaderKey = "presets-dialog-static-header";
     internal const string BoundFillKey = "presets-dialog-bound-fill";
     internal const string FillKey = "presets-dialog-fill";
+    internal const string HeadingKey = "presets-dialog-heading";
+    internal const string BoundHeadingKey = "presets-dialog-bound-heading";
 
     private static readonly string[] Servers = ["api-eu-west-1", "db-us-east-2"];
     private static readonly (string Name, string Role, string? Avatar)[] Engineers =
@@ -278,6 +280,17 @@ internal sealed partial class PresetsController() : DemoController
     {
         ServerTitle = $"Edit {Servers[_opened++ % Servers.Length]}.conf";
         return Open(BoundFillKey);
+    }
+
+    [UICommand]
+    public UICommandResult OpenHeading()
+        => Open(HeadingKey);
+
+    [UICommand]
+    public UICommandResult OpenBoundHeading()
+    {
+        ServerTitle = Servers[_opened++ % Servers.Length];
+        return Open(BoundHeadingKey);
     }
 
     [UICommand]

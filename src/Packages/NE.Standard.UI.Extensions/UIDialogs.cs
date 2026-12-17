@@ -25,7 +25,11 @@ public static class UIDialogs
 {
     /// <summary>Builds a dialog with a header above scrollable <paramref name="content"/>, optionally constrained to <paramref name="width"/>.</summary>
     public static UIDialog Create(string key, UIPhrase title, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
-        => Dialog(key, Content(key, title, content, icon, trailing), width);
+        => Dialog(key, TitleId(key), Content(key, title, content, icon, trailing), width);
+
+    /// <summary>Builds a dialog headed by a custom <paramref name="heading"/> component above scrollable <paramref name="content"/>.</summary>
+    public static UIDialog Create(string key, IVisualComponent heading, IVisualComponent content, UIColumnWidth? width = null, params IVisualComponent[] trailing)
+        => Dialog(key, ResolveHeadingTitleId(key, heading), Content(key, heading, content, trailing), width);
 
     /// <summary>Builds a dialog with a header title bound as content at <paramref name="titlePath"/> above scrollable <paramref name="content"/>.</summary>
     public static UIDialog BoundCreate<TSource>(string key, Expression<Func<TSource, object?>> titlePath, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
@@ -33,23 +37,61 @@ public static class UIDialogs
 
     /// <summary>Builds a dialog with a header title bound as content at <paramref name="titlePath"/> above scrollable <paramref name="content"/>.</summary>
     public static UIDialog BoundCreate(string key, string titlePath, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
-        => Dialog(key, BoundContent(key, titlePath, content, icon, trailing), width);
+        => Dialog(key, TitleId(key), BoundContent(key, titlePath, content, icon, trailing), width);
 
-    /// <summary>The dialog around its content, named by its header's title, its content in a column where one is named.</summary>
-    private static UIDialog Dialog(string key, StackPanelComponent content, UIColumnWidth? width)
+    /// <summary>The dialog around its content, named by its header's title where one stands inside it, its content in a column where one is named.</summary>
+    private static UIDialog Dialog(string key, string? titleId, StackPanelComponent content, UIColumnWidth? width)
     {
         if (width is not UIColumnWidth column)
-            return new UIDialog { Key = key, TitleId = TitleId(key), Content = content };
+            return new UIDialog { Key = key, TitleId = titleId, Content = content };
 
         return new UIDialog
         {
             Key = key,
-            TitleId = TitleId(key),
+            TitleId = titleId,
             // Filled below the tier the column fits at so the panel never shrinks between Sm and that tier, and sized to its column
             // from it on; Width alone lifts the cap of an unsized dialog while leaving a sheet's guard intact.
             Width = ColumnDialogWidth(column),
             Content = content.SetWidth(ColumnContentWidth(column)).SetMaxWidth(UILayoutLength.Fill())
         };
+    }
+
+    /// <summary>Finds the non-template title component id naming <paramref name="key"/> inside <paramref name="heading"/>, if any.</summary>
+    private static string? ResolveHeadingTitleId(string key, IVisualComponent heading)
+    {
+        ArgumentNullException.ThrowIfNull(heading);
+
+        var expectedId = TitleId(key);
+        var fallbackTextId = default(string);
+
+        FindHeadingTitleId(heading, expectedId, ref fallbackTextId, out var matchedExpected);
+
+        return matchedExpected ? expectedId : fallbackTextId;
+    }
+
+    private static void FindHeadingTitleId(IVisualComponent component, string expectedId, ref string? fallbackTextId, out bool matchedExpected)
+    {
+        if (string.Equals(component.Id, expectedId, StringComparison.Ordinal))
+        {
+            matchedExpected = true;
+            return;
+        }
+
+        if (fallbackTextId is null && component is TextComponent)
+            fallbackTextId = component.Id;
+
+        foreach (UIComponentTreeSlot slot in UIComponentTree.EnumerateSlots(component))
+        {
+            if (slot.Kind is not (UIComponentSlotKind.Child or UIComponentSlotKind.Region))
+                continue;
+
+            FindHeadingTitleId(slot.Root, expectedId, ref fallbackTextId, out matchedExpected);
+
+            if (matchedExpected)
+                return;
+        }
+
+        matchedExpected = false;
     }
 
     private static UIResponsive<UILayoutLength> ColumnDialogWidth(UIColumnWidth width)
@@ -77,6 +119,10 @@ public static class UIDialogs
     public static StackPanelComponent Content(string key, UIPhrase title, IVisualComponent content, string? icon = null, params IVisualComponent[] trailing)
         => Body(Header(key, title, icon, trailing), content);
 
+    /// <summary>Builds a dialog header around a custom <paramref name="heading"/> component above scrollable <paramref name="content"/>.</summary>
+    public static StackPanelComponent Content(string key, IVisualComponent heading, IVisualComponent content, params IVisualComponent[] trailing)
+        => Body(Header(key, heading, trailing), content);
+
     /// <summary>Builds a dialog header over scrollable <paramref name="content"/> with a title bound as content at <paramref name="titlePath"/>.</summary>
     public static StackPanelComponent BoundContent<TSource>(string key, Expression<Func<TSource, object?>> titlePath, IVisualComponent content, string? icon = null, params IVisualComponent[] trailing)
         => BoundContent(key, PresetBindings.Path(titlePath), content, icon, trailing);
@@ -101,7 +147,11 @@ public static class UIDialogs
     /// <summary>Builds a full-height dialog placing its header in an <c>Auto</c> row above self-scrolling <paramref name="content"/> in a <c>Star(1)</c> row.</summary>
     /// <remarks>Leaves out the outer <see cref="ScrollContainerComponent"/> wrapper; fills the overlay width unless <paramref name="width"/> caps it.</remarks>
     public static UIDialog Fill(string key, UIPhrase title, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
-        => FillDialog(key, Header(key, title, icon, trailing), content, width);
+        => FillDialog(key, TitleId(key), Header(key, title, icon, trailing), content, width);
+
+    /// <summary>Builds a full-height dialog headed by a custom <paramref name="heading"/> component above self-scrolling <paramref name="content"/>.</summary>
+    public static UIDialog Fill(string key, IVisualComponent heading, IVisualComponent content, UIColumnWidth? width = null, params IVisualComponent[] trailing)
+        => FillDialog(key, ResolveHeadingTitleId(key, heading), Header(key, heading, trailing), content, width);
 
     /// <summary>Builds a full-height dialog with its header title bound as content at <paramref name="titlePath"/> above self-scrolling <paramref name="content"/>.</summary>
     public static UIDialog BoundFill<TSource>(string key, Expression<Func<TSource, object?>> titlePath, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
@@ -109,9 +159,9 @@ public static class UIDialogs
 
     /// <summary>Builds a full-height dialog with its header title bound as content at <paramref name="titlePath"/> above self-scrolling <paramref name="content"/>.</summary>
     public static UIDialog BoundFill(string key, string titlePath, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
-        => FillDialog(key, BoundHeader(key, titlePath, icon, trailing), content, width);
+        => FillDialog(key, TitleId(key), BoundHeader(key, titlePath, icon, trailing), content, width);
 
-    private static UIDialog FillDialog(string key, ContainerComponent header, IVisualComponent content, UIColumnWidth? width)
+    private static UIDialog FillDialog(string key, string? titleId, ContainerComponent header, IVisualComponent content, UIColumnWidth? width)
     {
         ArgumentNullException.ThrowIfNull(content);
 
@@ -133,7 +183,7 @@ public static class UIDialogs
             return new UIDialog
             {
                 Key = key,
-                TitleId = TitleId(key),
+                TitleId = titleId,
                 Width = UILayoutLength.Fill(),
                 Height = UILayoutLength.Fill(),
                 Content = body
@@ -143,7 +193,7 @@ public static class UIDialogs
         return new UIDialog
         {
             Key = key,
-            TitleId = TitleId(key),
+            TitleId = titleId,
             Width = ColumnDialogWidth(column),
             Height = UILayoutLength.Fill(),
             Content = body.SetWidth(ColumnContentWidth(column)).SetMaxWidth(UILayoutLength.Fill())
@@ -156,7 +206,77 @@ public static class UIDialogs
     /// named by it.
     /// </summary>
     public static ContainerComponent Header(string key, UIPhrase title, string? icon = null, params IVisualComponent[] trailing)
-        => Header(key, Title(key, title, null), icon, trailing);
+        => Header(key, Title(key, title, icon), trailing);
+
+    /// <summary>
+    /// Builds a dialog header placing a custom <paramref name="heading"/> component on the leading side, <paramref name="trailing"/>
+    /// controls before the ×, and a pinned × close button at the top-right edge.
+    /// </summary>
+    public static ContainerComponent Header(string key, IVisualComponent heading, params IVisualComponent[] trailing)
+    {
+        ArgumentNullException.ThrowIfNull(heading);
+        ArgumentNullException.ThrowIfNull(trailing);
+        _ = TitleId(key);
+
+        foreach (IVisualComponent item in trailing)
+            ArgumentNullException.ThrowIfNull(item);
+
+        var multiLine = IsMultiLineHeading(heading);
+        StackPanelComponent close = new StackPanelComponent()
+            .SetOrientation(UIOrientation.Horizontal)
+            .SetGlyphEdge(UIAlignment.End)
+            .SetSpacing(UIPage.QuietGlyphSpacing)
+            .SetMargin(UIThickness.All(trailing.Length > 0 && UIPage.IsQuietGlyph(trailing[^1]) ? UIPage.QuietGlyphSpacing : 8, 0, 0, 0))
+            .SetVerticalAlignment(multiLine ? UIAlignment.Start : UIAlignment.Center)
+            .AddChild(ClosesAsViewer(UIIconButtons.Close().SetSize(UISize.Small), key))
+            .SetPlacement(24, 1, 1, 1);
+
+        if (trailing.Length == 0)
+        {
+            if (heading is TextComponent text)
+            {
+                // The mark is the title's own, on its line: one line of words needs no column of its own for it. The × stands its glyph on the
+                // content's edge, as a band's end icon does (GlyphEdge), not its box.
+                return new ContainerComponent()
+                    .SetColumn(24, UIGridUnit.Auto())
+                    .AddChild(text.SetVerticalAlignment(multiLine ? UIAlignment.Start : UIAlignment.Center).SetPlacement(1, 1, 23, 1))
+                    .AddChild(multiLine ? close.SetControlOnTextLine(UITextType.Title) : close);
+            }
+
+            return new ContainerComponent()
+                .SetColumn(24, UIGridUnit.Auto())
+                .AddChild(new StackPanelComponent()
+                    .SetOrientation(UIOrientation.Vertical)
+                    .SetGlyphEdge(UIAlignment.Start)
+                    .SetVerticalAlignment(UIAlignment.Start)
+                    .AddChild(heading)
+                    .SetPlacement(1, 1, 23, 1)
+                )
+                .AddChild(close.SetControlOnTextLine(UITextType.Title));
+        }
+
+        // Authored trailing controls wrap under the title when horizontal room runs short while the × stays pinned on row 1 at the top-right edge.
+        ContainerComponent ends = UILayout.Ends(heading, trailing)
+            .SetVerticalAlignment(multiLine ? UIAlignment.Start : UIAlignment.Center)
+            .SetPlacement(1, 1, 23, 1);
+
+        if (multiLine)
+        {
+            _ = ((StackPanelComponent)ends.Children[0]).SetVerticalAlignment(UIAlignment.Start);
+            _ = ((StackPanelComponent)ends.Children[1]).SetVerticalAlignment(UIAlignment.Start).SetControlOnTextLine(UITextType.Title);
+        }
+
+        return new ContainerComponent()
+            .SetColumn(24, UIGridUnit.Auto())
+            .AddChild(ends)
+            .AddChild(close.SetControlOnTextLine(UITextType.Title));
+    }
+
+    private static bool IsMultiLineHeading(IVisualComponent heading)
+        => heading is not TextComponent text
+            || text.Description is not null
+            || text.TitleWrap == true
+            || PresetBindings.Binds(text, TextComponent.DescriptionProperty);
 
     /// <summary>The header with a title the controller holds at <paramref name="titlePath"/>, as its own words.</summary>
     public static ContainerComponent BoundHeader<TSource>(string key, Expression<Func<TSource, object?>> titlePath, string? icon = null, params IVisualComponent[] trailing)
@@ -164,44 +284,7 @@ public static class UIDialogs
 
     /// <summary>The header with a title the controller holds at <paramref name="titlePath"/>, as its own words.</summary>
     public static ContainerComponent BoundHeader(string key, string titlePath, string? icon = null, params IVisualComponent[] trailing)
-        => Header(key, Title(key, null, titlePath), icon, trailing);
-
-    private static ContainerComponent Header(string key, TextComponent title, string? icon, IVisualComponent[] trailing)
-    {
-        ArgumentNullException.ThrowIfNull(trailing);
-
-        if (icon is not null)
-            ArgumentException.ThrowIfNullOrWhiteSpace(icon);
-
-        foreach (IVisualComponent item in trailing)
-            ArgumentNullException.ThrowIfNull(item);
-
-        TextComponent heading = title.AsTitle().SetIcon(icon);
-        StackPanelComponent close = new StackPanelComponent()
-            .SetOrientation(UIOrientation.Horizontal)
-            .SetGlyphEdge(UIAlignment.End)
-            .SetSpacing(UIPage.QuietGlyphSpacing)
-            .SetMargin(UIThickness.All(trailing.Length > 0 && UIPage.IsQuietGlyph(trailing[^1]) ? UIPage.QuietGlyphSpacing : 8, 0, 0, 0))
-            .SetVerticalAlignment(UIAlignment.Center)
-            .AddChild(ClosesAsViewer(UIIconButtons.Close().SetSize(UISize.Small), key))
-            .SetPlacement(24, 1, 1, 1);
-
-        if (trailing.Length == 0)
-        {
-            // The mark is the title's own, on its line: one line of words needs no column of its own for it. The × stands its glyph on the
-            // content's edge, as a band's end icon does (GlyphEdge), not its box.
-            return new ContainerComponent()
-                .SetColumn(24, UIGridUnit.Auto())
-                .AddChild(heading.SetVerticalAlignment(UIAlignment.Center).SetPlacement(1, 1, 23, 1))
-                .AddChild(close);
-        }
-
-        // Authored trailing controls wrap under the title when horizontal room runs short while the × stays pinned on row 1 at the top-right edge.
-        return new ContainerComponent()
-            .SetColumn(24, UIGridUnit.Auto())
-            .AddChild(UILayout.Ends(heading, trailing).SetVerticalAlignment(UIAlignment.Center).SetPlacement(1, 1, 23, 1))
-            .AddChild(close.SetControlOnTextLine(UITextType.Title));
-    }
+        => Header(key, BoundTitle(key, titlePath, icon), trailing);
 
     /// <summary>
     /// The viewer's own close of the dialog: the form's held edits put back first, so a form opened again shows what the server holds,
@@ -212,11 +295,75 @@ public static class UIDialogs
             .InteractOn(EventNames.Click, new DiscardFormEffect(key))
             .InteractOn(EventNames.Click, new CloseDialogEffect(key) { RaisesClose = true });
 
+    /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after the dialog's title.</summary>
+    public static StackPanelComponent Heading(string key, UIPhrase title, params IVisualComponent[] beside)
+        => Heading(key, title, icon: null, beside);
+
+    /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after an icon-marked title.</summary>
+    public static StackPanelComponent Heading(string key, UIPhrase title, string? icon, params IVisualComponent[] beside)
+        => HeadingRow(Title(key, title, icon), beside);
+
+    /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after a bound title.</summary>
+    public static StackPanelComponent BoundHeading<TSource>(string key, Expression<Func<TSource, object?>> titlePath, params IVisualComponent[] beside)
+        => BoundHeading(key, PresetBindings.Path(titlePath), icon: null, beside);
+
+    /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after an icon-marked bound title.</summary>
+    public static StackPanelComponent BoundHeading<TSource>(string key, Expression<Func<TSource, object?>> titlePath, string? icon, params IVisualComponent[] beside)
+        => BoundHeading(key, PresetBindings.Path(titlePath), icon, beside);
+
+    /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after a bound title.</summary>
+    public static StackPanelComponent BoundHeading(string key, string titlePath, params IVisualComponent[] beside)
+        => BoundHeading(key, titlePath, icon: null, beside);
+
+    /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after an icon-marked bound title.</summary>
+    public static StackPanelComponent BoundHeading(string key, string titlePath, string? icon, params IVisualComponent[] beside)
+        => HeadingRow(BoundTitle(key, titlePath, icon), beside);
+
+    private static StackPanelComponent HeadingRow(TextComponent title, IVisualComponent[] beside)
+    {
+        ArgumentNullException.ThrowIfNull(beside);
+
+        foreach (IVisualComponent item in beside)
+            ArgumentNullException.ThrowIfNull(item);
+
+        StackPanelComponent row = new StackPanelComponent()
+            .SetOrientation(UIOrientation.Horizontal)
+            .SetSpacing(12)
+            .SetWrap(true)
+            .SetControlOnTextLine(UITextType.Title)
+            .AddChild(title);
+
+        foreach (IVisualComponent item in beside)
+            _ = row.AddChild(item);
+
+        return row;
+    }
+
+    /// <summary>Builds a dialog's header title component carrying <see cref="TitleId"/> in the title text role.</summary>
+    public static TextComponent Title(string key, UIPhrase title, string? icon = null)
+        => StyleHeaderTitle(TitleText(key, title, null), icon);
+
+    /// <summary>Builds a dialog's header title component carrying <see cref="TitleId"/> with its words bound as content at <paramref name="titlePath"/>.</summary>
+    public static TextComponent BoundTitle<TSource>(string key, Expression<Func<TSource, object?>> titlePath, string? icon = null)
+        => BoundTitle(key, PresetBindings.Path(titlePath), icon);
+
+    /// <summary>Builds a dialog's header title component carrying <see cref="TitleId"/> with its words bound as content at <paramref name="titlePath"/>.</summary>
+    public static TextComponent BoundTitle(string key, string titlePath, string? icon = null)
+        => StyleHeaderTitle(TitleText(key, null, titlePath), icon);
+
+    private static TextComponent StyleHeaderTitle(TextComponent title, string? icon)
+    {
+        if (icon is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(icon);
+
+        return title.AsTitle().SetIcon(icon);
+    }
+
     /// <summary>
     /// A dialog's title, carrying the id that names the dialog: <paramref name="title"/> written, or bound at
     /// <paramref name="titlePath"/> as the controller's words (a path to a key still translates).
     /// </summary>
-    private static TextComponent Title(string key, UIPhrase? title, string? titlePath)
+    private static TextComponent TitleText(string key, UIPhrase? title, string? titlePath)
     {
         TextComponent text = new(TitleId(key));
 
@@ -268,7 +415,7 @@ public static class UIDialogs
     {
         PresetWords.RequireIfGiven(description);
 
-        return Form(key, Title(key, title, null), description is null ? null : new ParagraphComponent().SetDescription(description), content, safe, primary);
+        return Form(key, TitleText(key, title, null), description is null ? null : new ParagraphComponent().SetDescription(description), content, safe, primary);
     }
 
     /// <summary>The form around its words: the heading, the content joined to the dialog's form, and the pair, in a form's column.</summary>
@@ -290,7 +437,7 @@ public static class UIDialogs
         if (primary.SubmitFormId is null && !PresetBindings.Binds(primary, ButtonComponent.SubmitFormIdProperty))
             primary.SubmitFormId = key;
 
-        return Dialog(key, UILayout.Stack(12, heading, ScrollBody(content), UIButtons.Pair(safe, primary)), UIColumnWidth.Form) with { CloseOnBackdrop = false };
+        return Dialog(key, TitleId(key), UILayout.Stack(12, heading, ScrollBody(content), UIButtons.Pair(safe, primary)), UIColumnWidth.Form) with { CloseOnBackdrop = false };
     }
 
     /// <summary>
@@ -332,7 +479,7 @@ public static class UIDialogs
 
     /// <summary>The bound form with a safe answer of the author's own in Cancel's place.</summary>
     public static UIDialog BoundForm(string key, string titlePath, string? descriptionPath, IVisualComponent content, ButtonComponent safe, ButtonComponent primary)
-        => Form(key, Title(key, null, titlePath), BoundLine(descriptionPath), content, safe, primary);
+        => Form(key, TitleText(key, null, titlePath), BoundLine(descriptionPath), content, safe, primary);
 
     /// <summary>A dialog's line bound at <paramref name="path"/> where one is given: the controller's words, content and plain.</summary>
     private static ParagraphComponent? BoundLine(string? path)
@@ -363,7 +510,7 @@ public static class UIDialogs
 
     /// <summary>Builds a confirmation dialog asking <paramref name="question"/> above a custom <paramref name="description"/> paragraph.</summary>
     public static UIDialog Confirm(string key, UIPhrase question, ParagraphComponent? description, UIPhrase confirmTitle, string confirmCommand, UIButtonVariant confirmVariant = UIButtonVariant.Danger, string? cancelCommand = null, ButtonComponent? middle = null)
-        => Confirm(key, Title(key, question, null), description, confirmTitle, confirmCommand, confirmVariant, cancelCommand, middle);
+        => Confirm(key, TitleText(key, question, null), description, confirmTitle, confirmCommand, confirmVariant, cancelCommand, middle);
 
     /// <summary>The confirmation around its question and words, given the dialog's text roles here.</summary>
     private static UIDialog Confirm(string key, TextComponent question, ParagraphComponent? description, UIPhrase confirmTitle, string confirmCommand, UIButtonVariant confirmVariant, string? cancelCommand, ButtonComponent? middle)
@@ -412,7 +559,7 @@ public static class UIDialogs
         ArgumentException.ThrowIfNullOrWhiteSpace(descriptionPath);
 
         // The question stays written: a path in its place would turn every written question into one naming nothing.
-        return Confirm(key, Title(key, question, null), BoundLine(descriptionPath), confirmTitle, confirmCommand, confirmVariant, cancelCommand, middle);
+        return Confirm(key, TitleText(key, question, null), BoundLine(descriptionPath), confirmTitle, confirmCommand, confirmVariant, cancelCommand, middle);
     }
 
     /// <summary>Binds a dialog surface's non-blocking top-center three-dot loading wave to a boolean expression on <typeparamref name="TSource"/>.</summary>

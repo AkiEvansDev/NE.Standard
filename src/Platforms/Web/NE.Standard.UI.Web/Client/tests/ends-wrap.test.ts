@@ -68,6 +68,7 @@ test("ends-wrap containers and card headers use flex-wrap with intrinsic start b
     assert.match(css, /\.ui-card__header\[data-ui-ends-wrap\] > \.ui-card__header-action \{\s*margin-left: 0;\s*flex: 0 1 auto;\s*margin-inline-start: auto;\s*max-width: 100%;/);
     assert.match(css, /\.ui-stack-panel--on-line-display \{[^}]*var\(--ui-text-display-line-height\)[^}]*align-items: center;/);
     assert.match(css, /\.ui-container\[data-ui-ends-wrap\]\[data-ui-ends-wrapped\] > \.ui-field-aligned\.ui-field-aligned\.ui-field-aligned\[data-ui-id\],\s*\.ui-container\[data-ui-ends-wrap\]\[data-ui-ends-wrapped\] > \.ui-stack-panel > \.ui-field-aligned\.ui-field-aligned\.ui-field-aligned\[data-ui-id\]:only-child \{[^}]*grid-template-rows: auto;[^}]*translate: none;/);
+    assert.match(css, /\.ui-container\[data-ui-ends-wrap\]\[data-ui-ends-wrapped\] > \.ui-field-aligned\.ui-field-aligned\.ui-field-aligned\[data-ui-id\]:last-child:not\(:first-child\) \{\s*margin: var\(--ui-margin-xxl, var\(--ui-margin-xl, var\(--ui-margin-md, var\(--ui-margin-sm, var\(--ui-margin, 0 0 0 auto\)\)\)\)\);\s*\}/);
     assert.match(css, /\.ui-container\[data-ui-ends-wrap\]\[data-ui-ends-wrapped\] > \.ui-stack-panel > \.ui-slider:not\(\.ui-orientation--vertical\) > \.ui-slider__row\[data-ui-has-row-box\][^}]*min-height: var\(--ui-slider-row-floor, 1\.5rem\);/);
 });
 

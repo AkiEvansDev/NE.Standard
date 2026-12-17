@@ -2,15 +2,13 @@
 
 Each section below becomes the GitHub release body for that tag and is removed from this file after the release is cut; published history lives on the [Releases page](https://github.com/AkiEvansDev/NE.Standard/releases).
 
-## 2.22.0
+## 2.22.1
 
 ### Added
 
-- `ContainerComponent.WrapEnds` (`SetWrapEnds`) for intrinsic leading/trailing flex-wrap rows that stay on one line while both sides fit and wrap the trailing block flush right onto a second line only when horizontal room runs short (`WebAttributes.EndsWrap`, `data-ui-ends-wrap`).
-- `StackPanelComponent.ControlOnTextLine` (`SetControlOnTextLine`) to centre a horizontal row of controls vertically on a `UITextType` role's line height per breakpoint (`WebClassNames.StackPanelOnLine*`), alongside public `WebClassNames.StackPanelLineOn*` constants for `FirstLineOnControl`.
-- Plugin Less contract mixins `.ui-ends-wrap()`, `.ui-ends-wrap-start()`, and `.ui-ends-wrap-end()` in `Client/plugin/ne-standard-ui.less`, plus the client-side `EndsWrapEngine` to clear single-row vertical alignment hooks (`AlignWithFieldBoxes`, `FirstLineOnControl`, `ControlOnTextLine`, pinned row-1 siblings, and collapsed sides) whenever an ends-wrap row wraps.
+- `UIDialogs.Heading`, `UIDialogs.BoundHeading`, `UIDialogs.Title`, and `UIDialogs.BoundTitle` presets, plus `IVisualComponent heading` overloads on `UIDialogs.Create`, `Fill`, `Content`, and `Header` that resolve `TitleId` automatically from the heading tree while keeping the close button pinned in column `24` on row 1.
 
-### Changed
+### Fixed
 
-- Switched `UILayout.Ends`, `UIPage.Header` (`Page`, `Pane`, `Strip`), `UIPage.Heading`, `UIPage.Drawer`, `UIDialogs.Header`, `UIMessage`, and `CardComponent` headers from viewport `< md` stacking to intrinsic width-based ends wrapping (`WrapEnds` / `.ui-ends-wrap()`), while keeping compact icon and untitled-toggle strips single-row in `Page` and `Strip` headers and pinning system chrome (`Pin`, `Close`) in column `24` on row 1 of drawers and dialog headers.
-- Kept `CommandBarComponent` on a single overflowing line (`StripFitter` `«…»`) below `md` as well instead of forcing `flex-wrap: wrap`, unless `Wrap = true` is explicitly authored.
+- Kept `.ui-field-aligned` trailing ends flush right (`margin: 0 0 0 auto`) when an ends-wrap row wraps onto a second line instead of letting the field-aligned top-margin reset drop `margin-inline-start: auto`.
+- Added geometric rounded-corner and resize-grip clearance to `OverlayScrollbarEngine`: keeps a `4 px` base end inset, pulls overlay scrollbar track bounds inward so the `6 px` pill's round cap stays clear of clipping rounded corners on the scroller and ancestors, and leaves `14 px` at the lower-right corner of resizable boxes (`resize !== "none"`) so the thumb neither covers `.ui-resize-dots` nor intercepts drag gestures.

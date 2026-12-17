@@ -108,6 +108,29 @@ internal abstract class PresetsViewBase : DemoView
                 UIColumnWidth.Wide
             )
             .OnClose(nameof(PresetsController.DialogClosed)),
+            UIDialogs.Fill(PresetsController.HeadingKey,
+                UIDialogs.Heading(PresetsController.HeadingKey, "Persona", new SwitchComponent().SetTitle("Default").SetValue(true)),
+                new TextAreaComponent()
+                    .SetAccessibleName("Persona instructions")
+                    .SetAppearance(UIInputAppearance.Outline)
+                    .SetValue(" Platform SRE responder · concise structured post-mortems.\n"),
+                UIColumnWidth.Wide,
+                UIText.Caption("128 tokens").Muted().SetTitleWrap(false).SetVerticalAlignment(UIAlignment.Center).SetMargin(UIThickness.All(0, 0, 4, 0)),
+                UIIconButtons.Duplicate().SetSize(UISize.Small).OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "duplicate-persona")),
+                UIIconButtons.Delete().SetSize(UISize.Small).OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "delete-persona"))
+            )
+            .OnClose(nameof(PresetsController.DialogClosed)),
+            UIDialogs.Create(PresetsController.BoundHeadingKey,
+                UIDialogs.BoundHeading<PresetsController>(PresetsController.BoundHeadingKey, static x => x.ServerTitle,
+                    UIButtons.Ghost("Randomize", DemoIcons.Outline(DemoIcons.Refresh)).SetSize(UISize.Small).OnClickLiteral(nameof(PresetsController.RunAction), new KeyValuePair<string, object?>("entry", "randomize-server"))
+                ),
+                UILayout.Stack(16,
+                    UIText.Paragraph("UIDialogs.Heading, BoundHeading, Title and BoundTitle compose controls or subtitles beside a dialog's title while keeping the × pinned on row 1."),
+                    UIDialogs.CloseButton(PresetsController.BoundHeadingKey, UIStandardAction.Close)
+                ),
+                UIColumnWidth.Reading
+            )
+            .OnClose(nameof(PresetsController.DialogClosed)),
             new UIDialog
             {
                 Key = PresetsController.StaticContentKey,
@@ -943,6 +966,8 @@ internal abstract class PresetsViewBase : DemoView
                 UIButtons.Ghost("UIDialogs.Create", DemoIcons.Outline(DemoIcons.Edit)).OnClick(nameof(PresetsController.OpenCreate)),
                 UIButtons.Ghost("UIDialogs.Fill", DemoIcons.Outline(DemoIcons.FileText)).OnClick(nameof(PresetsController.OpenFill)),
                 UIButtons.Ghost("UIDialogs.BoundFill", DemoIcons.Outline(DemoIcons.FileText)).OnClick(nameof(PresetsController.OpenBoundFill)),
+                UIButtons.Ghost("UIDialogs.Heading", DemoIcons.Outline(DemoIcons.Edit)).OnClick(nameof(PresetsController.OpenHeading)),
+                UIButtons.Ghost("UIDialogs.BoundHeading", DemoIcons.Outline(DemoIcons.Server)).OnClick(nameof(PresetsController.OpenBoundHeading)),
                 UIButtons.Ghost("Create … with { }", DemoIcons.Outline(DemoIcons.Server)).OnClick(nameof(PresetsController.OpenContent)),
                 UIButtons.Ghost("UIDialogs.BoundCreate", DemoIcons.Outline(DemoIcons.Server)).OnClick(nameof(PresetsController.OpenBoundCreate)),
                 UIButtons.Ghost("UIDialogs.Content", DemoIcons.Outline(DemoIcons.Server)).OnClick(nameof(PresetsController.OpenStaticContent)),
@@ -955,7 +980,7 @@ internal abstract class PresetsViewBase : DemoView
                 UIButtons.Ghost("UIDialogs.Form", DemoIcons.Outline(DemoIcons.Edit)).OnClick(nameof(PresetsController.OpenForm)),
                 UIButtons.Ghost("UIDialogs.BoundForm", DemoIcons.Outline(DemoIcons.Server)).OnClick(nameof(PresetsController.OpenBoundForm))
             ),
-            note: "Create, BoundCreate, Fill and BoundFill build complete modal or full-height dialogs; Content, BoundContent, Header and BoundHeader compose custom sheets and headers; BindSurfaceLoading adds a non-blocking surface wave (see UIDialogs.BoundCreate); Confirm, BoundConfirm, Form and BoundForm handle confirmations and validated forms.",
+            note: "Create, BoundCreate, Fill and BoundFill build complete modal or full-height dialogs (accepting a UIPhrase or custom IVisualComponent heading built with Heading, BoundHeading, Title or BoundTitle); Content, BoundContent, Header and BoundHeader compose custom sheets and headers; BindSurfaceLoading adds a non-blocking surface wave (see UIDialogs.BoundCreate); Confirm, BoundConfirm, Form and BoundForm handle confirmations and validated forms.",
             columns: 24,
             context: nameof(PresetsController.DialogsGroup),
             code: CreatePresetDialogs().Code
