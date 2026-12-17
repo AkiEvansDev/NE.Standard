@@ -74,6 +74,9 @@ public sealed class CardComponentRenderer : SurfaceRendererBase
             if (hasHeader && !HeaderTextShows(context))
                 _ = header.Class(WebClassNames.CardHeaderEmpty);
 
+            if (hasHeader && hasAction)
+                _ = header.Attribute(WebAttributes.EndsWrap);
+
             if (hasHeader)
             {
                 _ = header.Element("div", text =>

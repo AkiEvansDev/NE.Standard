@@ -173,21 +173,34 @@ public static class UIDialogs
         if (icon is not null)
             ArgumentException.ThrowIfNullOrWhiteSpace(icon);
 
-        // The mark is the title's own, on its line: one line of words needs no column of its own for it. The × stands its glyph on the
-        // content's edge, as a band's end icon does (GlyphEdge), not its box.
+        foreach (IVisualComponent item in trailing)
+            ArgumentNullException.ThrowIfNull(item);
+
+        TextComponent heading = title.AsTitle().SetIcon(icon);
+        StackPanelComponent close = new StackPanelComponent()
+            .SetOrientation(UIOrientation.Horizontal)
+            .SetGlyphEdge(UIAlignment.End)
+            .SetSpacing(UIPage.QuietGlyphSpacing)
+            .SetMargin(UIThickness.All(trailing.Length > 0 && UIPage.IsQuietGlyph(trailing[^1]) ? UIPage.QuietGlyphSpacing : 8, 0, 0, 0))
+            .SetVerticalAlignment(UIAlignment.Center)
+            .AddChild(ClosesAsViewer(UIIconButtons.Close().SetSize(UISize.Small), key))
+            .SetPlacement(24, 1, 1, 1);
+
+        if (trailing.Length == 0)
+        {
+            // The mark is the title's own, on its line: one line of words needs no column of its own for it. The × stands its glyph on the
+            // content's edge, as a band's end icon does (GlyphEdge), not its box.
+            return new ContainerComponent()
+                .SetColumn(24, UIGridUnit.Auto())
+                .AddChild(heading.SetVerticalAlignment(UIAlignment.Center).SetPlacement(1, 1, 23, 1))
+                .AddChild(close);
+        }
+
+        // Authored trailing controls wrap under the title when horizontal room runs short while the × stays pinned on row 1 at the top-right edge.
         return new ContainerComponent()
             .SetColumn(24, UIGridUnit.Auto())
-            .AddChild(title.AsTitle().SetIcon(icon).SetVerticalAlignment(UIAlignment.Center).SetPlacement(1, 1, 23, 1))
-            .AddChild(new StackPanelComponent()
-                .SetOrientation(UIOrientation.Horizontal)
-                .SetGlyphEdge(UIAlignment.End)
-                .SetSpacing(UIPage.QuietGlyphSpacing)
-                .SetMargin(UIThickness.All(8, 0, 0, 0))
-                .SetVerticalAlignment(UIAlignment.Center)
-                .AddChildren(trailing)
-                .AddChild(ClosesAsViewer(UIIconButtons.Close().SetSize(UISize.Small), key))
-                .SetPlacement(24, 1, 1, 1)
-            );
+            .AddChild(UILayout.Ends(heading, trailing).SetVerticalAlignment(UIAlignment.Center).SetPlacement(1, 1, 23, 1))
+            .AddChild(close.SetControlOnTextLine(UITextType.Title));
     }
 
     /// <summary>

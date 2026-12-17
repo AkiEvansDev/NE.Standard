@@ -47,6 +47,12 @@ public sealed class PagePresetTests
 
         Assert.Equal(UIOrientation.Horizontal, row.Orientation);
         Assert.Equal(2, row.Children.Count);
+        Assert.True(row.Wrap);
+
+        StackPanelComponent wordedRow = Assert.IsType<StackPanelComponent>(UICard.Create("Profile", null, new TextComponent(), null, UIButtons.Outline("Export"), UIButtons.Primary("Run")).HeaderAction);
+
+        Assert.True(wordedRow.Wrap);
+        Assert.Equal(UIAlignment.End, wordedRow.HorizontalAlignment);
     }
 
     [Fact]
@@ -299,23 +305,31 @@ public sealed class PagePresetTests
     }
 
     [Fact]
-    public void AHeadingWithButtonsOfWordsPutsThemUnderItsNoteOnAPhone()
+    public void AHeadingWithWideTrailingActionsGroupsItsTitleAndNoteSoActionsWrapBelowTheNoteWhenNarrow()
     {
         ContainerComponent heading = UIPage.Heading("Phrases", "What a press sends.", UIButtons.Ghost("Import"));
+        StackPanelComponent first = Assert.IsType<StackPanelComponent>(heading.Children[0]);
+        StackPanelComponent far = Assert.IsType<StackPanelComponent>(heading.Children[1]);
 
-        Assert.Equal(3, heading.Children[2].Placement!.Value.Base.Row);
-        Assert.Equal((24, 1), (heading.Children[2].Placement!.Value.Md!.Value.Column, heading.Children[2].Placement!.Value.Md!.Value.Row));
+        Assert.True(heading.WrapEnds);
+        Assert.Equal(2, first.Children.Count);
+        _ = Assert.IsType<TextComponent>(first.Children[0]);
+        _ = Assert.IsType<ParagraphComponent>(first.Children[1]);
+        Assert.Equal(UISize.Medium, first.FirstLineOnControl);
+        Assert.True(far.Wrap);
+        Assert.Equal(UIAlignment.End, far.HorizontalAlignment);
+        Assert.Equal(UIAlignment.Start, far.VerticalAlignment);
     }
 
     [Fact]
-    public void AHeadingSetsItsTitleOnAFarEndOnlyWhereOneStandsBesideItAtEveryWidth()
+    public void AHeadingSetsItsTitleOnAFarEndWheneverAnyTrailingActionIsPresent()
     {
         StackPanelComponent alone = Assert.IsType<StackPanelComponent>(UIPage.Heading("Members").Children[0]);
-        StackPanelComponent under = Assert.IsType<StackPanelComponent>(UIPage.Heading("Phrases", "What a press sends.", UIButtons.Ghost("Import")).Children[0]);
+        StackPanelComponent worded = Assert.IsType<StackPanelComponent>(UIPage.Heading("Phrases", "What a press sends.", UIButtons.Ghost("Import")).Children[0]);
 
-        // Nothing beside it, or words that go under it on a phone: the title is not set down to a control's middle.
+        // Nothing beside it keeps the title where it sits; any trailing action aligns the first line while unwrapped (cleared when wrapped).
         Assert.Null(alone.FirstLineOnControl);
-        Assert.Null(under.FirstLineOnControl);
+        Assert.Equal(UISize.Medium, worded.FirstLineOnControl);
         Assert.Equal(UISize.Medium, Assert.IsType<StackPanelComponent>(UIPage.Heading("Phrases", null, UIIconButtons.Add()).Children[0]).FirstLineOnControl);
     }
 
@@ -543,21 +557,28 @@ public sealed class PagePresetTests
     }
 
     [Fact]
-    public void APaneHeadersNameAndCaptionGiveWayBeforeTheLeadingActionAndTheFarEnd()
+    public void APaneHeadersNameAndCaptionShareAnEndsWrapBodyWhileCompactStripsStaySingleRow()
     {
         ContainerComponent header = UIPage.Header(UIHeaderSize.Pane, UIIconButtons.Back(), "A name long enough to need cutting on a phone", "Not saved", UIIconButtons.Search(), UIIconButtons.Share());
+        ContainerComponent body = Assert.IsType<ContainerComponent>(header.Children[1]);
+        ContainerComponent words = Assert.IsType<ContainerComponent>(body.Children[0]);
 
-        ContainerComponent words = Assert.IsType<ContainerComponent>(header.Children[1]);
-
-        // The ends in auto columns, the words across the stars between: the grid fills the auto columns first.
         Assert.Equal(UIGridUnit.Auto(), header.Columns[0]);
-        Assert.Equal(UIGridUnit.Auto(), header.Columns[23]);
-        Assert.All(header.Columns.Skip(1).Take(22), column => Assert.Equal(UIGridUnit.Star(), column));
-        Assert.Equal((2, 22), (words.Placement!.Value.Base.Column, words.Placement.Value.Base.ColumnSpan));
+        Assert.True(body.WrapEnds);
+        Assert.Equal((2, 23), (body.Placement!.Value.Base.Column, body.Placement.Value.Base.ColumnSpan));
+        Assert.Equal(UILayoutLength.Absolute(32), words.MinHeight!.Value.Base);
 
         // The name and the caption as wide as they are, with no floor: cut rather than pushing past their room.
         Assert.Equal(UIGridUnit.Auto(min: 0), words.Columns[0]);
         Assert.Equal(UIGridUnit.Auto(min: 0), words.Columns[1]);
+
+        // Compact tree/list strips keep small icons strictly single-row, while worded strip actions wrap via WrapEnds.
+        ContainerComponent iconStrip = UIPage.Header(UIHeaderSize.Strip, null, "Explorer", null, UIIconButtons.New(), UIIconButtons.Refresh());
+        Assert.NotEqual(true, iconStrip.WrapEnds);
+        Assert.Equal(UIGridUnit.Auto(), iconStrip.Columns[23]);
+
+        ContainerComponent wordedStrip = UIPage.Header(UIHeaderSize.Strip, null, "Explorer", null, UIButtons.Ghost("New file"));
+        Assert.True(wordedStrip.WrapEnds);
     }
 
     [Fact]
@@ -617,29 +638,37 @@ public sealed class PagePresetTests
             UIIconButtons.More()
         );
         ContainerComponent fields = UIPage.Header("Logs", null, new SelectComponent(), new TextInputComponent());
-        ContainerComponent switches = UIPage.Header("Flags", null, new SwitchComponent().SetTitle("Enabled"), new SwitchComponent().SetTitle("Pinned"));
+        ContainerComponent titledSwitches = UIPage.Header("Flags", null, new SwitchComponent().SetTitle("Enabled"), new SwitchComponent().SetTitle("Pinned"));
+        ContainerComponent untitledSwitch = UIPage.Header("Flags", "Live state.", new SwitchComponent());
+        ContainerComponent sliderHeader = UIPage.Header("Audio", "Master gain.", new SliderComponent());
         StackPanelComponent iconStack = icons.Children.OfType<StackPanelComponent>().Last();
         StackPanelComponent wordedStack = worded.Children.OfType<StackPanelComponent>().Last();
-        StackPanelComponent mixedStack = mixed.Children.OfType<StackPanelComponent>().Last();
+        ContainerComponent mixedBody = Assert.IsType<ContainerComponent>(mixed.Children[1]);
+        StackPanelComponent mixedStack = mixedBody.Children.OfType<StackPanelComponent>().Last();
         StackPanelComponent fieldStack = fields.Children.OfType<StackPanelComponent>().Last();
-        StackPanelComponent switchStack = switches.Children.OfType<StackPanelComponent>().Last();
+        StackPanelComponent titledSwitchStack = titledSwitches.Children.OfType<StackPanelComponent>().Last();
+        StackPanelComponent untitledSwitchStack = untitledSwitch.Children.OfType<StackPanelComponent>().Last();
 
         Assert.Equal(2, iconStack.Spacing!.Value.Base);
         Assert.Null(iconStack.Spacing.Value.Md);
+        Assert.True(worded.WrapEnds);
         Assert.Equal((8, 12), (wordedStack.Spacing!.Value.Base, wordedStack.Spacing.Value.Md));
 
-        // Mixed framed + quiet-glyph trailing controls drop below the title on phones while keeping the 2 px icon base gap for CSS seam compensation.
-        Assert.Equal((2, 3, 23), (mixedStack.Placement!.Value.Base.Column, mixedStack.Placement.Value.Base.Row, mixedStack.Placement.Value.Base.ColumnSpan));
-        Assert.Equal((24, 1, 1), (mixedStack.Placement.Value.Md!.Value.Column, mixedStack.Placement.Value.Md.Value.Row, mixedStack.Placement.Value.Md.Value.ColumnSpan));
+        // Mixed framed + quiet-glyph trailing controls wrap dynamically via WrapEnds while keeping the 2 px icon base gap for CSS seam compensation.
+        Assert.True(mixedBody.WrapEnds);
+        Assert.Equal((2, 1, 23), (mixedBody.Placement!.Value.Base.Column, mixedBody.Placement.Value.Base.Row, mixedBody.Placement.Value.Base.ColumnSpan));
         Assert.Equal(2, mixedStack.Spacing!.Value.Base);
         Assert.Null(mixedStack.Spacing.Value.Md);
 
-        // Non-quiet field pairs drop below on phones and use 8 / 12 px spacing; compact switches stay inline on the title row with 8 / 12 px spacing.
-        Assert.Equal(3, fieldStack.Placement!.Value.Base.Row);
+        // Non-quiet fields, sliders and titled switches use WrapEnds; untitled switches stay compact inline on row 1 so the phone description spans under them.
+        Assert.True(fields.WrapEnds);
         Assert.Equal((8, 12), (fieldStack.Spacing!.Value.Base, fieldStack.Spacing.Value.Md));
-        Assert.Equal(1, switchStack.Placement!.Value.Base.Row);
-        Assert.Null(switchStack.Placement.Value.Md);
-        Assert.Equal((8, 12), (switchStack.Spacing!.Value.Base, switchStack.Spacing.Value.Md));
+        Assert.True(titledSwitches.WrapEnds);
+        Assert.Equal((8, 12), (titledSwitchStack.Spacing!.Value.Base, titledSwitchStack.Spacing.Value.Md));
+        Assert.True(sliderHeader.WrapEnds);
+        Assert.NotEqual(true, untitledSwitch.WrapEnds);
+        Assert.Equal(1, untitledSwitchStack.Placement!.Value.Base.Row);
+        Assert.Null(untitledSwitchStack.Placement.Value.Md);
 
         // Pane headers and multi-action cards also step up to 8 px when no trailing item is a quiet glyph.
         Assert.Equal(8, UIPage.Header(UIHeaderSize.Pane, null, "Logs", null, new SelectComponent(), new SelectComponent()).Children.OfType<StackPanelComponent>().Single().Spacing!.Value.Base);
@@ -659,18 +688,24 @@ public sealed class PagePresetTests
 
         ContainerComponent headerShell = Assert.IsType<ContainerComponent>(drawer.Children[0]);
         ContainerComponent bar = Assert.IsType<ContainerComponent>(headerShell.Children[0]);
-        TextComponent words = Assert.IsType<TextComponent>(Assert.IsType<StackPanelComponent>(bar.Children[0]).Children[0]);
-        StackPanelComponent trailing = Assert.IsType<StackPanelComponent>(bar.Children[1]);
+        ContainerComponent body = Assert.IsType<ContainerComponent>(bar.Children[0]);
+        TextComponent words = Assert.IsType<TextComponent>(Assert.IsType<StackPanelComponent>(body.Children[0]).Children[0]);
+        StackPanelComponent authoredActions = Assert.IsType<StackPanelComponent>(body.Children[1]);
+        StackPanelComponent chrome = Assert.IsType<StackPanelComponent>(bar.Children[1]);
 
         Assert.Equal(UIThickness.All(0, 0, 0, 1), headerShell.BorderThickness!.Value.Base);
         Assert.Equal(UIThemeColor.Border, headerShell.BorderColor);
+        Assert.True(body.WrapEnds);
+        Assert.Equal((1, 1, 23), (body.Placement!.Value.Base.Column, body.Placement.Value.Base.Row, body.Placement.Value.Base.ColumnSpan));
         Assert.Equal("Characters", words.Title?.ToString());
         Assert.Equal("Characters", words.Tooltip?.ToString());
         Assert.Equal(UIThemeColor.OnBackground, words.TitleColor);
-        Assert.Equal(3, trailing.Children.Count);
-        Assert.Same(add, trailing.Children[0]);
-        Assert.Equal(UISide.Left, Assert.IsType<ButtonComponent>(trailing.Children[1]).PinsDrawer);
-        Assert.Equal(UISide.Left, Assert.IsType<ButtonComponent>(trailing.Children[2]).OpensDrawer);
+        Assert.Same(add, Assert.Single(authoredActions.Children));
+        Assert.Equal(2, chrome.Children.Count);
+        Assert.Equal((24, 1), (chrome.Placement!.Value.Base.Column, chrome.Placement.Value.Base.Row));
+        Assert.Equal(UITextType.Title, chrome.ControlOnTextLine?.Base);
+        Assert.Equal(UISide.Left, Assert.IsType<ButtonComponent>(chrome.Children[0]).PinsDrawer);
+        Assert.Equal(UISide.Left, Assert.IsType<ButtonComponent>(chrome.Children[1]).OpensDrawer);
 
         ContainerComponent bound = UIPage.BoundDrawer("roster-drawer", UISide.Right, "DrawerTitle", new TextComponent("body"), footer: new ButtonComponent("foot"), pinnable: false);
         Assert.Equal("roster-drawer", bound.Id);

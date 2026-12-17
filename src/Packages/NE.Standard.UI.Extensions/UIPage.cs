@@ -7,7 +7,6 @@ using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Indicators;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
-using NE.Standard.UI.Components.BuiltIns.Navigation;
 using NE.Standard.UI.Components.BuiltIns.Regions;
 using NE.Standard.UI.Components.BuiltIns.Templates;
 using NE.Standard.UI.Components.Foundation;
@@ -25,8 +24,9 @@ public static class UIPage
 {
     /// <summary>Builds a responsive page header band with <paramref name="title"/>, an optional muted <paramref name="description"/>, and <paramref name="trailing"/> actions.</summary>
     /// <remarks>
-    /// Uses the title role and single-line truncated description on phones (moving word-carrying buttons onto a row below) and promotes
-    /// the title to the display role with up to three description lines from <see cref="UIResponsiveTier.Md"/>.
+    /// Uses the title role and single-line truncated description on phones and promotes the title to the display role with up to three
+    /// description lines from <see cref="UIResponsiveTier.Md"/>; wide trailing actions wrap below the header text only when horizontal
+    /// room runs short.
     /// </remarks>
     public static ContainerComponent Header(UIPhrase title, UIPhrase? description = null, params IVisualComponent[] trailing)
     {
@@ -51,13 +51,8 @@ public static class UIPage
     {
         ArgumentNullException.ThrowIfNull(trailing);
 
-        // The name's columns: after the leading action, before the far end.
-        var first = leading is null ? 1 : 2;
-        var span = (trailing.Length == 0 ? 25 : 24) - first;
-
-        // Buttons with words and field-shaped controls take a phone's row from the name — two left "Servers" a few letters a line — so
-        // there they stand on a row of their own under the line; quiet icons, switchers and compact toggles stay on the name's row.
-        var actionsUnder = Array.Exists(trailing, WrapsBelowOnPhone);
+        // Non-compact trailing controls wrap under the words only when actual horizontal room runs short; compact icon strips stay on the name's row.
+        var wraps = NeedsEndsWrap(trailing);
 
         // The name and the line twice, one of each pair shown on either side of the medium breakpoint: a text's role and a
         // paragraph's cap on its lines do not change with the width.
@@ -70,6 +65,79 @@ public static class UIPage
             // The name's line on the shell's drawer toggle's middle: 10 on a phone (the toggle 12 down and 36 tall), 20 from md (the
             // toggle 22 down, side-drawers.less).
             .SetPadding(UIResponsive<UIThickness>.Create(UIThickness.All(24, 10, 16, 4), md: UIThickness.All(24, 20, 24, 4)));
+
+        // On a phone a name too long for its row wraps under itself rather than losing its end, its first line level with the far
+        // end, which stands at the row's top: the stylesheet stands that line on a control's middle, whatever line the theme gives the
+        // title (an inset written here as a number moved with it). A wrapped display name would push the page down, so it wraps at a
+        // title's size.
+        StackPanelComponent phoneTitle = new StackPanelComponent()
+            .SetOrientation(UIOrientation.Vertical)
+            .SetFirstLineOnControl(UISize.Medium)
+            .SetVerticalAlignment(UIAlignment.Start)
+            .SetVisibility(phone)
+            .AddChild(HeaderTitle(words).AsTitle().SetTitleWrap(true));
+
+        TextComponent wideTitle = HeaderTitle(words)
+            .AsDisplay()
+            .SetVerticalAlignment(UIAlignment.Center)
+            .SetVisibility(wide);
+
+        var hasQuietGlyph = Array.Exists(trailing, IsQuietGlyph);
+
+        if (wraps)
+        {
+            StackPanelComponent wordsBlock = new StackPanelComponent()
+                .SetOrientation(UIOrientation.Vertical)
+                .SetVerticalAlignment(UIAlignment.Start)
+                .AddChild(phoneTitle)
+                .AddChild(wideTitle);
+
+            if (words.HasDescription)
+            {
+                ParagraphComponent phoneDescription = HeaderLine(words, 1, phone);
+
+                _ = wordsBlock
+                    .AddChild(words.DescriptionPath is null ? phoneDescription.SetTooltip(words.Description) : phoneDescription.BindTooltip(words.DescriptionPath, words.Scope).SetTooltipPlain(true).AsContent(ITooltipComponent.TooltipProperty))
+                    .AddChild(HeaderLine(words, 3, wide));
+            }
+
+            StackPanelComponent far = new StackPanelComponent()
+                .SetOrientation(UIOrientation.Horizontal)
+                .SetGlyphEdge(UIAlignment.End)
+                .SetSpacing(hasQuietGlyph ? UIResponsive<double>.FromValue(QuietGlyphSpacing) : UIResponsive<double>.Create(8, md: 12))
+                .SetWrap(true)
+                .SetHorizontalAlignment(UIAlignment.End)
+                .SetVerticalAlignment(UIAlignment.Start)
+                .SetControlOnTextLine(UIResponsive<UITextType>.Create(UITextType.Title, md: UITextType.Display))
+                .AddChildren(trailing);
+
+            if (leading is null)
+                return header.SetWrapEnds(true).AddChild(wordsBlock).AddChild(far);
+
+            StackPanelComponent leadingCell = new StackPanelComponent()
+                .SetOrientation(UIOrientation.Horizontal)
+                .SetGlyphEdge(UIAlignment.Start)
+                .SetMargin(UIResponsive<UIThickness>.Create(UIThickness.All(0, 0, 4, 0), md: UIThickness.All(0, 0, LeadingGlyphInset, 0)))
+                .SetVerticalAlignment(UIAlignment.Start)
+                .SetControlOnTextLine(UIResponsive<UITextType>.Create(UITextType.Title, md: UITextType.Display))
+                .AddChild(leading)
+                .SetPlacement(1, 1, 1, 1);
+
+            ContainerComponent body = new ContainerComponent()
+                .SetWrapEnds(true)
+                .SetPlacement(2, 1, 23, 1)
+                .AddChild(wordsBlock)
+                .AddChild(far);
+
+            return header
+                .SetColumn(1, UIGridUnit.Auto())
+                .AddChild(UILayout.FollowVisibility(leadingCell, leading))
+                .AddChild(body);
+        }
+
+        // The name's columns: after the leading action, before the far end.
+        var first = leading is null ? 1 : 2;
+        var span = (trailing.Length == 0 ? 25 : 24) - first;
 
         // First in the band's order, as it stands, so the keyboard reaches it before the far end; at the row's top, level with the far
         // end and, on a phone, with the drawer toggle. From md the name stands as far after it as the glyph inside it. The cell is shown
@@ -87,25 +155,9 @@ public static class UIPage
             _ = header.SetColumn(1, UIGridUnit.Auto()).AddChild(UILayout.FollowVisibility(cell, leading));
         }
 
-        // On a phone a name too long for its row wraps under itself rather than losing its end, its first line level with the far
-        // end, which stands at the row's top: the stylesheet stands that line on a control's middle, whatever line the theme gives the
-        // title (an inset written here as a number moved with it). A wrapped display name would push the page down, so it wraps at a
-        // title's size.
         _ = header
-            .AddChild(new StackPanelComponent()
-                .SetOrientation(UIOrientation.Vertical)
-                .SetFirstLineOnControl(UISize.Medium)
-                .SetVerticalAlignment(UIAlignment.Start)
-                .SetVisibility(phone)
-                .SetPlacement(first, 1, actionsUnder ? 25 - first : span, 1)
-                .AddChild(HeaderTitle(words).AsTitle().SetTitleWrap(true))
-            )
-            .AddChild(HeaderTitle(words)
-                .AsDisplay()
-                .SetVerticalAlignment(UIAlignment.Center)
-                .SetVisibility(wide)
-                .SetPlacement(first, 1, span, 1)
-            );
+            .AddChild(phoneTitle.SetPlacement(first, 1, span, 1))
+            .AddChild(wideTitle.SetPlacement(first, 1, span, 1));
 
         // A paragraph rather than a text, which has no cap on its lines. On a phone it runs under the far end too, its whole words a
         // long press away (its tooltip), since the one line cuts them; under the name, never under the leading action.
@@ -124,7 +176,6 @@ public static class UIPage
         // The last column as wide as what stands in it, so the name keeps the rest — a third of the band given to one switch
         // left the name a few letters and an ellipsis. Icons stay on the name's row on a phone as well: folded under the line they
         // took a third of a phone's height.
-        var hasQuietGlyph = Array.Exists(trailing, IsQuietGlyph);
         UIGridPlacement end = UIGridPlacement.At(24, 1, 1, 1);
         UIThickness beside = UIThickness.All(12, 0, 0, 0);
 
@@ -134,26 +185,72 @@ public static class UIPage
                 .SetOrientation(UIOrientation.Horizontal)
                 .SetGlyphEdge(UIAlignment.End)
                 .SetSpacing(hasQuietGlyph ? UIResponsive<double>.FromValue(QuietGlyphSpacing) : UIResponsive<double>.Create(8, md: 12))
-                .SetWrap(actionsUnder)
-                .SetMargin(UIResponsive<UIThickness>.Create(actionsUnder ? UIThickness.All(0, 12, 0, 0) : UIThickness.All(8, 0, 0, 0), md: beside))
+                .SetWrap(false)
+                .SetMargin(UIResponsive<UIThickness>.Create(UIThickness.All(8, 0, 0, 0), md: beside))
                 .SetHorizontalAlignment(UIAlignment.End)
                 .SetVerticalAlignment(UIResponsive<UIAlignment>.Create(UIAlignment.Start, md: UIAlignment.Center))
                 .AddChildren(trailing)
-                .SetPlacement(actionsUnder ? UIResponsive<UIGridPlacement>.Create(UIGridPlacement.At(first, 3, 25 - first, 1), md: end) : UIResponsive<UIGridPlacement>.Create(end))
+                .SetPlacement(UIResponsive<UIGridPlacement>.Create(end))
             );
     }
 
-    /// <summary>Whether a trailing item drops onto a row of its own below <see cref="UIResponsiveTier.Md"/> rather than sharing the title's row.</summary>
-    internal static bool WrapsBelowOnPhone(IVisualComponent component)
-        => component switch
+    /// <summary>Whether <paramref name="trailing"/> can outgrow a compact icon strip and require wrapping onto a second line when horizontal room runs short.</summary>
+    internal static bool NeedsEndsWrap(IVisualComponent[] trailing)
+    {
+        var compactCount = 0;
+
+        for (var i = 0; i < trailing.Length; i++)
         {
-            IButtonComponent button => ShowsWords(button),
-            IFieldInputComponent => true,
-            ISwitcherComponent switcher => switcher.Variant == UISwitcherVariant.Field,
-            ButtonGroupComponent => true,
-            FlyoutComponent { Anchor: { } anchor } => WrapsBelowOnPhone(anchor),
-            _ => false
-        };
+            var count = CountCompactEnd(trailing[i]);
+
+            if (count < 0)
+                return true;
+
+            compactCount += count;
+
+            if (compactCount > MaxCompactTrailingControls)
+                return true;
+        }
+
+        return false;
+    }
+
+    private const int MaxCompactTrailingControls = 3;
+
+    private static int CountCompactEnd(IVisualComponent component)
+    {
+        switch (component)
+        {
+            case IButtonComponent button:
+                return ShowsWords(button) ? -1 : 1;
+            case ISwitcherComponent switcher:
+                return switcher.Variant == UISwitcherVariant.Field || PresetBindings.Binds(switcher, ISwitcherComponent.VariantProperty) ? -1 : 1;
+            case SwitchComponent toggle:
+                return toggle.Title is not null || PresetBindings.Binds(toggle, ITextBaseComponent.TitleProperty) ? -1 : 1;
+            case CheckboxComponent checkbox:
+                return checkbox.Title is not null || PresetBindings.Binds(checkbox, ITextBaseComponent.TitleProperty) ? -1 : 1;
+            case IconComponent:
+                return 1;
+            case FlyoutComponent { Anchor: { } anchor }:
+                return CountCompactEnd(anchor);
+            case IContainerComponent container:
+                var total = 0;
+
+                foreach (IVisualComponent child in container.Children)
+                {
+                    var count = CountCompactEnd(child);
+
+                    if (count < 0)
+                        return -1;
+
+                    total += count;
+                }
+
+                return total;
+            default:
+                return -1;
+        }
+    }
 
     /// <summary>Whether a button shows words — a title written or bound — rather than only an icon.</summary>
     internal static bool ShowsWords(IButtonComponent button)
@@ -242,12 +339,7 @@ public static class UIPage
     {
         ArgumentNullException.ThrowIfNull(trailing);
 
-        // The leading action and the far end as wide as they are, the name and its caption in the star columns between: the grid
-        // gives the auto columns their whole width before the stars get any, so on a phone the name gives way — cut, its whole words
-        // the tooltip — and never the last icon. Side by side in auto columns, the name took an equal share and clipped it.
-        ContainerComponent header = new ContainerComponent()
-            .SetColumn(PaneLeadingColumn, UIGridUnit.Auto())
-            .SetColumn(24, UIGridUnit.Auto());
+        ContainerComponent header = new();
 
         // A list row's own inset: the caption stands over a list's words, and over a tree's chevrons, as an explorer's does.
         if (strip)
@@ -258,6 +350,45 @@ public static class UIPage
             foreach (IVisualComponent component in trailing)
                 SmallStripButtons(component);
         }
+
+        // Pane headers always wrap trailing controls intrinsically when horizontal room runs short; narrow tree/list strips keep compact
+        // small icon strips strictly single-row while still wrapping worded buttons or fields.
+        if (trailing.Length > 0 && (!strip || NeedsEndsWrap(trailing)))
+        {
+            StackPanelComponent far = new StackPanelComponent()
+                .SetOrientation(UIOrientation.Horizontal)
+                .SetGlyphEdge(UIAlignment.End)
+                .SetSpacing(Array.Exists(trailing, IsQuietGlyph) ? QuietGlyphSpacing : 8)
+                .SetWrap(true)
+                .SetHorizontalAlignment(UIAlignment.End)
+                .SetVerticalAlignment(UIAlignment.Center)
+                .AddChildren(trailing);
+
+            if (trailing.Length == 1)
+                _ = UILayout.FollowVisibility(far, trailing[0]);
+
+            if (leading is null)
+                return header.SetWrapEnds(true).AddChild(PaneWords(words, strip)).AddChild(far);
+
+            ContainerComponent body = new ContainerComponent()
+                .SetWrapEnds(true)
+                .SetVerticalAlignment(UIAlignment.Center)
+                .SetPlacement(2, 1, 23, 1)
+                .AddChild(PaneWords(words, strip).SetMinHeight(UILayoutLength.Absolute(strip ? SmallControlHeight : ControlHeight)))
+                .AddChild(far);
+
+            return header
+                .SetColumn(PaneLeadingColumn, UIGridUnit.Auto())
+                .AddChild(PaneLeading(leading, UIAlignment.Start))
+                .AddChild(body);
+        }
+
+        // The leading action and the far end as wide as they are, the name and its caption in the star columns between: the grid
+        // gives the auto columns their whole width before the stars get any, so on a narrow strip the caption gives way — cut, its whole
+        // words the tooltip — and never the last icon.
+        _ = header
+            .SetColumn(PaneLeadingColumn, UIGridUnit.Auto())
+            .SetColumn(24, UIGridUnit.Auto());
 
         if (leading is not null)
             _ = header.AddChild(PaneLeading(leading));
@@ -361,13 +492,13 @@ public static class UIPage
     /// The leading action's cell, the 8 px before the name its own. It is shown as the action is — <c>Back().ShownBelow(Md)</c>,
     /// a bound visibility — so where the action is hidden its gap goes with it and the name stands on the pane's edge.
     /// </summary>
-    private static StackPanelComponent PaneLeading(IVisualComponent leading)
+    private static StackPanelComponent PaneLeading(IVisualComponent leading, UIAlignment alignment = UIAlignment.Center)
     {
         StackPanelComponent cell = new StackPanelComponent()
             .SetOrientation(UIOrientation.Horizontal)
             .SetGlyphEdge(UIAlignment.Start)
             .SetMargin(UIThickness.All(0, 0, 8, 0))
-            .SetVerticalAlignment(UIAlignment.Center)
+            .SetVerticalAlignment(alignment)
             .AddChild(leading)
             .SetPlacement(PaneLeadingColumn, 1, 1, 1);
 
@@ -375,6 +506,8 @@ public static class UIPage
     }
 
     private const int PaneLeadingColumn = 1;
+    private const double SmallControlHeight = 24;
+    private const double ControlHeight = 32;
 
     // A list row's inset; over a tree the caption stands on the chevrons, not the words after them.
     private const double StripInset = 8;
@@ -1014,11 +1147,43 @@ public static class UIPage
             SmallStripButtons(action);
         }
 
-        IVisualComponent[] barActions = pinnable
-            ? [.. actions, UIIconButtons.Pin().SetPinsDrawer(side).SetSize(UISize.Small), UIIconButtons.Close().SetOpensDrawer(side).SetSize(UISize.Small)]
-            : [.. actions, UIIconButtons.Close().SetOpensDrawer(side).SetSize(UISize.Small)];
+        StackPanelComponent chrome = new StackPanelComponent()
+            .SetOrientation(UIOrientation.Horizontal)
+            .SetGlyphEdge(UIAlignment.End)
+            .SetSpacing(QuietGlyphSpacing)
+            .SetMargin(UIThickness.All(actions.Length > 0 && IsQuietGlyph(actions[^1]) ? QuietGlyphSpacing : 8, 0, 0, 0))
+            .SetVerticalAlignment(UIAlignment.Center)
+            .SetPlacement(24, 1, 1, 1);
 
-        ContainerComponent bar = UILayout.Ends(heading, barActions);
+        if (pinnable)
+            _ = chrome.AddChild(UIIconButtons.Pin().SetPinsDrawer(side).SetSize(UISize.Small));
+
+        _ = chrome.AddChild(UIIconButtons.Close().SetOpensDrawer(side).SetSize(UISize.Small));
+
+        ContainerComponent bar = new ContainerComponent().SetColumn(24, UIGridUnit.Auto());
+
+        if (actions.Length == 0)
+        {
+            _ = bar
+                .AddChild(new StackPanelComponent()
+                    .SetOrientation(UIOrientation.Vertical)
+                    .SetGlyphEdge(UIAlignment.Start)
+                    .SetVerticalAlignment(UIAlignment.Center)
+                    .AddChild(heading)
+                    .SetPlacement(1, 1, 23, 1)
+                )
+                .AddChild(chrome);
+        }
+        else
+        {
+            ContainerComponent ends = UILayout.Ends(heading, actions).SetVerticalAlignment(UIAlignment.Center).SetPlacement(1, 1, 23, 1);
+            _ = ((StackPanelComponent)ends.Children[0]).SetMinHeight(UILayoutLength.Absolute(SmallControlHeight));
+
+            _ = bar
+                .AddChild(ends)
+                .AddChild(chrome.SetControlOnTextLine(UITextType.Title));
+        }
+
         IVisualComponent head = subheader is null ? bar : UILayout.Stack(DrawerSpacing, bar, subheader);
 
         // The side padding and top/bottom of a drawer bar: header 8 px, footer 6 px around compact bands.

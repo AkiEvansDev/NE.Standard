@@ -429,51 +429,60 @@ public sealed class LayoutPresetTests
     {
         TextComponent start = new();
         ContainerComponent row = UILayout.Ends(start, UIIconButtons.Edit(), UIIconButtons.Delete());
-        IVisualComponent far = row.Children[1];
+        StackPanelComponent far = Assert.IsType<StackPanelComponent>(row.Children[1]);
 
-        Assert.Equal(UIGridUnit.Auto(), row.Columns[23]);
+        Assert.True(row.WrapEnds);
         Assert.Same(start, Assert.IsType<StackPanelComponent>(row.Children[0]).Children[0]);
-        Assert.Equal((1, 23), (row.Children[0].Placement!.Value.Base.Column, row.Children[0].Placement!.Value.Base.ColumnSpan));
-        Assert.Equal((24, 1), (far.Placement!.Value.Base.Column, far.Placement.Value.Base.Row));
-        Assert.Null(far.Placement.Value.Md);
+        Assert.Null(row.Children[0].Placement);
+        Assert.Null(far.Placement);
         Assert.Equal(UIAlignment.Center, far.VerticalAlignment);
-        Assert.Equal(2, Assert.IsType<StackPanelComponent>(far).Children.Count);
+        Assert.Equal(2, far.Children.Count);
 
         // The far end stands on the row's end, its last icon's glyph on it whatever its size, with 2 px box spacing.
-        Assert.Equal(UIAlignment.End, Assert.IsType<StackPanelComponent>(far).GlyphEdge);
-        Assert.Equal(2, Assert.IsType<StackPanelComponent>(far).Spacing?.Base);
+        Assert.Equal(UIAlignment.End, far.GlyphEdge);
+        Assert.Equal(2, far.Spacing?.Base);
     }
 
     [Fact]
-    public void OnAPhoneEndsPutButtonsWithWordsUnderTheStartAtTheFarEnd()
+    public void EndsEnableIntrinsicWrappingUnconditionallyAndFollowEndpointVisibility()
     {
         ContainerComponent row = UILayout.Ends(new TextComponent(), UIButtons.Ghost("Sign out the others"));
-        IVisualComponent far = row.Children[1];
+        StackPanelComponent far = Assert.IsType<StackPanelComponent>(row.Children[1]);
 
-        Assert.Equal((1, 2, 24), (far.Placement!.Value.Base.Column, far.Placement.Value.Base.Row, far.Placement.Value.Base.ColumnSpan));
-        Assert.Equal((24, 1), (far.Placement.Value.Md!.Value.Column, far.Placement.Value.Md.Value.Row));
+        Assert.True(row.WrapEnds);
+        Assert.Null(row.Children[0].Placement);
+        Assert.Null(far.Placement);
+        Assert.Null(far.Margin);
+        Assert.True(far.Wrap);
         Assert.Equal(UIAlignment.End, far.HorizontalAlignment);
-        Assert.Equal(8, Assert.IsType<StackPanelComponent>(far).Spacing?.Base);
-        Assert.Equal(24, row.Children[0].Placement!.Value.Base.ColumnSpan);
-        Assert.Equal(23, row.Children[0].Placement!.Value.Md!.Value.ColumnSpan);
+        Assert.Equal(8, far.Spacing?.Base);
 
-        // Field-shaped controls and button groups also drop below on phones; mixed with quiet icons they keep the 2 px icon gap, while switches stay inline.
         ContainerComponent mixed = UILayout.Ends(new TextComponent(), new SelectComponent(), UIIconButtons.Edit(), UIIconButtons.Delete());
         StackPanelComponent mixedFar = Assert.IsType<StackPanelComponent>(mixed.Children[1]);
-        Assert.Equal(2, mixedFar.Placement!.Value.Base.Row);
-        Assert.Equal(1, mixedFar.Placement.Value.Md!.Value.Row);
+        Assert.True(mixed.WrapEnds);
         Assert.Equal(2, mixedFar.Spacing?.Base);
 
         ContainerComponent fieldPair = UILayout.Ends(new TextComponent(), new LanguageSwitcherComponent().AsField(), new ButtonGroupComponent());
         StackPanelComponent fieldPairFar = Assert.IsType<StackPanelComponent>(fieldPair.Children[1]);
-        Assert.Equal(2, fieldPairFar.Placement!.Value.Base.Row);
+        Assert.True(fieldPair.WrapEnds);
         Assert.Equal(8, fieldPairFar.Spacing?.Base);
+
+        ContainerComponent nestedRow = UILayout.Ends(new TextComponent(), UILayout.Row(8, new ButtonGroupComponent(), UIButtons.Outline("Step")));
+        Assert.True(nestedRow.WrapEnds);
+
+        ContainerComponent pagerRow = UILayout.Ends(new TextComponent(), new PagerComponent());
+        Assert.True(pagerRow.WrapEnds);
 
         ContainerComponent switches = UILayout.Ends(new TextComponent(), new SwitchComponent().SetTitle("Unread only"), new SwitchComponent());
         StackPanelComponent switchesFar = Assert.IsType<StackPanelComponent>(switches.Children[1]);
-        Assert.Equal(1, switchesFar.Placement!.Value.Base.Row);
-        Assert.Null(switchesFar.Placement.Value.Md);
+        Assert.True(switches.WrapEnds);
+        Assert.True(switchesFar.Wrap);
         Assert.Equal(8, switchesFar.Spacing?.Base);
+
+        // Single-child endpoints propagate their visibility onto their wrapper cells so collapsed ends leave no flex gap.
+        ContainerComponent conditional = UILayout.Ends(new TextComponent().ShownFrom(UIResponsiveTier.Md), UIButtons.Outline("Run").ShownBelow(UIResponsiveTier.Md));
+        Assert.Equal((UIVisibility.Collapsed, UIVisibility.Visible), (conditional.Children[0].Visibility!.Value.Base, conditional.Children[0].Visibility!.Value.Md));
+        Assert.Equal((UIVisibility.Visible, UIVisibility.Collapsed), (conditional.Children[1].Visibility!.Value.Base, conditional.Children[1].Visibility!.Value.Md));
     }
 
     [Fact]
@@ -677,11 +686,19 @@ public sealed class LayoutPresetTests
         Assert.Equal(UIAlignment.Start, far.VerticalAlignment);
         Assert.Equal(UIAlignment.Start, icons.Children[0].VerticalAlignment);
 
-        // Words go under the start on a phone, where they stand on no box: the line only from the breakpoint they stand beside it at.
+        // Wide ends wrap dynamically by actual width, so the compiler aligns them at every tier and EndsWrapEngine clears the offset when wrapped.
         ContainerComponent tags = UILayout.Ends(new TextInputComponent().SetTitle("Tags"), UIButtons.Ghost("Edit tags"));
         StackPanelComponent words = Assert.IsType<StackPanelComponent>(tags.Children[1]);
 
-        Assert.Equal(UIResponsive<UIFieldBoxAlignment>.Create(UIFieldBoxAlignment.None, md: UIFieldBoxAlignment.Medium), new CompiledFieldBoxes(tags).Of(words));
+        Assert.Equal(UIResponsive<UIFieldBoxAlignment>.FromValue(UIFieldBoxAlignment.Medium), new CompiledFieldBoxes(tags).Of(words));
+
+        // A start with no caption beside a captioned end holds both by the top and aligns the start (including UIForm.Field columns) with the end's box.
+        StackPanelComponent hintedStart = UIForm.Field(UIButtons.Outline("Verify"), "Checks the endpoint.");
+        ContainerComponent captionedEnd = UILayout.Ends(hintedStart, new TextInputComponent().SetTitle("Endpoint"));
+
+        Assert.Equal(UIAlignment.Start, captionedEnd.Children[0].VerticalAlignment);
+        Assert.Equal(UIAlignment.Start, captionedEnd.Children[1].VerticalAlignment);
+        Assert.Equal(UIResponsive<UIFieldBoxAlignment>.FromValue(UIFieldBoxAlignment.Medium), new CompiledFieldBoxes(captionedEnd).Of(hintedStart));
 
         // A start with no caption keeps both on the row's middle.
         ContainerComponent plain = UILayout.Ends(UIText.Subtitle("Chats"), UIIconButtons.Close());

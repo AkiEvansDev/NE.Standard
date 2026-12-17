@@ -47,6 +47,14 @@ public abstract partial class StackPanelComponent<T>(string? id = null) : Contai
     public UIResponsive<UISize>? FirstLineOnControl { get; set; }
 
     /// <summary>
+    /// Centres a horizontal row of controls vertically on the line height of <see cref="UITextType"/> (such as a page header's
+    /// <c>Display</c> title beside a multi-line description), per breakpoint.
+    /// </summary>
+    /// <remarks>Render-time only. Drawn as the panel's minimum height and centred cross-axis alignment; cleared when wrapped in an ends row.</remarks>
+    [UIComponentProperty(IsBindable = false, DefaultValue = null)]
+    public UIResponsive<UITextType>? ControlOnTextLine { get; set; }
+
+    /// <summary>
     /// Gets or sets whether the panel's first child stands in a field's caption row — at least a caption's line tall — so a label over a
     /// control stands the control level with captioned fields' boxes beside it, whatever line the theme gives either role.
     /// </summary>

@@ -103,28 +103,30 @@ public sealed class ControlPresetTests
     }
 
     [Fact]
-    public void OnAPhoneAHeadersButtonsWithWordsStandUnderTheLineAndTheNameKeepsTheRow()
+    public void AHeaderWithButtonsOfWordsUsesIntrinsicEndsWrapAndAlignsTrailingControlsToTheTitleLine()
     {
         ContainerComponent header = UIPage.Header("Servers", "Every server in the fleet.", UIButtons.Outline("Export"), UIButtons.Primary("New server"));
-        IVisualComponent farEnd = header.Children[4];
-        UIGridPlacement phone = farEnd.Placement!.Value.Base;
-        UIGridPlacement wide = farEnd.Placement.Value.Md!.Value;
+        StackPanelComponent wordsBlock = Assert.IsType<StackPanelComponent>(header.Children[0]);
+        StackPanelComponent farEnd = Assert.IsType<StackPanelComponent>(header.Children[1]);
 
-        Assert.Equal((1, 3, 24), (phone.Column, phone.Row, phone.ColumnSpan));
-        Assert.Equal((24, 1, 1), (wide.Column, wide.Row, wide.ColumnSpan));
+        Assert.True(header.WrapEnds);
+        Assert.Equal(4, wordsBlock.Children.Count);
+        Assert.True(farEnd.Wrap);
         Assert.Equal(UIAlignment.End, farEnd.HorizontalAlignment);
-        Assert.Equal(24, header.Children[0].Placement!.Value.Base.ColumnSpan);
-        Assert.Equal(23, header.Children[1].Placement!.Value.Base.ColumnSpan);
+        Assert.Equal(UIAlignment.Start, farEnd.VerticalAlignment);
+        Assert.Equal(UIResponsive<UITextType>.Create(UITextType.Title, md: UITextType.Display), farEnd.ControlOnTextLine);
 
-        // Icons, a switcher or an icon button, stay beside the name.
-        Assert.Equal(1, UIPage.Header("Note", null, UIIconButtons.Delete()).Children[2].Placement!.Value.Base.Row);
+        // Icons, a switcher or an icon button, stay on the 24-column title row without wrapping.
+        ContainerComponent iconHeader = UIPage.Header("Note", null, UIIconButtons.Delete());
+        Assert.NotEqual(true, iconHeader.WrapEnds);
+        Assert.Equal(1, iconHeader.Children[2].Placement!.Value.Base.Row);
     }
 
     [Fact]
     public void ASplitButtonAndABoundTitleAreButtonsWithWordsToo()
     {
-        Assert.Equal(3, UIPage.Header("Servers", null, new SplitButtonComponent().SetTitle("Deploy")).Children[2].Placement!.Value.Base.Row);
-        Assert.Equal(3, UIPage.Header("Servers", null, new ButtonComponent().BindTitle("DeployCaption")).Children[2].Placement!.Value.Base.Row);
+        Assert.True(UIPage.Header("Servers", null, new SplitButtonComponent().SetTitle("Deploy")).WrapEnds);
+        Assert.True(UIPage.Header("Servers", null, new ButtonComponent().BindTitle("DeployCaption")).WrapEnds);
     }
 
     [Fact]
@@ -237,17 +239,21 @@ public sealed class ControlPresetTests
     }
 
     [Fact]
-    public void APaneHeaderIsOneRowItsNameASubtitleItsLineACaptionBesideAndNoEdgeOfItsOwn()
+    public void APaneHeaderWrapsTrailingActionsIntrinsicallyWhileKeepingLeadingPinnedAndNoEdgeOfItsOwn()
     {
         ButtonComponent back = UIIconButtons.Back().ShownBelow(UIResponsiveTier.Md);
         ContainerComponent header = UIPage.BoundHeader(UIHeaderSize.Pane, back, "NoteName", "NoteStatus", UIIconButtons.Save());
 
         Assert.Null(header.Padding);
-        Assert.Equal(3, header.Children.Count);
+        Assert.Equal(2, header.Children.Count);
         Assert.Same(back, Assert.IsType<StackPanelComponent>(header.Children[0]).Children[0]);
         AssertShownOnAPhoneOnly(back);
 
-        ContainerComponent words = Assert.IsType<ContainerComponent>(header.Children[1]);
+        ContainerComponent body = Assert.IsType<ContainerComponent>(header.Children[1]);
+        Assert.True(body.WrapEnds);
+        Assert.Equal((2, 1, 23), (body.Placement!.Value.Base.Column, body.Placement.Value.Base.Row, body.Placement.Value.Base.ColumnSpan));
+
+        ContainerComponent words = Assert.IsType<ContainerComponent>(body.Children[0]);
         TextComponent name = Assert.IsType<TextComponent>(words.Children[0]);
 
         Assert.Equal(UITextAppearance.Subtitle, name.TitleType);
@@ -263,8 +269,7 @@ public sealed class ControlPresetTests
         Assert.Equal("NoteStatus", Source(caption, ITextBaseComponent.TitleProperty));
         // The line the controller holds is its own words as the name is; a path to a phrase still translates.
         Assert.True(caption.IsContent(ITextBaseComponent.TitleProperty));
-        Assert.All(header.Children, child => Assert.Equal(1, child.Placement!.Value.Base.Row));
-        Assert.Equal(24, header.Children[2].Placement!.Value.Base.Column);
+        Assert.True(Assert.IsType<StackPanelComponent>(body.Children[1]).Wrap);
     }
 
     [Fact]

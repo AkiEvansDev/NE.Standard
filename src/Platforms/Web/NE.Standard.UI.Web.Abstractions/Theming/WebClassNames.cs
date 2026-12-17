@@ -560,6 +560,24 @@ public static class WebClassNames
 
     public const string StackPanelGlyphEnd = "ui-stack-panel--glyph-end";
 
+    public const string StackPanelLineOnSmall = "ui-stack-panel--line-on-small";
+
+    public const string StackPanelLineOnMedium = "ui-stack-panel--line-on-medium";
+
+    public const string StackPanelLineOnLarge = "ui-stack-panel--line-on-large";
+
+    public const string StackPanelOnLineDisplay = "ui-stack-panel--on-line-display";
+
+    public const string StackPanelOnLineTitle = "ui-stack-panel--on-line-title";
+
+    public const string StackPanelOnLineSubtitle = "ui-stack-panel--on-line-subtitle";
+
+    public const string StackPanelOnLineBody = "ui-stack-panel--on-line-body";
+
+    public const string StackPanelOnLineCaption = "ui-stack-panel--on-line-caption";
+
+    public const string StackPanelOnLineOverline = "ui-stack-panel--on-line-overline";
+
     /// <summary>The tree classes the client finds elements by too.</summary>
     public const string TreeNodeWrapper = "ui-tree__node";
 

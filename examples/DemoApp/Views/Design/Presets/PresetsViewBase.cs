@@ -592,7 +592,7 @@ internal abstract class PresetsViewBase : DemoView
                     UIButtons.Ghost("Reset")
                 )
             ),
-            note: "Something at the start and things at the far end of one row: the end as wide as it is, the start the rest, never half and half. On a phone buttons with words stand under the start at the far end; icons keep the row. Beside a titled field the end stands level with its box, as a form row's control does, and so does a thing with no caption in a Row; the last icon's glyph stands on the row's edge."
+            note: "Something at the start and things at the far end of one row: the end as wide as it is, the start the rest, never half and half. Wide trailing controls wrap under the start at the far end only when horizontal room runs short; icons and toggles keep the row. Beside a titled field the end stands level with its box while side by side, and so does a thing with no caption in a Row; the last icon's glyph stands on the row's edge."
         );
 
     protected static ContainerComponent CreateBoardGroup()

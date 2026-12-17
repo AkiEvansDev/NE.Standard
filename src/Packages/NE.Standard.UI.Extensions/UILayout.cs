@@ -224,17 +224,17 @@ public static class UILayout
 
     /// <summary>Places <paramref name="start"/> on the leading edge and <paramref name="end"/> controls at the far edge of a row.</summary>
     /// <remarks>
-    /// Aligns trailing controls with the input box when <paramref name="start"/> has a caption row, wraps word-carrying buttons onto a
-    /// row below <paramref name="start"/> on phones while keeping icon-only actions inline, and aligns edge glyphs flush with the row.
+    /// Aligns uncaptioned controls with sibling field boxes while side by side, keeps both ends on one line while they fit, wraps
+    /// <paramref name="end"/> onto a second line flush at the far edge when horizontal room runs short, and aligns edge glyphs flush with the row.
     /// </remarks>
     public static ContainerComponent Ends(IVisualComponent start, params IVisualComponent[] end)
         => Ends(start, null, end, titleLine: false);
 
     /// <summary>
-    /// As the public overload with a <paramref name="line"/> under the start (a heading's note): under the far end too on a phone, as a
-    /// page header's line runs, beside it from the medium breakpoint, so the far end stands on the start's own line. A
-    /// <paramref name="titleLine"/> start is a title that wraps: its first line stands on the far end's middle, as a page header's name
-    /// does on a phone, rather than the far end on the middle of its lines.
+    /// As the public overload with a <paramref name="line"/> under the start (a heading's note): beside a compact far end the line runs
+    /// under both on phones and under the start from the medium breakpoint; beside a wrappable far end (or whenever <paramref name="line"/>
+    /// is omitted) the ends wrap intrinsically by actual width. A <paramref name="titleLine"/> start is a title that wraps: its first line
+    /// stands on the far end's middle while side by side.
     /// </summary>
     internal static ContainerComponent Ends(IVisualComponent start, ParagraphComponent? line, IVisualComponent[] end, bool titleLine)
     {
@@ -244,23 +244,23 @@ public static class UILayout
         // The line's own row, as close under the start as a section heading's muted note.
         _ = line?.SetMargin(UIThickness.All(0, 2, 0, 0));
 
-        // Words and field-shaped controls take a phone's row from the start, as the header's did ("Serv / ers"): judged by what the end
-        // holds, since nothing measures whether the two fit.
-        var under = Array.Exists(end, UIPage.WrapsBelowOnPhone);
+        // Standalone ends rows always wrap intrinsically when narrow; with a description line underneath, compact icon strips stay on row 1
+        // so the line can span all 24 columns underneath them on phones.
+        var wraps = line is null || UIPage.NeedsEndsWrap(end);
+        var firstLineOnEnd = titleLine && end.Length > 0;
 
-        // A title's first line on the far end's middle only where a far end stands beside it at every width: with nothing there, or with
-        // words that go under it on a phone, the title stays where it is and the row's middle holds them from md.
-        var firstLineOnEnd = titleLine && end.Length > 0 && !under;
-
-        // Both held by the top beside a captioned start: centred, a start growing its validation line would drop the end off its box.
-        // The end then stands level with the start's box where it stands beside it (the compiler's AlignWithFieldBoxes).
-        UIAlignment across = !UIFieldBoxes.HasCaptionRow(start) && !firstLineOnEnd ? UIAlignment.Center : UIAlignment.Start;
+        // Both held by the top beside any captioned end or wrapping heading: centred, a field growing its validation line or a heading
+        // wrapping onto a second line would drop its neighbour off its box or first line.
+        UIAlignment across = !UIFieldBoxes.HasCaptionRow(start) && !Array.Exists(end, UIFieldBoxes.HasCaptionRow) && !firstLineOnEnd ? UIAlignment.Center : UIAlignment.Start;
 
         StackPanelComponent first = new StackPanelComponent()
             .SetOrientation(UIOrientation.Vertical)
             .SetGlyphEdge(UIAlignment.Start)
             .SetVerticalAlignment(across)
             .AddChild(start);
+
+        if (line is null)
+            _ = FollowVisibility(first, start);
 
         if (firstLineOnEnd)
             _ = first.SetFirstLineOnControl(UISize.Medium);
@@ -276,27 +276,34 @@ public static class UILayout
             .SetOrientation(UIOrientation.Horizontal)
             .SetGlyphEdge(UIAlignment.End)
             .SetSpacing(Array.Exists(end, UIPage.IsQuietGlyph) ? UIPage.QuietGlyphSpacing : 8)
-            .SetWrap(under)
+            .SetWrap(wraps)
             .SetHorizontalAlignment(UIAlignment.End)
             .SetVerticalAlignment(across)
             .AddChildren(end);
 
+        if (end.Length == 1)
+            _ = FollowVisibility(far, end[0]);
+
+        if (wraps)
+        {
+            if (line is not null)
+                _ = first.AddChild(line);
+
+            return new ContainerComponent()
+                .SetWrapEnds(true)
+                .AddChild(first)
+                .AddChild(far);
+        }
+
         // In reading order: the start, its line, then the far end.
         ContainerComponent row = new ContainerComponent()
             .SetColumn(24, UIGridUnit.Auto())
-            .AddChild(under ? first.SetPlacement(1, 1, 24, 1, md: UIGridPlacement.At(1, 1, 23, 1)) : first.SetPlacement(1, 1, 23, 1));
+            .AddChild(first.SetPlacement(1, 1, 23, 1));
 
         if (line is not null)
             _ = row.AddChild(line.SetPlacement(1, 2, 24, 1, md: UIGridPlacement.At(1, 2, 23, 1)));
 
-        if (!under)
-            return row.AddChild(far.SetMargin(UIThickness.All(EndsAir, 0, 0, 0)).SetPlacement(24, 1, 1, 1));
-
-        return row
-            .AddChild(far
-                .SetMargin(UIResponsive<UIThickness>.Create(UIThickness.All(0, 8, 0, 0), md: UIThickness.All(EndsAir, 0, 0, 0)))
-                .SetPlacement(1, line is null ? 2 : 3, 24, 1, md: UIGridPlacement.At(24, 1, 1, 1))
-            );
+        return row.AddChild(far.SetMargin(UIThickness.All(EndsAir, 0, 0, 0)).SetPlacement(24, 1, 1, 1));
     }
 
     private const double EndsAir = 12;

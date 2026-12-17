@@ -56,6 +56,7 @@ public sealed class ContainerComponentRenderer : WebComponentRendererBase
         ContainerStyleRenderer.RenderContainerStyle(context, root);
         LayoutClipReachRenderer.Render(context, root);
         RenderFlagAttribute(context, root, ContainerComponent.StackedPanesProperty, PanesStackedAttribute);
+        RenderFlagAttribute(context, root, ContainerComponent.WrapEndsProperty, WebAttributes.EndsWrap);
 
         // A variable rather than the grid property itself, so a splitter's tiers can sit over it in the stylesheet's chain.
         RenderTracks(context, root, ContainerComponent.ColumnsProperty, ColumnsVariable, WebAttributes.ColumnLimits);

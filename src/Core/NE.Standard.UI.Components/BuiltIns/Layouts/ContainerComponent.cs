@@ -65,6 +65,13 @@ public abstract partial class ContainerComponent<T> : ContainerComponentBase<T>,
     public bool? StackedPanes { get; set; }
 
     /// <summary>
+    /// Gets or sets whether a two-part leading/trailing container wraps its trailing child onto a second line at the far edge when
+    /// the available horizontal width cannot fit both without crushing the leading child.
+    /// </summary>
+    [UIComponentProperty(IsBindable = false, DefaultValue = false)]
+    public bool? WrapEnds { get; set; }
+
+    /// <summary>
     /// Sets a grid column definition, optionally per breakpoint (an auto column on a phone, a fixed one wider up). <paramref name="index"/>
     /// is 1-based, matching <see cref="UIGridPlacement.Column"/>.
     /// </summary>
@@ -120,7 +127,7 @@ public abstract partial class ContainerComponent<T> : ContainerComponentBase<T>,
     {
         foreach (IVisualComponent child in Children)
         {
-            if ((child.Placement?.Resolve(tier).Row ?? 1) == 1 && UIFieldBoxes.CaptionRowBox(child, tier) is UISize box)
+            if ((WrapEnds == true || (child.Placement?.Resolve(tier).Row ?? 1) == 1) && UIFieldBoxes.CaptionRowBox(child, tier) is UISize box)
                 return box;
         }
 

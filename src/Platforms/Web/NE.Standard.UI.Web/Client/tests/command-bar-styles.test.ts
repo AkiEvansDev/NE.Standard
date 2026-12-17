@@ -34,3 +34,8 @@ test("the \"…\" is a square stretched to that row", () => {
     assert.match(rule, /align-self: stretch;/);
     assert.match(rule, /aspect-ratio: 1;/);
 });
+
+test("command bar wraps only when .ui-command-bar--wrap is authored rather than forcing wrap below md", () => {
+    assert.doesNotMatch(css, /\.ui-command-bar:not\(\.ui-orientation--vertical\) \.ui-command-bar__host \{\s*flex-wrap: wrap;/);
+    assert.match(declarations(".ui-command-bar--wrap .ui-command-bar__host") ?? "", /flex-wrap: wrap;/);
+});

@@ -66,12 +66,13 @@ internal sealed partial class UIViewCompilationContext
     {
         IReadOnlyList<IVisualComponent> children = container.Children;
         UIFieldBoxAlignment[] tiers = scratch.Begin(children.Count);
-        var across = container is IOrientationComponent;
+        var wrapEnds = container is ContainerComponent { WrapEnds: true };
+        var across = wrapEnds || container is IOrientationComponent;
         var any = false;
 
         for (UIResponsiveTier tier = UIResponsiveTier.Base; tier <= UIResponsiveTier.Xxl; tier++)
         {
-            if (across && !RunsAcross((IOrientationComponent)container, tier))
+            if (across && !wrapEnds && !RunsAcross((IOrientationComponent)container, tier))
                 continue;
 
             if (!scratch.FindCaptions(children, tier, grid: !across))
@@ -385,8 +386,9 @@ internal sealed partial class UIViewCompilationContext
             return;
 
         UIFieldBoxAlignment[] tiers = scratch.Begin(children.Count);
-        var grid = container is ContainerComponent;
-        var wraps = container is WrapPanelComponent or StackPanelComponent { Wrap: true };
+        var wrapEnds = container is ContainerComponent { WrapEnds: true };
+        var grid = !wrapEnds && container is ContainerComponent;
+        var wraps = wrapEnds || container is WrapPanelComponent or StackPanelComponent { Wrap: true };
         var any = false;
 
         for (UIResponsiveTier tier = UIResponsiveTier.Base; tier <= UIResponsiveTier.Xxl; tier++)

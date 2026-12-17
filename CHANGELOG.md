@@ -2,15 +2,15 @@
 
 Each section below becomes the GitHub release body for that tag and is removed from this file after the release is cut; published history lives on the [Releases page](https://github.com/AkiEvansDev/NE.Standard/releases).
 
-## 2.21.1
+## 2.22.0
+
+### Added
+
+- `ContainerComponent.WrapEnds` (`SetWrapEnds`) for intrinsic leading/trailing flex-wrap rows that stay on one line while both sides fit and wrap the trailing block flush right onto a second line only when horizontal room runs short (`WebAttributes.EndsWrap`, `data-ui-ends-wrap`).
+- `StackPanelComponent.ControlOnTextLine` (`SetControlOnTextLine`) to centre a horizontal row of controls vertically on a `UITextType` role's line height per breakpoint (`WebClassNames.StackPanelOnLine*`), alongside public `WebClassNames.StackPanelLineOn*` constants for `FirstLineOnControl`.
+- Plugin Less contract mixins `.ui-ends-wrap()`, `.ui-ends-wrap-start()`, and `.ui-ends-wrap-end()` in `Client/plugin/ne-standard-ui.less`, plus the client-side `EndsWrapEngine` to clear single-row vertical alignment hooks (`AlignWithFieldBoxes`, `FirstLineOnControl`, `ControlOnTextLine`, pinned row-1 siblings, and collapsed sides) whenever an ends-wrap row wraps.
 
 ### Changed
 
-- Aligned `ParagraphComponent.FieldNote` notes and `.ui-validation-message` lines flush with field edges and captions (`0 px`), while keeping notes and validation messages under `CheckboxComponent` and `SwitchComponent` aligned with their label text.
-- Emitted authored `UITableColumn.Width` tracks explicitly in `TableComponentRenderer` (`Absolute(N)` as exact `Npx`, `Star` as `minmax(min, weight fr)`, and bare `Auto()` in sideways-scrolling tables as `minmax(max-content, auto)`) instead of rewriting non-fixed `Absolute` columns to `minmax(Npx, Nfr)`.
-- Redesigned `DemoApp` component, mechanism, preset, and screen pages for tighter layout proportions and presentation clarity.
-
-### Fixed
-
-- Fixed table column divider resizing (`moveTableColumn`) to move only the two neighbouring visible columns smoothly within their authored bounds (down to `32 px` when unbounded, without the `120 px` sliver snap) without shifting other columns.
-- Centered `.ui-table__resizer` hit areas and drag lines on column dividers (including `1 px` compensation under `.ui-table--column-lines` for resizers, pinned edges, and reorder drop indicators) and stacked earlier pinned table headers above later ones so pinned resizer handles remain unobstructed.
+- Switched `UILayout.Ends`, `UIPage.Header` (`Page`, `Pane`, `Strip`), `UIPage.Heading`, `UIPage.Drawer`, `UIDialogs.Header`, `UIMessage`, and `CardComponent` headers from viewport `< md` stacking to intrinsic width-based ends wrapping (`WrapEnds` / `.ui-ends-wrap()`), while keeping compact icon and untitled-toggle strips single-row in `Page` and `Strip` headers and pinning system chrome (`Pin`, `Close`) in column `24` on row 1 of drawers and dialog headers.
+- Kept `CommandBarComponent` on a single overflowing line (`StripFitter` `«…»`) below `md` as well instead of forcing `flex-wrap: wrap`, unless `Wrap = true` is explicitly authored.

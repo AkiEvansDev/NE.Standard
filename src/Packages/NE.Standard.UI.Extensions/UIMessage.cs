@@ -84,11 +84,30 @@ public static class UIMessage
         }
 
         UIThemeColor color = UIThemeColor.FromStyle(tone);
-        var trailing = (action is null ? 0 : 1) + (dismissible ? 1 : 0);
         StackPanelComponent words = Words(title, description);
+        var bodySpan = dismissible ? 22 : 23;
+        IVisualComponent body;
 
-        // The mark, the words, the action and the × share the row's middle on md+, so an action and a × stand level side by side rather
-        // than stair-stepped across opposite corners; on a phone the action drops under the words.
+        if (action is not null)
+        {
+            if (action.Size is null && !PresetBindings.Binds(action, ButtonComponent.SizeProperty))
+                action.Size = UISize.Small;
+
+            // Words and action share one row whenever both fit and wrap the action onto a second line at the far edge when narrow,
+            // whether on a phone or inside a narrow dialog or drawer.
+            body = new ContainerComponent()
+                .SetWrapEnds(true)
+                .SetVerticalAlignment(UIAlignment.Center)
+                .SetPlacement(2, 1, bodySpan, 1)
+                .AddChild(words)
+                .AddChild(action.SetVerticalAlignment(UIAlignment.Center));
+        }
+        else
+        {
+            body = words.SetPlacement(2, 1, bodySpan, 1);
+        }
+
+        // The mark, the body and the × share the row's middle so a single-line message and its trailing controls stay level.
         ContainerComponent layout = new ContainerComponent()
             .SetVerticalAlignment(UIAlignment.Start)
             .SetColumn(1, UIGridUnit.Auto())
@@ -100,23 +119,7 @@ public static class UIMessage
                 .SetMargin(UIThickness.All(0, 0, 12, 0))
                 .SetPlacement(1, 1, 1, 1)
             )
-            .AddChild(words.SetPlacement(2, 1, 23 - trailing, 1));
-
-        if (action is not null)
-        {
-            if (action.Size is null && !PresetBindings.Binds(action, ButtonComponent.SizeProperty))
-                action.Size = UISize.Small;
-
-            _ = layout
-                .SetColumn(24 - (dismissible ? 1 : 0), UIGridUnit.Auto())
-                .AddRow(UIGridUnit.Auto())
-                .AddChild(action
-                    .SetVerticalAlignment(UIAlignment.Center)
-                    .SetHorizontalAlignment(UIAlignment.End)
-                    .SetMargin(UIResponsive<UIThickness>.Create(UIThickness.All(0, 8, 0, 0), md: UIThickness.All(16, 0, 0, 0)))
-                    .SetPlacement(UIResponsive<UIGridPlacement>.Create(UIGridPlacement.At(2, 2, dismissible ? 22 : 23, 1), md: UIGridPlacement.At(24 - (dismissible ? 1 : 0), 1, 1, 1)))
-                );
-        }
+            .AddChild(body);
 
         SurfaceComponent message = new SurfaceComponent()
             .SetSurface(UISurfaceStyle.Tinted)

@@ -105,6 +105,8 @@ public sealed partial class PresetMeasureSyncTests
 
         Assert.Equal(pixels, UIButtons.Toolbar(UIIconButtons.Undo(), UIIconButtons.Redo()).Spacing?.Base);
         Assert.Equal(pixels, UIDialogs.Header("edit", "Edit").Children.OfType<StackPanelComponent>().Single().Spacing?.Base);
+        Assert.Equal(UILayoutLength.Absolute(Token("ui-button-height-sm")), Assert.IsType<ContainerComponent>(UIPage.Header(UIHeaderSize.Strip, UIIconButtons.Back(), "Files", null, UIButtons.Ghost("New")).Children[1]).Children[0].MinHeight!.Value.Base);
+        Assert.Equal(UILayoutLength.Absolute(Token("ui-control-height")), Assert.IsType<ContainerComponent>(UIPage.Header(UIHeaderSize.Pane, UIIconButtons.Back(), "Files", null, UIIconButtons.Search()).Children[1]).Children[0].MinHeight!.Value.Base);
     }
 
     /// <summary>A size token of <c>core/tokens.less</c> in pixels.</summary>

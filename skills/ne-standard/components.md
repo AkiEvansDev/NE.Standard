@@ -8,9 +8,10 @@ with the item models and the enums on their own pages beside it.
 ## Layouts
 
 - `ContainerComponent` - the 24-column grid: `SetColumn`/`SetRow`/`AddRow` (each track per breakpoint: `md:`…), a child's
-  `SetPlacement`, `SetScrollbarAir`.
+  `SetPlacement`, `SetScrollbarAir`, `SetWrapEnds(true)` (intrinsic leading/trailing flex-wrap row that stays on one line while both fit and wraps the trailing child flush right only when horizontal room runs short).
 - `StackPanelComponent` - children along one axis (`SetOrientation(Vertical, md: Horizontal)`) with `Spacing`; `GlyphEdge` (an end
-  icon or quiet words on the edge), `FirstLineOnControl` (its first child's first line on a button's middle), `FirstChildAsCaption`
+  icon or quiet words on the edge), `FirstLineOnControl` (its first child's first line on a button's middle), `ControlOnTextLine`
+  (centres a horizontal control row on a text role's line height), `FirstChildAsCaption`
   (its first child in a field's caption row: a label over a control).
 - Layout values are responsive: `Orientation`, a button's or an input's `Size`, an items view's `LayoutType`, a grid's tracks,
   `HorizontalAlignment`/`VerticalAlignment` take per-breakpoint values. A control with no caption (a button, an untitled input, a

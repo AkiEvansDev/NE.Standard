@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Controllers;
@@ -112,10 +113,12 @@ public sealed partial class SliderRangeRenderTests
     {
         var html = await RenderedView.RenderAsync<RowBoxSliderView>();
         var sideBySideRow = RenderedView.FirstTag(RenderedView.From(html[html.IndexOf("data-ui-name=\"row-slider\"", StringComparison.Ordinal)..], "ui-slider__row"));
+        var endsRow = RenderedView.FirstTag(RenderedView.From(html[html.IndexOf("data-ui-name=\"ends-slider\"", StringComparison.Ordinal)..], "ui-slider__row"));
         var stackedRow = RenderedView.FirstTag(RenderedView.From(html[html.IndexOf("data-ui-name=\"stacked-slider\"", StringComparison.Ordinal)..], "ui-slider__row"));
 
         Assert.Contains("--ui-slider-row-box: var(--ui-slider-row-floor, 1.5rem)", sideBySideRow, StringComparison.Ordinal);
         Assert.Contains("--ui-slider-row-box-md: var(--ui-field-box-medium)", sideBySideRow, StringComparison.Ordinal);
+        Assert.Contains("--ui-slider-row-box: var(--ui-field-box-medium)", endsRow, StringComparison.Ordinal);
         Assert.DoesNotContain("--ui-slider-row-box", stackedRow, StringComparison.Ordinal);
     }
 
@@ -203,6 +206,11 @@ public sealed partial class SliderRangeRenderTests
                     .SetOrientation(UIResponsive<UIOrientation>.Create(UIOrientation.Vertical, md: UIOrientation.Horizontal))
                     .AddChild(new SliderComponent("row-slider").SetTitle("Traffic").SetValue(40m))
                     .AddChild(new NumberInputComponent("row-number").SetTitle("Exact").SetValue(40m))
+                )
+                .AddChild(new ContainerComponent()
+                    .SetWrapEnds(true)
+                    .AddChild(new StackPanelComponent().AddChild(new SliderComponent("ends-slider").SetTitle("Gain").SetValue(75m)))
+                    .AddChild(new StackPanelComponent().SetOrientation(UIOrientation.Horizontal).AddChild(new ButtonComponent().SetTitle("Reset")))
                 )
                 .AddChild(new StackPanelComponent()
                     .AddChild(new SliderComponent("stacked-slider").SetTitle("Volume").SetValue(50m))

@@ -193,25 +193,27 @@ public sealed class MessagePresetTests
     }
 
     [Fact]
-    public void TheActionStandsCentredBesideTheWordsOnAWideScreenAndUnderThemOnAPhone()
+    public void TheActionSharesAnEndsWrapBodyWithTheWordsSoItStaysInlineWhileItFitsAndWrapsWhenNarrow()
     {
         ButtonComponent upgrade = UIButtons.Outline("Upgrade");
         ContainerComponent layout = Layout(UIMessage.Warning("Your trial ends in 3 days", action: upgrade, dismissible: true));
+        ContainerComponent body = Assert.IsType<ContainerComponent>(layout.Children[1]);
 
-        Assert.Contains(upgrade, layout.Children);
+        Assert.True(body.WrapEnds);
+        Assert.Equal(UIGridPlacement.At(2, 1, 22, 1), body.Placement!.Value.Base);
+        Assert.Same(upgrade, body.Children[1]);
         Assert.Equal(UISize.Small, upgrade.Size);
-        Assert.Equal(UIGridPlacement.At(2, 2, 22, 1), upgrade.Placement!.Value.Base);
-        Assert.Equal(UIGridPlacement.At(23, 1, 1, 1), upgrade.Placement.Value.Md);
-        Assert.Equal(UIAlignment.End, upgrade.HorizontalAlignment);
         Assert.Equal(UIAlignment.Center, upgrade.VerticalAlignment);
-        Assert.Equal(UIGridUnit.Auto(), layout.Columns[22]);
         Assert.Equal(UIGridUnit.Auto(), layout.Columns[23]);
-        Assert.Equal(UIGridPlacement.At(2, 1, 21, 1), layout.Children[1].Placement!.Value.Base);
 
+        // Without a dismiss button the ends-wrap body spans all remaining columns to the far edge.
         ButtonComponent sized = UIButtons.Outline("Upgrade").SetSize(UISize.Medium);
-        _ = UIMessage.Warning("Your trial ends in 3 days", action: sized);
+        ContainerComponent permanent = Layout(UIMessage.Warning("Your trial ends in 3 days", action: sized));
+        ContainerComponent permanentBody = Assert.IsType<ContainerComponent>(permanent.Children[1]);
 
         Assert.Equal(UISize.Medium, sized.Size);
+        Assert.True(permanentBody.WrapEnds);
+        Assert.Equal(UIGridPlacement.At(2, 1, 23, 1), permanentBody.Placement!.Value.Base);
     }
 
     [Fact]

@@ -87,6 +87,8 @@ public static class UICard
         return card.SetHeaderAction(trailing.Length == 1 ? trailing[0] : new StackPanelComponent()
             .SetOrientation(UIOrientation.Horizontal)
             .SetSpacing(Array.Exists(trailing, UIPage.IsQuietGlyph) ? UIPage.QuietGlyphSpacing : 8)
+            .SetWrap(true)
+            .SetHorizontalAlignment(UIAlignment.End)
             .SetVerticalAlignment(UIAlignment.Center)
             .AddChildren(trailing)
         );

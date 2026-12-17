@@ -1033,4 +1033,7 @@ public static class WebAttributes
 
     /// <summary>Names the active <c>--ui-selected-mark</c> edge (<c>start</c>, <c>none</c>, <c>end</c>, <c>top</c>, <c>bottom</c>).</summary>
     public const string SelectedMark = "data-ui-selected-mark";
+
+    /// <summary>Marks a two-part leading/trailing host that wraps its trailing block onto a second line at the far edge when short of horizontal room.</summary>
+    public const string EndsWrap = "data-ui-ends-wrap";
 }

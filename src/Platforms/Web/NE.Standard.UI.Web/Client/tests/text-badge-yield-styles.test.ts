@@ -14,20 +14,34 @@ const css = (await less.render(readFileSync(source, "utf8"), { filename: source 
 
 const withWords = ":is([data-ui-text-badge-title] > .ui-text, [data-ui-text-badge-title] > :not([data-ui-id]) > .ui-text, [data-ui-text-badge-title] > :not([data-ui-id]) > :where(.ui-input__header-row:not([data-ui-id])) > :where(.ui-input__header:not([data-ui-id])).ui-text, [data-ui-text-badge-title].ui-text) > .ui-text__body > .ui-text__header";
 
-/** The `@supports (flex-basis: calc-size(…))` block's own text. */
-function intrinsicBlock(): string {
+/** The `@supports (flex-basis: calc-size(…))` block containing `selector`. */
+function intrinsicBlock(selector: string): string {
     const marker = "@supports (flex-basis: calc-size(max-content, size)) {";
-    const at = css.indexOf(marker);
+    let from = 0;
 
-    assert.ok(at >= 0, "No block for an intrinsic flex basis.");
+    while (from >= 0) {
+        const at = css.indexOf(marker, from);
 
-    return css.slice(at, css.indexOf("\n}", at));
+        if (at < 0)
+            break;
+
+        const end = css.indexOf("\n}", at);
+        const block = css.slice(at, end);
+
+        if (block.includes(selector))
+            return block;
+
+        from = end + 2;
+    }
+
+    assert.fail(`No intrinsic flex-basis block for ${selector}.`);
 }
 
 /** The declarations of the block's rule for `part` beside a badge with text. */
 function part(selector: string): string {
-    const block = intrinsicBlock();
-    const at = block.indexOf(`${withWords} > ${selector} {`);
+    const fullSelector = `${withWords} > ${selector} {`;
+    const block = intrinsicBlock(fullSelector);
+    const at = block.indexOf(fullSelector);
 
     assert.ok(at >= 0, `No rule for ${selector}.`);
 

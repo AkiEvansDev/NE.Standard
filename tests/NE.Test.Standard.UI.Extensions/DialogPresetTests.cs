@@ -56,30 +56,47 @@ public sealed class DialogPresetTests
     }
 
     [Fact]
-    public void TrailingHeaderActionsStandBeforeTheCloseInHeaderContentAndCreate()
+    public void TrailingHeaderActionsWrapInsideAnEndsBodyWhileKeepingClosePinnedAtTopRight()
     {
         SelectComponent select = new SelectComponent().SetSize(UISize.Small);
         ButtonComponent copy = UIIconButtons.Copy().SetSize(UISize.Small);
         UIDialog dialog = UIDialogs.Create("activity", "Activity", new TextComponent(), UIGlyphs.History, UIColumnWidth.Wide, select, copy);
         ContainerComponent header = Assert.IsType<ContainerComponent>(Assert.IsType<StackPanelComponent>(dialog.Content).Children[0]);
-        StackPanelComponent end = Assert.Single(header.Children.OfType<StackPanelComponent>());
+        ContainerComponent body = Assert.IsType<ContainerComponent>(header.Children[0]);
+        StackPanelComponent actions = Assert.IsType<StackPanelComponent>(body.Children[1]);
+        StackPanelComponent closeCell = Assert.IsType<StackPanelComponent>(header.Children[1]);
 
-        Assert.Equal(3, end.Children.Count);
-        Assert.Same(select, end.Children[0]);
-        Assert.Same(copy, end.Children[1]);
+        Assert.True(body.WrapEnds);
+        Assert.Equal((1, 1, 23), (body.Placement!.Value.Base.Column, body.Placement.Value.Base.Row, body.Placement.Value.Base.ColumnSpan));
+        Assert.Equal(2, actions.Spacing?.Base);
+        Assert.Equal(2, actions.Children.Count);
+        Assert.Same(select, actions.Children[0]);
+        Assert.Same(copy, actions.Children[1]);
 
-        ButtonComponent close = Assert.IsType<ButtonComponent>(end.Children[2]);
+        ButtonComponent close = Assert.IsType<ButtonComponent>(Assert.Single(closeCell.Children));
 
+        Assert.Equal((24, 1), (closeCell.Placement!.Value.Base.Column, closeCell.Placement.Value.Base.Row));
+        Assert.Equal(UITextType.Title, closeCell.ControlOnTextLine?.Base);
+        Assert.Equal(2, closeCell.Margin!.Value.Base.Left);
         Assert.Equal(UIGlyphs.Close, close.Icon);
         AssertClosesAsViewer(close, "activity");
 
+        // Framed trailing pairs step up to 8 px spacing and 8 px clearance before the pinned ×.
+        ContainerComponent framedHeader = UIDialogs.Header("filters", "Filters", null, new SelectComponent(), UIButtons.Outline("Reset"));
+        StackPanelComponent framedActions = Assert.IsType<StackPanelComponent>(Assert.IsType<ContainerComponent>(framedHeader.Children[0]).Children[1]);
+        StackPanelComponent framedClose = Assert.IsType<StackPanelComponent>(framedHeader.Children[1]);
+
+        Assert.Equal(8, framedActions.Spacing?.Base);
+        Assert.Equal(8, framedClose.Margin!.Value.Base.Left);
+
         ButtonComponent refresh = UIIconButtons.Refresh().SetSize(UISize.Small);
         UIDialog bound = UIDialogs.BoundCreate("activity", "ActivityTitle", new TextComponent(), trailing: refresh);
-        StackPanelComponent boundEnd = Assert.Single(Assert.IsType<ContainerComponent>(Assert.IsType<StackPanelComponent>(bound.Content).Children[0]).Children.OfType<StackPanelComponent>());
+        ContainerComponent boundHeader = Assert.IsType<ContainerComponent>(Assert.IsType<StackPanelComponent>(bound.Content).Children[0]);
+        ContainerComponent boundBody = Assert.IsType<ContainerComponent>(boundHeader.Children[0]);
 
-        Assert.Equal(2, boundEnd.Children.Count);
-        Assert.Same(refresh, boundEnd.Children[0]);
-        Assert.Equal(UIGlyphs.Close, Assert.IsType<ButtonComponent>(boundEnd.Children[1]).Icon);
+        Assert.True(boundBody.WrapEnds);
+        Assert.Same(refresh, Assert.Single(Assert.IsType<StackPanelComponent>(boundBody.Children[1]).Children));
+        Assert.Equal(UIGlyphs.Close, Close(boundHeader).Icon);
         _ = Assert.Throws<ArgumentNullException>(() => UIDialogs.Header("activity", "Activity", trailing: null!));
     }
 
@@ -184,10 +201,11 @@ public sealed class DialogPresetTests
         Assert.Equal(2, cell.Placement!.Value.Base.Row);
         Assert.Equal(24, cell.Placement.Value.Base.ColumnSpan);
 
-        StackPanelComponent end = Assert.Single(header.Children.OfType<StackPanelComponent>());
+        ContainerComponent headerBody = Assert.IsType<ContainerComponent>(header.Children[0]);
 
-        Assert.Equal(2, end.Children.Count);
-        Assert.Same(copy, end.Children[0]);
+        Assert.True(headerBody.WrapEnds);
+        Assert.Same(copy, Assert.Single(Assert.IsType<StackPanelComponent>(headerBody.Children[1]).Children));
+        Assert.Equal(UIGlyphs.Close, Close(header).Icon);
     }
 
     [Theory]
