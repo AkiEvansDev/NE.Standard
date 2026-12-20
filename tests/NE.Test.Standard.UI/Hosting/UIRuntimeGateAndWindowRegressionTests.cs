@@ -1,15 +1,18 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Data;
+using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Abstractions.Items;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Compilation;
 using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
@@ -26,6 +29,7 @@ using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Shell.Data;
 using NE.Standard.UI.Shell.Hosting;
+using NE.Standard.UI.Shell.Security;
 using NE.Standard.UI.Shell.Updates.Client;
 using NE.Standard.UI.Shell.Updates.Server;
 using Xunit;
@@ -41,6 +45,7 @@ public sealed class UIRuntimeGateAndWindowRegressionTests
     private static readonly object?[] MixedEmptyChoice = ["a", ""];
     private static readonly string[] SingleEmptyChoice = [""];
     private static readonly string[] ValidChoices = ["a", "b"];
+    private static readonly string[] OversizedChoice = ["a", "b", "a", "b", "a"];
 
     [Fact]
     public async Task MultiSelectGateRefusesEmptyStringsInsideListPayloads()
@@ -243,10 +248,197 @@ public sealed class UIRuntimeGateAndWindowRegressionTests
         Assert.Equal(["m1", "m2", "m3", "m4", "m5", "m6"], replacement.Items.Select(static item => item.Id));
     }
 
-    private static UITestHost CreateGateHost()
+    [Fact]
+    public void WindowedHostInsideItemTemplateIsRejectedAtCompileTime()
+    {
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => UIViewCompiler.Compile(new UITestNestedWindowedHostView(), typeof(UITestGateRegressionController))
+        );
+
+        Assert.Contains("inside an item template", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RequestItemWindowRefusesRowParametersAndOversizedDynamicParameters()
+    {
+        using UITestHost testHost = CreateGateHost(static security => security.MaxClientValueElements = 4);
+        (RuntimeResolution resolution, UITestGateRegressionController controller) = await AttachGateAsync(testHost);
+        UIComponentId windowedId = resolution.CompiledView.Graph.GetRequiredComponentId("windowed");
+
+        _ = await resolution.Runtime!.RequestItemWindowAsync(
+            new UIItemWindowClientRequest
+            {
+                ComponentId = windowedId,
+                DynamicParameters = ["r1"],
+                Anchor = UIItemAnchor.Start,
+                Count = 4
+            },
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(0, controller.Messages.Requests);
+        _ = Assert.IsType<ShowNotificationEffect>(Assert.Single(Assert.Single(testHost.Updates.CommandResults).Result.Command.Effects));
+
+        _ = await resolution.Runtime.RequestItemWindowAsync(
+            new UIItemWindowClientRequest
+            {
+                ComponentId = windowedId,
+                DynamicParameters = new object?[6],
+                Anchor = UIItemAnchor.Start,
+                Count = 4
+            },
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(0, controller.Messages.Requests);
+        Assert.Equal(2, testHost.Updates.CommandResults.Count);
+    }
+
+    [Fact]
+    public async Task NonStringRowParametersAreRefusedAcrossEventsAndWrites()
+    {
+        using UITestHost testHost = CreateGateHost();
+        (RuntimeResolution resolution, UITestGateRegressionController controller) = await AttachGateAsync(testHost);
+
+        UIComponentId flatMenuId = resolution.CompiledView.Graph.GetRequiredComponentId("flat-menu");
+        UIComponentId flatTemplate = resolution.CompiledView.Graph.GetRequiredSlot(flatMenuId, UIComponentSlotKind.Template).RootComponentId;
+
+        Assert.True((await ClickEventAsync(testHost, resolution, flatTemplate, 0)).Refused);
+        Assert.True((await ClickEventAsync(testHost, resolution, flatTemplate, 1)).Refused);
+        Assert.True((await ClickEventAsync(testHost, resolution, flatTemplate, -1)).Refused);
+        Assert.True((await ClickEventAsync(testHost, resolution, flatTemplate, "")).Refused);
+        Assert.Empty(controller.PickedMenuIds);
+
+        UIComponentId rowPingId = resolution.CompiledView.Graph.GetRequiredComponentId("row-ping");
+        Assert.True((await ClickEventAsync(testHost, resolution, rowPingId, 0L)).Refused);
+        Assert.True((await ClickEventAsync(testHost, resolution, rowPingId, true)).Refused);
+        Assert.True((await ClickEventAsync(testHost, resolution, rowPingId, "")).Refused);
+        Assert.True((await ClickEventAsync(testHost, resolution, rowPingId, -1)).Refused);
+        Assert.Equal(0, controller.RowPings);
+
+        UIComponentId defaultEditorId = resolution.CompiledView.Graph.GetRequiredComponentId("default-editor");
+        UIComponentId nestedTagInputId = resolution.CompiledView.Graph.GetRequiredComponentId("nested-tag-input");
+
+        ServerChangeSet indexedWrite = await WritePropertyAsync(testHost, resolution, new UIPropertyAddress(defaultEditorId, IInputComponent.ValueProperty, [0]), "forged-host");
+        _ = Assert.Single(indexedWrite.Updates.OfType<ServerValueUIUpdate>());
+        Assert.Equal("localhost", controller.Settings[0].EditValue);
+
+        ServerChangeSet negativeWrite = await WritePropertyAsync(testHost, resolution, new UIPropertyAddress(defaultEditorId, IInputComponent.ValueProperty, [-1]), "forged-host");
+        Assert.Empty(negativeWrite.Updates);
+
+        ServerChangeSet emptyKeyWrite = await WritePropertyAsync(testHost, resolution, new UIPropertyAddress(defaultEditorId, IInputComponent.ValueProperty, [""]), "forged-host");
+        Assert.Empty(emptyKeyWrite.Updates);
+
+        ServerChangeSet nullKeyWrite = await WritePropertyAsync(testHost, resolution, new UIPropertyAddress(defaultEditorId, IInputComponent.ValueProperty, [null]), "forged-host");
+        Assert.Empty(nullKeyWrite.Updates);
+
+        _ = await WritePropertyAsync(testHost, resolution, new UIPropertyAddress(nestedTagInputId, IInputComponent.ValueProperty, [0, "t2"]), "forged-tag");
+        _ = await WritePropertyAsync(testHost, resolution, new UIPropertyAddress(nestedTagInputId, IInputComponent.ValueProperty, ["r1", 1]), "forged-tag");
+        _ = await WritePropertyAsync(testHost, resolution, new UIPropertyAddress(nestedTagInputId, IInputComponent.ValueProperty, ["forged-outer", "t2"]), "forged-tag");
+        Assert.Equal("Tag 2", controller.GlobalTags[1].Title);
+    }
+
+    [Fact]
+    public async Task InProcessChangeSetEnforcesElementAndDepthLimits()
+    {
+        using UITestHost testHost = CreateGateHost(static security =>
+        {
+            security.MaxClientValueElements = 4;
+            security.MaxClientValueDepth = 2;
+        });
+        (RuntimeResolution resolution, UITestGateRegressionController controller) = await AttachGateAsync(testHost);
+        UIComponentId secondFilterId = resolution.CompiledView.Graph.GetRequiredComponentId("second-filter");
+        UIComponentId nestedTagInputId = resolution.CompiledView.Graph.GetRequiredComponentId("nested-tag-input");
+        UIComponentId multiId = resolution.CompiledView.Graph.GetRequiredComponentId("tags");
+
+        ClientUIUpdate[] oversizedBatch =
+        [
+            .. Enumerable.Range(0, 5).Select(_ => (ClientUIUpdate)new ClientValueUIUpdate
+            {
+                Address = new UIPropertyAddress(secondFilterId, IInputComponent.ValueProperty),
+                Value = "Blocked"
+            })
+        ];
+
+        _ = await resolution.Runtime!.ProcessChangeSetFromUIAsync(
+            resolution.Handle,
+            new ClientChangeSet { Updates = oversizedBatch },
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal("Message 2", controller.SecondFilter);
+
+        object?[] oversizedParameters = ["r1", "t2", "extra-1", "extra-2", "extra-3"];
+        _ = await resolution.Runtime.ProcessChangeSetFromUIAsync(
+            resolution.Handle,
+            new ClientChangeSet
+            {
+                Updates =
+                [
+                    new ClientValueUIUpdate
+                    {
+                        Address = new UIPropertyAddress(nestedTagInputId, IInputComponent.ValueProperty, oversizedParameters),
+                        Value = "Blocked"
+                    }
+                ]
+            },
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal("Tag 2", controller.GlobalTags[1].Title);
+
+        Dictionary<string, object?> deepPayload = new()
+        {
+            ["a"] = new Dictionary<string, object?>
+            {
+                ["b"] = new Dictionary<string, object?> { ["c"] = "too-deep" }
+            }
+        };
+        ServerChangeSet deepAnswer = await resolution.Runtime.ProcessChangeSetFromUIAsync(
+            resolution.Handle,
+            new ClientChangeSet
+            {
+                Updates =
+                [
+                    new ClientValueUIUpdate
+                    {
+                        Address = new UIPropertyAddress(secondFilterId, IInputComponent.ValueProperty),
+                        Value = deepPayload
+                    }
+                ]
+            },
+            TestContext.Current.CancellationToken
+        );
+        _ = Assert.Single(deepAnswer.Updates.OfType<ServerValidationUIUpdate>());
+        Assert.Equal("Message 2", controller.SecondFilter);
+
+        ServerChangeSet multiAnswer = await resolution.Runtime.ProcessChangeSetFromUIAsync(
+            resolution.Handle,
+            new ClientChangeSet
+            {
+                Updates =
+                [
+                    new ClientValueUIUpdate
+                    {
+                        Address = new UIPropertyAddress(multiId, IInputComponent.ValueProperty),
+                        Value = OversizedChoice
+                    }
+                ]
+            },
+            TestContext.Current.CancellationToken
+        );
+        _ = Assert.Single(multiAnswer.Updates.OfType<ServerValidationUIUpdate>());
+        Assert.Equal(["a"], controller.Tags);
+    }
+
+    private static UITestHost CreateGateHost(Action<UISecurityOptions>? configureSecurity = null)
         => UITestHostFactory.Create(
             configureServices: static services => _ = services.AddTransient(static _ => new UITestGateRegressionController()),
-            configureApplication: static application => _ = application.Route<UITestGateRegressionView, UITestGateRegressionController>(GateRoute)
+            configureApplication: application =>
+            {
+                if (configureSecurity is not null)
+                    _ = application.ConfigureSecurity(configureSecurity);
+
+                _ = application.Route<UITestGateRegressionView, UITestGateRegressionController>(GateRoute);
+            }
         );
 
     private static async Task<(RuntimeResolution Resolution, UITestGateRegressionController Controller)> AttachGateAsync(UITestHost testHost)
@@ -371,9 +563,15 @@ internal sealed partial class UITestGateRegressionController : UIControllerBase
 
     public List<string> PickedMenuIds { get; } = [];
 
+    public int RowPings { get; private set; }
+
     [UICommand]
     internal void Pick(string id)
         => PickedMenuIds.Add(id);
+
+    [UICommand]
+    internal void PingRow()
+        => RowPings++;
 
     [UICommand]
     internal void SaveSetting(string id)
@@ -420,6 +618,9 @@ internal sealed class UITestGateRegressionView : UIViewBase, IUIViewDefinition
                         .BindContext(nameof(UITestGateRegressionController.Shared), UIBindingScope.Root)
                         .BindTitle(nameof(UITestItem.Title), UIBindingScope.Relative)
                     )
+                    .AddChild(new NE.Standard.UI.Components.BuiltIns.Actions.ButtonComponent("row-ping")
+                        .OnClick(nameof(UITestGateRegressionController.PingRow))
+                    )
                     .AddChild(new ItemsViewComponent("inner")
                         .BindItems(nameof(UITestGateRegressionController.GlobalTags), UIBindingScope.Root)
                         .SetTemplate(new TextInputComponent("nested-tag-input").BindValue(nameof(UITestItem.Title), UIBindingScope.Relative, UIBindingMode.TwoWay))
@@ -465,4 +666,17 @@ internal sealed class UITestCappedWindowView : UIViewBase, IUIViewDefinition
             .SetWindowSize(4)
             .SetMaxWindowSize(6)
             .SetTemplate(new TextComponent().BindTitle(nameof(UITestMessageItem.Title), UIBindingScope.Relative));
+}
+
+internal sealed class UITestNestedWindowedHostView : UIViewBase, IUIViewDefinition
+{
+    public static string ViewKey => "test.nested-windowed-host";
+
+    protected override IVisualComponent CreateContent()
+        => new ItemsViewComponent("outer")
+            .BindItems(nameof(UITestGateRegressionController.OuterRows))
+            .SetTemplate(new ItemsViewComponent("nested-windowed")
+                .BindSource(nameof(UITestGateRegressionController.Messages), UIBindingScope.Root)
+                .SetTemplate(new TextComponent().BindTitle(nameof(UITestMessageItem.Title), UIBindingScope.Relative))
+            );
 }

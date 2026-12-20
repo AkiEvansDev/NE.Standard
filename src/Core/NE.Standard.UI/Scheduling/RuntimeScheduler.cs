@@ -32,16 +32,40 @@ internal sealed partial class RuntimeScheduler : IAsyncDisposable, IDisposable
     private sealed class RunState : IDisposable
     {
         private int _activePasses = 1;
+        private int _wakeSignaled;
 
         public CancellationTokenSource Stop { get; } = new();
+
+        public SemaphoreSlim Wake { get; } = new(0);
 
         public void EnterPass()
             => _ = Interlocked.Increment(ref _activePasses);
 
+        public void SignalWake()
+        {
+            if (Interlocked.CompareExchange(ref _wakeSignaled, 1, 0) == 0)
+                _ = Wake.Release();
+        }
+
+        public void ConsumeWakeIfSignaled()
+        {
+            if (Wake.Wait(0))
+                Volatile.Write(ref _wakeSignaled, 0);
+        }
+
+        public async Task WaitAsync(TimeSpan delay, CancellationToken cancellationToken)
+        {
+            if (await Wake.WaitAsync(delay, cancellationToken).ConfigureAwait(false))
+                Volatile.Write(ref _wakeSignaled, 0);
+        }
+
         public void Dispose()
         {
             if (Interlocked.Decrement(ref _activePasses) == 0)
+            {
                 Stop.Dispose();
+                Wake.Dispose();
+            }
         }
     }
 
@@ -72,6 +96,42 @@ internal sealed partial class RuntimeScheduler : IAsyncDisposable, IDisposable
                 NextRunUtc = DateTime.UtcNow + task.Options.Interval
             });
         }
+    }
+
+    /// <summary>Moves <paramref name="task"/>'s next run up to <paramref name="dueUtc"/> when currently scheduled later, waking the loop if needed.</summary>
+    public void ScheduleAtMost(RuntimeScheduledTask task, DateTime dueUtc)
+    {
+        ArgumentNullException.ThrowIfNull(task);
+
+        RunState? wakeState = null;
+
+        lock (_sync)
+        {
+            if (_disposed || _entries.Count == 0)
+                return;
+
+            DateTime earliest = _entries[0].NextRunUtc;
+            Entry? target = null;
+
+            for (var i = 0; i < _entries.Count; i++)
+            {
+                if (_entries[i].NextRunUtc < earliest)
+                    earliest = _entries[i].NextRunUtc;
+
+                if (ReferenceEquals(_entries[i].Task, task))
+                    target = _entries[i];
+            }
+
+            if (target is null || dueUtc >= target.NextRunUtc)
+                return;
+
+            target.NextRunUtc = dueUtc;
+
+            if (dueUtc < earliest)
+                wakeState = _state;
+        }
+
+        wakeState?.SignalWake();
     }
 
     private void ThrowIfDisposed()
@@ -138,10 +198,13 @@ internal sealed partial class RuntimeScheduler : IAsyncDisposable, IDisposable
             {
                 try
                 {
+                    state.ConsumeWakeIfSignaled();
+
                     DateTime utcNow = DateTime.UtcNow;
                     TimeSpan delay = GetDelay(utcNow);
 
-                    await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+                    if (delay > TimeSpan.Zero)
+                        await state.WaitAsync(delay, cancellationToken).ConfigureAwait(false);
 
                     ExecuteDue(DateTime.UtcNow, state);
                 }

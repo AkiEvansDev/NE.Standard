@@ -1,6 +1,7 @@
 using System;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Compiled.Items;
 using NE.Standard.UI.Primitives.Json;
 
@@ -86,7 +87,7 @@ public sealed class ServerCollectionItemChangeJsonConverter : JsonConverter<Serv
             ? oldKeyElement.GetString()
             : null;
         var item = root.TryGetPropertyIgnoreCase(nameof(ServerCollectionItemChange.Item), out JsonElement itemElement) && itemElement.ValueKind != JsonValueKind.Null
-            ? JsonSerializer.Deserialize<object?>(itemElement.GetRawText(), options)
+            ? ReadItem(itemElement, options)
             : null;
 
         return new ServerCollectionItemChange
@@ -97,6 +98,11 @@ public sealed class ServerCollectionItemChangeJsonConverter : JsonConverter<Serv
             Item = item,
         };
     }
+
+    private static object? ReadItem(JsonElement itemElement, JsonSerializerOptions options)
+        => options.GetConverter(typeof(object)) is ObjectToInferredTypesConverter inferred
+            ? inferred.ReadElement(itemElement)
+            : itemElement.Deserialize<object?>(options);
 
     /// <inheritdoc />
     public override void Write(Utf8JsonWriter writer, ServerCollectionItemChange value, JsonSerializerOptions options)

@@ -46,8 +46,9 @@ public sealed class TextAreaComponentRenderer : TextContentRendererBase
         RenderTooltip(context, root);
 
         RenderInputAppearance(context, root);
+        Action<IHtmlElementBuilder>? copyButton = RenderCopyableInput(context);
         Action<IHtmlElementBuilder>? expandButton = RenderExpandableInput(context, root);
-        RenderInputHeader(context, root, titleCanGoInside: false, labelForId: fieldId, trailingHeaderAction: expandButton);
+        RenderInputHeader(context, root, titleCanGoInside: false, labelForId: fieldId, trailingHeaderAction: CombineHeaderActions(copyButton, expandButton));
         NativeInputRendererBase.RenderTriggers(context, root);
 
         // The author's buttons stand beside the text in one box, outside the text's own scroll; a bare area stays the box itself.

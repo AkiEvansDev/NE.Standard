@@ -52,13 +52,14 @@ public sealed class ChatScreenTests
     public async Task CopyTakesTheMessagesWordsOnThePage()
     {
         await using UITestApp app = UITestApp.Create<DemoAppStartup>();
-        UITestPage chat = await app.OpenAsync("/screens/chat", cancellationToken: TestContext.Current.CancellationToken);
+        UITestPage chat = await app.OpenAsync("/screens/chat", session => session.InLanguage("ru"), TestContext.Current.CancellationToken);
         UITestRow last = chat.Component(ChatController.ConversationId).Rows[^1];
 
         UITestCommandResult copy = await last.ContextMenu.Row(DemoChatMessage.CopyAction).ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.False(copy.Sent);
-        Assert.Equal([ClientEffectKinds.CopyToClipboard, ClientEffectKinds.ShowNotification], copy.Effects.Select(static effect => effect.Kind));
+        CopyToClipboardEffect copied = Assert.IsType<CopyToClipboardEffect>(Assert.Single(copy.Effects));
+        Assert.Equal("Скопировано.", chat.Words(copied.Message));
     }
 
     [Fact]

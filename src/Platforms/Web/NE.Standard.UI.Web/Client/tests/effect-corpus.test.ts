@@ -48,7 +48,7 @@ const EffectTypes: Readonly<Record<string, string>> = {
     ConfirmLeave: "ConfirmLeaveClientEffect",
     ReplaceAddress: "AddressClientEffect",
     PushAddress: "AddressClientEffect",
-    RequestNotificationPermission: "ClientEffect",
+    RequestNotificationPermission: "RequestNotificationPermissionClientEffect",
     ShowSystemNotification: "SystemNotificationClientEffect",
     ShowImage: "ShowImageClientEffect",
     DevelopmentReport: "DevelopmentReportClientEffect"

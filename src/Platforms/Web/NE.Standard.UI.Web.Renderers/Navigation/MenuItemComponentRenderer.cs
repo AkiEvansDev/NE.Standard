@@ -210,18 +210,23 @@ public sealed class MenuItemComponentRenderer : ButtonRendererBase
     /// </summary>
     private static void RenderShortcut(WebRenderContext context, IHtmlElementBuilder root)
     {
+        if (!HasLiveOrStaticProperty(context, MenuItemComponent.ShortcutProperty))
+            return;
+
         _ = ResolveRenderValue(context, MenuItemComponent.ShortcutProperty, out string? value, out _);
 
-        // Emitted even when empty: the client fills it, and never adds an element.
         _ = root.Element("span", span => span.Class(ShortcutClass).Text(value ?? string.Empty));
 
         if (!string.IsNullOrWhiteSpace(value))
             _ = root.Attribute(WebAttributes.MenuItemShortcut);
     }
 
-    /// <summary>A select's current value at the row's end; the span is always there, a DOM operation only patches text.</summary>
+    /// <summary>A select's current value at the row's end; omitted when unset and unbound.</summary>
     private static void RenderValue(WebRenderContext context, IHtmlElementBuilder root)
     {
+        if (!HasLiveOrStaticProperty(context, MenuItemComponent.ValueProperty))
+            return;
+
         IHtmlElementBuilder? value = null;
 
         _ = root.Element("span", span =>

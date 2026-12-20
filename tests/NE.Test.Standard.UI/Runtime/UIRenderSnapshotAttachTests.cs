@@ -117,6 +117,37 @@ public sealed class UIRenderSnapshotAttachTests
         Assert.Contains("render", InsertedKeys(attach));
     }
 
+    [Fact]
+    public async Task ConcurrentRendersOfASharedRuntimeEachAttachFromTheirOwnSequence()
+    {
+        using UITestHost testHost = UITestHostFactory.CreateRuntimeTestHost(static application => _ = application.ConfigurePersistence(static persistence => persistence.Lifetime = UIRuntimeLifetime.PerClient));
+
+        UIViewResolution view = await ResolveAsync(testHost).ConfigureAwait(true);
+        RuntimeResolution primary = await testHost.Host.AttachRuntimeAsync(view, new UIInstance { Id = "conn-0", WindowId = "tab-0", Navigation = view.Navigation, StartsFromSnapshot = true }, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        IUIRuntime runtime = primary.Runtime!;
+        UIHostRuntimeScenarioController controller = UITestHostFactory.GetScenarioController(primary);
+
+        controller.Items.Add(new UITestItem("initial", "Initial"));
+        _ = await runtime.BuildAttachChangesAsync("conn-0", [], TestContext.Current.CancellationToken);
+
+        UIRenderSnapshot firstRender = await runtime.BuildRenderSnapshotAsync("page-a", [], TestContext.Current.CancellationToken);
+
+        controller.Items.Add(new UITestItem("between", "Between"));
+        _ = await UITestHostFactory.FlushRuntimeAsync(runtime);
+
+        UIRenderSnapshot secondRender = await runtime.BuildRenderSnapshotAsync("page-b", [], TestContext.Current.CancellationToken);
+
+        RuntimeResolution secondAttach = await testHost.Host.AttachRuntimeAsync(view, new UIInstance { Id = "conn-b", WindowId = "tab-b", Navigation = view.Navigation, PageId = "page-b", StartsFromSnapshot = true }, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        ServerChangeSet secondChanges = await secondAttach.Runtime!.BuildAttachChangesAsync("conn-b", [], secondRender.Sequence, TestContext.Current.CancellationToken);
+
+        RuntimeResolution firstAttach = await testHost.Host.AttachRuntimeAsync(view, new UIInstance { Id = "conn-a", WindowId = "tab-a", Navigation = view.Navigation, PageId = "page-a", StartsFromSnapshot = true }, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        ServerChangeSet firstChanges = await firstAttach.Runtime!.BuildAttachChangesAsync("conn-a", [], firstRender.Sequence, TestContext.Current.CancellationToken);
+
+        Assert.Empty(secondChanges.Updates);
+        Assert.DoesNotContain(firstChanges.Updates.OfType<ServerCollectionChangeUIUpdate>(), static update => update.Action == CollectionUpdateAction.Reset);
+        Assert.Equal(["between"], InsertedKeys(firstChanges));
+    }
+
     /// <summary>A page render as the web shell makes one: a runtime prepared under a page id, read, and let go.</summary>
     private static async Task<(IUIRuntime Runtime, UIRenderSnapshot Render, UIHostRuntimeScenarioController Controller)> RenderAsync(UITestHost testHost)
     {

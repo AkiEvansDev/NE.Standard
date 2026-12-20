@@ -71,6 +71,16 @@ internal sealed partial class UIRuntime
             ? contextController.Context.BeginInvocation(invoker)
             : EmptyScope.Instance;
 
+    /// <summary>
+    /// Whether a synchronous state-locked turn already sees <paramref name="invoker"/> on the controller's context without an ambient
+    /// invocation scope: no other page shares the runtime and <see cref="UIContext.Handle"/> already points to <paramref name="invoker"/>.
+    /// </summary>
+    private bool CanUseAttachedConnectionForSyncTurn(UIHandle invoker)
+        => Controller is not IUIContextController contextController
+            || (contextController.Context.IsCurrentHandle(invoker)
+                && _application.Persistence.Lifetime != UIRuntimeLifetime.PerClient
+                && !HasOtherAttachedInstance(invoker.Instance.Id));
+
     private sealed class EmptyScope : IDisposable
     {
         public static readonly EmptyScope Instance = new();

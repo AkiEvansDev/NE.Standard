@@ -19,7 +19,7 @@ public sealed class MenuDescriptionRenderTests
     [Fact]
     public async Task TheEntryTemplateBindsTheDescription()
     {
-        var template = RenderedView.From(await RenderedView.RenderAsync<DescribedMenuView>(), "ui-menu-item");
+        var template = RenderedView.From(await RenderedView.RenderAsync<BoundDescribedMenuView>(), "ui-menu-item");
 
         Assert.Contains("data-ui-bind-description=", template, StringComparison.Ordinal);
         Assert.Contains("data-ui-bind-description-type=", template, StringComparison.Ordinal);
@@ -43,8 +43,9 @@ public sealed class MenuDescriptionRenderTests
     public async Task ACheckEntryBindsAndRendersItsBadge()
     {
         var html = await RenderedView.RenderAsync<DescribedMenuView>();
+        var bound = await RenderedView.RenderAsync<BoundDescribedMenuView>();
         var checkEntry = EntryOf(html, "Word wrap");
-        var checkTemplate = html[html.IndexOf("data-ui-menu-item-kind=\"check\"", StringComparison.Ordinal)..];
+        var checkTemplate = bound[bound.IndexOf("data-ui-menu-item-kind=\"check\"", StringComparison.Ordinal)..];
 
         Assert.Contains(">On<", checkEntry, StringComparison.Ordinal);
         Assert.Contains("ui-badge-variant--success", checkEntry, StringComparison.Ordinal);
@@ -75,5 +76,13 @@ public sealed class MenuDescriptionRenderTests
                 new MenuItem { Id = "bob", Title = "Bob" },
                 new MenuItem { Id = "wrap", Kind = UIMenuItemKind.Check, Title = "Word wrap", BadgeTitle = "On", BadgeVariant = UIBadgeVariant.Success, Checked = true }
             ]));
+    }
+
+    internal sealed class BoundDescribedMenuView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.render-menu-description-bound";
+
+        protected override IVisualComponent CreateContent()
+            => new StackPanelComponent().AddChild(new MenuComponent().BindItems("Items"));
     }
 }

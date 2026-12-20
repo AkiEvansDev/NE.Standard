@@ -9,6 +9,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -64,6 +65,26 @@ internal static class WebWordsEndpoint
         asset = WebWordsAsset.Build(translator, table, packages, application.MissingWords is not null, application.Temporal);
 
         return held.Count < MaxHeldLanguages ? held.GetOrAdd(table, asset) : asset;
+    }
+
+    public static void WarmCompression(UIApplication application, IEnumerable<IUIStringsSource> packages, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+        ArgumentNullException.ThrowIfNull(packages);
+
+        IReadOnlyList<string> languages = application.Translator.Languages.Count > 0
+            ? application.Translator.Languages
+            : [application.Translator.DefaultLanguage];
+        IUIStringsSource[] materializedPackages = packages as IUIStringsSource[] ?? [.. packages];
+
+        for (var i = 0; i < languages.Count; i++)
+        {
+            if (cancellationToken.IsCancellationRequested)
+                return;
+
+            WebWordsAsset asset = Resolve(application, languages[i], materializedPackages);
+            _ = asset.Compressed;
+        }
     }
 
     private static IResult Serve(string language, HttpContext http, [FromServices] UIApplication application, [FromServices] IEnumerable<IUIStringsSource> packages, [FromServices] IOptions<WebResponseCompressionOptions> compression)

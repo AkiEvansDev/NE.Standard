@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -60,6 +61,12 @@ internal static partial class WebValueEndpoint
         if (!WebRequestGuards.IsJson(http.Request.ContentType))
             return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
 
+        var contentEncoding = http.Request.Headers.ContentEncoding.ToString().Trim();
+        var isGzip = string.Equals(contentEncoding, "gzip", StringComparison.OrdinalIgnoreCase);
+
+        if (contentEncoding.Length > 0 && !isGzip)
+            return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
         // The same session and policy a file upload needs: a staged value is only ever redeemed by that session's own hub.
         UserSessionState? session = await http.GetAuthorizedUISessionAsync(cancellationToken).ConfigureAwait(false);
 
@@ -82,15 +89,21 @@ internal static partial class WebValueEndpoint
             return Full(claim.TotalRefused, store, options.Value, loggerFactory);
 
         byte[] json;
-        using WebRequestGuards.LimitedStream body = new(http.Request.Body, limit, claim);
+        using WebRequestGuards.LimitedStream rawBody = new(http.Request.Body, limit);
+        using GZipStream? gzipBody = isGzip ? new GZipStream(rawBody, CompressionMode.Decompress) : null;
+        using WebRequestGuards.LimitedStream body = new((Stream?)gzipBody ?? rawBody, limit, claim);
 
         try
         {
-            json = await ReadBodyAsync(body, http.Request.ContentLength, cancellationToken).ConfigureAwait(false);
+            json = await ReadBodyAsync(body, isGzip ? null : http.Request.ContentLength, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (body.LimitExceeded && exception is not OperationCanceledException)
+        catch (Exception exception) when ((body.LimitExceeded || rawBody.LimitExceeded) && exception is not OperationCanceledException)
         {
             return body.AllowanceSpent ? Full(claim.TotalRefused, store, options.Value, loggerFactory) : TooLarge(limit);
+        }
+        catch (InvalidDataException)
+        {
+            return Results.BadRequest("The compressed body could not be read.");
         }
 
         // Checked here, read when the hub takes it: a body that is not JSON is this request's error, not a later hub call's.

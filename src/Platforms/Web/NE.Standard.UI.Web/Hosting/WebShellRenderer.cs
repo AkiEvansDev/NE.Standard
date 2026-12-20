@@ -3,11 +3,8 @@ using System.Buffers;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Text;
 using System.Text.Json;
-using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Navigation;
-using NE.Standard.UI.Primitives.Binding;
 using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Web.Abstractions.Assets;
@@ -51,6 +48,14 @@ public static class WebShellRenderer
 
         html.WriteTo(writer);
     }
+
+    /// <summary>Serializes render metadata in compact interned tuple format v2 as a JSON string.</summary>
+    public static string SerializeMetadata(WebRenderMetadata metadata)
+        => WebMetadataCompactSerializer.Serialize(metadata);
+
+    /// <summary>Serializes render metadata directly to compact v2 UTF-8 JSON bytes.</summary>
+    public static byte[] SerializeMetadataToUtf8(WebRenderMetadata metadata)
+        => WebMetadataCompactSerializer.SerializeToUtf8(metadata);
 
     private static void RenderDocument(IHtmlElementBuilder document, WebShellContext context)
     {
@@ -150,6 +155,26 @@ public static class WebShellRenderer
                 _ = link.Attribute("href", context.MetadataHref);
                 _ = link.Attribute("as", "fetch");
                 _ = link.Attribute("crossorigin", "use-credentials");
+            });
+        }
+
+        if (!string.IsNullOrEmpty(context.WordsHref))
+        {
+            _ = head.Element("link", link =>
+            {
+                _ = link.Attribute("rel", "preload");
+                _ = link.Attribute("href", context.WordsHref);
+                _ = link.Attribute("as", "fetch");
+                _ = link.Attribute("crossorigin", "use-credentials");
+            });
+        }
+
+        foreach (WebAssetDescriptor asset in EnumerateAssets(context, UIWebAssetKind.JavaScript))
+        {
+            _ = head.Element("link", link =>
+            {
+                _ = link.Attribute("rel", "modulepreload");
+                _ = link.Attribute("href", ResolvePublicPath(asset));
             });
         }
 
@@ -399,16 +424,12 @@ public static class WebShellRenderer
             return;
         }
 
-        IHtmlContent json;
-
-        if (!context.MetadataJson.IsEmpty)
-            json = new Utf8HtmlContent(context.MetadataJson);
-        else if (context.Metadata is { CachedMetadataJson.IsEmpty: false } cachedMetadata)
-            json = new Utf8HtmlContent(cachedMetadata.CachedMetadataJson);
-        else if (context.Metadata is not null)
-            json = new MetadataHtmlContent(context.Metadata);
-        else
+        if (context.Metadata is null)
             return;
+
+        IHtmlContent json = !context.Metadata.CachedMetadataJson.IsEmpty
+            ? new Utf8HtmlContent(context.Metadata.CachedMetadataJson)
+            : new CompactMetadataHtmlContent(context.Metadata);
 
         _ = body.Element("script", script =>
         {
@@ -457,22 +478,16 @@ public static class WebShellRenderer
         }
     }
 
-    private sealed class MetadataHtmlContent(WebRenderMetadata metadata) : IHtmlContent
+    private sealed class CompactMetadataHtmlContent(WebRenderMetadata metadata) : IHtmlContent
     {
         public void WriteTo(TextWriter writer)
         {
             ArgumentNullException.ThrowIfNull(writer);
 
-            metadata.Validate();
+            using PooledByteBufferWriter buffer = new(4096);
 
-            var initialCapacity = Math.Max(8192, (metadata.ActiveBaseline?.MetadataJson.Length ?? 0) + 1024);
-            using PooledByteBufferWriter buffer = new(initialCapacity);
-
-            if (!TryWriteBaselineDeltaMetadata(buffer, metadata))
-            {
-                using Utf8JsonWriter jsonWriter = new(buffer);
-                WriteMetadata(jsonWriter, metadata);
-            }
+            using (Utf8JsonWriter jsonWriter = new(buffer))
+                WebMetadataCompactSerializer.Write(jsonWriter, metadata);
 
             if (writer is WebPipeTextWriter pipeWriter)
             {
@@ -511,22 +526,6 @@ public static class WebShellRenderer
             return _buffer.AsSpan(_index);
         }
 
-        public void Write(ReadOnlySpan<byte> source)
-        {
-            if (source.IsEmpty)
-                return;
-
-            EnsureCapacity(source.Length);
-            source.CopyTo(_buffer.AsSpan(_index));
-            _index += source.Length;
-        }
-
-        public void WriteByte(byte value)
-        {
-            EnsureCapacity(1);
-            _buffer![_index++] = value;
-        }
-
         private void EnsureCapacity(int sizeHint)
         {
             var current = _buffer ?? throw new ObjectDisposedException(nameof(PooledByteBufferWriter));
@@ -555,30 +554,15 @@ public static class WebShellRenderer
 
     private static void RenderStrings(IHtmlElementBuilder body, WebShellContext context)
     {
-        var json = context.StringsJson;
-
-        if (string.IsNullOrEmpty(json))
-        {
-            if (context.Strings is null || context.Strings.Count == 0)
-                return;
-
-            json = SerializeStrings(context.Strings);
-        }
+        if (string.IsNullOrEmpty(context.StringsJson))
+            return;
 
         _ = body.Element("script", script =>
         {
             _ = script.Attribute("type", "application/json");
             _ = script.Attribute(WebAttributes.Strings);
-            _ = script.Raw(json);
+            _ = script.Raw(context.StringsJson);
         });
-    }
-
-    /// <summary>The words as the page carries them, for a caller that keeps the result per language (<see cref="WebShellContext.StringsJson"/>).</summary>
-    public static string SerializeStrings(IReadOnlyDictionary<string, string> strings)
-    {
-        ArgumentNullException.ThrowIfNull(strings);
-
-        return JsonSerializer.Serialize(strings, WebWireJson.Options);
     }
 
     /// <summary>
@@ -587,20 +571,14 @@ public static class WebShellRenderer
     /// </summary>
     private static void RenderHydration(IHtmlElementBuilder body, WebShellContext context)
     {
-        IHtmlContent json;
-
-        if (!context.HydrationJsonUtf8.IsEmpty)
-            json = new Utf8HtmlContent(context.HydrationJsonUtf8);
-        else if (!string.IsNullOrWhiteSpace(context.HydrationJson))
-            json = new RawHtmlContent(context.HydrationJson);
-        else
+        if (context.HydrationJson.IsEmpty)
             return;
 
         _ = body.Element("script", script =>
         {
             _ = script.Attribute("type", "application/json");
             _ = script.Attribute(WebAttributes.Hydration);
-            _ = script.Content(json);
+            _ = script.Content(new Utf8HtmlContent(context.HydrationJson));
         });
     }
 
@@ -633,705 +611,5 @@ public static class WebShellRenderer
             _ = script.Attribute(WebAttributes.DeferredAssets);
             _ = script.Raw(payload);
         });
-    }
-
-    /// <summary>Serializes render metadata as a JSON string.</summary>
-    public static string SerializeMetadata(WebRenderMetadata metadata)
-        => Encoding.UTF8.GetString(SerializeMetadataToUtf8(metadata));
-
-    /// <summary>Serializes render metadata directly to UTF-8 JSON bytes without intermediate object graphs or strings.</summary>
-    public static byte[] SerializeMetadataToUtf8(WebRenderMetadata metadata)
-    {
-        ArgumentNullException.ThrowIfNull(metadata);
-
-        if (!metadata.CachedMetadataJson.IsEmpty)
-            return metadata.CachedMetadataJson.ToArray();
-
-        metadata.Validate();
-
-        var initialCapacity = Math.Max(8192, (metadata.ActiveBaseline?.MetadataJson.Length ?? 0) + 1024);
-        using PooledByteBufferWriter buffer = new(initialCapacity);
-
-        if (!TryWriteBaselineDeltaMetadata(buffer, metadata))
-        {
-            using Utf8JsonWriter writer = new(buffer);
-            WriteMetadata(writer, metadata);
-        }
-
-        return buffer.WrittenSpan.ToArray();
-    }
-
-    internal static (ReadOnlyMemory<byte> Json, int PropertyDefinitionsEnd, int ItemValuesCloseBracket, int WordsCloseBracket) SerializeBaselineMetadata(WebRenderMetadata metadata)
-    {
-        ArgumentNullException.ThrowIfNull(metadata);
-
-        metadata.Validate();
-
-        using PooledByteBufferWriter buffer = new(8192);
-        int propertyDefinitionsEnd;
-        int itemValuesClose;
-        int wordsClose;
-
-        using (Utf8JsonWriter writer = new(buffer))
-        {
-            writer.WriteStartObject();
-
-            WritePropertyDefinitions(writer, metadata.PropertyDefinitions);
-            writer.Flush();
-            propertyDefinitionsEnd = buffer.WrittenSpan.Length;
-
-            WriteBindings(writer, metadata.Bindings);
-            WriteItemsTemplates(writer, metadata.ItemsTemplates);
-            WriteEvents(writer, metadata.Events);
-            WriteInteractions(writer, metadata.Interactions);
-            WriteValidations(writer, metadata.Validations);
-            WriteExposedProperties(writer, metadata.ExposedProperties);
-            WriteValidationTargets(writer, metadata.ValidationTargets);
-            WriteItemValues(writer, metadata.ItemValues);
-            writer.Flush();
-            itemValuesClose = buffer.WrittenSpan.Length - 1;
-
-            WriteWords(writer, metadata.Words);
-            writer.Flush();
-            wordsClose = buffer.WrittenSpan.Length - 1;
-
-            WriteCompileWarnings(writer, metadata.CompileWarnings);
-            WriteComponentTypes(writer, metadata.ComponentTypes);
-            WriteItemsFilterSort(writer, metadata.ItemsFilterSort);
-
-            writer.WriteEndObject();
-        }
-
-        return (buffer.WrittenSpan.ToArray(), propertyDefinitionsEnd, itemValuesClose, wordsClose);
-    }
-
-    private static bool TryWriteBaselineDeltaMetadata(PooledByteBufferWriter buffer, WebRenderMetadata metadata)
-    {
-        if (metadata.ActiveBaseline is not { MetadataJson.IsEmpty: false, ItemValuesCloseBracketOffset: > 0 } baseline)
-            return false;
-
-        ReadOnlySpan<byte> json = baseline.MetadataJson.Span;
-        var itemValuesClose = baseline.ItemValuesCloseBracketOffset;
-        var wordsClose = baseline.WordsCloseBracketOffset;
-
-        using Utf8JsonWriter writer = new(buffer);
-
-        if (metadata.HasDeltaPropertyDefinitions)
-        {
-            buffer.Write("{\"propertyDefinitions\":"u8);
-            WritePropertyDefinitionsArray(writer, metadata.PropertyDefinitions);
-            writer.Flush();
-            buffer.Write(json[baseline.PropertyDefinitionsEndOffset..itemValuesClose]);
-        }
-        else
-        {
-            buffer.Write(json[..itemValuesClose]);
-        }
-
-        if (metadata.DeltaItemValues is { Count: > 0 } addedItems)
-        {
-            for (var i = 0; i < addedItems.Count; i++)
-            {
-                if (baseline.ItemValues.Length + i > 0)
-                    buffer.WriteByte((byte)',');
-
-                writer.Reset(buffer);
-                WriteItemValueEntry(writer, addedItems[i]);
-                writer.Flush();
-            }
-        }
-
-        buffer.Write(json[itemValuesClose..wordsClose]);
-
-        if (metadata.DeltaWords is { Count: > 0 } addedWords)
-        {
-            for (var i = 0; i < addedWords.Count; i++)
-            {
-                if (baseline.Words.Length + i > 0)
-                    buffer.WriteByte((byte)',');
-
-                writer.Reset(buffer);
-                WriteWordEntry(writer, addedWords[i]);
-                writer.Flush();
-            }
-        }
-
-        buffer.Write(json[wordsClose..]);
-        return true;
-    }
-
-    private static void WriteMetadata(Utf8JsonWriter writer, WebRenderMetadata metadata)
-    {
-        writer.WriteStartObject();
-
-        WritePropertyDefinitions(writer, metadata.PropertyDefinitions);
-        WriteBindings(writer, metadata.Bindings);
-        WriteItemsTemplates(writer, metadata.ItemsTemplates);
-        WriteEvents(writer, metadata.Events);
-        WriteInteractions(writer, metadata.Interactions);
-        WriteValidations(writer, metadata.Validations);
-        WriteExposedProperties(writer, metadata.ExposedProperties);
-        WriteValidationTargets(writer, metadata.ValidationTargets);
-        WriteItemValues(writer, metadata.ItemValues);
-        WriteWords(writer, metadata.Words);
-        WriteCompileWarnings(writer, metadata.CompileWarnings);
-        WriteComponentTypes(writer, metadata.ComponentTypes);
-        WriteItemsFilterSort(writer, metadata.ItemsFilterSort);
-
-        writer.WriteEndObject();
-    }
-
-    private static void WriteComponentTypes(Utf8JsonWriter writer, IReadOnlyList<string> componentTypes)
-    {
-        if (componentTypes.Count == 0)
-            return;
-
-        writer.WriteStartArray("componentTypes");
-
-        for (var i = 0; i < componentTypes.Count; i++)
-            writer.WriteStringValue(componentTypes[i]);
-
-        writer.WriteEndArray();
-    }
-
-    private static void WritePropertyDefinitions(Utf8JsonWriter writer, IReadOnlyList<WebRenderPropertyDefinitionMetadata> definitions)
-    {
-        writer.WritePropertyName("propertyDefinitions");
-        WritePropertyDefinitionsArray(writer, definitions);
-    }
-
-    private static void WritePropertyDefinitionsArray(Utf8JsonWriter writer, IReadOnlyList<WebRenderPropertyDefinitionMetadata> definitions)
-    {
-        writer.WriteStartArray();
-
-        for (var i = 0; i < definitions.Count; i++)
-        {
-            WebRenderPropertyDefinitionMetadata property = definitions[i];
-
-            writer.WriteStartObject();
-            writer.WriteString("propertyId", property.PropertyId);
-            writer.WriteString("componentTypeKey", property.ComponentTypeKey);
-            writer.WriteString("propertyName", property.PropertyName);
-            WriteOperations(writer, property.Operations);
-
-            if (property.Translatable)
-                writer.WriteBoolean("translatable", true);
-
-            writer.WriteEndObject();
-        }
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteOperations(Utf8JsonWriter writer, IReadOnlyList<WebDomOperation> operations)
-    {
-        writer.WriteStartArray("operations");
-
-        for (var i = 0; i < operations.Count; i++)
-        {
-            WebDomOperation operation = operations[i];
-
-            writer.WriteStartObject();
-            writer.WriteString("kind", operation.Kind);
-            WriteOptionalString(writer, "target", operation.Target);
-            WriteOptionalString(writer, "name", operation.Name);
-            WriteOptionalString(writer, "converter", operation.Converter);
-
-            if (operation.Condition is { } condition)
-                writer.WriteString("condition", condition.ToString());
-
-            WriteOptionalString(writer, "value", operation.Value);
-
-            if (operation.Optional)
-                writer.WriteBoolean("optional", true);
-
-            if (operation.ConvertsNull)
-                writer.WriteBoolean("convertsNull", true);
-
-            writer.WriteEndObject();
-        }
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteOptionalString(Utf8JsonWriter writer, string propertyName, string? value)
-    {
-        if (value is not null)
-            writer.WriteString(propertyName, value);
-    }
-
-    private static void WriteBindings(Utf8JsonWriter writer, IReadOnlyList<WebRenderBindingMetadata> bindings)
-    {
-        // No `kind`: nothing on the client reads it. `mode` only when it is not the default.
-        writer.WriteStartArray("bindings");
-
-        for (var i = 0; i < bindings.Count; i++)
-        {
-            WebRenderBindingMetadata binding = bindings[i];
-
-            writer.WriteStartObject();
-            writer.WriteNumber("bindingId", binding.BindingId.Value);
-            writer.WriteNumber("componentId", binding.ComponentId.Value);
-            writer.WriteString("propertyId", binding.PropertyId);
-
-            if (binding.Mode != UIBindingMode.OneWay)
-                writer.WriteString("mode", binding.Mode.ToString());
-
-            if (binding.DynamicParameterComponentIds.Count > 0)
-            {
-                writer.WritePropertyName("dynamicParameterComponentIds");
-                WriteComponentIds(writer, binding.DynamicParameterComponentIds);
-            }
-
-            WriteOptionalString(writer, "itemTemplate", binding.ItemTemplate);
-
-            if (binding.ItemTemplateParameters is { } parameters)
-            {
-                writer.WriteStartArray("itemTemplateParameters");
-
-                for (var j = 0; j < parameters.Count; j++)
-                {
-                    WebRenderBindingParameterMetadata parameter = parameters[j];
-
-                    writer.WriteStartObject();
-                    writer.WriteString("kind", parameter.Kind.ToString());
-
-                    if (parameter.ComponentId is { } componentId)
-                        writer.WriteNumber("componentId", componentId.Value);
-
-                    if (parameter.Value is not null)
-                    {
-                        writer.WritePropertyName("value");
-                        WriteWireValue(writer, parameter.Value);
-                    }
-
-                    writer.WriteEndObject();
-                }
-
-                writer.WriteEndArray();
-            }
-
-            if (binding.Optional)
-                writer.WriteBoolean("optional", true);
-
-            if (binding.FallbackValue is not null)
-            {
-                writer.WritePropertyName("fallbackValue");
-                WriteWireValue(writer, binding.FallbackValue);
-            }
-
-            if (binding.Content)
-                writer.WriteBoolean("content", true);
-
-            writer.WriteEndObject();
-        }
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteComponentIds(Utf8JsonWriter writer, IReadOnlyList<UIComponentId> ids)
-    {
-        writer.WriteStartArray();
-
-        for (var i = 0; i < ids.Count; i++)
-            writer.WriteNumberValue(ids[i].Value);
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteWireValue(Utf8JsonWriter writer, object? value)
-    {
-        if (value is null)
-        {
-            writer.WriteNullValue();
-            return;
-        }
-
-        JsonSerializer.Serialize(writer, value, value.GetType(), WebWireJson.Options);
-    }
-
-    private static void WriteItemsTemplates(Utf8JsonWriter writer, IReadOnlyList<WebRenderItemsTemplateMetadata> templates)
-    {
-        writer.WriteStartArray("items");
-
-        for (var i = 0; i < templates.Count; i++)
-        {
-            WebRenderItemsTemplateMetadata itemsTemplate = templates[i];
-
-            writer.WriteStartObject();
-            writer.WriteNumber("componentId", itemsTemplate.ComponentId.Value);
-            WriteOptionalString(writer, "templateKeyPropertyName", itemsTemplate.TemplateKeyPropertyName);
-            WriteOptionalString(writer, "fallbackTemplateKey", itemsTemplate.FallbackTemplateKey);
-            WriteOptionalString(writer, "itemWrapperElementName", itemsTemplate.ItemWrapperElementName);
-            WriteOptionalString(writer, "itemWrapperClassName", itemsTemplate.ItemWrapperClassName);
-            WriteOptionalString(writer, "itemWrapperRole", itemsTemplate.ItemWrapperRole);
-
-            if (itemsTemplate.AnnouncesSelection)
-                writer.WriteBoolean("announcesSelection", true);
-
-            WriteOptionalString(writer, "rowDecorator", itemsTemplate.RowDecorator);
-
-            if (itemsTemplate.ItemPaths is { } itemPaths)
-            {
-                writer.WriteStartArray("itemPaths");
-
-                for (var j = 0; j < itemPaths.Count; j++)
-                    writer.WriteStringValue(itemPaths[j]);
-
-                writer.WriteEndArray();
-            }
-
-            if (itemsTemplate.Composite is { } composite)
-            {
-                writer.WriteStartObject("composite");
-                WriteOptionalString(writer, "itemElementName", composite.ItemElementName);
-                WriteOptionalString(writer, "itemClassName", composite.ItemClassName);
-                WriteOptionalString(writer, "itemRole", composite.ItemRole);
-                WriteOptionalString(writer, "hostSlotVariantKey", composite.HostSlotVariantKey);
-                writer.WriteStartArray("slots");
-
-                for (var j = 0; j < composite.Slots.Count; j++)
-                {
-                    WebRenderItemsCompositeSlotMetadata slot = composite.Slots[j];
-
-                    writer.WriteStartObject();
-                    WriteOptionalString(writer, "variantKey", slot.VariantKey);
-                    WriteOptionalString(writer, "wrapperElementName", slot.WrapperElementName);
-                    WriteOptionalString(writer, "wrapperClassName", slot.WrapperClassName);
-                    WriteOptionalString(writer, "wrapperRole", slot.WrapperRole);
-                    WriteOptionalString(writer, "variantKeyPropertyName", slot.VariantKeyPropertyName);
-
-                    if (slot.WrapperAttributes is { } attributes)
-                    {
-                        writer.WriteStartObject("wrapperAttributes");
-
-                        foreach (KeyValuePair<string, string> pair in attributes)
-                            writer.WriteString(pair.Key, pair.Value);
-
-                        writer.WriteEndObject();
-                    }
-
-                    writer.WriteEndObject();
-                }
-
-                writer.WriteEndArray();
-                writer.WriteEndObject();
-            }
-
-            writer.WriteEndObject();
-        }
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteEvents(Utf8JsonWriter writer, IReadOnlyList<WebRenderEventMetadata> events)
-    {
-        // `showsPending` only when a command turned the mark off.
-        writer.WriteStartArray("events");
-
-        for (var i = 0; i < events.Count; i++)
-        {
-            WebRenderEventMetadata compiledEvent = events[i];
-
-            writer.WriteStartObject();
-            writer.WriteNumber("eventId", compiledEvent.EventId.Value);
-            writer.WriteNumber("componentId", compiledEvent.Address.ComponentId.Value);
-            writer.WriteString("eventName", compiledEvent.Address.EventName);
-            writer.WritePropertyName("dynamicParameterComponentIds");
-            WriteComponentIds(writer, compiledEvent.DynamicParameterComponentIds);
-
-            if (!compiledEvent.ShowsPending)
-                writer.WriteBoolean("showsPending", false);
-
-            writer.WriteEndObject();
-        }
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteInteractions(Utf8JsonWriter writer, IReadOnlyList<WebRenderInteractionMetadata> interactions)
-    {
-        writer.WriteStartArray("interactions");
-
-        for (var i = 0; i < interactions.Count; i++)
-        {
-            WebRenderInteractionMetadata interaction = interactions[i];
-
-            writer.WriteStartObject();
-            writer.WriteString("sourceKind", interaction.SourceKind.ToString());
-            writer.WritePropertyName("source");
-            WritePropertyReferenceOrNull(writer, interaction.Source);
-
-            // A row's own interaction names its row with the event, and only then: every other event interaction stays its size.
-            if (interaction.SourceEvent is { } sourceEvent)
-            {
-                writer.WriteStartObject("sourceEvent");
-                writer.WriteNumber("componentId", sourceEvent.ComponentId.Value);
-                writer.WriteString("eventName", sourceEvent.EventName);
-
-                if (interaction.RowKey is not null)
-                {
-                    writer.WritePropertyName("rowKey");
-                    WriteWireValue(writer, interaction.RowKey);
-                }
-
-                writer.WriteEndObject();
-            }
-            else
-            {
-                writer.WriteNull("sourceEvent");
-            }
-
-            writer.WritePropertyName("target");
-            WritePropertyReferenceOrNull(writer, interaction.Target);
-            writer.WriteString("actionKind", interaction.ActionKind.ToString());
-            writer.WritePropertyName("effect");
-            WriteWireValue(writer, interaction.Effect);
-            writer.WriteString("operator", interaction.Operator.ToString());
-            writer.WritePropertyName("value");
-            WriteWireValue(writer, interaction.Value);
-            writer.WritePropertyName("trueValue");
-            WriteWireValue(writer, interaction.TrueValue);
-            writer.WritePropertyName("falseValue");
-            WriteWireValue(writer, interaction.FalseValue);
-            writer.WriteEndObject();
-        }
-
-        writer.WriteEndArray();
-    }
-
-    private static void WritePropertyReferenceOrNull(Utf8JsonWriter writer, WebRenderPropertyMetadata? reference)
-    {
-        if (reference is null)
-        {
-            writer.WriteNullValue();
-            return;
-        }
-
-        writer.WriteStartObject();
-        writer.WriteNumber("componentId", reference.ComponentId.Value);
-        writer.WriteString("propertyId", reference.PropertyId);
-        writer.WritePropertyName("dynamicParameterComponentIds");
-        WriteComponentIds(writer, reference.DynamicParameterComponentIds);
-        writer.WriteEndObject();
-    }
-
-    private static void WriteValidations(Utf8JsonWriter writer, IReadOnlyList<WebRenderValidationMetadata> validations)
-    {
-        writer.WriteStartArray("validations");
-
-        for (var i = 0; i < validations.Count; i++)
-        {
-            WebRenderValidationMetadata validation = validations[i];
-
-            writer.WriteStartObject();
-            writer.WriteStartObject("target");
-            writer.WriteNumber("componentId", validation.Target.ComponentId.Value);
-            writer.WriteString("propertyId", validation.Target.PropertyId);
-            writer.WriteEndObject();
-            writer.WriteString("trigger", validation.Trigger.ToString());
-            writer.WriteString("operator", validation.Operator.ToString());
-            writer.WritePropertyName("value");
-            WriteWireValue(writer, validation.Value);
-
-            if (validation.ValueSource is { } source)
-            {
-                writer.WriteStartObject("valueSource");
-                writer.WriteNumber("componentId", source.Value);
-                writer.WriteEndObject();
-            }
-            else
-            {
-                writer.WriteNull("valueSource");
-            }
-
-            writer.WriteString("severity", validation.Severity.ToString());
-            writer.WritePropertyName("message");
-            WriteWireValue(writer, validation.Message);
-            writer.WriteEndObject();
-        }
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteExposedProperties(Utf8JsonWriter writer, IReadOnlyList<WebRenderPropertyMetadata> exposed)
-    {
-        writer.WriteStartArray("exposedProperties");
-
-        for (var i = 0; i < exposed.Count; i++)
-        {
-            WebRenderPropertyMetadata property = exposed[i];
-
-            writer.WriteStartObject();
-            writer.WriteNumber("componentId", property.ComponentId.Value);
-            writer.WriteString("propertyId", property.PropertyId);
-
-            if (property.Content)
-                writer.WriteBoolean("content", true);
-
-            writer.WriteEndObject();
-        }
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteValidationTargets(Utf8JsonWriter writer, IReadOnlyList<WebRenderValidationTargetMetadata> targets)
-    {
-        writer.WriteStartArray("validationTargets");
-
-        for (var i = 0; i < targets.Count; i++)
-        {
-            WebRenderValidationTargetMetadata target = targets[i];
-
-            writer.WriteStartObject();
-            writer.WriteNumber("componentId", target.ComponentId.Value);
-            writer.WriteStartObject("message");
-            writer.WriteNumber("componentId", target.Message.ComponentId.Value);
-            writer.WriteString("propertyId", target.Message.PropertyId);
-            writer.WriteEndObject();
-            writer.WriteEndObject();
-        }
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteItemValues(Utf8JsonWriter writer, IReadOnlyList<WebRenderItemValuesMetadata> itemValues)
-    {
-        // Each item written as a change carries it, so a row the page reconciles reads the same either way.
-        writer.WriteStartArray("itemValues");
-
-        for (var i = 0; i < itemValues.Count; i++)
-            WriteItemValueEntry(writer, itemValues[i]);
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteItemValueEntry(Utf8JsonWriter writer, WebRenderItemValuesMetadata entry)
-    {
-        writer.WriteStartObject();
-        writer.WriteNumber("componentId", entry.ComponentId.Value);
-
-        if (entry.DynamicParameters.Count > 0)
-        {
-            writer.WritePropertyName("dynamicParameters");
-            WriteWireValue(writer, entry.DynamicParameters);
-        }
-
-        writer.WritePropertyName("items");
-        WriteWireValue(writer, entry.Items);
-        writer.WriteEndObject();
-    }
-
-    private static void WriteWords(Utf8JsonWriter writer, IReadOnlyList<WebRenderWordMetadata> words)
-    {
-        // The key as it came: a string, or a phrase in its own wire shape.
-        writer.WriteStartArray("words");
-
-        for (var i = 0; i < words.Count; i++)
-            WriteWordEntry(writer, words[i]);
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteWordEntry(Utf8JsonWriter writer, WebRenderWordMetadata word)
-    {
-        writer.WriteStartObject();
-        writer.WriteNumber("componentId", word.ComponentId.Value);
-        writer.WriteString("propertyId", word.PropertyId);
-
-        if (word.DynamicParameters.Count > 0)
-        {
-            writer.WritePropertyName("dynamicParameters");
-            WriteWireValue(writer, word.DynamicParameters);
-        }
-
-        writer.WritePropertyName("key");
-        WriteWireValue(writer, word.Key);
-        writer.WriteEndObject();
-    }
-
-    private static void WriteCompileWarnings(Utf8JsonWriter writer, IReadOnlyList<string> warnings)
-    {
-        if (warnings.Count == 0)
-        {
-            writer.WriteNull("compileWarnings");
-            return;
-        }
-
-        writer.WriteStartArray("compileWarnings");
-
-        for (var i = 0; i < warnings.Count; i++)
-            writer.WriteStringValue(warnings[i]);
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteItemsFilterSort(Utf8JsonWriter writer, IReadOnlyList<WebRenderItemsFilterSortMetadata> list)
-    {
-        writer.WriteStartArray("itemsFilterSort");
-
-        for (var i = 0; i < list.Count; i++)
-        {
-            WebRenderItemsFilterSortMetadata itemsFilterSort = list[i];
-
-            writer.WriteStartObject();
-            writer.WriteNumber("componentId", itemsFilterSort.ComponentId.Value);
-            writer.WriteStartArray("filters");
-
-            for (var j = 0; j < itemsFilterSort.Filters.Count; j++)
-            {
-                WebRenderItemsFilterMetadata filter = itemsFilterSort.Filters[j];
-
-                writer.WriteStartObject();
-                writer.WriteString("itemProperty", filter.ItemProperty);
-                writer.WriteString("operator", filter.Operator.ToString());
-                writer.WritePropertyName("value");
-                WriteWireValue(writer, filter.Value);
-                writer.WritePropertyName("source");
-                WriteSimplePropertyReferenceOrNull(writer, filter.Source);
-                writer.WriteString("activeOperator", filter.ActiveOperator.ToString());
-                writer.WritePropertyName("activeValue");
-                WriteWireValue(writer, filter.ActiveValue);
-                writer.WriteEndObject();
-            }
-
-            writer.WriteEndArray();
-            writer.WriteStartArray("sorts");
-
-            for (var j = 0; j < itemsFilterSort.Sorts.Count; j++)
-            {
-                WebRenderItemsSortMetadata sort = itemsFilterSort.Sorts[j];
-
-                writer.WriteStartObject();
-                writer.WriteString("itemProperty", sort.ItemProperty);
-                writer.WriteString("direction", sort.Direction.ToString());
-                writer.WriteNumber("priority", sort.Priority);
-                writer.WritePropertyName("source");
-                WriteSimplePropertyReferenceOrNull(writer, sort.Source);
-                writer.WriteString("activeOperator", sort.ActiveOperator.ToString());
-                writer.WritePropertyName("activeValue");
-                WriteWireValue(writer, sort.ActiveValue);
-                writer.WriteEndObject();
-            }
-
-            writer.WriteEndArray();
-            writer.WriteEndObject();
-        }
-
-        writer.WriteEndArray();
-    }
-
-    private static void WriteSimplePropertyReferenceOrNull(Utf8JsonWriter writer, WebRenderPropertyMetadata? reference)
-    {
-        if (reference is null)
-        {
-            writer.WriteNullValue();
-            return;
-        }
-
-        writer.WriteStartObject();
-        writer.WriteNumber("componentId", reference.ComponentId.Value);
-        writer.WriteString("propertyId", reference.PropertyId);
-        writer.WriteEndObject();
     }
 }

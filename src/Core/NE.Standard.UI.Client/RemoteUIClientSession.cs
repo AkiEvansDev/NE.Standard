@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
@@ -7,6 +9,7 @@ using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http.Connections;
+using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Shell.Runtime;
 
 namespace NE.Standard.UI.Client;
@@ -17,9 +20,14 @@ namespace NE.Standard.UI.Client;
 /// </summary>
 public sealed class RemoteUIClientSession : IAsyncDisposable, IDisposable
 {
+    private const int MaxCachedViews = 32;
+    private const int MaxCachedWords = 16;
     private static readonly HttpRequestOptionsKey<bool> BypassSessionKeyGate = new("NE.Standard.UI.BypassSessionKeyGate");
 
     private readonly Func<HttpMessageHandler>? _handlerFactory;
+    private readonly SocketsHttpHandler? _sharedSocketHandler;
+    private readonly ConcurrentDictionary<string, CompiledView> _cachedViews = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, CachedRemoteWordTable> _cachedWords = new(StringComparer.Ordinal);
     private readonly List<RemoteUIClientTransport> _transports = [];
     private readonly Dictionary<string, ArmedSessionRotation> _armedRotations = [with(StringComparer.Ordinal)];
     private readonly Lock _rotationSync = new();
@@ -27,13 +35,21 @@ public sealed class RemoteUIClientSession : IAsyncDisposable, IDisposable
     private bool _disposed;
 
     /// <summary>Initializes a new remote client session for <paramref name="baseAddress"/>.</summary>
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient owns and disposes the message handler created by CreateMessageHandler.")]
+    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "HttpClient and RemoteUIClientSession own and dispose the created HTTP handlers.")]
     public RemoteUIClientSession(Uri baseAddress, Func<HttpMessageHandler>? handlerFactory = null, HttpTransportType? transportType = null)
     {
         ArgumentNullException.ThrowIfNull(baseAddress);
 
         BaseAddress = baseAddress;
         _handlerFactory = handlerFactory;
+        _sharedSocketHandler = handlerFactory is null
+            ? new SocketsHttpHandler
+            {
+                UseCookies = false,
+                AllowAutoRedirect = false,
+                AutomaticDecompression = DecompressionMethods.All
+            }
+            : null;
         TransportType = transportType;
         ClientWindowId = Guid.NewGuid().ToString("N");
         Cookies = new CookieContainer();
@@ -180,9 +196,44 @@ public sealed class RemoteUIClientSession : IAsyncDisposable, IDisposable
     {
         HttpMessageHandler inner = _handlerFactory is not null
             ? _handlerFactory()
-            : new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false };
+            : new NonOwningSocketHandler(_sharedSocketHandler!);
 
         return new CookieTrackingHandler(this, Cookies, BaseAddress, inner);
+    }
+
+    internal string? GetKnownViewsHeader()
+        => _cachedViews.IsEmpty ? null : string.Join(",", _cachedViews.Keys);
+
+    internal bool TryGetCachedView(string fingerprint, [NotNullWhen(true)] out CompiledView? view)
+        => _cachedViews.TryGetValue(fingerprint, out view);
+
+    internal void CacheView(string fingerprint, CompiledView view)
+    {
+        if (string.IsNullOrWhiteSpace(fingerprint))
+            return;
+
+        if (_cachedViews.Count >= MaxCachedViews && !_cachedViews.ContainsKey(fingerprint))
+            _cachedViews.Clear();
+
+        _cachedViews[fingerprint] = view;
+    }
+
+    internal string? GetKnownWordsHeader()
+        => _cachedWords.IsEmpty ? null : string.Join(",", _cachedWords.Keys);
+
+    internal bool TryGetCachedWords(string language, string version, [NotNullWhen(true)] out CachedRemoteWordTable? table)
+        => _cachedWords.TryGetValue($"{language}:{version}", out table);
+
+    internal void CacheWords(CachedRemoteWordTable table)
+    {
+        if (string.IsNullOrWhiteSpace(table.Language) || string.IsNullOrWhiteSpace(table.Version))
+            return;
+
+        var key = $"{table.Language}:{table.Version}";
+        if (_cachedWords.Count >= MaxCachedWords && !_cachedWords.ContainsKey(key))
+            _cachedWords.Clear();
+
+        _cachedWords[key] = table;
     }
 
     private void RemoveTransport(RemoteUIClientTransport transport)
@@ -211,6 +262,7 @@ public sealed class RemoteUIClientSession : IAsyncDisposable, IDisposable
             await active[i].CloseAsync(CancellationToken.None).ConfigureAwait(false);
 
         HttpClient.Dispose();
+        _sharedSocketHandler?.Dispose();
     }
 
     /// <inheritdoc />
@@ -232,10 +284,11 @@ public sealed class RemoteUIClientSession : IAsyncDisposable, IDisposable
         if (active.Length == 0)
         {
             HttpClient.Dispose();
+            _sharedSocketHandler?.Dispose();
             return;
         }
 
-        _ = CloseAndDisposeAsync(active, HttpClient);
+        _ = CloseAndDisposeAsync(active, HttpClient, _sharedSocketHandler);
     }
 
     private void ReleaseArmedRotations()
@@ -254,7 +307,7 @@ public sealed class RemoteUIClientSession : IAsyncDisposable, IDisposable
     private sealed record ArmedSessionRotation(Task Previous, TaskCompletionSource Completion);
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Best-effort background close during synchronous Dispose must not fault unobserved tasks.")]
-    private static async Task CloseAndDisposeAsync(RemoteUIClientTransport[] active, HttpClient httpClient)
+    private static async Task CloseAndDisposeAsync(RemoteUIClientTransport[] active, HttpClient httpClient, SocketsHttpHandler? sharedSocketHandler)
     {
         try
         {
@@ -272,6 +325,23 @@ public sealed class RemoteUIClientSession : IAsyncDisposable, IDisposable
         finally
         {
             httpClient.Dispose();
+            sharedSocketHandler?.Dispose();
+        }
+    }
+
+    private sealed class NonOwningSocketHandler(SocketsHttpHandler shared) : HttpMessageHandler
+    {
+        private readonly HttpMessageInvoker _invoker = new(shared, disposeHandler: false);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => _invoker.SendAsync(request, cancellationToken);
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                _invoker.Dispose();
+
+            base.Dispose(disposing);
         }
     }
 
@@ -319,3 +389,11 @@ public sealed class RemoteUIClientSession : IAsyncDisposable, IDisposable
             => Uri.Compare(expected, candidate, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0;
     }
 }
+
+internal sealed record CachedRemoteWordTable(
+    string Language,
+    string Version,
+    FrozenDictionary<string, string> Words,
+    bool Complete,
+    string[] Prefixes,
+    bool ReportMissing);

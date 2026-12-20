@@ -27,12 +27,12 @@ public sealed class RowEffectRenderTests
         (_, WebRenderMetadata metadata) = await RenderedView.RenderResultAsync<RowEffectView>();
 
         using JsonDocument json = JsonDocument.Parse(WebShellRenderer.SerializeMetadata(metadata));
-        JsonElement[] interactions = [.. json.RootElement.GetProperty("interactions").EnumerateArray()];
-        JsonElement[] keyed = [.. interactions.Where(static interaction => interaction.GetProperty("sourceEvent").TryGetProperty("rowKey", out _))];
+        JsonElement[] interactions = [.. json.RootElement.GetProperty("ix").EnumerateArray()];
+        JsonElement[] keyed = [.. interactions.Where(static interaction => interaction[4].GetArrayLength() > 2)];
 
         Assert.NotEmpty(keyed);
-        Assert.All(keyed, static interaction => Assert.Equal("copy", interaction.GetProperty("sourceEvent").GetProperty("rowKey").GetString()));
-        _ = Assert.Single(interactions, static interaction => !interaction.GetProperty("sourceEvent").TryGetProperty("rowKey", out _));
+        Assert.All(keyed, static interaction => Assert.Equal("copy", interaction[4][2].GetString()));
+        _ = Assert.Single(interactions, static interaction => interaction[4].GetArrayLength() == 2);
     }
 
     private sealed class RowEffectView : UIViewBase, IUIViewDefinition

@@ -13,10 +13,12 @@ internal sealed partial class UIRuntime
     // How many updates may leave the queue between a page's render and its attach before the attach is sent the whole page again.
     private const int MaxUpdatesPastRender = 4096;
 
-    // The render a page's first attach may start from: its page id, the sequence it read, and every update drained since — the
-    // flush sends them to whoever is attached, which is not yet that page. Null once that attach has come, or past the bound.
-    private string? _renderPageId;
-    private long _renderSequence;
+    // How many unattached renders one runtime remembers at once, so concurrent tabs rendering a shared runtime each start from their own render.
+    private const int MaxRenderTickets = 4;
+
+    private readonly record struct RenderTicket(string PageId, long Sequence);
+
+    private readonly List<RenderTicket> _renderTickets = [];
     private List<PendingUpdate>? _drainedPastRender;
 
     /// <inheritdoc />
@@ -38,9 +40,7 @@ internal sealed partial class UIRuntime
             ServerChangeSet values = BuildInitialChangeSetNoLock(bindingIds);
             List<ServerCollectionChangeUIUpdate> collections = BuildInitialCollectionChangesNoLock();
 
-            _renderPageId = pageId;
-            _renderSequence = _updateSequence;
-            _drainedPastRender = [];
+            RecordRenderNoLock(pageId, _updateSequence);
 
             return new UIRenderSnapshot { Changes = new ServerChangeSet { Updates = [.. values.Updates, .. collections] }, Sequence = _updateSequence };
         }
@@ -61,6 +61,8 @@ internal sealed partial class UIRuntime
         await _stateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            DrainControllerChangesNoLock();
+
             ServerChangeSet values = BuildInitialChangeSetNoLock(bindingIds);
             List<ServerCollectionChangeUIUpdate> collections = BuildInitialCollectionChangesNoLock();
 
@@ -72,33 +74,96 @@ internal sealed partial class UIRuntime
         }
     }
 
+    private void RecordRenderNoLock(string pageId, long sequence)
+    {
+        var existingIndex = FindRenderTicketIndexNoLock(pageId);
+
+        if (existingIndex >= 0)
+            _renderTickets.RemoveAt(existingIndex);
+        else if (_renderTickets.Count >= MaxRenderTickets)
+            _renderTickets.RemoveAt(0);
+
+        _renderTickets.Add(new RenderTicket(pageId, sequence));
+        _drainedPastRender ??= [];
+        TrimDrainedPastRenderNoLock();
+    }
+
+    private int FindRenderTicketIndexNoLock(string? pageId)
+    {
+        if (pageId is null)
+            return -1;
+
+        for (var i = 0; i < _renderTickets.Count; i++)
+        {
+            if (string.Equals(_renderTickets[i].PageId, pageId, StringComparison.Ordinal))
+                return i;
+        }
+
+        return -1;
+    }
+
+    private void TrimDrainedPastRenderNoLock()
+    {
+        if (_renderTickets.Count == 0)
+        {
+            _drainedPastRender = null;
+            return;
+        }
+
+        if (_drainedPastRender is not { Count: > 0 } drained)
+            return;
+
+        var oldestSequence = _renderTickets[0].Sequence;
+        var dropCount = 0;
+
+        while (dropCount < drained.Count && drained[dropCount].Sequence <= oldestSequence)
+            dropCount++;
+
+        if (dropCount > 0)
+            drained.RemoveRange(0, dropCount);
+    }
+
     /// <summary>
-    /// What the page this runtime's render was read for is sent at its attach, when it presents that render's sequence: every update
-    /// queued past it, drained or still waiting. Null for any other attach, which takes the whole snapshot; asked once either way.
+    /// What the page a render of this runtime was read for is sent at its attach, when it presents that render's sequence: every update
+    /// queued past it, drained or still waiting. Null for any other attach, which takes the whole snapshot; asked once per render ticket.
     /// </summary>
     private ServerChangeSet? TakeChangesPastRenderNoLock(string instanceId, long? since)
     {
-        List<PendingUpdate>? drained = _drainedPastRender;
-        var renderPageId = _renderPageId;
-        var renderSequence = _renderSequence;
+        var ticketIndex = FindRenderTicketIndexNoLock(PageIdOf(instanceId));
 
-        ForgetRenderNoLock();
-
-        if (since is null || drained is null || since.Value != renderSequence || _pendingFullResync || !string.Equals(PageIdOf(instanceId), renderPageId, StringComparison.Ordinal))
+        if (ticketIndex < 0)
             return null;
+
+        RenderTicket ticket = _renderTickets[ticketIndex];
+        List<PendingUpdate>? drained = _drainedPastRender;
+
+        _renderTickets.RemoveAt(ticketIndex);
+
+        if (since is null || drained is null || since.Value != ticket.Sequence || _pendingFullResync)
+        {
+            TrimDrainedPastRenderNoLock();
+            return null;
+        }
 
         List<ServerUIUpdate> updates = [with(drained.Count + _pendingUpdateCount + 1)];
 
-        AppendPastRender(updates, drained, renderSequence);
-        AppendPastRender(updates, _pendingUpdates, renderSequence);
+        AppendPastRender(updates, drained, ticket.Sequence);
+        AppendPastRender(updates, _pendingUpdates, ticket.Sequence);
+
+        TrimDrainedPastRenderNoLock();
+
+        var queryDrifted = HasQueryParameterDriftNoLock();
 
         // The page drops its unsaved-work flag before it applies an attach's answer, as it does for a snapshot.
-        if (HoldsUnsavedWork)
-            updates.Add(PageState());
+        if (HoldsUnsavedWork || queryDrifted)
+            updates.Add(PageState(queryDrifted));
 
         // A list filled an Add at a time between the render and the attach goes as one insert, which the page reads as one refill.
         return UIChangeDelivery.MergeRuns(new ServerChangeSet { Updates = [.. updates] }.For(instanceId));
     }
+
+    private string? PageIdOf(string instanceId)
+        => _connections.TryGetHandle(instanceId)?.Instance.PageId;
 
     private static void AppendPastRender(List<ServerUIUpdate> updates, List<PendingUpdate> queued, long renderSequence)
     {
@@ -109,31 +174,49 @@ internal sealed partial class UIRuntime
         }
     }
 
-    private string? PageIdOf(string instanceId)
-        => _connections.TryGetHandle(instanceId)?.Instance.PageId;
-
-    /// <summary>Keeps what a drain takes from the queue while a render waits for its page's attach.</summary>
+    /// <summary>Keeps what a drain takes from the queue while one or more renders wait for their pages' attaches.</summary>
     private void KeepDrainedPastRenderNoLock()
     {
-        if (_drainedPastRender is not { } drained || _pendingUpdateCount == 0)
+        if (_renderTickets.Count == 0 || _drainedPastRender is not { } drained || _pendingUpdateCount == 0)
             return;
 
-        if (drained.Count + _pendingUpdateCount > MaxUpdatesPastRender)
+        while (_renderTickets.Count > 0)
         {
-            ForgetRenderNoLock();
-            return;
+            var oldestSequence = _renderTickets[0].Sequence;
+            var added = CountUpdatesPast(_pendingUpdates, oldestSequence);
+
+            if (drained.Count + added <= MaxUpdatesPastRender)
+            {
+                for (var i = 0; i < _pendingUpdates.Count; i++)
+                {
+                    if (_pendingUpdates[i].Sequence > oldestSequence && _pendingUpdates[i].Update is not null)
+                        drained.Add(_pendingUpdates[i]);
+                }
+
+                return;
+            }
+
+            _renderTickets.RemoveAt(0);
+            TrimDrainedPastRenderNoLock();
+        }
+    }
+
+    private static int CountUpdatesPast(List<PendingUpdate> queued, long renderSequence)
+    {
+        var count = 0;
+
+        for (var i = 0; i < queued.Count; i++)
+        {
+            if (queued[i].Sequence > renderSequence && queued[i].Update is not null)
+                count++;
         }
 
-        for (var i = 0; i < _pendingUpdates.Count; i++)
-        {
-            if (_pendingUpdates[i].Update is not null)
-                drained.Add(_pendingUpdates[i]);
-        }
+        return count;
     }
 
     private void ForgetRenderNoLock()
     {
-        _renderPageId = null;
+        _renderTickets.Clear();
         _drainedPastRender = null;
     }
 }

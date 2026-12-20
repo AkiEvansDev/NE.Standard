@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using NE.Colors;
@@ -319,10 +320,19 @@ public sealed class WordsRenderTests
 
         var json = WebShellRenderer.SerializeMetadata(metadata);
 
+        using JsonDocument doc = JsonDocument.Parse(json);
+        var strings = doc.RootElement.GetProperty("s").EnumerateArray().Select(static entry => entry.GetString()).ToArray();
+        JsonElement[] exposed = [.. doc.RootElement.GetProperty("ep").EnumerateArray()];
+
         Assert.True(Assert.Single(metadata.ExposedProperties, static property => property.ComponentId.Value == 1).Content);
         Assert.False(Assert.Single(metadata.ExposedProperties, static property => property.ComponentId.Value == 2).Content);
-        Assert.Contains("{\"componentId\":1,\"propertyId\":\"" + propertyId + "\",\"content\":true}", json, StringComparison.Ordinal);
-        Assert.Contains("{\"componentId\":2,\"propertyId\":\"" + propertyId + "\"}", json, StringComparison.Ordinal);
+        Assert.Equal(3, exposed[0].GetArrayLength());
+        Assert.Equal(1, exposed[0][0].GetInt32());
+        Assert.Equal(propertyId, strings[exposed[0][1].GetInt32()]);
+        Assert.Equal(1, exposed[0][2].GetInt32());
+        Assert.Equal(2, exposed[1].GetArrayLength());
+        Assert.Equal(2, exposed[1][0].GetInt32());
+        Assert.Equal(propertyId, strings[exposed[1][1].GetInt32()]);
     }
 
     [Fact]

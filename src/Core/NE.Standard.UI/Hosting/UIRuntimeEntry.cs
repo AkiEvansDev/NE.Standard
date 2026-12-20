@@ -85,9 +85,6 @@ internal sealed class UIRuntimeEntry
         LastSeenAtUtc = utcNow;
         DisconnectedAtUtc = null;
 
-        if (LastFlushedAtUtc == default)
-            LastFlushedAtUtc = utcNow;
-
         return added;
     }
 
@@ -112,9 +109,12 @@ internal sealed class UIRuntimeEntry
         return true;
     }
 
+    public DateTime NextFlushAtUtc
+        => LastFlushedAtUtc == default ? DateTime.MinValue : LastFlushedAtUtc + Flush.Interval;
+
     // Deliberately not gated on IsConnected: a disconnected runtime's pending updates still need draining.
     public bool ShouldFlush(DateTime utcNow)
-        => Flush.Interval != Timeout.InfiniteTimeSpan && LastFlushedAtUtc + Flush.Interval <= utcNow;
+        => Flush.Interval != Timeout.InfiniteTimeSpan && (LastFlushedAtUtc == default || LastFlushedAtUtc + Flush.Interval <= utcNow);
 
     /// <summary>Whether every tab left this entry longer ago than its retention — the short one until a page has presented it.</summary>
     public bool IsPastRetention(DateTime utcNow, TimeSpan retention, TimeSpan unclaimedRetention)

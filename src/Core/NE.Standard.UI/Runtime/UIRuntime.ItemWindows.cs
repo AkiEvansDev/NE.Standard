@@ -79,6 +79,12 @@ internal sealed partial class UIRuntime
 
         try
         {
+            if (!RecursiveValueCoercion.IsWithinLimits(request.DynamicParameters, _application.Security.MaxClientValueElements, _application.Security.MaxClientValueDepth))
+                throw new InvalidOperationException("Dynamic parameters exceed the configured value limits.");
+
+            if (request.DynamicParameters.Length != 0)
+                throw new UnauthorizedAccessException($"A window request for component '{request.ComponentId}' must not carry row parameters.");
+
             UIItemSourceBase source;
             UIItemsQuery query;
 
@@ -123,6 +129,9 @@ internal sealed partial class UIRuntime
     /// </remarks>
     private void EnsureItemWindowHostOpenNoLock(UIComponentId componentId, object?[] dynamicParameters)
     {
+        if (View.Graph.TryGet(componentId, out UIComponentNode? node) && node.ContextParameterCount > 0)
+            throw new UnauthorizedAccessException($"A window was asked of component '{componentId}', which stands inside a row template.");
+
         if (Gates.TryGet(componentId, out UIComponentGates? host) && IsHiddenNoLock(host!.Chain, dynamicParameters))
             throw new UnauthorizedAccessException($"A window was asked of component '{componentId}', which is hidden.");
     }

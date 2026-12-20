@@ -238,20 +238,59 @@ public sealed partial class RenderPatchParityTests
         };
     }
 
-    /// <summary>The operations the page is sent for the component's binding of the property, as the client reads them.</summary>
-    private static JsonNode? FindOperations(string metadataJson, UIComponentId componentId, string property)
+    /// <summary>The operations the page is sent for the component's binding of the property, decoded from compact v2 metadata.</summary>
+    private static JsonArray? FindOperations(string metadataJson, UIComponentId componentId, string property)
     {
         JsonNode metadata = JsonNode.Parse(metadataJson)!;
-        IEnumerable<JsonNode> bindings = metadata["bindings"]!.AsArray().OfType<JsonNode>();
-        IEnumerable<JsonNode> definitions = metadata["propertyDefinitions"]!.AsArray().OfType<JsonNode>();
+        var strings = metadata["s"]?.AsArray().Select(static node => node!.GetValue<string>()).ToArray() ?? [];
+        JsonArray? bindings = metadata["b"]?.AsArray();
+        JsonArray? definitions = metadata["pd"]?.AsArray();
 
-        foreach (JsonNode binding in bindings.Where(candidate => candidate["componentId"]!.GetValue<int>() == componentId.Value))
+        if (bindings is null || definitions is null)
+            return null;
+
+        foreach (JsonNode? bindingNode in bindings)
         {
-            var propertyId = binding["propertyId"]!.GetValue<string>();
-            JsonNode? definition = definitions.FirstOrDefault(candidate => candidate["propertyId"]!.GetValue<string>() == propertyId && candidate["propertyName"]!.GetValue<string>() == property);
+            JsonArray binding = bindingNode!.AsArray();
+            if (binding[1]!.GetValue<int>() != componentId.Value)
+                continue;
 
-            if (definition is not null)
-                return definition["operations"]?.DeepClone();
+            var propertyIdIndex = binding[2]!.GetValue<int>();
+
+            foreach (JsonNode? defNode in definitions)
+            {
+                JsonArray def = defNode!.AsArray();
+                if (def[0]!.GetValue<int>() != propertyIdIndex || strings[def[2]!.GetValue<int>()] != property)
+                    continue;
+
+                JsonArray result = [];
+                foreach (JsonNode? opNode in def[3]!.AsArray())
+                {
+                    JsonArray tuple = opNode!.AsArray();
+                    JsonObject decoded = new() { ["kind"] = strings[tuple[0]!.GetValue<int>()] };
+
+                    if (tuple.Count > 1 && tuple[1]!.GetValue<int>() is >= 0 and var targetIdx)
+                        decoded["target"] = strings[targetIdx];
+                    if (tuple.Count > 2 && tuple[2]!.GetValue<int>() is >= 0 and var nameIdx)
+                        decoded["name"] = strings[nameIdx];
+                    if (tuple.Count > 3 && tuple[3]!.GetValue<int>() is >= 0 and var converterIdx)
+                        decoded["converter"] = strings[converterIdx];
+                    if (tuple.Count > 4 && tuple[4]!.GetValue<int>() is >= 0 and var conditionIdx)
+                        decoded["condition"] = strings[conditionIdx];
+                    if (tuple.Count > 5 && tuple[5]!.GetValue<int>() is >= 0 and var valueIdx)
+                        decoded["value"] = strings[valueIdx];
+
+                    var flags = tuple.Count > 6 ? tuple[6]!.GetValue<int>() : 0;
+                    if ((flags & 1) != 0)
+                        decoded["optional"] = true;
+                    if ((flags & 2) != 0)
+                        decoded["convertsNull"] = true;
+
+                    result.Add(decoded);
+                }
+
+                return result;
+            }
         }
 
         return null;

@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Globalization;
 using System.Text.Json.Serialization;
 using NE.Standard.UI.Primitives.Interaction;
 using NE.Standard.UI.Primitives.Items;
@@ -38,6 +40,85 @@ public readonly record struct UIItemFilterTerm
     /// Gets the value compared against the item property.
     /// </summary>
     public object? Value { get; }
+
+    /// <inheritdoc />
+    public bool Equals(UIItemFilterTerm other)
+        => string.Equals(ItemProperty, other.ItemProperty, StringComparison.Ordinal)
+            && Operator == other.Operator
+            && FilterValuesEqual(Value, other.Value);
+
+    private static bool FilterValuesEqual(object? left, object? right)
+    {
+        if (Equals(left, right))
+            return true;
+
+        if (left is null || right is null)
+            return false;
+
+        if (left is IList leftList and not IDictionary && right is IList rightList and not IDictionary)
+        {
+            if (leftList.Count != rightList.Count)
+                return false;
+
+            for (var i = 0; i < leftList.Count; i++)
+            {
+                if (!FilterValuesEqual(leftList[i], rightList[i]))
+                    return false;
+            }
+
+            return true;
+        }
+
+        if (IsNumeric(left) && IsNumeric(right))
+        {
+            var leftNumber = Convert.ToDouble(left, CultureInfo.InvariantCulture);
+            var rightNumber = Convert.ToDouble(right, CultureInfo.InvariantCulture);
+
+            return leftNumber.Equals(rightNumber);
+        }
+
+        return false;
+    }
+
+    private static bool IsNumeric(object value)
+        => value is byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        HashCode hash = new();
+        hash.Add(ItemProperty ?? string.Empty, StringComparer.Ordinal);
+        hash.Add(Operator);
+        AddValueHash(ref hash, Value);
+        return hash.ToHashCode();
+    }
+
+    private static void AddValueHash(ref HashCode hash, object? value)
+    {
+        if (value is null)
+        {
+            hash.Add(0);
+            return;
+        }
+
+        if (value is IList list and not IDictionary)
+        {
+            hash.Add(list.Count);
+
+            for (var i = 0; i < list.Count; i++)
+                AddValueHash(ref hash, list[i]);
+
+            return;
+        }
+
+        if (IsNumeric(value))
+        {
+            hash.Add(Convert.ToDouble(value, CultureInfo.InvariantCulture));
+            return;
+        }
+
+        hash.Add(value);
+    }
 }
 
 /// <summary>
@@ -71,7 +152,7 @@ public readonly record struct UIItemSortTerm
 /// <summary>
 /// The filtering, free-text search and ordering a window request carries, resolved down to plain terms.
 /// </summary>
-public sealed class UIItemsQuery
+public sealed class UIItemsQuery : IEquatable<UIItemsQuery>
 {
     /// <summary>
     /// Gets a query with no terms.
@@ -114,4 +195,43 @@ public sealed class UIItemsQuery
     /// <remarks>Computed, so it stays off the wire.</remarks>
     [JsonIgnore]
     public bool IsEmpty => Filters.Length == 0 && Sorts.Length == 0 && Search is null;
+
+    /// <inheritdoc />
+    public bool Equals(UIItemsQuery? other)
+    {
+        if (ReferenceEquals(this, other))
+            return true;
+
+        if (other is null
+            || !string.Equals(Search, other.Search, StringComparison.Ordinal)
+            || Filters.Length != other.Filters.Length
+            || Sorts.Length != other.Sorts.Length)
+        {
+            return false;
+        }
+
+        return Filters.AsSpan().SequenceEqual(other.Filters) && Sorts.AsSpan().SequenceEqual(other.Sorts);
+    }
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj)
+        => obj is UIItemsQuery other && Equals(other);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        HashCode hash = new();
+        hash.Add(Search, StringComparer.Ordinal);
+        hash.Add(Filters.Length);
+
+        for (var i = 0; i < Filters.Length; i++)
+            hash.Add(Filters[i]);
+
+        hash.Add(Sorts.Length);
+
+        for (var i = 0; i < Sorts.Length; i++)
+            hash.Add(Sorts[i]);
+
+        return hash.ToHashCode();
+    }
 }

@@ -82,7 +82,7 @@ public sealed class MomentWordsRenderTests
 
         Assert.Contains("data-ui-into-title", RenderedView.From(relativeHtml, "ui-text"), StringComparison.Ordinal);
         _ = Assert.Single(relativeMetadata.Words);
-        Assert.Contains("\"words\":[", relativeJson, StringComparison.Ordinal);
+        Assert.Contains("\"w\":[", relativeJson, StringComparison.Ordinal);
         Assert.Contains("\"format\":\"relative\"", relativeJson, StringComparison.Ordinal);
         Assert.DoesNotContain("data-ui-into-title", RenderedView.From(plainHtml, "ui-text"), StringComparison.Ordinal);
         Assert.Empty(plainMetadata.Words);

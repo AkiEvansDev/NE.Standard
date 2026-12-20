@@ -58,11 +58,11 @@ public sealed class DisabledRenderTests
     }
 
     [Fact]
-    public async Task AnEnabledLinkCarriesBoth()
+    public async Task AnEnabledStaticLinkCarriesLiveHrefAlone()
     {
         var root = RootTag(await RenderedView.RenderAsync<DisabledView>(), "on-link");
 
-        Assert.Contains($"{WebAttributes.Href}=\"/docs\"", root, StringComparison.Ordinal);
+        Assert.DoesNotContain($"{WebAttributes.Href}=", root, StringComparison.Ordinal);
         Assert.Contains(" href=\"/docs\"", root, StringComparison.Ordinal);
         Assert.DoesNotContain("tabindex", root, StringComparison.Ordinal);
     }

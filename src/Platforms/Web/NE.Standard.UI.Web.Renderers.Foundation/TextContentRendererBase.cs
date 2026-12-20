@@ -176,7 +176,8 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
         if (options.IncludeTextLayout)
             RenderTextLayout(context, root, container, options.AlignsRoot, options.PropertyOwnerTypeKey);
 
-        _ = container.Element("span", icon => RenderIcon(context, root, icon, options.PartsShownOperation));
+        if (options.AlwaysRenderIcon || ShouldRenderTextIcon(context))
+            _ = container.Element("span", icon => RenderIcon(context, root, icon, options.PartsShownOperation));
 
         _ = container.Element("span", body =>
         {
@@ -196,13 +197,42 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
 
                 options.Trailing?.Invoke(header);
 
-                _ = header.Element("span", badge => RenderTextBadge(context, root, container, badge, options));
+                if (ShouldRenderTextBadge(context, options))
+                    _ = header.Element("span", badge => RenderTextBadge(context, root, container, badge, options));
             });
 
-            if (options.IncludeTextLayout)
+            if (options.IncludeTextLayout && ShouldRenderTextDescription(context))
                 _ = body.Element("span", description => RenderDescription(context, root, container, description, options.PartsShownOperation));
         });
     }
+
+    private static bool ShouldRenderTextIcon(WebRenderContext context)
+        => HasLiveOrStaticProperty(context, ITextBaseComponent.IconProperty)
+            || HasLiveOrStaticProperty(context, ITextBaseComponent.IconFallbackProperty)
+            || ReadRenderValue<UIShape?>(context, ITextBaseComponent.IconShapeProperty, null) == UIShape.Circle
+            || HasDynamicProperty(context, ITextBaseComponent.IconColorProperty)
+            || HasDynamicProperty(context, ITextBaseComponent.IconSizeProperty)
+            || HasDynamicProperty(context, ITextBaseComponent.IconShapeProperty);
+
+    private static bool ShouldRenderTextBadge(WebRenderContext context, WebTextBodyOptions options)
+        => options.FieldHelpBadge
+            || !string.IsNullOrWhiteSpace(options.FallbackBadgeTitle)
+            || HasLiveOrStaticProperty(context, ITextBaseComponent.BadgeTitleProperty, emptyStringCounts: true)
+            || HasLiveOrStaticProperty(context, ITextBaseComponent.BadgeIconProperty)
+            || HasLiveOrStaticProperty(context, ITextBaseComponent.BadgeTooltipProperty)
+            || HasLiveOrStaticProperty(context, ITextBaseComponent.BadgeColorProperty)
+            || HasLiveOrStaticProperty(context, ITextBaseComponent.BadgeFillProperty)
+            || HasBoundItemOrDynamicProperty(context, ITextBaseComponent.BadgeVariantProperty)
+            || HasDynamicProperty(context, ITextBaseComponent.BadgeIconColorProperty)
+            || HasDynamicProperty(context, ITextBaseComponent.BadgeIconSizeProperty)
+            || HasDynamicProperty(context, ITextBaseComponent.BadgeTitleTypeProperty)
+            || HasDynamicProperty(context, ITextBaseComponent.BadgeTooltipPlacementProperty)
+            || (options.DefaultBadgePlacement is not null && HasDynamicProperty(context, ITextBaseComponent.BadgePlacementProperty));
+
+    private static bool ShouldRenderTextDescription(WebRenderContext context)
+        => HasLiveOrStaticProperty(context, ITextComponent.DescriptionProperty)
+            || HasDynamicProperty(context, ITextComponent.DescriptionColorProperty)
+            || HasDynamicProperty(context, ITextComponent.DescriptionTypeProperty);
 
     private static string TitleElementName(WebRenderContext context, bool includeTextLayout, string? labelForId)
     {
@@ -279,6 +309,9 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
 
         var captionBadge = options.NamesField || options.FieldHelpBadge;
         WebBadgeRenderOptions badgeOptions = captionBadge ? CaptionBadgeOptions : TextBadgeOptions;
+
+        if (options.FieldHelpBadge)
+            badgeOptions = badgeOptions with { KeepTitleElement = true };
 
         if (options.PartsShownOperation is WebDomOperation then)
             badgeOptions = FollowedBadgeOptions.GetOrAdd((badgeOptions, then), static key => key.Options with { PartsShownOperation = key.Then });
@@ -541,6 +574,66 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
             WebWords.Write(context, button, WebAttributes.Tooltip, UIStrings.InputExpand);
         });
     }
+
+    /// <summary>
+    /// Returns the caption-row copy button action for an <see cref="ICopyableInputComponent"/> when <see cref="ICopyableInputComponent.Copyable"/> is on, or <see langword="null"/>.
+    /// </summary>
+    public static Action<IHtmlElementBuilder>? RenderCopyableInput(WebRenderContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        if (ReadRenderValue<bool?>(context, ICopyableInputComponent.CopyableProperty, false) != true)
+            return null;
+
+        var silent = ReadRenderValue<bool?>(context, ICopyableInputComponent.CopyNotificationProperty, true) == false;
+        return parent => RenderInputCopyButton(context, parent, $"{InputClassPrefix}__copy", silent, ghostButton: true);
+    }
+
+    /// <summary>
+    /// Renders a built-in field copy button carrying <see cref="WebAttributes.FieldCopy"/>.
+    /// </summary>
+    public static void RenderInputCopyButton(WebRenderContext context, IHtmlElementBuilder parent, string className, bool silent, bool ghostButton)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(parent);
+
+        _ = parent.Element("button", button =>
+        {
+            _ = button.Class(className);
+
+            if (ghostButton)
+            {
+                _ = button.Class(WebClassNames.Button);
+                _ = button.Class(WebClassNames.ButtonVariant(UIButtonVariant.Ghost));
+                _ = button.Class(WebClassNames.ButtonSize(UISize.Small));
+                _ = button.Attribute(WebAttributes.TextIcon);
+            }
+
+            _ = button.Attribute("type", "button");
+            _ = button.Attribute(WebAttributes.EventBoundary);
+            _ = button.Attribute(WebAttributes.FieldCopy);
+
+            if (silent)
+                _ = button.Attribute(WebAttributes.FieldCopySilent);
+
+            WebWords.Write(context, button, "aria-label", UIStrings.ActionCopy);
+            WebWords.Write(context, button, WebAttributes.Tooltip, UIStrings.ActionCopy);
+        });
+    }
+
+    /// <summary>Combines two optional trailing header-action writers in order.</summary>
+    public static Action<IHtmlElementBuilder>? CombineHeaderActions(Action<IHtmlElementBuilder>? first, Action<IHtmlElementBuilder>? second)
+        => (first, second) switch
+        {
+            (null, null) => null,
+            (not null, null) => first,
+            (null, not null) => second,
+            (not null, not null) => action =>
+            {
+                first(action);
+                second(action);
+            }
+        };
 
     private static bool IsTitleInside(WebRenderContext context)
     {

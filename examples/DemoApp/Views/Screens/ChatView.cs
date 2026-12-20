@@ -358,8 +358,7 @@ internal sealed class ChatView : DemoScreenView, IUIViewDefinition
                 .BindItems<DemoChatMessage>(static x => x.Actions, UIBindingScope.Relative)
                 .OnItemClick(nameof(ChatController.MessageAction), UIAction.ArgCurrentItemKey("action"), UIAction.ArgParent("id", nameof(DemoChatMessage.Id)))
                 // The words the bubble shows are the copy: its description line, not the author over it.
-                .OnItemClick(DemoChatMessage.CopyAction, CopyToClipboardEffect.ValueOf(textId))
-                .OnItemClick(DemoChatMessage.CopyAction, new ShowNotificationEffect("Copied.", UIColorStyle.Info))
+                .OnItemClick(DemoChatMessage.CopyAction, CopyToClipboardEffect.ValueOf(textId).WithNotification())
             )
             .SetActionBar(side == UIAlignment.End ? UIActionBarAlignment.End : UIActionBarAlignment.Start)
             .SetContent(UILayout.Stack(2,

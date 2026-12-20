@@ -28,7 +28,8 @@ public static class InputCaptionRow
 
     private static bool HasHeaderAction(IInputComponent input)
         => (input is IRegionContainerComponent { HasRegions: true } regions && regions.Regions.ContainsKey(RegionNames.HeaderAction))
-            || input is IExpandableInputComponent { Expandable: true, ShowExpandButton: not false };
+            || input is IExpandableInputComponent { Expandable: true, ShowExpandButton: not false }
+            || input is IExpandableInputComponent and ICopyableInputComponent { Copyable: true };
 
     /// <summary>Whether the input's caption stands inside its box: asked for, by a box that takes one.</summary>
     private static bool IsTitleInside(IInputComponent input, bool honoursInside)

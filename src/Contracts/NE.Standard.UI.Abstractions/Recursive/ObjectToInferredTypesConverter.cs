@@ -41,16 +41,19 @@ public sealed class ObjectToInferredTypesConverter : JsonConverter<object?>
     {
         using JsonDocument document = JsonDocument.ParseValue(ref reader);
 
+        return ReadElement(document.RootElement);
+    }
+
+    internal object? ReadElement(JsonElement element)
+    {
         if (_maxElements == int.MaxValue && _maxDepth == int.MaxValue)
-            return ToInferredValue(document.RootElement);
+            return ToInferredValue(element);
 
-        var budget = _maxElements;
+        var inferred = ToInferredValue(element, _maxElements, _maxDepth);
 
-        return TryToInferred(document.RootElement, 1, _maxDepth, ref budget, out var value)
-            ? value
-            : _throwOnLimit
-                ? throw new JsonException("Value exceeds the configured element count or nesting depth limits.")
-                : RecursiveValuePastLimits.Instance;
+        return ReferenceEquals(inferred, RecursiveValuePastLimits.Instance) && _throwOnLimit
+            ? throw new JsonException("Value exceeds the configured element count or nesting depth limits.")
+            : inferred;
     }
 
     public override void Write(Utf8JsonWriter writer, object? value, JsonSerializerOptions options)

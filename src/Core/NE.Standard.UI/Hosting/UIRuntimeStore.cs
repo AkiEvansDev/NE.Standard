@@ -11,6 +11,8 @@ namespace NE.Standard.UI.Hosting;
 
 internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
 {
+    internal static readonly TimeSpan CoalescedFlushDelay = TimeSpan.FromMilliseconds(8);
+
     private readonly Lock _sync = new();
     private readonly Dictionary<UIRuntimeKey, UIRuntimeEntry> _entries = [];
     private readonly Dictionary<string, UIRuntimeKey> _instanceKeys = [with(StringComparer.Ordinal)];
@@ -19,6 +21,7 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
     private readonly HashSet<UIRuntimeEntry> _dirtyEntries = [with(ReferenceEqualityComparer.Instance)];
     private readonly HashSet<UIRuntimeEntry> _polledEntries = [with(ReferenceEqualityComparer.Instance)];
     private int _dirtyOrPolledCount;
+    private Action<DateTime>? _dirtyWake;
     // Reused by the flush pass so an empty interval allocates nothing; guarded by its own lock rather than the scheduler's
     // one-at-a-time promise, since a second caller (e.g. a benchmark) could read a list mid-clear.
     private readonly Lock _flushSync = new();
@@ -511,9 +514,20 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
         UpdateDirtyOrPolledCountNoLock();
     }
 
+    internal void SetDirtyWake(Action<DateTime> dirtyWake)
+    {
+        ArgumentNullException.ThrowIfNull(dirtyWake);
+
+        lock (_sync)
+            _dirtyWake = dirtyWake;
+    }
+
     public void MarkDirty(UIRuntimeEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
+
+        Action<DateTime>? dirtyWake;
+        DateTime dueUtc = default;
 
         lock (_sync)
         {
@@ -525,7 +539,22 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
 
             _ = _dirtyEntries.Add(entry);
             UpdateDirtyOrPolledCountNoLock();
+
+            dirtyWake = _dirtyWake;
+
+            if (dirtyWake is not null)
+                dueUtc = ComputeDirtyWakeUtc(entry, DateTime.UtcNow);
         }
+
+        dirtyWake?.Invoke(dueUtc);
+    }
+
+    private static DateTime ComputeDirtyWakeUtc(UIRuntimeEntry entry, DateTime utcNow)
+    {
+        DateTime coalesced = utcNow + CoalescedFlushDelay;
+        DateTime nextAllowed = entry.NextFlushAtUtc;
+
+        return nextAllowed > coalesced ? nextAllowed : coalesced;
     }
 
     private void UpdateDirtyOrPolledCountNoLock()
@@ -801,6 +830,9 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
 
     private IUIRuntime[] SelectRuntimesReadyToFlush(DateTime utcNow)
     {
+        Action<DateTime>? dirtyWake = null;
+        DateTime? nextRemainingUtc = null;
+
         lock (_sync)
         {
             _flushCandidates.Clear();
@@ -820,6 +852,19 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
                 candidate.ClearDirtySignal();
             }
 
+            if (_dirtyEntries.Count > 0 && _dirtyWake is not null)
+            {
+                dirtyWake = _dirtyWake;
+
+                foreach (UIRuntimeEntry waiting in _dirtyEntries)
+                {
+                    DateTime due = ComputeDirtyWakeUtc(waiting, utcNow);
+
+                    if (nextRemainingUtc is null || due < nextRemainingUtc.Value)
+                        nextRemainingUtc = due;
+                }
+            }
+
             foreach (UIRuntimeEntry entry in _polledEntries)
             {
                 if (entry.ShouldFlush(utcNow) && entry.Runtime.IsStarted)
@@ -828,6 +873,9 @@ internal sealed class UIRuntimeStore : IDisposable, IAsyncDisposable
 
             UpdateDirtyOrPolledCountNoLock();
         }
+
+        if (dirtyWake is not null && nextRemainingUtc is DateTime wakeUtc)
+            dirtyWake(wakeUtc);
 
         if (_flushCandidates.Count == 0)
             return [];

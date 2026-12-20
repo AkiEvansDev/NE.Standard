@@ -283,4 +283,60 @@ test("mounting one row's lazy flyout replays its buffered sink updates and popul
         { target: rowA.sink, keys: ["a"], items: [{ y: 2 }] },
         { target: rowB.sink, keys: ["b"], items: [{ y: 8 }] }
     ]);
+
+    // Master `<template data-ui-template="default">` no longer pins `waitingDialogSinks` once live row flyouts have opened.
+    const internal = processor as unknown as {
+        readonly waitingDialogComponents: ReadonlySet<number>;
+        readonly waitingDialogSinks: ReadonlySet<number>;
+        readonly heldSinkUpdates: ReadonlyMap<number, readonly unknown[]>;
+    };
+    assert.equal(internal.waitingDialogComponents.size, 0);
+    assert.equal(internal.waitingDialogSinks.size, 0);
+    assert.equal(internal.heldSinkUpdates.size, 0);
+
+    // Removing a newly inserted row whose flyout never opened purges its buffered sink updates and clears `waitingDialogSinks`.
+    const rowC = buildLazyRow("c");
+    host.append(rowC.row);
+    (processor as unknown as { refreshWaitingSurfaces(): void }).refreshWaitingSurfaces();
+    assert.equal(internal.waitingDialogSinks.has(44), true);
+
+    processor.applyChangeSet({
+        updates: [
+            { kind: "CollectionChange", action: "Reset", component: { id: 44, dynamicParameters: ["c"] }, items: [{ key: "0", index: 0, item: { y: 16 } }] }
+        ]
+    });
+    assert.equal(internal.heldSinkUpdates.has(44), true);
+
+    processor.applyChangeSet({
+        updates: [
+            { kind: "CollectionChange", action: "Remove", component: { id: 40, dynamicParameters: [] }, items: [{ key: "c" }] }
+        ]
+    });
+
+    assert.equal(internal.heldSinkUpdates.has(44), false);
+    assert.equal(internal.waitingDialogSinks.size, 0);
+    assert.equal(internal.waitingDialogComponents.size, 0);
+
+    // Root-scoped shared sink updates (`dynamicParameters: []`) arriving while zero rows exist are still buffered via `isTemplateSink`
+    // without polluting `waitingDialogSinks`, and replay when a future row mounts its deferred flyout.
+    host.children.length = 0;
+    (processor as unknown as { refreshWaitingSurfaces(): void }).refreshWaitingSurfaces();
+    assert.equal(internal.waitingDialogSinks.size, 0);
+
+    processor.applyChangeSet({
+        updates: [
+            { kind: "CollectionChange", action: "Reset", component: { id: 44, dynamicParameters: [] }, items: [{ key: "shared", index: 0, item: { y: 32 } }] }
+        ]
+    });
+    assert.equal(internal.heldSinkUpdates.has(44), true);
+
+    const rowD = buildLazyRow("d");
+    rowD.sink.removeAttribute("data-ui-pc");
+    host.append(rowD.row);
+    dom.invalidate(real(host));
+    rowD.mount();
+    delivered.length = 0;
+    processor.mountDialogSurface(real(rowD.content));
+
+    assert.deepEqual(delivered, [{ target: rowD.sink, keys: [], items: [{ y: 32 }] }]);
 });

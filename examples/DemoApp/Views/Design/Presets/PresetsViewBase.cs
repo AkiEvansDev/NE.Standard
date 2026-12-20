@@ -871,46 +871,55 @@ internal abstract class PresetsViewBase : DemoView
         );
 
     protected static ContainerComponent CreateIconButtonsGroup()
-        => DemoUI.CreateExample("UIIconButtons in a toolbar",
-            UIButtons.Toolbar(
-                UIIconButtons.Pin(),
-                UIIconButtons.Unpin(),
-                UIIconButtons.Open(),
-                UIIconButtons.Edit(),
-                UIIconButtons.Copy(),
-                UIIconButtons.Duplicate(),
-                UIIconButtons.Save(),
-                UIIconButtons.Done(),
-                UIIconButtons.Cancel(),
-                UIIconButtons.Close(),
-                UIIconButtons.Back(),
-                UIIconButtons.New(),
-                UIIconButtons.Refresh(),
-                UIIconButtons.Search(),
-                UIIconButtons.Filter(),
-                UIIconButtons.Settings(),
-                UIIconButtons.Share(),
-                UIIconButtons.Download(),
-                UIIconButtons.Upload(),
-                UIIconButtons.Rename(),
-                UIIconButtons.Add(),
-                UIIconButtons.Remove(),
-                UIIconButtons.Send(),
-                UIIconButtons.Attach(),
-                UIIconButtons.Menu(),
-                UIIconButtons.Stop(),
-                UIIconButtons.Undo(),
-                UIIconButtons.Redo(),
-                UIIconButtons.SignOut(),
-                UIIconButtons.Delete(),
-                UIIconButtons.More([UIMenuItems.Rename(), UIMenuItems.Share(), UIMenuItems.Delete()])
-                    .OnItemClickWithItemKey(nameof(PresetsController.RunAction), "entry"),
-                UIIconButtons.More()
-                    .BindItems<PresetsController>(static x => x.ServerActions)
-                    .OnItemClickWithItemKey(nameof(PresetsController.RunAction), "entry")
+    {
+        TextComponent targetSample = UIText.Caption("eu-west-1");
+
+        return DemoUI.CreateExample("UIIconButtons in a toolbar",
+            UILayout.Stack(8,
+                UIButtons.Toolbar(
+                    UIIconButtons.Pin(),
+                    UIIconButtons.Unpin(),
+                    UIIconButtons.Open(),
+                    UIIconButtons.Edit(),
+                    UIIconButtons.Copy(),
+                    UIIconButtons.CopyValue(targetSample),
+                    UIIconButtons.CopyLiteral("NE.Standard"),
+                    UIIconButtons.Duplicate(),
+                    UIIconButtons.Save(),
+                    UIIconButtons.Done(),
+                    UIIconButtons.Cancel(),
+                    UIIconButtons.Close(),
+                    UIIconButtons.Back(),
+                    UIIconButtons.New(),
+                    UIIconButtons.Refresh(),
+                    UIIconButtons.Search(),
+                    UIIconButtons.Filter(),
+                    UIIconButtons.Settings(),
+                    UIIconButtons.Share(),
+                    UIIconButtons.Download(),
+                    UIIconButtons.Upload(),
+                    UIIconButtons.Rename(),
+                    UIIconButtons.Add(),
+                    UIIconButtons.Remove(),
+                    UIIconButtons.Send(),
+                    UIIconButtons.Attach(),
+                    UIIconButtons.Menu(),
+                    UIIconButtons.Stop(),
+                    UIIconButtons.Undo(),
+                    UIIconButtons.Redo(),
+                    UIIconButtons.SignOut(),
+                    UIIconButtons.Delete(),
+                    UIIconButtons.More([UIMenuItems.Rename(), UIMenuItems.Share(), UIMenuItems.Delete()])
+                        .OnItemClickWithItemKey(nameof(PresetsController.RunAction), "entry"),
+                    UIIconButtons.More()
+                        .BindItems<PresetsController>(static x => x.ServerActions)
+                        .OnItemClickWithItemKey(nameof(PresetsController.RunAction), "entry")
+                ),
+                targetSample
             ),
-            note: "Every standard action as an icon button: a ghost button named by its tooltip, in the framework's words; Delete's glyph in the danger colour. Give each its command with OnClick. Done ends an edit made in place with a check, where Save writes a document out; Back takes a NavigateBackEffect or a command of its own. The last ⋮ is More() over entries the controller holds (BindItems)."
+            note: "Every standard action as an icon button: a ghost button named by its tooltip, in the framework's words; Delete's glyph in the danger colour. Give each its command with OnClick, or reach for CopyValue / CopyLiteral to copy a component's value/words or a literal on the page with a localized toast. Done ends an edit made in place with a check, where Save writes a document out; Back takes a NavigateBackEffect or a command of its own. The last ⋮ is More() over entries the controller holds (BindItems)."
         );
+    }
 
     protected static ContainerComponent CreateMenuItemsGroup()
         => DemoUI.CreateExample("UIMenuItems in a context menu",

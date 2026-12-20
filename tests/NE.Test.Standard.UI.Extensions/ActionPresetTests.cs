@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
@@ -99,6 +100,27 @@ public sealed class ActionPresetTests
         Assert.Equal("Actions", Assert.Single(button.Menu.Bindings).Source.ToString());
         Assert.Equal("row-more", entry.Id);
         Assert.Empty(entry.Items);
+    }
+
+    [Fact]
+    public void CopyValueAndCopyLiteralWireClientCopyEffectsWithOptionalToast()
+    {
+        TextComponent target = new("snippet");
+        ButtonComponent copyValue = UIIconButtons.CopyValue(target);
+        ButtonComponent copySilent = UIIconButtons.CopyValue("snippet", showNotification: false);
+        ButtonComponent copyLiteral = UIIconButtons.CopyLiteral("token-123");
+
+        CopyToClipboardEffect valueEffect = Assert.IsType<CopyToClipboardEffect>(Assert.Single(copyValue.Interactions).Effect);
+        CopyToClipboardEffect silentEffect = Assert.IsType<CopyToClipboardEffect>(Assert.Single(copySilent.Interactions).Effect);
+        CopyToClipboardEffect literalEffect = Assert.IsType<CopyToClipboardEffect>(Assert.Single(copyLiteral.Interactions).Effect);
+
+        Assert.Equal("snippet", valueEffect.Target?.Id);
+        Assert.Equal(UIStrings.NotificationCopied, valueEffect.Message?.Key);
+        Assert.Equal(UIColorStyle.Info, valueEffect.Tone);
+        Assert.Null(silentEffect.Message);
+        Assert.Null(silentEffect.Tone);
+        Assert.Equal("token-123", literalEffect.Text);
+        Assert.Equal(UIStrings.NotificationCopied, literalEffect.Message?.Key);
     }
 
     [Fact]

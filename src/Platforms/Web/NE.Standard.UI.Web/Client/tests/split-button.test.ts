@@ -185,3 +185,36 @@ test("a row's split button draws its waiting menu on first open and opens it onc
         clearLaterSplitMenus(draw);
     }
 });
+
+test("ArrowDown, ArrowUp and presses are refused when the button, its toggle or an ancestor container is disabled, loading or inert", () => {
+    const at = scene();
+
+    at.button.classes.add("ui-disabled");
+    key("ArrowDown");
+    key("ArrowUp");
+    press(at);
+    assert.equal(at.button.classes.has("ui-split-button--open"), false);
+
+    at.button.classes.delete("ui-disabled");
+    at.toggle.setAttribute("aria-disabled", "true");
+    key("ArrowDown");
+    assert.equal(at.button.classes.has("ui-split-button--open"), false);
+    at.toggle.removeAttribute("aria-disabled");
+
+    const wrapper = FakeElement.of("ui-container ui-loading");
+    fakeDocument.body.children.length = 0;
+    fakeDocument.body.append(wrapper.append(at.button));
+    at.toggle.focus();
+    key("ArrowDown");
+    assert.equal(at.button.classes.has("ui-split-button--open"), false);
+
+    wrapper.classes.delete("ui-loading");
+    wrapper.setAttribute("inert", "");
+    key("ArrowUp");
+    assert.equal(at.button.classes.has("ui-split-button--open"), false);
+
+    wrapper.removeAttribute("inert");
+    key("ArrowDown");
+    assert.equal(at.button.classes.has("ui-split-button--open"), true);
+    escape();
+});

@@ -213,7 +213,11 @@
       "effect": {
         "kind": "CopyToClipboard",
         "text": "copied",
-        "target": null
+        "target": null,
+        "message": {
+          "text": "Copied."
+        },
+        "tone": "Success"
       }
     },
     {
@@ -335,7 +339,11 @@
     {
       "name": "a notification permission asked",
       "effect": {
-        "kind": "RequestNotificationPermission"
+        "kind": "RequestNotificationPermission",
+        "deniedMessage": {
+          "text": "Notifications are blocked."
+        },
+        "deniedTone": "Warning"
       }
     },
     {

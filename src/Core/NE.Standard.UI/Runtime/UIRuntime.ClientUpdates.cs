@@ -1,8 +1,10 @@
 using System;
+using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
-using System.Runtime.CompilerServices;
+using System.Reflection;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -40,13 +42,18 @@ internal sealed partial class UIRuntime
     /// </summary>
     private readonly OrderedDictionary<(string InstanceId, UIPropertyAddress Address), bool> _refusedWriteAddresses = [];
 
+    private static readonly Task<ServerChangeSet> EmptyChangeSetTask = Task.FromResult(ServerChangeSet.Empty);
+    private static readonly ConcurrentDictionary<Type, bool> ValueEquatableReferenceTypes = [];
+
+    private readonly record struct ClientValuesTurn(List<PendingSourceWrite>? SourceWrites, List<ServerUIUpdate>? Refusals, List<UIComponentId>? StaleWindows, List<Exception>? Failures);
+
     /// <summary>
     /// The values clients wrote that no controller change has been turned into updates for yet. Guarded by <c>_stateLock</c>.
     /// </summary>
     private readonly List<HeldValue> _heldValues = [];
 
     /// <inheritdoc />
-    public async Task<ServerChangeSet> ProcessChangeSetFromUIAsync(UIHandle invoker, ClientChangeSet changeSet, CancellationToken cancellationToken = default)
+    public Task<ServerChangeSet> ProcessChangeSetFromUIAsync(UIHandle invoker, ClientChangeSet changeSet, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
         EnsureStarted();
@@ -58,55 +65,268 @@ internal sealed partial class UIRuntime
         // Refused here as at the host: a write waits for the state lock, which an action holds until it returns.
         ThrowIfInsideAction(nameof(ProcessChangeSetFromUIAsync));
 
-        // Held as a command holds it, so a runtime taken away meanwhile waits for the write rather than disposing under it.
-        await using ConfiguredAsyncDisposable hold = HoldAsCommand().ConfigureAwait(false);
-        ThrowIfAskedToGo();
+        _ = Interlocked.Increment(ref _commandsInFlight);
 
-        // A setter or a source sending effects or reading the connection reads the writer's tab, as a command reads its own.
-        using IDisposable invocation = BeginInvocation(invoker);
+        if (Volatile.Read(ref _disposeRequested) != 0
+            || cancellationToken.IsCancellationRequested
+            || changeSet.Updates.Length > _application.Security.MaxClientValueElements
+            || !CanUseAttachedConnectionForSyncTurn(invoker)
+            || !_stateLock.Wait(0, CancellationToken.None))
+        {
+            return ProcessChangeSetFromUISlowAsync(invoker, changeSet, cancellationToken);
+        }
 
-        return await ProcessChangeSetFromUICoreAsync(invoker, changeSet, cancellationToken).ConfigureAwait(false);
-    }
+        ClientValuesTurn turn = default;
+        Exception? failure = null;
+        var canceled = false;
+        var immediateAnswer = _application.Persistence.FlushSchedulerInterval != Timeout.InfiniteTimeSpan;
+        DrainSends? sends = null;
+        ServerChangeSet inlineUpdates = ServerChangeSet.Empty;
 
-    private async Task<ServerChangeSet> ProcessChangeSetFromUICoreAsync(UIHandle invoker, ClientChangeSet changeSet, CancellationToken cancellationToken)
-    {
         try
         {
-            (List<PendingSourceWrite>? sourceWrites, List<ServerUIUpdate>? refusals, List<UIComponentId>? staleWindows, List<Exception>? failures) = await ApplyClientValuesTurnAsync(invoker, changeSet, cancellationToken).ConfigureAwait(false);
+            var previousSuppress = _suppressDirtySignal;
 
-            // Outside the turn: the handler is the author's code, which may await this runtime.
-            if (failures is not null)
+            if (immediateAnswer)
+                _suppressDirtySignal = true;
+
+            try
             {
-                foreach (Exception failure in failures)
-                    await ReportFailureAsync(invoker, failure, "ProcessChangeSetFromUI", changeSet, cancellationToken).ConfigureAwait(false);
-            }
+                turn = ApplyClientValuesTurnNoLock(invoker, changeSet);
 
-            // After the turn: a source write runs the source's own code, which may await this runtime, once the rest has applied.
-            if (sourceWrites is not null)
+                if (immediateAnswer && turn.Failures is null && turn.SourceWrites is null && turn.StaleWindows is null && _pendingUpdateCount > 0)
+                {
+                    if (HasPendingUpdatesForNoLock(invoker.Instance.Id))
+                    {
+                        sends = new DrainSends();
+                        inlineUpdates = AnswerPendingUpdatesNoLock(invoker.Instance.Id, sends);
+                    }
+                    else if (!HasOtherAttachedInstance(invoker.Instance.Id))
+                    {
+                        KeepDrainedPastRenderNoLock();
+                        ClearPendingUpdatesNoLock();
+                    }
+                }
+            }
+            finally
             {
-                if (await ApplySourceWritesAsync(sourceWrites, invoker.Instance.Id, cancellationToken).ConfigureAwait(false) is { } refused)
-                    (refusals ??= []).AddRange(refused);
+                _suppressDirtySignal = previousSuppress;
 
-                _ = await DrainAsync(action: null, DrainTarget.Leave, cancellationToken).ConfigureAwait(false);
+                if (immediateAnswer && !_suppressDirtySignal && HasPendingWork)
+                    NotifyPendingWork();
             }
-
-            // Here, not through a flush, so a windowed host's reload rules see what just changed.
-            _ = await AppendItemWindowReloadsAsync(ServerChangeSet.Empty, staleWindows, DrainTarget.Leave, invoker, cancellationToken).ConfigureAwait(false);
-
-            // The writer's own, shown to no other instance.
-            return refusals is null ? ServerChangeSet.Empty : new ServerChangeSet { Updates = [.. refusals] };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            throw;
+            canceled = true;
         }
         catch (Exception exception)
         {
-            await ReportFailureAsync(invoker, exception, "ProcessChangeSetFromUI", changeSet, cancellationToken).ConfigureAwait(false);
-
-            // The writer's copy, without the values it just sent: they would otherwise come back over what it is typing.
-            return await AnswerAsync(invoker.Instance.Id, cancellationToken).ConfigureAwait(false);
+            failure = exception;
         }
+        finally
+        {
+            _ = _stateLock.Release();
+        }
+
+        if (canceled)
+        {
+            return TryLeaveSynchronously(1)
+                ? Task.FromCanceled<ServerChangeSet>(cancellationToken)
+                : CancelAfterDisposeAsync(cancellationToken);
+        }
+
+        if (failure is not null || turn.Failures is not null || turn.SourceWrites is not null || turn.StaleWindows is not null)
+            return FinishChangeSetFromUISlowAsync(invoker, changeSet, turn, failure, cancellationToken);
+
+        if (sends?.Sent is not null || !inlineUpdates.IsEmpty)
+            return FinishSyncChangeSetAnswerAsync(turn.Refusals, inlineUpdates, sends, cancellationToken);
+
+        ServerChangeSet answer = turn.Refusals is null ? ServerChangeSet.Empty : new ServerChangeSet { Updates = [.. turn.Refusals] };
+
+        if (!TryLeaveSynchronously(1))
+            return AnswerAfterDisposeAsync(answer);
+
+        return turn.Refusals is null ? EmptyChangeSetTask : Task.FromResult(answer);
+    }
+
+    private bool HasPendingUpdatesForNoLock(string instanceId)
+    {
+        for (var i = 0; i < _pendingUpdates.Count; i++)
+        {
+            if (_pendingUpdates[i].Update is { } update && !IsExcludedForInstance(update, instanceId))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsExcludedForInstance(ServerUIUpdate update, string instanceId)
+        => update is ServerValueUIUpdate { ExceptInstanceId: { } excepted } && string.Equals(excepted, instanceId, StringComparison.Ordinal);
+
+    private async Task<ServerChangeSet> FinishSyncChangeSetAnswerAsync(List<ServerUIUpdate>? refusals, ServerChangeSet inlineUpdates, DrainSends? sends, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (sends?.Sent is { } sent)
+                await sent.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+            return MergeChangeSetRefusals(refusals, UIChangeDelivery.MergeRuns(inlineUpdates));
+        }
+        finally
+        {
+            await LeaveAsync(1).ConfigureAwait(false);
+        }
+    }
+
+    private static ServerChangeSet MergeChangeSetRefusals(List<ServerUIUpdate>? refusals, ServerChangeSet changes)
+    {
+        if (refusals is null || refusals.Count == 0)
+            return changes;
+
+        if (changes.IsEmpty)
+            return new ServerChangeSet { Updates = [.. refusals] };
+
+        return new ServerChangeSet { Updates = [.. changes.Updates, .. refusals] };
+    }
+
+    private async Task<ServerChangeSet> CancelAfterDisposeAsync(CancellationToken cancellationToken)
+    {
+        if (TryClaimDispose())
+            await DisposeNowAsync().ConfigureAwait(false);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return ServerChangeSet.Empty;
+    }
+
+    private async Task<ServerChangeSet> AnswerAfterDisposeAsync(ServerChangeSet answer)
+    {
+        if (TryClaimDispose())
+            await DisposeNowAsync().ConfigureAwait(false);
+
+        return answer;
+    }
+
+    private async Task<ServerChangeSet> ProcessChangeSetFromUISlowAsync(UIHandle invoker, ClientChangeSet changeSet, CancellationToken cancellationToken)
+    {
+        MarkFlowAsHolding();
+
+        try
+        {
+            ThrowIfAskedToGo();
+
+            using IDisposable invocation = BeginInvocation(invoker);
+
+            try
+            {
+                EnsureChangeSetWithinLimits(changeSet);
+
+                ClientValuesTurn turn;
+
+                await _stateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    turn = ApplyClientValuesTurnNoLock(invoker, changeSet);
+                }
+                finally
+                {
+                    _ = _stateLock.Release();
+                }
+
+                return await CompleteChangeSetTurnAsync(invoker, changeSet, turn, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                await ReportFailureAsync(invoker, exception, "ProcessChangeSetFromUI", changeSet, cancellationToken).ConfigureAwait(false);
+
+                return await AnswerAsync(invoker.Instance.Id, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            await LeaveAsync(1).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<ServerChangeSet> FinishChangeSetFromUISlowAsync(UIHandle invoker, ClientChangeSet changeSet, ClientValuesTurn turn, Exception? failure, CancellationToken cancellationToken)
+    {
+        MarkFlowAsHolding();
+
+        try
+        {
+            using IDisposable invocation = BeginInvocation(invoker);
+
+            if (failure is not null)
+            {
+                await ReportFailureAsync(invoker, failure, "ProcessChangeSetFromUI", changeSet, cancellationToken).ConfigureAwait(false);
+
+                return await AnswerAsync(invoker.Instance.Id, cancellationToken).ConfigureAwait(false);
+            }
+
+            try
+            {
+                return await CompleteChangeSetTurnAsync(invoker, changeSet, turn, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                await ReportFailureAsync(invoker, exception, "ProcessChangeSetFromUI", changeSet, cancellationToken).ConfigureAwait(false);
+
+                return await AnswerAsync(invoker.Instance.Id, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            await LeaveAsync(1).ConfigureAwait(false);
+        }
+    }
+
+    private void EnsureChangeSetWithinLimits(ClientChangeSet changeSet)
+    {
+        if (changeSet.Updates.Length > _application.Security.MaxClientValueElements)
+            throw new InvalidOperationException("Change set updates exceed the configured value limits.");
+    }
+
+    private async Task<ServerChangeSet> CompleteChangeSetTurnAsync(UIHandle invoker, ClientChangeSet changeSet, ClientValuesTurn turn, CancellationToken cancellationToken)
+    {
+        List<ServerUIUpdate>? refusals = turn.Refusals;
+
+        // Outside the turn: the handler is the author's code, which may await this runtime.
+        if (turn.Failures is not null)
+        {
+            foreach (Exception failure in turn.Failures)
+                await ReportFailureAsync(invoker, failure, "ProcessChangeSetFromUI", changeSet, cancellationToken).ConfigureAwait(false);
+        }
+
+        // After the turn: a source write runs the source's own code, which may await this runtime, once the rest has applied.
+        if (turn.SourceWrites is not null)
+        {
+            if (await ApplySourceWritesAsync(turn.SourceWrites, invoker.Instance.Id, cancellationToken).ConfigureAwait(false) is { } refused)
+                (refusals ??= []).AddRange(refused);
+
+            _ = await DrainAsync(action: null, DrainTarget.Leave, cancellationToken).ConfigureAwait(false);
+        }
+
+        // Here, not through a flush, so a windowed host's reload rules see what just changed.
+        if (turn.StaleWindows is not null)
+            _ = await AppendItemWindowReloadsAsync(ServerChangeSet.Empty, turn.StaleWindows, DrainTarget.Leave, invoker, cancellationToken).ConfigureAwait(false);
+
+        if (_application.Persistence.FlushSchedulerInterval != Timeout.InfiniteTimeSpan)
+        {
+            ServerChangeSet answered = await AnswerAsync(invoker.Instance.Id, cancellationToken).ConfigureAwait(false);
+
+            return MergeChangeSetRefusals(refusals, answered);
+        }
+
+        // The writer's own, shown to no other instance.
+        return refusals is null ? ServerChangeSet.Empty : new ServerChangeSet { Updates = [.. refusals] };
     }
 
     /// <summary>
@@ -140,107 +360,110 @@ internal sealed partial class UIRuntime
     /// changed left queued for the flush; answers the held writes, the writer's refusals, the windows found stale and what the setters
     /// threw.
     /// </summary>
-    private async Task<(List<PendingSourceWrite>? SourceWrites, List<ServerUIUpdate>? Refusals, List<UIComponentId>? StaleWindows, List<Exception>? Failures)> ApplyClientValuesTurnAsync(UIHandle invoker, ClientChangeSet changeSet, CancellationToken cancellationToken)
+    private ClientValuesTurn ApplyClientValuesTurnNoLock(UIHandle invoker, ClientChangeSet changeSet)
     {
         List<PendingSourceWrite>? sourceWrites = null;
         List<ServerUIUpdate>? refusals = null;
-        List<UIComponentId>? staleWindows;
         List<Exception>? failures = null;
         HashSet<int>? refusedIndices = null;
+        var maxElements = _application.Security.MaxClientValueElements;
+        var maxDepth = _application.Security.MaxClientValueDepth;
 
-        await _stateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        for (var i = 0; i < changeSet.Updates.Length; i++)
         {
-            for (var i = 0; i < changeSet.Updates.Length; i++)
+            ClientUIUpdate update = changeSet.Updates[i];
+
+            ArgumentNullException.ThrowIfNull(update);
+
+            // A value is the only update a client sends.
+            if (update is not ClientValueUIUpdate sent)
+                throw new UnreachableException();
+
+            if (sent.Address.Component.DynamicParameters.Length > 0
+                && !RecursiveValueCoercion.IsWithinLimits(sent.Address.Component.DynamicParameters, maxElements, maxDepth))
             {
-                ClientUIUpdate update = changeSet.Updates[i];
+                throw new InvalidOperationException("Dynamic parameters exceed the configured value limits.");
+            }
 
-                ArgumentNullException.ThrowIfNull(update);
+            // Trimmed once, so the gates, the write, its answer and its hold all read the one row it names.
+            ClientValueUIUpdate valueUpdate = TrimToComponentKeys(sent);
+            ForgetRefusedWriteNoLock(invoker.Instance.Id, valueUpdate.Address);
 
-                // A value is the only update a client sends.
-                if (update is not ClientValueUIUpdate sent)
-                    throw new UnreachableException();
+            // Resolved once, and its text read by the input's format at most once, for the gates and the write alike.
+            CompiledUIBindingResolution resolution = ResolveClientWrite(valueUpdate.Address);
+            ClientValueRead? read = null;
 
-                // Trimmed once, so the gates, the write, its answer and its hold all read the one row it names.
-                ClientValueUIUpdate valueUpdate = TrimToComponentKeys(sent);
-                ForgetRefusedWriteNoLock(invoker.Instance.Id, valueUpdate.Address);
+            // Ahead of both ways a write goes: one the reader may not make is answered with the value it would replace.
+            if (IsWriteRefusedNoLock(valueUpdate, resolution, ref read, changeSet, i, refusedIndices))
+            {
+                NoteRefusedWriteNoLock(invoker.Instance.Id, valueUpdate.Address);
+                _ = (refusedIndices ??= []).Add(i);
+                _host.Metrics.ValueRefused("refused");
+                (refusals ??= []).Add(AnswerRefusedWriteNoLock(valueUpdate, resolution));
 
-                // Resolved once, and its text read by the input's format at most once, for the gates and the write alike.
-                CompiledUIBindingResolution resolution = ResolveClientWrite(valueUpdate.Address);
-                ClientValueRead? read = null;
+                // The field goes back to the server's value, so a refusal of an earlier text no longer speaks for what it shows.
+                if (ClearRejectionNoLock(valueUpdate) is { } cleared)
+                    refusals.Add(cleared);
 
-                // Ahead of both ways a write goes: one the reader may not make is answered with the value it would replace.
-                if (IsWriteRefusedNoLock(valueUpdate, resolution, ref read, changeSet, i, refusedIndices))
+                continue;
+            }
+
+            if (TryHoldSourceWriteNoLock(valueUpdate, resolution, out PendingSourceWrite? sourceWrite))
+            {
+                // Read as an inline write is: by the input's format, an emptied number or day as no value, unreadable text refused
+                // for a row the window holds and skipped for one it does not.
+                ClientValueRead value = read ?? ReadClientValue(resolution.Binding, valueUpdate.Value);
+
+                if (!AreEnclosingRowsHeldNoLock(valueUpdate.Address.Component, resolution.Binding))
                 {
-                    NoteRefusedWriteNoLock(invoker.Instance.Id, valueUpdate.Address);
-                    _ = (refusedIndices ??= []).Add(i);
-                    _host.Metrics.ValueRefused("refused");
-                    (refusals ??= []).Add(AnswerRefusedWriteNoLock(valueUpdate, resolution));
-
-                    // The field goes back to the server's value, so a refusal of an earlier text no longer speaks for what it shows.
-                    if (ClearRejectionNoLock(valueUpdate) is { } cleared)
-                        refusals.Add(cleared);
-
+                    _host.Metrics.ValueRefused("stale");
                     continue;
                 }
 
-                if (TryHoldSourceWriteNoLock(valueUpdate, resolution, out PendingSourceWrite? sourceWrite))
+                if (value.Normalization != UIFormattedValueNormalization.Rejected)
                 {
-                    // Read as an inline write is: by the input's format, an emptied number or day as no value, unreadable text refused
-                    // for a row the window holds and skipped for one it does not.
-                    ClientValueRead value = read ?? ReadClientValue(resolution.Binding, valueUpdate.Value);
-
-                    if (value.Normalization != UIFormattedValueNormalization.Rejected)
-                    {
-                        (sourceWrites ??= []).Add(sourceWrite.Value with { Value = value.Value });
-                    }
-                    else
-                    {
-                        NoteRefusedWriteNoLock(invoker.Instance.Id, valueUpdate.Address);
-                        _ = (refusedIndices ??= []).Add(i);
-
-                        if (IsWriteRowHeldNoLock(resolution))
-                            (refusals ??= []).Add(RejectValueNoLock(valueUpdate, resolution.Binding));
-                    }
-
-                    continue;
-                }
-
-                ServerValidationUIUpdate? validation = ApplyValueUpdate(valueUpdate, resolution, read, out ClientValueUIUpdate? applied, out Exception? setterFailure);
-
-                // A throw would end the set here, and the values after it, which the writer shows, would be lost unseen: the value is
-                // refused, the handler hears it after the turn, and the rest of the set goes on.
-                if (setterFailure is not null)
-                {
-                    (failures ??= []).Add(setterFailure);
-                    validation = RejectValueNoLock(valueUpdate, resolution.Binding);
-                }
-
-                // Collected apart from the queue so a refusal always travels and one rejected value cannot abandon the rest.
-                if (validation is not null)
-                    (refusals ??= []).Add(validation);
-
-                if (applied is not null)
-                {
-                    HoldWrittenValueNoLock(applied, resolution.Binding, invoker.Instance.Id);
+                    (sourceWrites ??= []).Add(sourceWrite.Value with { Value = value.Value });
                 }
                 else
                 {
                     NoteRefusedWriteNoLock(invoker.Instance.Id, valueUpdate.Address);
                     _ = (refusedIndices ??= []).Add(i);
+
+                    if (IsWriteRowHeldNoLock(valueUpdate.Address.Component, resolution))
+                        (refusals ??= []).Add(RejectValueNoLock(valueUpdate, resolution.Binding));
                 }
+
+                continue;
             }
 
-            DrainControllerChangesNoLock();
+            ServerValidationUIUpdate? validation = ApplyValueUpdate(valueUpdate, resolution, read, out ClientValueUIUpdate? applied, out Exception? setterFailure);
 
-            staleWindows = DrainDirtyItemWindowsNoLock();
-        }
-        finally
-        {
-            _ = _stateLock.Release();
+            // A throw would end the set here, and the values after it, which the writer shows, would be lost unseen: the value is
+            // refused, the handler hears it after the turn, and the rest of the set goes on.
+            if (setterFailure is not null)
+            {
+                (failures ??= []).Add(setterFailure);
+                validation = RejectValueNoLock(valueUpdate, resolution.Binding);
+            }
+
+            // Collected apart from the queue so a refusal always travels and one rejected value cannot abandon the rest.
+            if (validation is not null)
+                (refusals ??= []).Add(validation);
+
+            if (applied is not null)
+            {
+                HoldWrittenValueNoLock(applied, resolution.Binding, invoker.Instance.Id);
+            }
+            else
+            {
+                NoteRefusedWriteNoLock(invoker.Instance.Id, valueUpdate.Address);
+                _ = (refusedIndices ??= []).Add(i);
+            }
         }
 
-        return (sourceWrites, refusals, staleWindows, failures);
+        DrainControllerChangesNoLock();
+
+        return new ClientValuesTurn(sourceWrites, refusals, DrainDirtyItemWindowsNoLock(), failures);
     }
 
     /// <summary>
@@ -252,7 +475,7 @@ internal sealed partial class UIRuntime
     {
         UIComponentAddress component = update.Address.Component;
 
-        if (!View.Graph.TryGet(component.Id, out UIComponentNode? node) || component.DynamicParameters.Length == node.ContextParameterCount)
+        if (!View.Graph.TryGet(component.Id, out UIComponentNode? node))
             return update;
 
         if (component.DynamicParameters.Length < node.ContextParameterCount)
@@ -261,6 +484,19 @@ internal sealed partial class UIRuntime
 
             throw new UnauthorizedAccessException($"A value at '{update.Address}' names fewer row keys than the rows its component stands in.");
         }
+
+        for (var i = 0; i < node.ContextParameterCount; i++)
+        {
+            if (component.DynamicParameters[i] is not (string { Length: > 0 } or >= 0))
+            {
+                _host.Metrics.ValueRefused("forged");
+
+                throw new UnauthorizedAccessException($"A value at '{update.Address}' names a row by something other than its key.");
+            }
+        }
+
+        if (component.DynamicParameters.Length == node.ContextParameterCount)
+            return update;
 
         return new ClientValueUIUpdate
         {
@@ -324,6 +560,41 @@ internal sealed partial class UIRuntime
         return TryResolveSourceWriteNoLock(update, resolution, out pending);
     }
 
+    private bool AreEnclosingRowsHeldNoLock(UIComponentAddress component, CompiledUIBinding binding)
+    {
+        var dynamicParameters = component.DynamicParameters;
+
+        if (dynamicParameters.Length == 0
+            || (dynamicParameters.Length <= CompiledUIBindingParameterResolver.CountDynamic(binding.Parameters)
+                && CompiledUIBindingParameterResolver.CountScope(binding.Parameters) == 0))
+        {
+            return true;
+        }
+
+        UIComponentGateIndex gates = Gates;
+
+        if (gates.IsEmpty)
+            return true;
+
+        IReadOnlyList<UIComponentId> scopes = View.Graph.GetItemScopes(component.Id);
+
+        for (var i = 0; i < scopes.Count; i++)
+        {
+            if (!gates.TryGetRowRoot(scopes[i], out UIRowAbilities? row) || row!.Items is not { } items)
+                continue;
+
+            var count = row.RowParameterCount;
+
+            if (dynamicParameters.Length < count || dynamicParameters[count - 1] is not string { Length: > 0 } key)
+                return false;
+
+            if (LookUpRowNoLock(items, TakeDynamicParameters(dynamicParameters, count), key).Missing)
+                return false;
+        }
+
+        return true;
+    }
+
     /// <summary>
     /// Whether the row a write lands in is still held. Only a write under its own row's key answers false — that row removed while the
     /// write was on its way, or one a script made up: the write lands nowhere and the rest of the set goes on. The row is the path up
@@ -334,8 +605,14 @@ internal sealed partial class UIRuntime
     /// Skipped rather than thrown: a throw ended the set there, and the values after it, which the writer shows, were lost unseen.
     /// A removed row and a made-up one look alike here, and neither is recorded.
     /// </remarks>
-    private bool IsWriteRowHeldNoLock(CompiledUIBindingResolution resolution)
+    private bool IsWriteRowHeldNoLock(UIComponentAddress component, CompiledUIBindingResolution resolution)
     {
+        if (!AreEnclosingRowsHeldNoLock(component, resolution.Binding))
+        {
+            _host.Metrics.ValueRefused("stale");
+            return false;
+        }
+
         var row = InnermostRowSlot(resolution.Binding.Parameters);
 
         // The field read first: where it reads, its row is held, and no row path is built.
@@ -405,7 +682,13 @@ internal sealed partial class UIRuntime
 
         // Read first, so a refusal is recorded only for a field in a row the controller holds, never for a row key a script made up.
         if (value.Normalization == UIFormattedValueNormalization.Rejected)
-            return IsWriteRowHeldNoLock(resolution) ? RejectValueNoLock(update, resolution.Binding) : null;
+            return IsWriteRowHeldNoLock(update.Address.Component, resolution) ? RejectValueNoLock(update, resolution.Binding) : null;
+
+        if (!AreEnclosingRowsHeldNoLock(update.Address.Component, resolution.Binding))
+        {
+            _host.Metrics.ValueRefused("stale");
+            return null;
+        }
 
         bool set;
 
@@ -425,7 +708,7 @@ internal sealed partial class UIRuntime
             return ClearRejectionNoLock(update);
         }
 
-        if (!IsWriteRowHeldNoLock(resolution))
+        if (!IsWriteRowHeldNoLock(update.Address.Component, resolution))
             return null;
 
         // A path that reads but refuses the value comes back as a refusal; one that cannot even read, in a row that is held, is a
@@ -554,8 +837,62 @@ internal sealed partial class UIRuntime
     }
 
     private static bool SameHeldValue(object? pending, object? written)
-        => Equals(pending, written)
-            || (pending is not null && written is not null && RecursiveValueCoercion.TryCoerce(written, pending.GetType(), out var coerced) && Equals(pending, coerced));
+    {
+        if (Equals(pending, written))
+            return true;
+
+        if (pending is null || written is null)
+            return false;
+
+        if (TryCompareHeldSequences(pending, written, out var sameSequence))
+            return sameSequence;
+
+        Type targetType = pending.GetType();
+
+        if (targetType == written.GetType())
+            return false;
+
+        if (!targetType.IsValueType && !OverridesObjectEquals(targetType))
+            return false;
+
+        return RecursiveValueCoercion.TryCoerce(written, targetType, out var coerced) && Equals(pending, coerced);
+    }
+
+    private static bool TryCompareHeldSequences(object pending, object written, out bool same)
+    {
+        if (pending is not IList pendingList || written is not IList writtenList || !IsSingleRankList(pending) || !IsSingleRankList(written))
+        {
+            same = false;
+            return false;
+        }
+
+        if (pendingList.Count != writtenList.Count)
+        {
+            same = false;
+            return true;
+        }
+
+        for (var i = 0; i < pendingList.Count; i++)
+        {
+            if (!SameHeldValue(pendingList[i], writtenList[i]))
+            {
+                same = false;
+                return true;
+            }
+        }
+
+        same = true;
+        return true;
+    }
+
+    private static bool IsSingleRankList(object candidate)
+        => candidate is not IDictionary and not Array { Rank: not 1 };
+
+    private static bool OverridesObjectEquals(Type type)
+        => ValueEquatableReferenceTypes.GetOrAdd(type, DetectOverridesObjectEquals);
+
+    private static bool DetectOverridesObjectEquals(Type type)
+        => type.GetMethod(nameof(Equals), BindingFlags.Public | BindingFlags.Instance, [typeof(object)])?.DeclaringType != typeof(object);
 
     private readonly record struct HeldValue(ClientValueUIUpdate Update, string InstanceId);
 }

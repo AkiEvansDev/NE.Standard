@@ -60,6 +60,9 @@ public sealed record WebBadgeRenderOptions
 
     /// <summary>One more operation after the icon's and the title's own, as a text body's other parts run it (<c>WebTextBodyOptions.PartsShownOperation</c>).</summary>
     public WebDomOperation? PartsShownOperation { get; init; }
+
+    /// <summary>Whether <c>.ui-badge__title</c> is always emitted even when unset, for client-written selection counts.</summary>
+    public bool KeepTitleElement { get; init; }
 }
 
 /// <summary>Renders a badge — its variant or raw colour, icon and title — into an element, whichever component owns it.</summary>
@@ -120,59 +123,92 @@ public static class BadgeRenderer
         BadgeStateOperations state = StateOperations.GetOrAdd((options.ContentStateTarget, options.ShownMarkTarget, options.PartsShownOperation, options.IconShape?.StandInOperation), static key => new BadgeStateOperations(key.Target, key.ShownTarget, key.Then, key.StandIn));
         var drawsIcon = false;
 
-        _ = badgeRoot.Element("span", icon =>
+        if (ShouldRenderBadgeIcon(context, options))
         {
-            _ = icon.Class(WebClassNames.BadgeIcon);
-            _ = icon.Class(WebClassNames.Icon);
-
-            IconValueRenderer.RenderIconAppearance(context, icon, options.IconSizeProperty, options.IconColorProperty);
-
-            if (options.IconShape is WebIconShapeSite shape)
-                IconValueRenderer.RenderIconShape(context, badgeRoot, icon, shape);
-
-            _ = WebComponentRendererBase.RenderProperty<string?>(context, icon, options.IconProperty, (target, value) =>
+            _ = badgeRoot.Element("span", icon =>
             {
-                if (IconValueRenderer.Draws(value))
+                _ = icon.Class(WebClassNames.BadgeIcon);
+                _ = icon.Class(WebClassNames.Icon);
+
+                IconValueRenderer.RenderIconAppearance(context, icon, options.IconSizeProperty, options.IconColorProperty);
+
+                if (options.IconShape is WebIconShapeSite shape)
+                    IconValueRenderer.RenderIconShape(context, badgeRoot, icon, shape);
+
+                _ = WebComponentRendererBase.RenderProperty<string?>(context, icon, options.IconProperty, (target, value) =>
                 {
-                    drawsIcon = true;
-                    _ = badgeRoot.Attribute(WebAttributes.BadgeIcon);
-                    _ = shownMarkHost?.Attribute(WebAttributes.TextBadgeIcon);
-                    IconValueRenderer.RenderIconValue(target, value);
-                }
-            }, state.Icon);
-        });
+                    if (IconValueRenderer.Draws(value))
+                    {
+                        drawsIcon = true;
+                        _ = badgeRoot.Attribute(WebAttributes.BadgeIcon);
+                        _ = shownMarkHost?.Attribute(WebAttributes.TextBadgeIcon);
+                        IconValueRenderer.RenderIconValue(target, value);
+                    }
+                }, state.Icon);
+            });
+        }
 
-        _ = badgeRoot.Element("span", title =>
+        if (ShouldRenderBadgeTitle(context, options, fallbackTitle))
         {
-            _ = title.Class(WebClassNames.BadgeTitle);
-
-            TextAppearanceRenderer.RenderTextAppearance(context, title, options.TitleTypeProperty);
-
-            var wroteTitle = false;
-
-            WebRenderValueKind titleKind = WebComponentRendererBase.RenderProperty<string?>(context, title, options.TitleProperty, (target, value) =>
+            _ = badgeRoot.Element("span", title =>
             {
-                if (value is not null)
+                _ = title.Class(WebClassNames.BadgeTitle);
+
+                TextAppearanceRenderer.RenderTextAppearance(context, title, options.TitleTypeProperty);
+
+                var wroteTitle = false;
+
+                WebRenderValueKind titleKind = WebComponentRendererBase.RenderProperty<string?>(context, title, options.TitleProperty, (target, value) =>
+                {
+                    if (value is not null)
+                        _ = badgeRoot.Attribute(WebAttributes.BadgeSet);
+
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        wroteTitle = true;
+                        _ = badgeRoot.Attribute(WebAttributes.BadgeTitle, BadgeTitleFit(value));
+                        _ = shownMarkHost?.Attribute(WebAttributes.TextBadgeTitle);
+                        _ = target.Text(value);
+                    }
+                }, state.Title);
+
+                if (!wroteTitle && titleKind != WebRenderValueKind.Binding && !drawsIcon && !string.IsNullOrWhiteSpace(fallbackTitle))
+                {
                     _ = badgeRoot.Attribute(WebAttributes.BadgeSet);
-
-                if (!string.IsNullOrWhiteSpace(value))
-                {
-                    wroteTitle = true;
-                    _ = badgeRoot.Attribute(WebAttributes.BadgeTitle, BadgeTitleFit(value));
+                    _ = badgeRoot.Attribute(WebAttributes.BadgeTitle, BadgeTitleFit(fallbackTitle));
                     _ = shownMarkHost?.Attribute(WebAttributes.TextBadgeTitle);
-                    _ = target.Text(value);
+                    _ = title.Text(fallbackTitle);
                 }
-            }, state.Title);
-
-            if (!wroteTitle && titleKind != WebRenderValueKind.Binding && !drawsIcon && !string.IsNullOrWhiteSpace(fallbackTitle))
-            {
+            });
+        }
+        else
+        {
+            _ = WebComponentRendererBase.ResolveRenderValue<string?>(context, options.TitleProperty, out var emptyTitle, out _);
+            if (emptyTitle is not null)
                 _ = badgeRoot.Attribute(WebAttributes.BadgeSet);
-                _ = badgeRoot.Attribute(WebAttributes.BadgeTitle, BadgeTitleFit(fallbackTitle));
-                _ = shownMarkHost?.Attribute(WebAttributes.TextBadgeTitle);
-                _ = title.Text(fallbackTitle);
-            }
-        });
+        }
     }
+
+    private static bool ShouldRenderBadgeIcon(WebRenderContext context, WebBadgeRenderOptions options)
+        => WebComponentRendererBase.HasLiveOrStaticProperty(context, options.IconProperty)
+            || WebComponentRendererBase.HasDynamicProperty(context, options.IconColorProperty)
+            || WebComponentRendererBase.HasDynamicProperty(context, options.IconSizeProperty)
+            || (options.IconShape is WebIconShapeSite shape
+                && (DrawsStaticIconShapeStandIn(context, shape.ShapeProperty)
+                    || WebComponentRendererBase.HasDynamicProperty(context, shape.ShapeProperty)
+                    || (shape.FallbackProperty is UIProperty fallback && WebComponentRendererBase.HasLiveOrStaticProperty(context, fallback))));
+
+    private static bool DrawsStaticIconShapeStandIn(WebRenderContext context, UIProperty shapeProperty)
+    {
+        _ = WebComponentRendererBase.ResolveRenderValue(context, shapeProperty, out UIShape? shape, out _);
+        return shape == UIShape.Circle;
+    }
+
+    private static bool ShouldRenderBadgeTitle(WebRenderContext context, WebBadgeRenderOptions options, string? fallbackTitle)
+        => options.KeepTitleElement
+            || !string.IsNullOrWhiteSpace(fallbackTitle)
+            || WebComponentRendererBase.HasLiveOrStaticProperty(context, options.TitleProperty)
+            || WebComponentRendererBase.HasDynamicProperty(context, options.TitleTypeProperty);
 
     /// <summary>
     /// A badge drawn from an item's values rather than a component's properties — a chosen option standing in a field as its badge, no
@@ -193,19 +229,18 @@ public static class BadgeRenderer
         WriteFill(badge, model.BadgeFill);
         TextAppearanceRenderer.RenderTextAppearance(badge, titleType);
 
-        _ = badge.Element("span", icon =>
+        if (IconValueRenderer.Draws(model.BadgeIcon))
         {
-            _ = icon.Class(WebClassNames.BadgeIcon);
-            _ = icon.Class(WebClassNames.Icon);
-
-            IconValueRenderer.RenderIconAppearance(icon, model.BadgeIconSize, model.BadgeIconColor ?? IBadgeModel.DefaultBadgeIconColor);
-
-            if (IconValueRenderer.Draws(model.BadgeIcon))
+            _ = badge.Element("span", icon =>
             {
+                _ = icon.Class(WebClassNames.BadgeIcon);
+                _ = icon.Class(WebClassNames.Icon);
+
+                IconValueRenderer.RenderIconAppearance(icon, model.BadgeIconSize, model.BadgeIconColor ?? IBadgeModel.DefaultBadgeIconColor);
                 _ = badge.Attribute(WebAttributes.BadgeIcon);
                 IconValueRenderer.RenderIconValue(icon, model.BadgeIcon);
-            }
-        });
+            });
+        }
 
         _ = badge.Element("span", title =>
         {

@@ -19,7 +19,7 @@ const rowLines = new Map<FakeElement, readonly [string, string]>();
 class FakeResizeObserver {
     public static readonly all: FakeResizeObserver[] = [];
     public watched: unknown = null;
-    private readonly callback: () => void;
+    public readonly callback: () => void;
 
     public constructor(callback: () => void) {
         this.callback = callback;

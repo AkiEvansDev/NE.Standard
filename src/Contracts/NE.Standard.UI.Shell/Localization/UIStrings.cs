@@ -46,6 +46,9 @@ public static partial class UIStrings
     /// <summary>The fallback toast's button that leads to a system notification's address, where the effect names no words.</summary>
     public const string NotificationOpen = "ui.notification.open";
 
+    /// <summary>The toast shown after a value or snippet is copied to the clipboard.</summary>
+    public const string NotificationCopied = "ui.notification.copied";
+
     /// <summary>The name of a message's ×, which hides it where it stands (the <c>UIMessage</c> preset).</summary>
     public const string MessageDismiss = "ui.message.dismiss";
 
@@ -310,6 +313,7 @@ public static partial class UIStrings
         [PickerLetterMinute] = "m",
         [PickerLetterSecond] = "s",
         [NotificationOpen] = "Open",
+        [NotificationCopied] = "Copied.",
         [MessageDismiss] = "Dismiss",
         [ActionPin] = "Pin",
         [ActionUnpin] = "Unpin",

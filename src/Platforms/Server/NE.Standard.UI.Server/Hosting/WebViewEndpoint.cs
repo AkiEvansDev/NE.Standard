@@ -36,6 +36,8 @@ internal static partial class WebViewEndpoint
     }
 
     public const string Path = "/_ne/view";
+    public const string KnownViewsHeader = "X-NE-Known-Views";
+    public const string KnownWordsHeader = "X-NE-Known-Words";
 
     private static readonly ConditionalWeakTable<CompiledView, CachedWireViews> WireViewCache = [];
 
@@ -100,7 +102,7 @@ internal static partial class WebViewEndpoint
 
         try
         {
-            return await WriteViewResultAsync(resolution, requestedRoute, requestedAddress, session.ClientWindowId, application, host, sessionCookie, packageStrings, includeDiagnostics, http, cancellationToken).ConfigureAwait(false);
+            return await PrepareViewResultAsync(resolution, requestedRoute, requestedAddress, session.ClientWindowId, application, host, sessionCookie, packageStrings, includeDiagnostics, http, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -114,7 +116,7 @@ internal static partial class WebViewEndpoint
             if (errorResolution is null)
                 throw;
 
-            return await WriteViewResultAsync(errorResolution, requestedRoute, requestedAddress, session.ClientWindowId, application, host, sessionCookie, packageStrings, includeDiagnostics, http, cancellationToken).ConfigureAwait(false);
+            return await PrepareViewResultAsync(errorResolution, requestedRoute, requestedAddress, session.ClientWindowId, application, host, sessionCookie, packageStrings, includeDiagnostics, http, cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -124,26 +126,67 @@ internal static partial class WebViewEndpoint
         return destination.Length == 0 || destination.Equals("empty", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static async Task<IResult> WriteViewResultAsync(UIViewResolution resolution, string requestedRoute, string requestedAddress, string? clientWindowId, UIApplication application, IUIHost host, WebSessionCookie sessionCookie, IEnumerable<IUIStringsSource> packageStrings, bool includeDiagnostics, HttpContext http, CancellationToken cancellationToken)
+    private static async Task<IResult> PrepareViewResultAsync(UIViewResolution resolution, string requestedRoute, string requestedAddress, string? clientWindowId, UIApplication application, IUIHost host, WebSessionCookie sessionCookie, IEnumerable<IUIStringsSource> packageStrings, bool includeDiagnostics, HttpContext http, CancellationToken cancellationToken)
     {
         ServerPreparedSnapshot snapshot = await ServerEndpointCore
             .PrepareSnapshotAsync(host, resolution, resolution.HasController ? WebInitialChanges.FromView(resolution.View) : [], cancellationToken, clientWindowId)
             .ConfigureAwait(false);
-        var viewBytes = GetCachedViewBytes(resolution.View, includeDiagnostics);
+        var viewFingerprint = includeDiagnostics ? $"{resolution.View.Fingerprint}:dev" : resolution.View.Fingerprint;
+        WebWordsAsset words = WebWordsEndpoint.Resolve(application, resolution.Session.Language, packageStrings);
+        var wordsKey = $"{words.Language}:{words.Version}";
+        var omitView = HeaderContainsToken(http.Request.Headers[KnownViewsHeader].ToString(), viewFingerprint);
+        var omitWords = HeaderContainsToken(http.Request.Headers[KnownWordsHeader].ToString(), wordsKey);
+        var viewBytes = omitView ? null : GetCachedViewBytes(resolution.View, includeDiagnostics);
+        var wordsBytes = omitWords ? null : words.Bytes;
+        var changesBytes = JsonSerializer.SerializeToUtf8Bytes(snapshot.Changes, UIWireJson.Options);
 
         if (snapshot.SignedInKey is { } signedInKey)
             sessionCookie.Write(http, application.Sessions, signedInKey.Value);
 
-        WebWordsAsset words = WebWordsEndpoint.Resolve(application, resolution.Session.Language, packageStrings);
         var standIn = !string.Equals(UIRoutePath.Normalize(resolution.Navigation.Route), requestedRoute, StringComparison.Ordinal);
-        if (standIn && string.Equals(UIRoutePath.Normalize(resolution.Route.Route), application.ErrorHandling.NotFoundRoute, StringComparison.OrdinalIgnoreCase))
-            http.Response.StatusCode = StatusCodes.Status404NotFound;
+        var statusCode = standIn && string.Equals(UIRoutePath.Normalize(resolution.Route.Route), application.ErrorHandling.NotFoundRoute, StringComparison.OrdinalIgnoreCase)
+            ? StatusCodes.Status404NotFound
+            : StatusCodes.Status200OK;
 
-        http.Response.Headers.CacheControl = "private, no-store";
-        http.Response.ContentType = "application/json; charset=utf-8";
+        return new ViewDocumentResult(resolution, application, snapshot, viewFingerprint, words.Version, changesBytes, wordsBytes, viewBytes, requestedAddress, standIn, statusCode);
+    }
 
-        using (Utf8JsonWriter writer = new(http.Response.BodyWriter))
+    private static bool HeaderContainsToken(string header, string expected)
+    {
+        if (string.IsNullOrEmpty(header) || string.IsNullOrEmpty(expected))
+            return false;
+
+        ReadOnlySpan<char> remaining = header.AsSpan();
+        while (!remaining.IsEmpty)
         {
+            var comma = remaining.IndexOf(',');
+            ReadOnlySpan<char> token = (comma < 0 ? remaining : remaining[..comma]).Trim();
+            if (token.Equals(expected.AsSpan(), StringComparison.Ordinal))
+                return true;
+
+            if (comma < 0)
+                break;
+
+            remaining = remaining[(comma + 1)..];
+        }
+
+        return false;
+    }
+
+    private sealed class ViewDocumentResult(UIViewResolution resolution, UIApplication application, ServerPreparedSnapshot snapshot, string viewFingerprint, string wordsVersion, byte[] changesBytes, byte[]? wordsBytes, byte[]? viewBytes, string requestedAddress, bool standIn, int statusCode) : IResult
+    {
+        public async Task ExecuteAsync(HttpContext httpContext)
+        {
+            ArgumentNullException.ThrowIfNull(httpContext);
+
+            if (statusCode != StatusCodes.Status200OK)
+                httpContext.Response.StatusCode = statusCode;
+
+            httpContext.Response.Headers.CacheControl = "private, no-store";
+            httpContext.Response.ContentType = "application/json; charset=utf-8";
+
+            using Utf8JsonWriter writer = new(httpContext.Response.BodyWriter);
+
             writer.WriteStartObject();
             writer.WriteString("route", resolution.Route.Route);
 
@@ -157,6 +200,8 @@ internal static partial class WebViewEndpoint
             JsonSerializer.Serialize(writer, resolution.Route.IdentityParameters, UIWireJson.Options);
 
             writer.WriteBoolean("hasController", resolution.HasController);
+            writer.WriteString("viewFingerprint", viewFingerprint);
+            writer.WriteString("wordsVersion", wordsVersion);
             writer.WriteString("language", resolution.Session.Language);
             writer.WriteString("defaultLanguage", application.Translator.DefaultLanguage);
             writer.WritePropertyName("languages");
@@ -181,19 +226,23 @@ internal static partial class WebViewEndpoint
                 writer.WriteNumber("sequence", sequence);
 
             writer.WritePropertyName("changes");
-            JsonSerializer.Serialize(writer, snapshot.Changes, UIWireJson.Options);
+            writer.WriteRawValue(changesBytes, skipInputValidation: true);
 
-            writer.WritePropertyName("words");
-            writer.WriteRawValue(words.Bytes, skipInputValidation: true);
+            if (wordsBytes is not null)
+            {
+                writer.WritePropertyName("words");
+                writer.WriteRawValue(wordsBytes, skipInputValidation: true);
+            }
 
-            writer.WritePropertyName("view");
-            writer.WriteRawValue(viewBytes, skipInputValidation: true);
+            if (viewBytes is not null)
+            {
+                writer.WritePropertyName("view");
+                writer.WriteRawValue(viewBytes, skipInputValidation: true);
+            }
 
             writer.WriteEndObject();
-            await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+            await writer.FlushAsync(httpContext.RequestAborted).ConfigureAwait(false);
         }
-
-        return Results.Empty;
     }
 
     private static byte[] GetCachedViewBytes(CompiledView view, bool includeDiagnostics)

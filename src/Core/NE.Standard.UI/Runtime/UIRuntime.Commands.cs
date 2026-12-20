@@ -393,11 +393,18 @@ internal sealed partial class UIRuntime
         ArgumentNullException.ThrowIfNull(compiledEvent);
         ArgumentNullException.ThrowIfNull(dynamicParameters);
 
+        IReadOnlyList<UIComponentId> scopes = View.Graph.GetItemScopes(compiledEvent.Address.ComponentId);
+
+        for (var i = 0; i < scopes.Count; i++)
+        {
+            if (i >= dynamicParameters.Length || dynamicParameters[i] is not string { Length: > 0 })
+                throw new UnauthorizedAccessException($"Command '{compiledEvent.Command}' names a row by something other than its key.");
+        }
+
         if (compiledEvent.Arguments.Length == 0)
             return FrozenDictionary<string, object?>.Empty;
 
         Dictionary<string, object?> result = new(compiledEvent.Arguments.Length, StringComparer.Ordinal);
-        IReadOnlyList<UIComponentId> scopes = View.Graph.GetItemScopes(compiledEvent.Address.ComponentId);
 
         for (var i = 0; i < compiledEvent.Arguments.Length; i++)
         {
@@ -894,9 +901,11 @@ internal sealed partial class UIRuntime
     /// Lets go of a hold on the runtime — a command's 1 or a job's <see cref="JobHold"/>; the last one out disposes a runtime asked to
     /// go meanwhile.
     /// </summary>
-    private async ValueTask LeaveAsync(long hold)
-    {
-        if (Interlocked.Add(ref _commandsInFlight, -hold) == 0 && Volatile.Read(ref _disposeRequested) != 0 && TryClaimDispose())
-            await DisposeNowAsync().ConfigureAwait(false);
-    }
+    private ValueTask LeaveAsync(long hold)
+        => !TryLeaveSynchronously(hold) && TryClaimDispose()
+            ? DisposeNowAsync()
+            : ValueTask.CompletedTask;
+
+    private bool TryLeaveSynchronously(long hold)
+        => Interlocked.Add(ref _commandsInFlight, -hold) != 0 || Volatile.Read(ref _disposeRequested) == 0;
 }

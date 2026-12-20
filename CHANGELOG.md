@@ -2,13 +2,19 @@
 
 Each section below becomes the GitHub release body for that tag and is removed from this file after the release is cut; published history lives on the [Releases page](https://github.com/AkiEvansDev/NE.Standard/releases).
 
-## 2.22.1
+## 2.22.2
 
 ### Added
 
-- `UIDialogs.Heading`, `UIDialogs.BoundHeading`, `UIDialogs.Title`, and `UIDialogs.BoundTitle` presets, plus `IVisualComponent heading` overloads on `UIDialogs.Create`, `Fill`, `Content`, and `Header` that resolve `TitleId` automatically from the heading tree while keeping the close button pinned in column `24` on row 1.
+- `ICopyableInputComponent` (`SetCopyable(copyable: true, showNotification: true)`) on `TextInputComponent` and `TextAreaComponent` for a built-in copy button with the localized `UIStrings.NotificationCopied` (`"Copied."`) toast.
+- `CopyToClipboardEffect.WithNotification(...)` (defaulting to `UIStrings.NotificationCopied`), `RequestNotificationPermissionEffect.WithDeniedNotification(...)`, and `UIIconButtons.CopyValue` / `UIIconButtons.CopyLiteral` presets.
+
+### Changed
+
+- Pre-warmed language-independent Web metadata baselines at startup, background-precompressed metadata and word payloads, cached remote client views and words (`RemoteUIClientSession`), parallelized shell and soft-navigation loads, gzip-compressed large staged values (`> 16 KB`), removed legacy v1 metadata serialization, and pruned unused text, badge, and static flat-menu DOM skeletons (`MenuComponent.SetSubmenuDepth(0..4)`).
+- Updated NuGet dependencies (`Microsoft.AspNetCore.*`, `Microsoft.Extensions.*` to `11.0.1`, `Microsoft.Web.WebView2` to `1.0.4402.50`, `Microsoft.NET.Test.Sdk` to `18.13.0`, `Microsoft.CodeAnalysis.Analyzers` to `5.13.0`) and npm client toolchain (`typescript` `7.1.2`, `vite` `8.4.4`, `oxlint` `1.98.0`, `material-symbols` `0.51.0`).
+- Updated `skills/ne-standard/` descriptions to cover `SetCopyable`, copy and notification-permission toasts, `MenuComponent.SetSubmenuDepth(0..4)`, and read-only `CodeInputComponent` search.
 
 ### Fixed
 
-- Kept `.ui-field-aligned` trailing ends flush right (`margin: 0 0 0 auto`) when an ends-wrap row wraps onto a second line instead of letting the field-aligned top-margin reset drop `margin-inline-start: auto`.
-- Added geometric rounded-corner and resize-grip clearance to `OverlayScrollbarEngine`: keeps a `4 px` base end inset, pulls overlay scrollbar track bounds inward so the `6 px` pill's round cap stays clear of clipping rounded corners on the scroller and ancestors, and leaves `14 px` at the lower-right corner of resizable boxes (`resize !== "none"`) so the thumb neither covers `.ui-resize-dots` nor intercepts drag gestures.
+- Eliminated duplicate attach snapshots, passive flush latency, and held-value echoes; hardened runtime window, change-set, and row-key write gates, deferred surface asset manifest scoping, engine inertness checks, tab surface loader anchoring, and `TableComponent` overlay scrollbar clearance.

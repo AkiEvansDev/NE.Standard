@@ -103,6 +103,10 @@ public sealed class UIContext
     /// </summary>
     public UIHandle Handle => _invocation.Value?.Handle ?? _connection.Handle;
 
+    /// <summary>Whether <see cref="Handle"/> already resolves to <paramref name="handle"/> without an active ambient invocation.</summary>
+    internal bool IsCurrentHandle(UIHandle handle)
+        => _invocation.Value is null && ReferenceEquals(_connection.Handle, handle);
+
     /// <summary>Marks the connection a command is running for.</summary>
     /// <remarks>
     /// Ambient because it must reach a controller that never asked for it; per-flow because a background command

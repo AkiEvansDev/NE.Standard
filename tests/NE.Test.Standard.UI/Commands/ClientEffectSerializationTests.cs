@@ -360,8 +360,25 @@ public sealed class ClientEffectSerializationTests
 
         Assert.Equal("copied", literal.RootElement.GetProperty("text").GetString());
         Assert.Equal(JsonValueKind.Null, literal.RootElement.GetProperty("target").ValueKind);
+        Assert.False(literal.RootElement.TryGetProperty("message", out _));
+        Assert.False(literal.RootElement.TryGetProperty("tone", out _));
         Assert.Equal(JsonValueKind.Null, value.RootElement.GetProperty("text").ValueKind);
         Assert.Equal(7, value.RootElement.GetProperty("target").GetProperty("id").GetInt32());
+
+        ClientEffect roundTrippedCopy = JsonSerializer.Deserialize<ClientEffect>(
+            JsonSerializer.Serialize(CopyToClipboardEffect.ValueOf("field").WithNotification().Resolve(resolver), WebOptions),
+            WebOptions)!;
+        CopyToClipboardEffect notifiedCopy = Assert.IsType<CopyToClipboardEffect>(roundTrippedCopy);
+        Assert.Equal("ui.notification.copied", notifiedCopy.Message?.Key);
+        Assert.Equal(UIColorStyle.Info, notifiedCopy.Tone);
+
+        ClientEffect roundTrippedPermission = JsonSerializer.Deserialize<ClientEffect>(
+            JsonSerializer.Serialize<ClientEffect>(new RequestNotificationPermissionEffect().WithDeniedNotification("Blocked.", UIColorStyle.Danger), WebOptions),
+            WebOptions)!;
+        RequestNotificationPermissionEffect deniedPermission = Assert.IsType<RequestNotificationPermissionEffect>(roundTrippedPermission);
+        Assert.Equal("Blocked.", deniedPermission.DeniedMessage?.Key);
+        Assert.True(deniedPermission.DeniedMessage?.IsText);
+        Assert.Equal(UIColorStyle.Danger, deniedPermission.DeniedTone);
     }
 
     /// <summary>An insertion travels its field's address and either its text or the mark that the row's key or value is the text.</summary>

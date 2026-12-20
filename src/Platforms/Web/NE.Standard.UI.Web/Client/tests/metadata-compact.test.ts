@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MetadataIndex } from "../src/metadata/metadata-index.ts";
+import type { WebUIMetadata } from "../src/metadata/metadata-types.ts";
 import {
     clearMetadataBaselineCache,
     loadWebUIMetadataAsync,
@@ -24,8 +25,8 @@ function makeMetadataRoot(json: string, refHref?: string): ParentNode {
     return root as unknown as ParentNode;
 }
 
-test("compact metadata v2 decodes bit-for-bit identically to v1 across all sections", () => {
-    const v1Json = JSON.stringify({
+test("compact metadata v2 decodes all sections and rejects non-v2 payloads", () => {
+    const expected: WebUIMetadata = {
         propertyDefinitions: [
             {
                 propertyId: "p1",
@@ -122,7 +123,7 @@ test("compact metadata v2 decodes bit-for-bit identically to v1 across all secti
         ],
         compileWarnings: ["Binding 'Missing' not found"],
         componentTypes: ["standard.actions.button", "standard.inputs.text-input"]
-    });
+    };
 
     const v2Json = JSON.stringify({
         v: 2,
@@ -198,10 +199,10 @@ test("compact metadata v2 decodes bit-for-bit identically to v1 across all secti
         ct: ["standard.actions.button", "standard.inputs.text-input"]
     });
 
-    const decodedV1 = parseWebUIMetadataJson(v1Json);
     const decodedV2 = readWebUIMetadata(makeMetadataRoot(v2Json));
 
-    assert.deepEqual(decodedV2, decodedV1);
+    assert.deepEqual(decodedV2, expected);
+    assert.throws(() => parseWebUIMetadataJson("{\"propertyDefinitions\":[]}"), /Unsupported view metadata format/);
 
     const index = new MetadataIndex(decodedV2);
     assert.equal(index.getBindingById(12)?.itemTemplate, "Items[].Name");

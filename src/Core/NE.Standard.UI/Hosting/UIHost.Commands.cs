@@ -25,7 +25,7 @@ namespace NE.Standard.UI.Hosting;
 internal sealed partial class UIHost
 {
     /// <inheritdoc />
-    public async Task<ServerChangeSet> ProcessChangeSetAsync(UIHandle handle, ClientChangeSet changeSet, CancellationToken cancellationToken = default)
+    public Task<ServerChangeSet> ProcessChangeSetAsync(UIHandle handle, ClientChangeSet changeSet, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(handle);
         ArgumentNullException.ThrowIfNull(changeSet);
@@ -35,17 +35,46 @@ internal sealed partial class UIHost
         // It waits for the runtime's state lock, which an action holds until it returns.
         UIRuntime.ThrowIfInsideAction(nameof(ProcessChangeSetAsync));
 
-        var started = Stopwatch.GetTimestamp();
+        var logDebug = _logger.IsEnabled(LogLevel.Debug);
+        var started = logDebug ? Stopwatch.GetTimestamp() : 0;
         UIRuntimeEntry entry = GetRequiredRuntimeEntry(handle);
+        TimeSpan throttle = LastSeenResolution(_application.Sessions, unclaimed: false);
 
-        if (!await RefreshSessionActivityAsync(handle, entry, cancellationToken).ConfigureAwait(false))
+        if (entry.ShouldPersistSessionActivity(DateTime.UtcNow, throttle))
+            return ProcessChangeSetAfterTouchAsync(handle, entry, changeSet, started, logDebug, cancellationToken);
+
+        Task<ServerChangeSet> pending = entry.Runtime.ProcessChangeSetFromUIAsync(handle, changeSet, cancellationToken);
+
+        return !pending.IsCompletedSuccessfully || logDebug
+            ? AwaitProcessedChangeSetAsync(handle, changeSet, pending, started, logDebug)
+            : pending;
+    }
+
+    private async Task<ServerChangeSet> ProcessChangeSetAfterTouchAsync(UIHandle handle, UIRuntimeEntry entry, ClientChangeSet changeSet, long started, bool logDebug, CancellationToken cancellationToken)
+    {
+        if (!await PersistSessionActivityAsync(handle, cancellationToken).ConfigureAwait(false))
             return ServerChangeSet.Empty;
 
         ServerChangeSet changes = await entry.Runtime.ProcessChangeSetFromUIAsync(handle, changeSet, cancellationToken).ConfigureAwait(false);
 
-        TimeSpan elapsed = Stopwatch.GetElapsedTime(started);
+        if (logDebug)
+        {
+            TimeSpan elapsed = Stopwatch.GetElapsedTime(started);
+            Log.ChangeSetProcessed(_logger, changeSet.Updates.Length, handle.Instance.Navigation.Route, elapsed.TotalMilliseconds, changes.Updates.Length);
+        }
 
-        Log.ChangeSetProcessed(_logger, changeSet.Updates.Length, handle.Instance.Navigation.Route, elapsed.TotalMilliseconds, changes.Updates.Length);
+        return changes;
+    }
+
+    private async Task<ServerChangeSet> AwaitProcessedChangeSetAsync(UIHandle handle, ClientChangeSet changeSet, Task<ServerChangeSet> pending, long started, bool logDebug)
+    {
+        ServerChangeSet changes = await pending.ConfigureAwait(false);
+
+        if (logDebug)
+        {
+            TimeSpan elapsed = Stopwatch.GetElapsedTime(started);
+            Log.ChangeSetProcessed(_logger, changeSet.Updates.Length, handle.Instance.Navigation.Route, elapsed.TotalMilliseconds, changes.Updates.Length);
+        }
 
         return changes;
     }
@@ -71,14 +100,18 @@ internal sealed partial class UIHost
     /// ends one, and the call is answered with nothing: false. Under <see cref="Shell.Security.UISecurityOptions.RecheckRouteOnActivity"/> the same
     /// read ends the runtime of a page whose route the session as stored no longer passes, as a changed session's event does.
     /// </remarks>
-    private async Task<bool> RefreshSessionActivityAsync(UIHandle handle, UIRuntimeEntry entry, CancellationToken cancellationToken)
+    private Task<bool> RefreshSessionActivityAsync(UIHandle handle, UIRuntimeEntry entry, CancellationToken cancellationToken)
     {
         // An attached tab's session is claimed: it is under the full idle timeout.
         TimeSpan throttle = LastSeenResolution(_application.Sessions, unclaimed: false);
 
-        if (!entry.ShouldPersistSessionActivity(DateTime.UtcNow, throttle))
-            return true;
+        return entry.ShouldPersistSessionActivity(DateTime.UtcNow, throttle)
+            ? PersistSessionActivityAsync(handle, cancellationToken)
+            : Task.FromResult(true);
+    }
 
+    private async Task<bool> PersistSessionActivityAsync(UIHandle handle, CancellationToken cancellationToken)
+    {
         IUserSessionStore store = _services.GetRequiredService<IUserSessionStore>();
 
         // Read before the touch, as every other reader of the store reads it: a session idle past its timeout is gone, and a touch

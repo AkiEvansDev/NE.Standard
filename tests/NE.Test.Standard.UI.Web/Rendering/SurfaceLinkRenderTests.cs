@@ -36,7 +36,7 @@ public sealed partial class SurfaceLinkRenderTests
 
         Assert.StartsWith("<a ", surface, StringComparison.Ordinal);
         Assert.Contains("href=\"/servers/7\"", surface, StringComparison.Ordinal);
-        Assert.Contains($"{WebAttributes.Href}=\"/servers/7\"", surface, StringComparison.Ordinal);
+        Assert.DoesNotContain($"{WebAttributes.Href}=", surface, StringComparison.Ordinal);
         Assert.Contains("ui-surface--clickable", surface, StringComparison.Ordinal);
         Assert.DoesNotContain("tabindex", surface, StringComparison.Ordinal);
         Assert.StartsWith("<a ", card, StringComparison.Ordinal);

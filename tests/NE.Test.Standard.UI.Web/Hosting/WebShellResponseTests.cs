@@ -307,9 +307,14 @@ public sealed partial class WebShellResponseTests : IAsyncDisposable
             using HttpResponseMessage accepted = await client.SendAsync(sameOrigin, CancellationToken.None);
             Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
             Assert.False(accepted.Headers.Contains(WebEndpointRouteBuilderExtensions.SessionIssuedHeader));
+            Assert.True(accepted.Headers.Contains(WebEndpointRouteBuilderExtensions.MetadataHeader));
+            Assert.True(accepted.Headers.Contains(WebEndpointRouteBuilderExtensions.StylesHeader));
+            Assert.True(accepted.Headers.Contains(WebEndpointRouteBuilderExtensions.ModulesHeader));
 
             var html = await accepted.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
             Assert.DoesNotContain("data-ui-tooltip-placement=\"top\"", html, StringComparison.Ordinal);
+            Assert.Contains("rel=\"modulepreload\"", html, StringComparison.Ordinal);
+            Assert.Contains("/_ne/words/", html, StringComparison.Ordinal);
         }
 
         using HttpRequestMessage withoutCookie = new(HttpMethod.Get, new Uri("/plain", UriKind.Relative));

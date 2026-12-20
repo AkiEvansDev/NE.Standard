@@ -116,6 +116,26 @@ public sealed class UIFlushTaskTests
         Assert.True(await DeliveredAsync(testHost, "Unscheduled"), "The explicit flush sent nothing.");
     }
 
+    [Fact]
+    public async Task DirtyWakeFlushesInvokedWorkAheadOfLongSchedulerInterval()
+    {
+        using UITestHost testHost = UITestHostFactory.Create(
+            configureServices: static services => _ = services.AddTransient(static _ => new UIPostTurnController()),
+            configureApplication: static application =>
+            {
+                _ = application.Route<UIPostTurnView, UIPostTurnController>(Route);
+                _ = application.ConfigurePersistence(static persistence => persistence.FlushSchedulerInterval = TimeSpan.FromHours(1));
+            }
+        );
+
+        RuntimeResolution resolution = await UITestHostFactory.AttachRuntimeAsync(testHost.Host, Route, "tab-wake");
+        UIPostTurnController controller = Assert.IsType<UIPostTurnController>(resolution.Runtime!.Controller);
+
+        await resolution.Runtime.InvokeAsync(() => controller.Title = "CoalescedWake", TestContext.Current.CancellationToken);
+
+        Assert.True(await DeliveredAsync(testHost, "CoalescedWake"), "The dirty wakeup waited for the one-hour periodic tick.");
+    }
+
     /// <summary>
     /// An explicit flush goes through the runtime's send queue: a set queued behind a send held on a slow page goes before it, and the
     /// flush answers once its own set is sent.

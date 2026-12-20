@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Threading;
 using Microsoft.AspNetCore.Builder;
@@ -11,7 +12,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using NE.Standard.UI.Application;
 using NE.Standard.UI.Web.Abstractions.Rendering;
-using NE.Standard.UI.Web.Rendering;
 
 namespace NE.Standard.UI.Web.Hosting;
 
@@ -26,7 +26,7 @@ internal static class WebViewMetadataEndpoint
 
     private const int HashHexLength = 24;
 
-    private static readonly ConditionalWeakTable<UIApplication, BaselineStore> Held = [];
+    private static readonly ConditionalWeakTable<UIApplication, ConcurrentDictionary<string, WebMetadataAsset>> Held = [];
     private static readonly ConditionalWeakTable<WebCachedViewRender, WebMetadataAsset> HeldCachedRenders = [];
 
     public static void Map(IEndpointRouteBuilder endpoints)
@@ -51,9 +51,9 @@ internal static class WebViewMetadataEndpoint
         ArgumentNullException.ThrowIfNull(application);
         ArgumentNullException.ThrowIfNull(baseline);
 
-        ReadOnlyMemory<byte> bytes = !baseline.CompactMetadataJson.IsEmpty ? baseline.CompactMetadataJson : baseline.MetadataJson;
-        var hash = baseline.CompactMetadataHash ?? ComputeHash(bytes.Span);
-        var href = baseline.CompactMetadataHref ?? CreateHref(hash);
+        ReadOnlyMemory<byte> bytes = baseline.MetadataJson;
+        var hash = baseline.MetadataHash ?? ComputeHash(bytes.Span);
+        var href = baseline.MetadataHref ?? CreateHref(hash);
 
         return RegisterBytes(application, hash, href, bytes);
     }
@@ -63,41 +63,59 @@ internal static class WebViewMetadataEndpoint
         ArgumentNullException.ThrowIfNull(application);
         ArgumentNullException.ThrowIfNull(cached);
 
-        BaselineStore store = Held.GetValue(application, static _ => new BaselineStore());
+        ConcurrentDictionary<string, WebMetadataAsset> assets = Held.GetValue(application, static _ => new ConcurrentDictionary<string, WebMetadataAsset>(StringComparer.Ordinal));
         WebMetadataAsset asset = HeldCachedRenders.GetValue(cached, render =>
         {
             var hash = ComputeHash(render.MetadataJson.Span);
-            return new WebMetadataAsset(hash, CreateHref(hash), render.MetadataJson.ToArray());
+            return new WebMetadataAsset(hash, CreateHref(hash), AsExactArray(render.MetadataJson));
         });
 
-        return store.Assets.GetOrAdd(asset.Hash, asset);
+        return assets.GetOrAdd(asset.Hash, asset);
+    }
+
+    public static void WarmCompression(UIApplication application, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(application);
+
+        if (!Held.TryGetValue(application, out ConcurrentDictionary<string, WebMetadataAsset>? assets))
+            return;
+
+        foreach (WebMetadataAsset asset in assets.Values)
+        {
+            if (cancellationToken.IsCancellationRequested)
+                return;
+
+            _ = asset.Compressed;
+        }
     }
 
     private static WebMetadataAsset RegisterBytes(UIApplication application, string hash, string href, ReadOnlyMemory<byte> bytes)
     {
-        BaselineStore store = Held.GetValue(application, static _ => new BaselineStore());
+        ConcurrentDictionary<string, WebMetadataAsset> assets = Held.GetValue(application, static _ => new ConcurrentDictionary<string, WebMetadataAsset>(StringComparer.Ordinal));
 
-        if (store.Assets.TryGetValue(hash, out WebMetadataAsset? existing))
+        if (assets.TryGetValue(hash, out WebMetadataAsset? existing))
             return existing;
 
-        return store.Assets.GetOrAdd(hash, static (_, arg) => new WebMetadataAsset(arg.Hash, arg.Href, arg.Bytes.ToArray()), (Hash: hash, Href: href, Bytes: bytes));
+        return assets.GetOrAdd(hash, static (_, arg) => new WebMetadataAsset(arg.Hash, arg.Href, AsExactArray(arg.Bytes)), (Hash: hash, Href: href, Bytes: bytes));
     }
 
-    private static IResult Serve(string hash, HttpContext http, [FromServices] UIApplication application, [FromServices] IWebViewRenderer renderer, [FromServices] IOptions<WebResponseCompressionOptions> compression)
+    private static byte[] AsExactArray(ReadOnlyMemory<byte> bytes)
+        => MemoryMarshal.TryGetArray(bytes, out ArraySegment<byte> segment)
+            && segment.Array is not null
+            && segment.Offset == 0
+            && segment.Count == segment.Array.Length
+            ? segment.Array
+            : bytes.ToArray();
+
+    private static IResult Serve(string hash, HttpContext http, [FromServices] UIApplication application, [FromServices] IOptions<WebResponseCompressionOptions> compression)
     {
         if (!IsValidHash(hash))
             return Results.NotFound();
 
-        BaselineStore store = Held.GetValue(application, static _ => new BaselineStore());
+        ConcurrentDictionary<string, WebMetadataAsset> assets = Held.GetValue(application, static _ => new ConcurrentDictionary<string, WebMetadataAsset>(StringComparer.Ordinal));
 
-        if (!store.Assets.TryGetValue(hash, out WebMetadataAsset? asset))
-        {
-            if (store.TryMarkColdWarmed() && renderer is WebViewRenderer webViewRenderer)
-                webViewRenderer.WarmAllBaselines();
-
-            if (!store.Assets.TryGetValue(hash, out asset))
-                return Results.NotFound();
-        }
+        if (!assets.TryGetValue(hash, out WebMetadataAsset? asset))
+            return Results.NotFound();
 
         var etag = string.Create(CultureInfo.InvariantCulture, $"\"{asset.Hash}\"");
 
@@ -133,16 +151,6 @@ internal static class WebViewMetadataEndpoint
         }
 
         return true;
-    }
-
-    private sealed class BaselineStore
-    {
-        private int _coldWarmed;
-
-        public ConcurrentDictionary<string, WebMetadataAsset> Assets { get; } = new(StringComparer.Ordinal);
-
-        public bool TryMarkColdWarmed()
-            => Interlocked.Exchange(ref _coldWarmed, 1) == 0;
     }
 }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.BuiltIns.Models;
@@ -97,15 +98,33 @@ public sealed class MenuComponentRenderer : ItemsCollectionRendererBase
         SurfaceStyleRenderer.RenderSurface(context, root, ISurfaceStyleComponent.SurfaceProperty, SurfaceOperations);
         RenderPopupSurface(context);
 
-        if (nested != true || HasClientItems(context))
+        if (RequiresClientTemplates(context))
         {
             RenderTemplates(context, root);
             RegisterItemsTemplateMetadata(context, itemWrapperElementName: "div", itemWrapperClassName: ItemClassName, rowDecorator: RowDecoratorKind);
+        }
+        else if (search == true && context.ViewResolution.View.Graph.TryGetSlot(context.Node.ComponentId, UIComponentSlotKind.EmptyTemplate, out UIComponentSlot? emptySlot))
+        {
+            _ = root.Element("template", template =>
+            {
+                _ = template.Attribute(WebAttributes.EmptyTemplate);
+                context.Renderer.RenderComponent(context.AsTemplate(template), emptySlot.RootComponentId);
+            });
         }
 
         RegisterItemsFilterSortMetadata(context);
 
         RenderItems(context, root);
+    }
+
+    private static bool RequiresClientTemplates(WebRenderContext context)
+    {
+        if (HasClientItems(context))
+            return true;
+
+        CompiledView view = context.ViewResolution.View;
+        return context.Metadata.IsExposed(new UIPropertyAddress(context.Node.ComponentId, IItemsComponent.ItemsProperty))
+            || NeedsClientItemValues(view, context.Node.ComponentId);
     }
 
     private static bool HasClientItems(WebRenderContext context)

@@ -287,6 +287,8 @@ internal sealed partial class UIViewCompilationContext
             if (component is not IItemsComponent itemsComponent)
                 continue;
 
+            EnsureWindowedHostNotInItemTemplate(component, componentContexts);
+
             if (!TryGetItemsBinding(itemsComponent, out UIBinding itemsBinding))
             {
                 EnsureWindowedHostBindsASource(component);
@@ -301,6 +303,12 @@ internal sealed partial class UIViewCompilationContext
             EnsureConsistentSourceMaxWindowSize(component, sourcePath, ref sourceLimits);
             EnsureBoundItemsAreBindable(component, BuildItemsBindingPath(component, itemsBinding, componentContexts, rootPath));
         }
+    }
+
+    private void EnsureWindowedHostNotInItemTemplate(IVisualComponent component, Dictionary<string, ResolvedComponentContext> componentContexts)
+    {
+        if (IsWindowedItemsHost(component) && CountItemScopes(component, componentContexts) > 0)
+            throw new InvalidOperationException($"Component '{component.Id}' is windowed inside an item template; a windowed host must stand outside any row template.");
     }
 
     private static void EnsureConsistentSourceMaxWindowSize(IVisualComponent component, CompiledPath sourcePath, ref Dictionary<string, (string ComponentId, int? MaxWindowSize)>? sourceLimits)

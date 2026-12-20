@@ -18,11 +18,12 @@ namespace NE.Standard.UI.Components.BuiltIns.Inputs;
 /// </summary>
 [UIComponentPropertyBlock(typeof(IBorderedComponent))]
 [UIComponentPropertyBlock(typeof(IFieldInputComponent))]
+[UIComponentPropertyBlock(typeof(ICopyableInputComponent))]
 [UIComponentPropertyBlock(typeof(IPlaceholderInputComponent))]
 [UIComponentPropertyBlock(typeof(ITextEntryInputComponent))]
 [UIComponentPropertyBlock(typeof(IDebounceInputComponent))]
 [UIComponentPropertyBlock(typeof(ITextLengthComponent))]
-public abstract partial class TextEntryInputComponentBase<T> : InputComponentBase<T, string?>, IBorderedComponent, IFieldInputComponent, IPlaceholderInputComponent, ITextEntryInputComponent, IDebounceInputComponent, ITextLengthComponent, ICaretFieldComponent
+public abstract partial class TextEntryInputComponentBase<T> : InputComponentBase<T, string?>, IBorderedComponent, IFieldInputComponent, ICopyableInputComponent, IPlaceholderInputComponent, ITextEntryInputComponent, IDebounceInputComponent, ITextLengthComponent, ICaretFieldComponent
     where T : TextEntryInputComponentBase<T>, IUIComponentDefinition
 {
     private protected readonly FieldActions Actions;

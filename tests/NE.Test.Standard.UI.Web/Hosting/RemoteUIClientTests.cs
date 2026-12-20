@@ -429,6 +429,81 @@ public sealed partial class RemoteUIClientTests
         }
     }
 
+    [Fact]
+    public async Task SessionCachesCompiledViewsAndWordsAcrossPagesAndOmitsRedundantWirePayloads()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        WebApplication app = WebTestHostStart.Build<TestWebStartup, TestUIStartup>();
+        try
+        {
+            await WebTestHostStart.StartAsync(app);
+
+            TestServer server = app.GetTestServer();
+            List<(string Path, bool SentKnownViews, bool SentKnownWords, bool ReturnedView, bool ReturnedWords)> viewCalls = [];
+            RemoteUIClientSession session = new(
+                new Uri("http://localhost"),
+                () => new InspectingViewHandler(server.CreateHandler(), viewCalls),
+                HttpTransportType.LongPolling
+            );
+
+            try
+            {
+                UIClientPage first = await session.OpenPageAsync("/", cancellationToken: ct);
+                Assert.Same(first.View, first.Transport.View);
+                Assert.Equal("Workbench", first.Words("page.title"));
+                await first.CloseAsync(ct);
+
+                UIClientPage second = await session.OpenPageAsync("/", cancellationToken: ct);
+                Assert.Same(first.View, second.View);
+                Assert.Equal("Workbench", second.Words("page.title"));
+                Assert.Equal("Alpha", second.Component(NameInputId).Value);
+
+                Assert.Equal(2, viewCalls.Count);
+                Assert.False(viewCalls[0].SentKnownViews);
+                Assert.False(viewCalls[0].SentKnownWords);
+                Assert.True(viewCalls[0].ReturnedView);
+                Assert.True(viewCalls[0].ReturnedWords);
+
+                Assert.True(viewCalls[1].SentKnownViews);
+                Assert.True(viewCalls[1].SentKnownWords);
+                Assert.False(viewCalls[1].ReturnedView);
+                Assert.False(viewCalls[1].ReturnedWords);
+            }
+            finally
+            {
+                await session.DisposeAsync();
+            }
+        }
+        finally
+        {
+            await app.DisposeAsync();
+        }
+    }
+
+    private sealed class InspectingViewHandler(
+        HttpMessageHandler inner,
+        List<(string Path, bool SentKnownViews, bool SentKnownWords, bool ReturnedView, bool ReturnedWords)> recorded) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            HttpResponseMessage response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            var path = request.RequestUri?.PathAndQuery ?? string.Empty;
+            if (path.StartsWith("/_ne/view?", StringComparison.Ordinal))
+            {
+                var sentViews = request.Headers.Contains("X-NE-Known-Views");
+                var sentWords = request.Headers.Contains("X-NE-Known-Words");
+                var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+                using JsonDocument doc = JsonDocument.Parse(bytes);
+                var hasView = doc.RootElement.TryGetProperty("view", out _);
+                var hasWords = doc.RootElement.TryGetProperty("words", out _);
+                lock (recorded)
+                    recorded.Add((path, sentViews, sentWords, hasView, hasWords));
+            }
+
+            return response;
+        }
+    }
+
     private static WebApplication BuildApiOnlyServerApp()
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();

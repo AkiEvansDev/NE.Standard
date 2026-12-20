@@ -24,7 +24,7 @@ namespace NE.Test.Standard.UI.Web.Hosting;
 /// Content and downloads opened directly are inert: a policy that runs nothing, a type the browser would render as a document sent to
 /// be saved, and one a page could run sent as bytes. A picture stays inline, since an image is what an <c>&lt;img&gt;</c> embeds.
 /// </summary>
-public sealed class WebInertContentTests
+public sealed class WebInertContentTests : IDisposable
 {
     private const string SessionSecret = "inert-content-session";
     private static readonly string SessionId = UISessionSecret.ToSessionId(SessionSecret);
@@ -278,6 +278,12 @@ public sealed class WebInertContentTests
 
     private static string? Header(HttpResponseMessage response, string name)
         => response.Headers.TryGetValues(name, out IEnumerable<string>? values) ? values.Single() : null;
+
+    public void Dispose()
+    {
+        if (Directory.Exists(StorageRoot))
+            Directory.Delete(StorageRoot, recursive: true);
+    }
 
     private sealed class TestContentProvider : IUIContentProvider
     {

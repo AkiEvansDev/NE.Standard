@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -495,6 +498,57 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
     [Fact]
     public void ANegativeProcessWideLimitIsRefused()
         => Assert.Throws<InvalidOperationException>(() => CreateStore(new WebValueOptions { MaxStagedBytesTotal = -1 }, TimeProvider.System));
+
+    [Fact]
+    public async Task GzipCompressedValuesStageAndEnforceDecompressedLimits()
+    {
+        await WebTestHostStart.StartAsync(_app, SessionSecret);
+
+        var validPayload = new string('a', 48);
+        using HttpResponseMessage accepted = await PostEncodedAsync(JsonSerializer.SerializeToUtf8Bytes(validPayload), "gzip", compress: true);
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+
+        StageAnswer? answer = await accepted.Content.ReadFromJsonAsync<StageAnswer>(TestContext.Current.CancellationToken);
+        WebValueStagingStore store = _app.Services.GetRequiredService<WebValueStagingStore>();
+        Assert.NotNull(answer);
+        Assert.True(store.TryTake(SessionId, answer.Token, out var taken));
+        Assert.Equal(validPayload, taken);
+
+        // Compressed wire bytes are under MaxValueSize (64 B), while decompressed JSON (202 B) exceeds it.
+        var bombPayload = new string('a', 200);
+        using HttpResponseMessage oversized = await PostEncodedAsync(JsonSerializer.SerializeToUtf8Bytes(bombPayload), "gzip", compress: true);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, oversized.StatusCode);
+
+        using HttpResponseMessage unsupported = await PostEncodedAsync(Encoding.UTF8.GetBytes("\"ok\""), "br", compress: false);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, unsupported.StatusCode);
+
+        using HttpResponseMessage corrupted = await PostEncodedAsync([0x01, 0x02, 0x03], "gzip", compress: false);
+        Assert.Equal(HttpStatusCode.BadRequest, corrupted.StatusCode);
+    }
+
+    private async Task<HttpResponseMessage> PostEncodedAsync(byte[] payload, string contentEncoding, bool compress)
+    {
+        var wireBytes = compress ? CompressGzip(payload) : payload;
+
+        using HttpClient client = _app.GetTestClient();
+        client.DefaultRequestHeaders.Add("Cookie", $"{WebTestHostStart.SessionCookieName(_app)}={SessionSecret}");
+
+        using ByteArrayContent content = new(wireBytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        content.Headers.ContentEncoding.Add(contentEncoding);
+
+        return await client.PostAsync(new Uri(ValueRoute, UriKind.Relative), content, CancellationToken.None).ConfigureAwait(false);
+    }
+
+    private static byte[] CompressGzip(byte[] payload)
+    {
+        using MemoryStream output = new();
+
+        using (GZipStream gzip = new(output, CompressionLevel.SmallestSize, leaveOpen: true))
+            gzip.Write(payload, 0, payload.Length);
+
+        return output.ToArray();
+    }
 
     private static WebValueStagingStore CreateStore(WebValueOptions options, TimeProvider time)
     {

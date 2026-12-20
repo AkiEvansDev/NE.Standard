@@ -132,14 +132,74 @@ public sealed partial class WebViewMetadataEndpointTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task CompactFormatV2IsSmallerThanV1OnBoundView()
+    public async Task ConcurrentColdStartRequestsForControllerAndStatelessMetadataAllSucceed()
+    {
+        _app = BuildHost();
+        await WebTestHostStart.StartAsync(_app, SessionId).ConfigureAwait(true);
+
+        string formHref;
+        string formJson;
+        string staticHref;
+        string staticJson;
+
+        using (HttpClient warmClient = _app.GetTestClient())
+        {
+            using HttpRequestMessage formRequest = new(HttpMethod.Get, new Uri("/form", UriKind.Relative));
+            formRequest.Headers.Add("Cookie", $"{WebTestHostStart.SessionCookieName(_app)}={SessionId}");
+            using HttpResponseMessage formPage = await warmClient.SendAsync(formRequest, CancellationToken.None).ConfigureAwait(true);
+            var formHtml = await formPage.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+            formHref = ExternalMetadataScriptRegex().Match(formHtml).Groups["href"].Value;
+            formJson = await warmClient.GetStringAsync(new Uri(formHref, UriKind.Relative), TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            using HttpRequestMessage staticRequest = new(HttpMethod.Get, new Uri("/static", UriKind.Relative));
+            staticRequest.Headers.Add("Cookie", $"{WebTestHostStart.SessionCookieName(_app)}={SessionId}");
+            using HttpResponseMessage staticPage = await warmClient.SendAsync(staticRequest, CancellationToken.None).ConfigureAwait(true);
+            var staticHtml = await staticPage.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+            staticHref = ExternalMetadataScriptRegex().Match(staticHtml).Groups["href"].Value;
+            staticJson = await warmClient.GetStringAsync(new Uri(staticHref, UriKind.Relative), TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+
+        await _app.DisposeAsync().ConfigureAwait(true);
+        _app = null;
+
+        await using WebApplication restarted = BuildHost();
+        await WebTestHostStart.StartAsync(restarted, SessionId).ConfigureAwait(true);
+
+        using HttpClient restartedClient = restarted.GetTestClient();
+        Task<HttpResponseMessage>[] tasks = new Task<HttpResponseMessage>[16];
+
+        for (var i = 0; i < tasks.Length; i++)
+        {
+            var targetHref = (i & 1) == 0 ? formHref : staticHref;
+            tasks[i] = restartedClient.GetAsync(new Uri(targetHref, UriKind.Relative), TestContext.Current.CancellationToken);
+        }
+
+        HttpResponseMessage[] responses = await Task.WhenAll(tasks).ConfigureAwait(true);
+
+        for (var i = 0; i < responses.Length; i++)
+        {
+            using HttpResponseMessage response = responses[i];
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Contains("immutable", response.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+
+            var expected = (i & 1) == 0 ? formJson : staticJson;
+            Assert.Equal(expected, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
+    public async Task SerializeMetadataEmitsInternedCompactFormatV2OnBoundView()
     {
         (_, WebRenderMetadata metadata) = await RenderedView.RenderResultAsync<BoundFieldsView>().ConfigureAwait(true);
 
-        var v1Bytes = WebShellRenderer.SerializeMetadataToUtf8(metadata);
-        var v2Bytes = WebMetadataCompactSerializer.SerializeToUtf8(metadata);
+        var shellBytes = WebShellRenderer.SerializeMetadataToUtf8(metadata);
+        var compactBytes = WebMetadataCompactSerializer.SerializeToUtf8(metadata);
 
-        Assert.True(v2Bytes.Length < v1Bytes.Length, $"Expected compact v2 ({v2Bytes.Length} B) to be smaller than v1 ({v1Bytes.Length} B).");
+        Assert.Equal(compactBytes, shellBytes);
+
+        using JsonDocument doc = JsonDocument.Parse(shellBytes);
+        Assert.Equal(WebMetadataCompactSerializer.FormatVersion, doc.RootElement.GetProperty("v").GetInt32());
+        Assert.Equal(3, doc.RootElement.GetProperty("b").GetArrayLength());
     }
 
     public async ValueTask DisposeAsync()

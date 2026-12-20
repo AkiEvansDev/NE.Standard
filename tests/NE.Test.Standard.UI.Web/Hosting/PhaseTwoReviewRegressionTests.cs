@@ -115,12 +115,15 @@ public sealed partial class PhaseTwoReviewRegressionTests
         };
 
         ServerChangeSet prepared = outgoing.Stage(changes, "session-1", ["conn-1"]);
+        ServerChangeSet secondTab = outgoing.Stage(changes, "session-1", ["conn-2"]);
 
         Assert.Equal(1, converter.WriteCount);
 
         var wireJson = JsonSerializer.Serialize(prepared, hubProtocol.PayloadSerializerOptions);
+        var secondWireJson = JsonSerializer.Serialize(secondTab, hubProtocol.PayloadSerializerOptions);
 
         Assert.Equal(1, converter.WriteCount);
+        Assert.Equal(wireJson, secondWireJson);
         Assert.Contains("\"Alpha\"", wireJson, StringComparison.Ordinal);
 
         ServerChangeSet? roundTripped = JsonSerializer.Deserialize<ServerChangeSet>(wireJson, hubProtocol.PayloadSerializerOptions);
@@ -192,16 +195,20 @@ public sealed partial class PhaseTwoReviewRegressionTests
                 Assert.Equal("clean", pageB.Component(DraftTextId).Title);
                 Assert.False(pageB.HoldsUnsavedWork);
 
-                // Even with two windows attached, fetching /_ne/view with windowA's ClientWindowId reads windowA's live runtime (no pageId).
+                var createdBeforeReload = Volatile.Read(ref WindowEditorController.CreatedCount);
+
+                // Even with two windows attached, fetching /_ne/view with windowA's ClientWindowId reads windowA's live runtime without creating a provisional controller, while issuing a render ticket for delta attach.
                 using HttpRequestMessage reloadRequest = new(HttpMethod.Get, $"/_ne/view?address=%2Feditor&windowId={Uri.EscapeDataString(windowA.ClientWindowId)}");
                 reloadRequest.Headers.Add("Sec-Fetch-Site", "same-origin");
                 reloadRequest.Headers.Add("Sec-Fetch-Dest", "empty");
 
                 using HttpResponseMessage reloadResponse = await windowA.HttpClient.SendAsync(reloadRequest, ct);
                 Assert.Equal(HttpStatusCode.OK, reloadResponse.StatusCode);
+                Assert.Equal(createdBeforeReload, Volatile.Read(ref WindowEditorController.CreatedCount));
 
                 using JsonDocument reloadDoc = JsonDocument.Parse(await reloadResponse.Content.ReadAsByteArrayAsync(ct));
-                Assert.False(reloadDoc.RootElement.TryGetProperty("pageId", out _));
+                Assert.True(reloadDoc.RootElement.TryGetProperty("pageId", out JsonElement pageIdElement) && !string.IsNullOrWhiteSpace(pageIdElement.GetString()));
+                Assert.True(reloadDoc.RootElement.TryGetProperty("sequence", out JsonElement sequenceElement) && sequenceElement.ValueKind == JsonValueKind.Number);
                 Assert.Contains("dirty", reloadDoc.RootElement.GetProperty("changes").GetRawText(), StringComparison.Ordinal);
             }
             finally
@@ -209,6 +216,33 @@ public sealed partial class PhaseTwoReviewRegressionTests
                 await windowB.DisposeAsync();
                 await windowA.DisposeAsync();
             }
+        }
+        finally
+        {
+            await app.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task WebViewEndpointFallsBackCleanlyToErrorViewWhenSnapshotSerializationThrows()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        WebApplication app = await StartServerAsync<WindowServerStartup, WindowUIStartup>(sessionSecret: "snapshot-error-session", ct);
+
+        try
+        {
+            using HttpClient client = app.GetTestClient();
+            using HttpRequestMessage request = new(HttpMethod.Get, "/_ne/view?address=%2Fbroken-snapshot");
+            request.Headers.Add("Cookie", $"{WebTestHostStart.SessionCookieName(app)}=snapshot-error-session");
+            request.Headers.Add("Sec-Fetch-Site", "same-origin");
+            request.Headers.Add("Sec-Fetch-Dest", "empty");
+
+            using HttpResponseMessage response = await client.SendAsync(request, ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(ct));
+            Assert.Equal("/error", doc.RootElement.GetProperty("route").GetString());
+            Assert.Equal("/broken-snapshot", doc.RootElement.GetProperty("address").GetString());
         }
         finally
         {
@@ -300,6 +334,13 @@ public sealed partial class PhaseTwoReviewRegressionTests
 
     internal sealed partial class WindowEditorController : UIControllerBase
     {
+        public static int CreatedCount;
+
+        public WindowEditorController()
+        {
+            _ = Interlocked.Increment(ref CreatedCount);
+        }
+
         [RecursiveMember]
         public partial string Draft { get; set; } = "clean";
 
@@ -324,7 +365,36 @@ public sealed partial class PhaseTwoReviewRegressionTests
     private sealed class WindowUIStartup : UIStartupBase
     {
         protected override void ConfigureApplication(UIApplicationBuilder application)
-            => _ = application.Route<WindowEditorView, WindowEditorController>("/editor");
+        {
+            _ = application.Route<WindowEditorView, WindowEditorController>("/editor");
+            _ = application.Route<BrokenSnapshotView, BrokenSnapshotController>("/broken-snapshot");
+        }
+    }
+
+    [JsonConverter(typeof(UnserializableValueConverter))]
+    internal sealed class UnserializableValue;
+
+    private sealed class UnserializableValueConverter : JsonConverter<UnserializableValue>
+    {
+        public override UnserializableValue? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+            => new();
+
+        public override void Write(Utf8JsonWriter writer, UnserializableValue value, JsonSerializerOptions options)
+            => throw new JsonException("Snapshot value serialization failed.");
+    }
+
+    internal sealed partial class BrokenSnapshotController : UIControllerBase
+    {
+        [RecursiveMember]
+        public partial UnserializableValue Payload { get; set; } = new();
+    }
+
+    internal sealed class BrokenSnapshotView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.phase2.broken.snapshot";
+
+        protected override IVisualComponent CreateContent()
+            => new TextComponent().Bind(TextComponent.TitleProperty, nameof(BrokenSnapshotController.Payload));
     }
 
     private sealed class WindowServerStartup : UIServerStartupBase<WindowUIStartup>;

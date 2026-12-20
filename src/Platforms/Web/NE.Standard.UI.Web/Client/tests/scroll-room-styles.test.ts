@@ -221,3 +221,16 @@ test("the room is taken on the right side alone: the left keeps only a capped co
     assert.ok(!css.includes("--ui-scroll-room-left"), "a left-side room is declared or read");
     assert.match(css, /padding: 0 max\(var\(--ui-scroll-room-right\), var\(--ui-scroll-cap\)\) var\(--ui-scroll-room-x\) var\(--ui-scroll-cap\);/);
 });
+
+test("a vertically overflowing table reserves overlay scrollbar room in a trailing subgrid track and shifts an end drag grip clear of the thumb", () => {
+    const gripped = ".ui-table:where([data-ui-rows-drag-handle]:is([data-ui-rows-draggable], [data-ui-drag-kind]))";
+    const plain = rules.find(rule => rule.selector === "html[data-ui-overlay-scrollbars] .ui-table[data-ui-table-scrollbar] > .ui-table__scroll")?.body ?? "";
+    const endTrack = rules.find(rule => rule.selector === `html[data-ui-overlay-scrollbars] ${gripped}[data-ui-table-scrollbar] > .ui-table__scroll`)?.body ?? "";
+    const endGrip = rules.find(rule => rule.selector === `html[data-ui-overlay-scrollbars] ${gripped}:not(.ui-drag-handle--start)[data-ui-table-scrollbar] > .ui-table__scroll > [data-ui-items-host] > .ui-table__row > .ui-row__grip`)?.body ?? "";
+    const startTrack = rules.find(rule => rule.selector === `html[data-ui-overlay-scrollbars] ${gripped}.ui-drag-handle--start[data-ui-table-scrollbar] > .ui-table__scroll`)?.body ?? "";
+
+    assert.match(plain, /grid-template-columns: var\(--ui-table-sized-columns, var\(--ui-table-columns, auto\)\) var\(--ui-scrollbar-room\);/);
+    assert.match(endTrack, /grid-template-columns: var\(--ui-table-sized-columns, var\(--ui-table-columns, auto\)\) calc\(calc\(1\.25rem \+ 2 \* 0\.25rem\) \+ var\(--ui-scrollbar-room\)\);/);
+    assert.match(endGrip, /margin-inline-end: var\(--ui-scrollbar-room\);/);
+    assert.match(startTrack, /grid-template-columns: calc\(1\.25rem \+ 2 \* 0\.25rem\) var\(--ui-table-sized-columns, var\(--ui-table-columns, auto\)\) var\(--ui-scrollbar-room\);/);
+});

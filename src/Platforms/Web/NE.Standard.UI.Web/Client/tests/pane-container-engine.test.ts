@@ -24,7 +24,7 @@ type FakeRecord = { readonly type: "attributes" | "childList"; readonly target: 
 
 class FakeObserver {
     public static readonly all: FakeObserver[] = [];
-    private readonly callback: (records: FakeRecord[]) => void;
+    public readonly callback: (records: FakeRecord[]) => void;
 
     public constructor(callback: (records: FakeRecord[]) => void) {
         this.callback = callback;
@@ -427,4 +427,55 @@ test("the keyboard's lift stands the pane in the top layer too, and Escape bring
     key(grip, "Escape");
     assert.equal(pane.matches(":popover-open"), false);
     assert.equal(pane.hasAttribute("popover"), false);
+});
+
+test("an inert container or ancestor refuses hover grips, keyboard lifts and pointer lifts, and cancels an active hold or drag in place", context => {
+    const space = workspace(["chat", "tasks"]);
+    const pane = space.panes.get("chat")!;
+    const grip = gripOf(pane);
+    const root = start(context, space);
+
+    // Hovering the top band marks the pane when active, and clears immediately when an ancestor becomes loading.
+    pointer(pane, "pointermove", 50, 10);
+    assert.equal(pane.hasAttribute("data-ui-pane-near"), true);
+
+    root.classes.add("ui-loading");
+    FakeObserver.notify({ type: "attributes", target: root, addedNodes: [], removedNodes: [] });
+    assert.equal(pane.hasAttribute("data-ui-pane-near"), false);
+
+    // While loading, hover, keyboard lift and pointer drag are all refused.
+    pointer(pane, "pointermove", 50, 10);
+    assert.equal(pane.hasAttribute("data-ui-pane-near"), false);
+    key(grip, " ");
+    assert.equal(pane.hasAttribute("data-ui-pane-lifted"), false);
+    pointer(grip, "pointerdown", 50);
+    assert.equal(pane.hasAttribute("data-ui-pane-lifted"), false);
+
+    // Active keyboard hold put back when an ancestor becomes disabled.
+    root.classes.delete("ui-loading");
+    key(grip, " ");
+    key(grip, "ArrowRight");
+    assert.equal(pane.hasAttribute("data-ui-pane-lifted"), true);
+    assert.equal(grip.getAttribute("aria-pressed"), "true");
+
+    root.classes.add("ui-disabled");
+    FakeObserver.notify({ type: "attributes", target: root, addedNodes: [], removedNodes: [] });
+    assert.equal(pane.hasAttribute("data-ui-pane-lifted"), false);
+    assert.equal(grip.getAttribute("aria-pressed"), "false");
+    assert.equal(grip.hasAttribute("data-ui-owns-keys"), false);
+    assert.deepEqual(standing(space.places), ["chat", "tasks"]);
+    assert.deepEqual(space.changes, []);
+
+    // Active pointer drag cancelled in place when an ancestor gains `inert`.
+    root.classes.delete("ui-disabled");
+    pointer(grip, "pointerdown", 50);
+    pointer(grip, "pointermove", 150);
+    assert.equal(pane.hasAttribute("data-ui-pane-lifted"), true);
+
+    root.setAttribute("inert", "");
+    FakeObserver.notify({ type: "attributes", target: root, addedNodes: [], removedNodes: [] });
+    pointer(grip, "pointerup", 150);
+    assert.equal(pane.hasAttribute("data-ui-pane-lifted"), false);
+    assert.deepEqual(standing(space.places), ["chat", "tasks"]);
+    assert.deepEqual(space.changes, []);
 });

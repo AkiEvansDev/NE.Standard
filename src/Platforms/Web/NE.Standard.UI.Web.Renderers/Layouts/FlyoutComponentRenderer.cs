@@ -82,6 +82,10 @@ public sealed class FlyoutComponentRenderer : WebComponentRendererBase
                 _ = content.Element("template", template =>
                 {
                     _ = template.Attribute(WebAttributes.FlyoutTemplate);
+
+                    if (context.ViewResolution.View.Graph.TryGetSlot(context.Node.ComponentId, UIComponentSlotKind.Region, out UIComponentSlot? contentSlot, RegionNames.Content))
+                        context.WriteDeferredSubtreeAssets(template, contentSlot.RootComponentId);
+
                     RenderRegion(context, template, RegionNames.Content);
                 });
             });

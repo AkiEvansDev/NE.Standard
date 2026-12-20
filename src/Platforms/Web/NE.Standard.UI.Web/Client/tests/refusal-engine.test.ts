@@ -348,6 +348,23 @@ test("a page menu entry's role follows its row's address: a button while it hold
     assert.equal(entry.hasAttribute("role"), false);
 });
 
+test("a static component link rendered with href alone stashes data-ui-href when blocked and restores href when live", () => {
+    const link = new FakeElement(["ui-link"], { href: "/docs", "data-ui-id": "6" });
+    const { setClass } = page(link);
+
+    assert.equal(link.getAttribute("href"), "/docs");
+    assert.equal(link.hasAttribute("data-ui-href"), false);
+
+    setClass(link, "ui-link", "ui-loading");
+    assert.equal(link.hasAttribute("href"), false);
+    assert.equal(link.getAttribute("data-ui-href"), "/docs");
+    assert.equal(link.getAttribute("tabindex"), "0");
+
+    setClass(link, "ui-link");
+    assert.equal(link.getAttribute("href"), "/docs");
+    assert.equal(link.hasAttribute("tabindex"), false);
+});
+
 test("a press on anything inert runs nothing, a disabled root's included, and Enter on it presses nothing", () => {
     const label = new FakeElement();
     const button = component(["ui-button", "ui-disabled"], label);

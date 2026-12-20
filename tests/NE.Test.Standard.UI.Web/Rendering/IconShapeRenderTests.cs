@@ -33,8 +33,9 @@ public sealed class IconShapeRenderTests
     public async Task TheEntryTemplateBindsTheShapeFromTheItem()
     {
         var html = await RenderedView.RenderAsync<ShapesView>();
+        var bound = await RenderedView.RenderAsync<BoundShapesMenuView>();
 
-        Assert.Contains("data-ui-bind-icon-shape=", RenderedView.From(html, "ui-menu-item"), StringComparison.Ordinal);
+        Assert.Contains("data-ui-bind-icon-shape=", RenderedView.From(bound, "ui-menu-item"), StringComparison.Ordinal);
         Assert.Contains("ui-icon--circle", ClassesOf(EntryOf(html, "Carol"), "<a ", "ui-text__icon"), StringComparison.Ordinal);
         Assert.DoesNotContain("ui-icon--circle", ClassesOf(EntryOf(html, "Dan"), "<a ", "ui-text__icon"), StringComparison.Ordinal);
     }
@@ -106,5 +107,13 @@ public sealed class IconShapeRenderTests
                     new MenuItem { Id = "carol", Title = "Carol", Icon = Avatar, IconShape = UIShape.Circle },
                     new MenuItem { Id = "dan", Title = "Dan", Icon = Avatar }
                 ]));
+    }
+
+    internal sealed class BoundShapesMenuView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.render-icon-shape-bound";
+
+        protected override IVisualComponent CreateContent()
+            => new StackPanelComponent().AddChild(new MenuComponent().BindItems("Items"));
     }
 }

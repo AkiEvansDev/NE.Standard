@@ -37,7 +37,7 @@ public sealed class ValidationRuleWordsTests
         (_, WebRenderMetadata metadata) = await RenderedView.RenderResultAsync<RuleWordsView>();
 
         using JsonDocument json = JsonDocument.Parse(WebShellRenderer.SerializeMetadata(metadata));
-        JsonElement[] messages = [.. json.RootElement.GetProperty("validations").EnumerateArray().Select(static rule => rule.GetProperty("message"))];
+        JsonElement[] messages = [.. json.RootElement.GetProperty("vl").EnumerateArray().Select(static rule => rule[5])];
 
         Assert.Contains(messages, static message => message.TryGetProperty("text", out JsonElement text) && text.GetString() == "form.required");
         Assert.Contains(messages, static message => message.TryGetProperty("key", out JsonElement key) && key.GetString() == "form.name-max" && message.GetProperty("args").GetProperty("max").GetInt32() == 12);

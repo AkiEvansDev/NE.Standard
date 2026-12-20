@@ -5,7 +5,7 @@ import {
     MetadataAttribute, NotificationHostClass, PageTemporalAttribute, RegionAttribute, RootAttribute, StringsAttribute,
     ThemeColorsAttribute, ThemeStylesheetAttribute
 } from "../src/addressing/dom-attributes.ts";
-import { FakeElement } from "./fake-dom.ts";
+import { FakeElement, real } from "./fake-dom.ts";
 
 Object.assign(globalThis, { window: {} });
 
@@ -208,6 +208,40 @@ test("syncDocumentHeadAsync imports newly needed add-on modules and rejects mism
     assert.equal((currentDoc as unknown as { title: string }).title, "Data Grid");
     assert.equal(currentDoc.head.querySelector(`style[${ThemeColorsAttribute}]`)?.textContent, ":root{--ui-color-primary:#006e64}");
     assert.equal(currentDoc.head.querySelector(`script[${PageTemporalAttribute}]`)?.textContent, "{\"am\":\"AM\"}");
+});
+
+test("syncDocumentHeadAsync rolls back newly appended link tags and returns false when a stylesheet fails to load", async () => {
+    const { doc: currentDoc, head: currentHead } = createFakeShellDocument("https://app.example", "?v=1");
+    const { doc: nextDoc, head: nextHead } = createFakeShellDocument("https://app.example", "?v=1");
+    const addonCss = nextDoc.createElement("link");
+    addonCss.setAttribute("rel", "stylesheet");
+    addonCss.setAttribute("href", "/_ne/addons/broken.css?v=1");
+    nextHead.append(addonCss);
+
+    const originalCreateElement = currentDoc.createElement;
+    const createdLinks: FakeElement[] = [];
+    currentDoc.createElement = (tagName: string): FakeElement => {
+        const element = originalCreateElement(tagName);
+        if (tagName === "link")
+            createdLinks.push(element);
+        return element;
+    };
+
+    const headBefore = currentHead.children.length;
+    const pending = syncDocumentHeadAsync(
+        currentDoc as unknown as Document,
+        nextDoc as unknown as Document,
+        new Set<string>(["https://app.example/_ne/js/ui.js?v=1"]),
+        async () => undefined
+    );
+
+    assert.equal(createdLinks.length, 1);
+    createdLinks[0].dispatchEvent(real<Event>(new Event("error")));
+
+    const ok = await pending;
+    assert.equal(ok, false);
+    assert.equal(currentHead.children.length, headBefore);
+    assert.equal(currentHead.querySelector("link[href*='broken.css']"), null);
 });
 
 test("swapDocumentBody updates root, forms, metadata, strings, hydration, and preserves live connection state on html", () => {

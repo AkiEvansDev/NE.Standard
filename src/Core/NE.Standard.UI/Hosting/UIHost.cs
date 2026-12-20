@@ -179,7 +179,11 @@ internal sealed partial class UIHost : IUIHost, IUISessions, IUISessionSignIn, I
         Metrics = new UIMetrics(services.GetService<IMeterFactory>(), RuntimeStore, Dispatcher, services);
 
         if (application.Persistence.FlushSchedulerInterval != Timeout.InfiniteTimeSpan)
-            _scheduler.Add(new UIFlushTask(RuntimeStore, _logger, interval: FlushTick(application), maxParallelFlushes: application.Persistence.MaxParallelFlushes, metrics: Metrics));
+        {
+            UIFlushTask flushTask = new(RuntimeStore, _logger, interval: FlushTick(application), maxParallelFlushes: application.Persistence.MaxParallelFlushes, metrics: Metrics);
+            _scheduler.Add(flushTask);
+            RuntimeStore.SetDirtyWake(dueUtc => _scheduler.ScheduleAtMost(flushTask, dueUtc));
+        }
 
         // As often as the unclaimed timeout at least, or a crawler's sessions would wait out the long interval anyway.
         _scheduler.Add(new UISessionCleanupTask(() => _services.GetRequiredService<IUserSessionStore>(), (sessionId, _) => EndRemovedSessionAsync(sessionId, except: null), _logger, interval: Min(application.Sessions.CleanupInterval, application.Sessions.UnclaimedIdleTimeout), application.Sessions));

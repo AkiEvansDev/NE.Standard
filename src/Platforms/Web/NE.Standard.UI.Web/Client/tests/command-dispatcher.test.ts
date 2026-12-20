@@ -124,13 +124,23 @@ test("an offered action is sent by its id alone, and the same one is refused whi
 });
 
 test("keys too large for the hub are staged beside it, the command carries their token, and a command after it waits behind it", async () => {
+    const { gunzipSync } = await import("node:zlib");
     const posts: { readonly resolve: (token: string) => void; readonly body: string }[] = [];
+    let notifyPosted: (() => void) | null = null;
+    const posted = new Promise<void>(resolve => {
+        notifyPosted = resolve;
+    });
     const realFetch = globalThis.fetch;
 
-    globalThis.fetch = ((_url: string, init: { readonly body: Uint8Array }) => new Promise(resolve => posts.push({
-        body: new TextDecoder().decode(init.body),
-        resolve: token => resolve(new Response(JSON.stringify({ token })))
-    }))) as typeof fetch;
+    globalThis.fetch = ((_url: string, init: { readonly body: Uint8Array; readonly headers?: Record<string, string> }) => new Promise(resolve => {
+        const raw = init.headers?.["Content-Encoding"] === "gzip" ? gunzipSync(init.body) : init.body;
+
+        posts.push({
+            body: new TextDecoder().decode(raw),
+            resolve: token => resolve(new Response(JSON.stringify({ token })))
+        });
+        notifyPosted?.();
+    })) as typeof fetch;
 
     try {
         const hub = createHub();
@@ -141,7 +151,7 @@ test("keys too large for the hub are staged beside it, the command carries their
         const first = dispatcher.dispatchAsync(large);
         const second = dispatcher.dispatchAsync({ eventId: 8, dynamicParameters: [] });
 
-        await new Promise(resolve => setImmediate(resolve));
+        await posted;
 
         assert.equal(posts.length, 1);
         assert.deepEqual(JSON.parse(posts[0].body), ["target", drop]);

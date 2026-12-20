@@ -40,12 +40,13 @@ public sealed class CopyValueRenderTests
         WebRenderInteractionMetadata rendered = Assert.Single(metadata.Interactions);
 
         using JsonDocument json = JsonDocument.Parse(WebShellRenderer.SerializeMetadata(metadata));
-        JsonElement interaction = Assert.Single(json.RootElement.GetProperty("interactions").EnumerateArray().ToArray());
+        var strings = json.RootElement.GetProperty("s").EnumerateArray().Select(static entry => entry.GetString()!).ToArray();
+        JsonElement interaction = Assert.Single(json.RootElement.GetProperty("ix").EnumerateArray().ToArray());
 
-        Assert.Equal("CopyValue", interaction.GetProperty("actionKind").GetString());
-        Assert.Equal(rendered.Source!.PropertyId, interaction.GetProperty("source").GetProperty("propertyId").GetString());
-        Assert.Equal(rendered.Target!.PropertyId, interaction.GetProperty("target").GetProperty("propertyId").GetString());
-        Assert.Equal(JsonValueKind.Null, interaction.GetProperty("trueValue").ValueKind);
+        Assert.Equal("CopyValue", strings[interaction[1].GetInt32()]);
+        Assert.Equal(rendered.Source!.PropertyId, strings[interaction[3][1].GetInt32()]);
+        Assert.Equal(rendered.Target!.PropertyId, strings[interaction[5][1].GetInt32()]);
+        Assert.Equal(6, interaction.GetArrayLength());
     }
 
     [Fact]
@@ -54,9 +55,9 @@ public sealed class CopyValueRenderTests
         (_, WebRenderMetadata metadata) = await RenderedView.RenderResultAsync<TitleCopyView>();
 
         using JsonDocument json = JsonDocument.Parse(WebShellRenderer.SerializeMetadata(metadata));
-        JsonElement interaction = Assert.Single(json.RootElement.GetProperty("interactions").EnumerateArray().ToArray());
+        JsonElement interaction = Assert.Single(json.RootElement.GetProperty("ix").EnumerateArray().ToArray());
 
-        Assert.Contains("Untitled release", interaction.GetProperty("falseValue").GetRawText(), System.StringComparison.Ordinal);
+        Assert.Contains("Untitled release", interaction[9].GetRawText(), System.StringComparison.Ordinal);
     }
 
     private sealed class TitleCopyView : UIViewBase, IUIViewDefinition

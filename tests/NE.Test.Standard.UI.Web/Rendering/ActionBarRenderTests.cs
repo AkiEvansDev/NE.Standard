@@ -62,7 +62,7 @@ public sealed class ActionBarRenderTests
     [Fact]
     public async Task TheEntryTemplateBindsTheFlagPerItem()
     {
-        var template = RenderedView.FirstTag(RenderedView.From(await RenderedView.RenderAsync<ActionBarView>(), "ui-menu-item"));
+        var template = RenderedView.FirstTag(RenderedView.From(await RenderedView.RenderAsync<BoundActionBarView>(), "ui-menu-item"));
 
         Assert.Contains("data-ui-bind-in-action-bar=", template, StringComparison.Ordinal);
     }
@@ -110,5 +110,13 @@ public sealed class ActionBarRenderTests
                 new MenuItem { Id = "pin", Title = "Pin", Icon = "push_pin", InActionBar = true },
                 new MenuItem { Id = "copy", Title = "Copy" }
             ]);
+    }
+
+    internal sealed class BoundActionBarView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.render-action-bar-bound";
+
+        protected override IVisualComponent CreateContent()
+            => new StackPanelComponent("end-host").SetContextMenu(new MenuComponent().BindItems("Items")).SetActionBar(UIActionBarAlignment.End);
     }
 }

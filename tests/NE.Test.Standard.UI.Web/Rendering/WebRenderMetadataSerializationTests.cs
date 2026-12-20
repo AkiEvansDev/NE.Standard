@@ -37,8 +37,8 @@ public sealed class WebRenderMetadataSerializationTests
         Assert.Equal(first, second);
 
         using JsonDocument doc = JsonDocument.Parse(second);
-        Assert.Equal(1, doc.RootElement.GetProperty("validationTargets").GetArrayLength());
-        Assert.Equal(1, doc.RootElement.GetProperty("exposedProperties").GetArrayLength());
+        Assert.Equal(1, doc.RootElement.GetProperty("vt").GetArrayLength());
+        Assert.Equal(1, doc.RootElement.GetProperty("ep").GetArrayLength());
     }
 
     private sealed class ValidationTargetView : UIViewBase, IUIViewDefinition

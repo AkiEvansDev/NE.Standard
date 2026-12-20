@@ -285,10 +285,12 @@ internal static partial class ServerEndpointCore
 
         if (existing is not null)
         {
-            await host.HearBeforeRenderAsync(existing, resolution, cancellationToken).ConfigureAwait(false);
-            UIRenderSnapshot existingSnapshot = await WebInitialChanges.BuildAsync(existing, pageId: null, initBindingIds, cancellationToken).ConfigureAwait(false);
+            var existingPageId = Guid.NewGuid().ToString("N");
 
-            return new ServerPreparedSnapshot(PageId: null, Sequence: null, existingSnapshot.Changes, SignedInKey: null);
+            await host.HearBeforeRenderAsync(existing, resolution, cancellationToken).ConfigureAwait(false);
+            UIRenderSnapshot existingSnapshot = await WebInitialChanges.BuildAsync(existing, existingPageId, initBindingIds, cancellationToken).ConfigureAwait(false);
+
+            return new ServerPreparedSnapshot(existingPageId, existingSnapshot.Sequence, existingSnapshot.Changes, SignedInKey: null);
         }
 
         var pageId = Guid.NewGuid().ToString("N");

@@ -10,6 +10,7 @@ using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
+using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Items;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.BuiltIns.Navigation;
@@ -176,6 +177,13 @@ internal static class LayoutClipReachRenderer
 
             if (TryGetStatic(view, childId, IExpandableInputComponent.ExpandableProperty, out bool? expandable) && expandable == true
                 && (!TryGetStatic(view, childId, IExpandableInputComponent.ShowExpandButtonProperty, out bool? showButton) || showButton != false))
+            {
+                return Glyph;
+            }
+
+            if (typeKey != TextInputComponent.ComponentTypeKey
+                && TryGetStatic(view, childId, ICopyableInputComponent.CopyableProperty, out bool? copyable)
+                && copyable == true)
             {
                 return Glyph;
             }

@@ -81,7 +81,8 @@ public sealed class TreeNodeComponentRenderer : TextContentRendererBase
 
             RenderTextBody(context, root, text, new WebTextBodyOptions
             {
-                DefaultBadgePlacement = UITextBadgePlacement.Trailing
+                DefaultBadgePlacement = UITextBadgePlacement.Trailing,
+                AlwaysRenderIcon = true
             });
         });
     }

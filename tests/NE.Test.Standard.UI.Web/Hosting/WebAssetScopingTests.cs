@@ -14,6 +14,7 @@ using NE.Standard.UI.Authoring.Views;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
+using NE.Standard.UI.Components.BuiltIns.Navigation;
 using NE.Standard.UI.Startup;
 using NE.Standard.UI.Web.Abstractions.Assets;
 using NE.Standard.UI.Web.Abstractions.Rendering;
@@ -34,6 +35,8 @@ public sealed class WebAssetScopingTests : IAsyncDisposable
     private const string SessionId = "asset-scoping-session";
     private const string ScopedCssPath = "/_ne/css/test-scoped-addon.css";
     private const string ScopedJsPath = "/_ne/js/test-scoped-addon.js";
+    private const string ScopedSliderCssPath = "/_ne/css/test-slider-addon.css";
+    private const string ScopedSliderJsPath = "/_ne/js/test-slider-addon.js";
 
     private readonly TempDirectory _folder = new("ne.test.asset-scoping");
     private readonly WebApplication _app;
@@ -102,7 +105,7 @@ public sealed class WebAssetScopingTests : IAsyncDisposable
         var json = WebShellRenderer.SerializeMetadata(metadata);
 
         using JsonDocument doc = JsonDocument.Parse(json);
-        JsonElement types = doc.RootElement.GetProperty("componentTypes");
+        JsonElement types = doc.RootElement.GetProperty("ct");
 
         Assert.Equal(JsonValueKind.Array, types.ValueKind);
 
@@ -121,6 +124,62 @@ public sealed class WebAssetScopingTests : IAsyncDisposable
 
         Assert.True(hasText);
         Assert.True(hasSlider);
+    }
+
+    [Fact]
+    public async Task PerTemplateDeferredAssetsIsolateEachSurfaceAndStatelessQueryTabLoadsEagerly()
+    {
+        await WebTestHostStart.StartAsync(_app, SessionId);
+
+        // Requesting `?tab=search` first warms the shared stateless render cache while eagerly linking the query-selected tab's bundle.
+        using HttpResponseMessage queryTabPage = await GetAsync("/multi-deferred?tab=search");
+        var queryHtml = await queryTabPage.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, queryTabPage.StatusCode);
+        Assert.Contains($"<link rel=\"stylesheet\" href=\"{ScopedCssPath}?v=1\">", queryHtml, StringComparison.Ordinal);
+        Assert.Contains($"<script type=\"module\" src=\"{ScopedJsPath}?v=1\"></script>", queryHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain($"<link rel=\"stylesheet\" href=\"{ScopedSliderCssPath}?v=1\">", queryHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain($"<script type=\"module\" src=\"{ScopedSliderJsPath}?v=1\"></script>", queryHtml, StringComparison.Ordinal);
+
+        // Requesting the default tab hits the shared render cache and defers both the inactive `search` tab and the `slider` dialog independently.
+        using HttpResponseMessage defaultPage = await GetAsync("/multi-deferred");
+        var defaultHtml = await defaultPage.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, defaultPage.StatusCode);
+        Assert.DoesNotContain($"<link rel=\"stylesheet\" href=\"{ScopedCssPath}?v=1\">", defaultHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain($"<script type=\"module\" src=\"{ScopedJsPath}?v=1\"></script>", defaultHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain($"<link rel=\"stylesheet\" href=\"{ScopedSliderCssPath}?v=1\">", defaultHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain($"<script type=\"module\" src=\"{ScopedSliderJsPath}?v=1\"></script>", defaultHtml, StringComparison.Ordinal);
+        Assert.DoesNotContain("<script type=\"application/json\" data-ui-deferred-assets", defaultHtml, StringComparison.Ordinal);
+
+        var tabTemplateTag = RenderedView.TagWith(defaultHtml, "data-ui-tab-template");
+        Assert.Contains("data-ui-deferred-assets=", tabTemplateTag, StringComparison.Ordinal);
+        Assert.Contains($"{ScopedCssPath}?v=1", tabTemplateTag, StringComparison.Ordinal);
+        Assert.DoesNotContain(ScopedSliderCssPath, tabTemplateTag, StringComparison.Ordinal);
+
+        var dialogTemplateTag = RenderedView.TagWith(defaultHtml, "data-ui-dialog-template");
+        Assert.Contains("data-ui-deferred-assets=", dialogTemplateTag, StringComparison.Ordinal);
+        Assert.Contains($"{ScopedSliderCssPath}?v=1", dialogTemplateTag, StringComparison.Ordinal);
+        Assert.DoesNotContain(ScopedCssPath, dialogTemplateTag, StringComparison.Ordinal);
+
+        var flyoutTemplateTag = RenderedView.TagWith(defaultHtml, "data-ui-flyout-template");
+        Assert.DoesNotContain("data-ui-deferred-assets", flyoutTemplateTag, StringComparison.Ordinal);
+
+        // Nested deferred surfaces (`Dialog` -> `Tabs` -> `Flyout`) stamp only each surface's immediate live subtree.
+        using HttpResponseMessage nestedPage = await GetAsync("/nested-deferred");
+        var nestedHtml = await nestedPage.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, nestedPage.StatusCode);
+        Assert.DoesNotContain(ScopedCssPath, RenderedView.TagWith(nestedHtml, "data-ui-dialog-template"), StringComparison.Ordinal);
+        Assert.DoesNotContain(ScopedSliderCssPath, RenderedView.TagWith(nestedHtml, "data-ui-dialog-template"), StringComparison.Ordinal);
+
+        var nestedTabTag = RenderedView.TagWith(nestedHtml, "data-ui-tab-template");
+        Assert.Contains($"{ScopedCssPath}?v=1", nestedTabTag, StringComparison.Ordinal);
+        Assert.DoesNotContain(ScopedSliderCssPath, nestedTabTag, StringComparison.Ordinal);
+
+        var nestedFlyoutTag = RenderedView.TagWith(nestedHtml, "data-ui-flyout-template");
+        Assert.Contains($"{ScopedSliderCssPath}?v=1", nestedFlyoutTag, StringComparison.Ordinal);
+        Assert.DoesNotContain(ScopedCssPath, nestedFlyoutTag, StringComparison.Ordinal);
     }
 
     private async Task<HttpResponseMessage> GetAsync(string route)
@@ -146,6 +205,8 @@ public sealed class WebAssetScopingTests : IAsyncDisposable
             _ = application.Route<PlainView>("/plain");
             _ = application.Route<SearchView>("/with-search");
             _ = application.Route<DialogSearchView>("/dialog-search");
+            _ = application.Route<MultiDeferredView>("/multi-deferred");
+            _ = application.Route<NestedDeferredView>("/nested-deferred");
         }
     }
 
@@ -179,6 +240,32 @@ public sealed class WebAssetScopingTests : IAsyncDisposable
                 Order = 100,
                 Version = "1",
                 RequiredComponentTypes = [SearchComponent.ComponentTypeKey]
+            });
+
+            _ = services.AddSingleton(new WebAssetDescriptor
+            {
+                Key = "test-slider-addon.css",
+                Kind = UIWebAssetKind.Css,
+                SourceKind = UIWebAssetSourceKind.Content,
+                Source = ScopedSliderCssPath,
+                Content = ".test-slider {}",
+                PublicPath = ScopedSliderCssPath,
+                Order = 101,
+                Version = "1",
+                RequiredComponentTypes = [SliderComponent.ComponentTypeKey]
+            });
+
+            _ = services.AddSingleton(new WebAssetDescriptor
+            {
+                Key = "test-slider-addon.js",
+                Kind = UIWebAssetKind.JavaScript,
+                SourceKind = UIWebAssetSourceKind.Content,
+                Source = ScopedSliderJsPath,
+                Content = "/* slider */",
+                PublicPath = ScopedSliderJsPath,
+                Order = 101,
+                Version = "1",
+                RequiredComponentTypes = [SliderComponent.ComponentTypeKey]
             });
         }
     }
@@ -223,5 +310,52 @@ public sealed class WebAssetScopingTests : IAsyncDisposable
 
         protected override IReadOnlyList<UIDialog> CreateDialogs()
             => [new UIDialog { Key = "settings", Content = new ContainerComponent().AddChild(new SliderComponent()) }];
+    }
+
+    private sealed class MultiDeferredView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.asset-scoping.multi-deferred";
+
+        protected override IVisualComponent CreateContent()
+            => new ContainerComponent()
+                .AddChild(new TabsComponent()
+                    .SetAddressKey("tab")
+                    .AddTab("overview", "Overview", new TextComponent().SetTitle("Overview"))
+                    .AddTab("search", "Search", new SearchComponent())
+                )
+                .AddChild(new FlyoutComponent()
+                    .SetAnchor(new TextComponent().SetTitle("Open"))
+                    .SetContent(new TextComponent().SetTitle("Plain Flyout"))
+                );
+
+        protected override IReadOnlyList<UIDialog> CreateDialogs()
+            => [new UIDialog { Key = "slider-dialog", Content = new ContainerComponent().AddChild(new SliderComponent()) }];
+    }
+
+    private sealed class NestedDeferredView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.asset-scoping.nested-deferred";
+
+        protected override IVisualComponent CreateContent()
+            => new ContainerComponent()
+                .AddChild(new TextComponent().SetTitle("Main"));
+
+        protected override IReadOnlyList<UIDialog> CreateDialogs()
+            =>
+            [
+                new UIDialog
+                {
+                    Key = "nested-dialog",
+                    Content = new TabsComponent()
+                        .AddTab(
+                            "first",
+                            "First",
+                            new FlyoutComponent()
+                                .SetAnchor(new TextComponent().SetTitle("Open nested"))
+                                .SetContent(new SliderComponent())
+                        )
+                        .AddTab("second", "Second", new SearchComponent())
+                }
+            ];
     }
 }

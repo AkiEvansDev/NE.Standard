@@ -1,33 +1,23 @@
 using System;
-using System.Collections;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using NE.Standard.UI.Abstractions.Binding;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Binding.Properties;
 using NE.Standard.UI.Abstractions.Identity;
-using NE.Standard.UI.Abstractions.Interaction;
-using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
-using NE.Standard.UI.Compiled.Items;
 using NE.Standard.UI.Compiled.Models;
-using NE.Standard.UI.Compiled.Resolution;
 using NE.Standard.UI.Compiled.Views;
-using NE.Standard.UI.Primitives.Interaction;
-using NE.Standard.UI.Primitives.Items;
 using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Primitives.Styling;
-using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
 
 namespace NE.Standard.UI.Web.Renderers.Foundation;
 
-public abstract class WebComponentRendererBase : IWebComponentRenderer
+public abstract partial class WebComponentRendererBase : IWebComponentRenderer
 {
     /// <summary>The operation kind writing a property's text or attribute with a framework word key when the value is blank (<c>default-words.ts</c>).</summary>
     public const string DefaultWordsOperationKind = "default-words";
@@ -304,92 +294,6 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
             _ = html.Attribute("id", WebAttributes.DialogTitleId(node.ComponentId));
     }
 
-    /// <summary>Renders the right-click menu inside its owner rather than portaled, so <c>closest()</c> paths keep working.</summary>
-    private static void RenderContextMenu(WebRenderContext context, IHtmlElementBuilder root, bool rootIsLink)
-    {
-        if (!context.ViewResolution.View.Graph.TryGetSlot(context.Node.ComponentId, UIComponentSlotKind.ContextMenu, out UIComponentSlot? slot))
-            return;
-
-        RenderContextMenuHost(context, root, slot, null, rootIsLink);
-        RenderActionBar(context, root);
-    }
-
-    /// <summary>
-    /// The mark that gives the owner an action bar; the client draws the bar from the menu's marked entries once the reader chooses the
-    /// owner, so rows carry nothing for it until then.
-    /// </summary>
-    private static void RenderActionBar(WebRenderContext context, IHtmlElementBuilder root)
-    {
-        if (ResolveRenderValue(context, IVisualComponent.ActionBarProperty, out UIActionBarAlignment? alignment, out _) != WebRenderValueKind.Static || alignment is not UIActionBarAlignment value)
-            return;
-
-        _ = root.Attribute(WebAttributes.ActionBar, ActionBarToken(value));
-
-        if (ResolveRenderValue(context, IVisualComponent.ActionBarRepeatInMoreProperty, out bool? repeatInMore, out _) == WebRenderValueKind.Static && repeatInMore == false)
-            _ = root.Attribute(WebAttributes.ActionBarRest);
-    }
-
-    private static string ActionBarToken(UIActionBarAlignment alignment)
-        => alignment switch
-        {
-            UIActionBarAlignment.Start => "start",
-            UIActionBarAlignment.Center => "center",
-            _ => "end"
-        };
-
-    /// <summary>Renders one of the component's regions as a further named right-click menu of its owner.</summary>
-    /// <remarks>A region the component does not have renders nothing.</remarks>
-    protected static void RenderContextMenuRegion(WebRenderContext context, IHtmlElementBuilder root, string name, string regionName)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(root);
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentException.ThrowIfNullOrWhiteSpace(regionName);
-
-        if (context.ViewResolution.View.Graph.TryGetSlot(context.Node.ComponentId, UIComponentSlotKind.Region, out UIComponentSlot? slot, regionName))
-            RenderContextMenuHost(context, root, slot, name, false);
-    }
-
-    private static void RenderContextMenuHost(WebRenderContext context, IHtmlElementBuilder root, UIComponentSlot slot, string? name, bool rootIsLink)
-    {
-        _ = root.Attribute(WebAttributes.ContextMenuOwner);
-
-        // A row's own menu is drawn when it is wanted — opened, pressed by its chord, shown as the row's action bar — not into every
-        // row: it was two thirds of a feed's row. It waits in an inert template: a row template's is taken out once and cloned for any
-        // row the client builds, a row drawn here moves its own in. A named menu (a strip's, a canvas's) is one per component already.
-        // A link's waits there too wherever it stands, and so does one standing inside a link: its entries are anchors, and an anchor the
-        // parser meets inside an anchor closes the outer one and copies it — two elements of one component, the menu's presses on the
-        // card's link.
-        if (name is null && !context.IsPresentationCopy && (context.Node.ContextParameterCount > 0 || rootIsLink || context.IsInsideLink))
-        {
-            _ = root.Attribute(WebAttributes.ContextMenuLater);
-            _ = root.Element("template", template =>
-            {
-                _ = template.Attribute(WebAttributes.ContextMenuTemplate, context.Node.ComponentId.Value.ToString(CultureInfo.InvariantCulture));
-                RenderContextMenuElement(context, template, slot, name);
-            });
-
-            return;
-        }
-
-        RenderContextMenuElement(context, root, slot, name);
-    }
-
-    private static void RenderContextMenuElement(WebRenderContext context, IHtmlElementBuilder root, UIComponentSlot slot, string? name)
-    {
-        _ = root.Element("div", host =>
-        {
-            _ = host.Class("ui-context-menu");
-            _ = host.Attribute(WebAttributes.ContextMenu, name);
-            _ = host.Attribute("role", "menu");
-            // An entry with no command of its own must not hand its click to the owner's.
-            _ = host.Attribute(WebAttributes.EventBoundary);
-
-            // Marked, not inferred from the slot: a named menu is a region of its owner like any other, and its entries are still menu items.
-            context.Renderer.RenderComponent(context.AsPopupMenu(host), slot.RootComponentId);
-        });
-    }
-
     // Each tier's rules are fenced into its own width band, so every tier restates its resolved value; `Visible` is
     // the absence of an attribute and must never be written.
     private static void RenderVisibilityTier(IHtmlElementBuilder target, string attribute, UIVisibility value)
@@ -487,106 +391,6 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
 
         ApplyIdentity(context, html);
         ApplyMetadata(context);
-    }
-
-    public static void RenderChildren(WebRenderContext context, IHtmlElementBuilder html)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(html);
-
-        IReadOnlyList<UIComponentId> children = context.ViewResolution.View.Graph.GetChildren(context.Node.ComponentId);
-
-        for (var i = 0; i < children.Count; i++)
-            context.Renderer.RenderComponent(context.ForHtml(html), children[i]);
-    }
-
-    /// <summary>
-    /// Renders the component a region holds; <paramref name="exposed"/> properties are ones a package's client may set like
-    /// a push (<c>properties.set</c>), for state it keeps in sync.
-    /// </summary>
-    public static void RenderRegion(WebRenderContext context, IHtmlElementBuilder html, string regionName, params ReadOnlySpan<UIProperty> exposed)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(html);
-        ArgumentException.ThrowIfNullOrWhiteSpace(regionName);
-
-        CompiledView view = context.ViewResolution.View;
-
-        if (!view.Graph.TryGetSlot(context.Node.ComponentId, UIComponentSlotKind.Region, out UIComponentSlot? slot, regionName))
-            return;
-
-        // Before the render, which marks the element each exposed property lands on.
-        foreach (UIProperty property in exposed)
-            context.Metadata.ExposeProperty(new UIPropertyAddress(slot.RootComponentId, property));
-
-        context.Renderer.RenderComponent(context.ForHtml(html), slot.RootComponentId);
-    }
-
-    /// <summary>Whether an optional region is set, so a renderer can skip emitting an empty wrapper for it.</summary>
-    protected static bool HasRegion(WebRenderContext context, string regionName)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentException.ThrowIfNullOrWhiteSpace(regionName);
-
-        return context.ViewResolution.View.Graph.TryGetSlot(context.Node.ComponentId, UIComponentSlotKind.Region, out _, regionName);
-    }
-
-    /// <summary>Whether the component carries a required rule, read from the compiled validation index.</summary>
-    protected static bool HasRequiredValidation(WebRenderContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        IReadOnlyList<CompiledUIValidationRule> rules = context.ViewResolution.View.Validations.GetByComponent(context.Node.ComponentId);
-
-        for (var i = 0; i < rules.Count; i++)
-        {
-            if (rules[i].Operator == UIComparisonOperator.Required && rules[i].Severity == UIValidationSeverity.Error)
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>Renders the <c>*</c> marker a required field carries.</summary>
-    protected static void RenderRequiredMarker(WebRenderContext context, IHtmlElementBuilder target, string modifierClass)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(target);
-        ArgumentException.ThrowIfNullOrWhiteSpace(modifierClass);
-
-        if (!HasRequiredValidation(context))
-            return;
-
-        _ = target.Element("span", required =>
-        {
-            _ = required.Class(modifierClass);
-            _ = required.Text("*");
-        });
-    }
-
-    /// <summary>The "…" control at the end of a tab strip, shown by the client once captions are hidden for want of room; it lists every tab.</summary>
-    protected static void RenderTabOverflowButton(WebRenderContext context, IHtmlElementBuilder parent)
-        => RenderOverflowButton(context, parent, $"{WebClassNames.TabOverflow} {WebClassNames.Button} {WebClassNames.ButtonVariant(UIButtonVariant.Ghost)} {WebClassNames.ButtonSize(UISize.Small)}", UIStrings.TabsMore, tabStop: false);
-
-    /// <summary>
-    /// The "…" control a strip shows once what it holds no longer fits, opening a menu of what was put away; the stylesheet hides
-    /// it until the client marks the strip. Out of the tab order in a roving strip (tabs), a tab stop where each item is one.
-    /// </summary>
-    protected static void RenderOverflowButton(WebRenderContext context, IHtmlElementBuilder parent, string className, string word, bool tabStop)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(parent);
-
-        _ = parent.Element("button", button =>
-        {
-            _ = button.Class(className);
-            _ = button.Attribute("type", "button");
-            WebWords.Write(context, button, "aria-label", word);
-            RenderPopupTrigger(button, "menu");
-
-            if (!tabStop)
-                _ = button.Attribute("tabindex", "-1");
-        });
     }
 
     /// <summary>
@@ -690,98 +494,6 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
     }
 
     /// <summary>
-    /// The message line under a field (<c>data-ui-validation-message</c>), painted from the controller's <c>Validation</c> when
-    /// set; the client's ValidationEngine then owns and merges it with the rules.
-    /// </summary>
-    protected static void RenderValidationMessage(WebRenderContext context, IHtmlElementBuilder target)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(target);
-
-        _ = ResolveRenderValue(context, IInputComponent.ValidationProperty, out UIValidationMessage? validation, out _);
-        _ = RenderValue<UIValidationMessage?>(context, target, IInputComponent.ValidationProperty);
-
-        if (validation is { } message)
-        {
-            _ = target.Class(ValidationClass(message.Severity));
-            _ = target.Style("--ui-validation-color", $"var(--ui-color-{ValidationColor(message.Severity)}-ink)");
-        }
-
-        // Auto says nothing on the element: the stylesheet decides by where the field stands, and the engine reads its decision.
-        _ = ResolveRenderValue(context, IInputComponent.ValidationPresentationProperty, out UIValidationPresentation? presentation, out _);
-
-        if (presentation is UIValidationPresentation.Marker)
-            _ = target.Class("ui-validation--marker");
-        else if (presentation is UIValidationPresentation.Message)
-            _ = target.Class("ui-validation--message");
-
-        // A field sending its words elsewhere outranks either presentation, since the two can't both be on; the target is
-        // resolved after the page renders since it may come later.
-        if (context.ViewResolution.View.Validations.TryGetMessageTarget(context.Node.ComponentId, out UIPropertyAddress messageTarget))
-        {
-            _ = target.Class("ui-validation--elsewhere");
-            context.Metadata.AddValidationTarget(context.Node.ComponentId, messageTarget);
-        }
-
-        _ = target.Element("span", line =>
-        {
-            _ = line.Class("ui-validation-message");
-            // What went wrong is the reader's to copy, as a Text's words are.
-            _ = line.Class(WebClassNames.ContentText);
-            _ = line.Attribute(WebAttributes.ValidationMessage);
-
-            // Read out when the words change, and named by the field it describes where the render can give it an id.
-            if (ValidationMessageId(context) is string id)
-                _ = line.Attribute("id", id);
-
-            _ = line.Attribute("aria-live", "polite");
-
-            // Marked with the author's words, so a language switch writes it again; the validation engine keeps the mark once it writes.
-            if (validation is { Message: { IsText: true } text })
-                WebWords.WriteText(context, line, null, text.Key);
-            else if (validation is { Message: { } phrase })
-                WebWords.Write(context, line, null, phrase.Key, phrase.Arguments);
-        });
-    }
-
-    /// <summary>
-    /// The id a field's validation line carries; null where the component may stand on the page more than once — a row, a template
-    /// the client clones — since an id must be unique.
-    /// </summary>
-    protected static string? ValidationMessageId(WebRenderContext context)
-        => ComponentPartId(context, "validation");
-
-    /// <summary>
-    /// The id of a part of the component another of its elements names (<c>aria-describedby</c>); null where the component may stand
-    /// on the page more than once — a row, a template the client clones — since an id must be unique.
-    /// </summary>
-    protected static string? ComponentPartId(WebRenderContext context, string part)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentException.ThrowIfNullOrWhiteSpace(part);
-
-        return context.Node.ContextParameterCount == 0 && !context.IsPresentationCopy && !context.IsTemplate
-            ? string.Create(CultureInfo.InvariantCulture, $"ui-{context.Node.ComponentId.Value}-{part}")
-            : null;
-    }
-
-    private static string ValidationClass(UIValidationSeverity severity)
-        => severity switch
-        {
-            UIValidationSeverity.Warning => WebClassNames.ValidationWarning,
-            UIValidationSeverity.Info => WebClassNames.ValidationInfo,
-            _ => WebClassNames.Invalid
-        };
-
-    private static string ValidationColor(UIValidationSeverity severity)
-        => severity switch
-        {
-            UIValidationSeverity.Warning => "warning",
-            UIValidationSeverity.Info => "info",
-            _ => "danger"
-        };
-
-    /// <summary>
     /// A link's address: kept on <see cref="WebAttributes.Href"/> always, and as <c>href</c> only while the component is enabled and
     /// not loading, so a disabled link opens from nowhere — the browser's own menu included. The client moves <c>href</c> with the state.
     /// </summary>
@@ -792,14 +504,24 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
         ArgumentNullException.ThrowIfNull(target);
 
         var live = ReadRenderValue(context, IVisualComponent.EnabledProperty, true) && !ReadRenderValue(context, IVisualComponent.LoadingProperty, false);
+        var needsHrefAttribute = !live
+            || HasDynamicProperty(context, urlProperty)
+            || HasDynamicProperty(context, IVisualComponent.EnabledProperty)
+            || HasDynamicProperty(context, IVisualComponent.LoadingProperty);
 
-        _ = RenderProperty<string?>(context, target, urlProperty, live ? RenderLiveLinkAddress : RenderInertLinkAddress, LinkAddressOperations);
+        _ = RenderProperty<string?>(context, target, urlProperty, live ? (needsHrefAttribute ? RenderLiveLinkAddress : RenderStaticLiveLinkAddress) : RenderInertLinkAddress, LinkAddressOperations);
     }
 
     private static void RenderLiveLinkAddress(IHtmlElementBuilder element, string? value)
     {
         if (WebUrlSafety.IsSafeLink(value))
             _ = element.Attribute(WebAttributes.Href, value).Attribute("href", value);
+    }
+
+    private static void RenderStaticLiveLinkAddress(IHtmlElementBuilder element, string? value)
+    {
+        if (WebUrlSafety.IsSafeLink(value))
+            _ = element.Attribute("href", value);
     }
 
     private static void RenderInertLinkAddress(IHtmlElementBuilder element, string? value)
@@ -822,15 +544,6 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
         _ = ResolveRenderValue(context, ILinkableComponent.UrlProperty, out string? url, out CompiledUIBinding? binding);
 
         return binding is not null || !string.IsNullOrWhiteSpace(url);
-    }
-
-    /// <summary>A control that opens a popup: the kind it opens, and closed until its engine says otherwise.</summary>
-    protected static void RenderPopupTrigger(IHtmlElementBuilder trigger, string popupKind)
-    {
-        ArgumentNullException.ThrowIfNull(trigger);
-
-        _ = trigger.Attribute("aria-haspopup", popupKind);
-        _ = trigger.Attribute("aria-expanded", "false");
     }
 
     /// <summary>A boolean property as an attribute on the target, present when the condition holds; a live patch lands on the same element.</summary>
@@ -994,58 +707,6 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
         return kind;
     }
 
-    protected static bool NeedsClientItemBinding(WebRenderContext context, CompiledUIBinding binding)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(binding);
-
-        CompiledView view = context.ViewResolution.View;
-        CompiledUIBindingSource source = view.Sources.GetRequired(binding.SourceId);
-
-        return source.Kind != CompiledUIBindingSourceKind.ComponentItems
-            || source.ComponentId is not UIComponentId hostId
-            || context.Metadata.IsExposed(new UIPropertyAddress(hostId, IItemsComponent.ItemsProperty))
-            || NeedsClientItemValues(view, hostId);
-    }
-
-    private static bool NeedsClientItemValues(CompiledView view, UIComponentId hostId)
-    {
-        UIComponentNode node = view.Graph.GetRequired(hostId);
-
-        if (node.TypeKey == "standard.data-grid")
-            return true;
-
-        if (view.State.TryGetValue(hostId, IItemsHostComponent.HostModeProperty, out CompiledUIPropertyValue? hostMode)
-            && hostMode is not null
-            && (hostMode.IsBind || hostMode.Value is UIItemsHostMode.Virtualized))
-        {
-            return true;
-        }
-
-        if (view.State.TryGetValue(hostId, IItemsComponent.ItemsViewProperty, out CompiledUIPropertyValue? itemsView)
-            && itemsView is not null
-            && (itemsView.IsBind || itemsView.Value is CompiledUIItemsView { Filters.Length: > 0 } or CompiledUIItemsView { Sorts.Length: > 0 }))
-        {
-            return true;
-        }
-
-        return view.Graph.TryGetSlot(hostId, UIComponentSlotKind.GroupTemplate, out _)
-            && view.State.TryGetValue(hostId, IItemsComponent.ItemsProperty, out CompiledUIPropertyValue? itemsProperty)
-            && itemsProperty?.Value is IEnumerable items and not string
-            && HasGroupedItem(items);
-    }
-
-    private static bool HasGroupedItem(IEnumerable items)
-    {
-        foreach (var item in items)
-        {
-            if (item is IBindableGroup { Group.Length: > 0 })
-                return true;
-        }
-
-        return false;
-    }
-
     /// <summary>
     /// Names the values a painted phrase held that the page writes itself — moments, file sizes — on the element it was painted into,
     /// so the boot script writes them in the reader's zone and language before the body paints: the phrase's own arguments are the
@@ -1114,395 +775,6 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
     protected static WebRenderValueKind RenderValue<T>(WebRenderContext context, IHtmlElementBuilder target, string propertyOwnerTypeKey, UIProperty property)
         => RenderProperty<T>(context, target, propertyOwnerTypeKey, property, static (_, _) => { }, DataOperations);
 
-    /// <summary>A translatable property's render-time value both ways: the author's key or <see cref="UIPhrase"/>, and the page's words.</summary>
-    /// <remarks>
-    /// <paramref name="key"/> is null where this instance shows the value as written or it is bound. For a word a renderer hands the
-    /// client to translate again after a switch (a unit, a caption in a model).
-    /// </remarks>
-    public static WebRenderValueKind ResolveRenderWord(WebRenderContext context, UIProperty property, out object? key, out string? words)
-        => ResolveRenderWord(context, property, markup: false, out key, out words);
-
-    /// <summary><paramref name="words"/> as inline markup reads them where <paramref name="markup"/>: a phrase's arguments written as text escaped.</summary>
-    private static WebRenderValueKind ResolveRenderWord(WebRenderContext context, UIProperty property, bool markup, out object? key, out string? words)
-    {
-        WebRenderValueKind kind = ResolveRenderValue(context, property, out words, out _, out RenderedWord word, markup);
-
-        key = word.Key;
-        return kind;
-    }
-
-    /// <summary>
-    /// Writes a translatable property's words on <paramref name="attribute"/>, or as the element's text, marked with the author's key
-    /// (<see cref="WebWords"/>) so a language switch writes them again.
-    /// </summary>
-    /// <remarks>
-    /// Content, and a bound value's first paint, are written as they stand. For chrome that repeats a property's words elsewhere.
-    /// </remarks>
-    public static WebRenderValueKind WriteRenderWord(WebRenderContext context, IHtmlElementBuilder element, string? attribute, UIProperty property)
-    {
-        ArgumentNullException.ThrowIfNull(element);
-
-        // A bound value's first paint is written as it stands, so it is resolved as the place reads it; a key is escaped by WebWords.
-        WebRenderValueKind kind = ResolveRenderWord(context, property, WebWords.ReadsMarkup(attribute), out var key, out var words);
-
-        switch (key)
-        {
-            case UIPhrase { IsText: true } text:
-                WebWords.WriteText(context, element, attribute, text.Key);
-                break;
-            case UIPhrase phrase:
-                WebWords.Write(context, element, attribute, phrase.Key, phrase.Arguments);
-                break;
-            case string text:
-                WebWords.WriteText(context, element, attribute, text);
-                break;
-            default:
-                if (string.IsNullOrWhiteSpace(words))
-                    break;
-
-                _ = attribute is null ? element.Text(words) : element.Attribute(attribute, words);
-                break;
-        }
-
-        return kind;
-    }
-
-    /// <summary>
-    /// A property's render-time value — translated for the page where it is a key — or <paramref name="fallback"/> where it is
-    /// missing, bound with no value yet, or null.
-    /// </summary>
-    protected static T ReadRenderValue<T>(WebRenderContext context, UIProperty property, T fallback)
-    {
-        _ = ResolveRenderValue(context, property, out T? value, out _);
-
-        return value ?? fallback;
-    }
-
-    /// <summary>Whether <paramref name="property"/> gives words, now or once its binding delivers them.</summary>
-    protected static bool HasWords(WebRenderContext context, UIProperty property)
-    {
-        WebRenderValueKind kind = ResolveRenderValue(context, property, out string? words, out _);
-
-        return kind == WebRenderValueKind.Binding || (kind == WebRenderValueKind.Static && !string.IsNullOrWhiteSpace(words));
-    }
-
-    /// <summary>
-    /// Reads a property's render-time value, translated for the page where it is a key or a phrase: the words the page shows, not
-    /// the author's key — <see cref="ResolveRenderWord(WebRenderContext, UIProperty, out object?, out string?)"/> gives both.
-    /// </summary>
-    public static WebRenderValueKind ResolveRenderValue<T>(WebRenderContext context, UIProperty property, out T? value, out CompiledUIBinding? binding)
-        => ResolveRenderValue(context, property, out value, out binding, out _, markup: false);
-
-    /// <summary>
-    /// <see cref="ResolveRenderValue{T}(WebRenderContext, UIProperty, out T, out CompiledUIBinding?)"/>, and with
-    /// <paramref name="markup"/> the words as inline markup reads them: a phrase's arguments written as text escaped.
-    /// </summary>
-    public static WebRenderValueKind ResolveRenderValue<T>(WebRenderContext context, UIProperty property, out T? value, out CompiledUIBinding? binding, bool markup)
-        => ResolveRenderValue(context, property, out value, out binding, out _, markup);
-
-    /// <summary>
-    /// Reads a property's render-time value, translated where it is a key, and says which key it was — what the page records to
-    /// write the value again in another language.
-    /// </summary>
-    private static WebRenderValueKind ResolveRenderValue<T>(WebRenderContext context, UIProperty property, out T? value, out CompiledUIBinding? binding, out RenderedWord word, bool markup)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentException.ThrowIfNullOrWhiteSpace(property.Name);
-
-        value = default;
-        binding = null;
-        word = default;
-
-        CompiledView view = context.ViewResolution.View;
-
-        if (!view.State.TryGetValue(context.Node.ComponentId, property, out CompiledUIPropertyValue? propertyValue))
-        {
-            // Unset, but a rule reading another component's own value may still draw it (a note shown under a switch that is on).
-            if (!view.Interactions.TryGetFirstPaintValue(new UIPropertyAddress(context.Node.ComponentId, property), out var ruled))
-                return WebRenderValueKind.Missing;
-
-            value = CastRenderedValue<T>(ruled, property);
-            return WebRenderValueKind.Static;
-        }
-
-        // The compiler's answer, carried on the value: asking the property register here would take its lock per property.
-        word = new RenderedWord(propertyValue.IsTranslatable, propertyValue.IsContent, null, FromItem: false);
-
-        if (propertyValue.IsBind)
-        {
-            if (propertyValue.BindingId is not UIBindingId bindingId || bindingId.IsEmpty)
-                throw new InvalidOperationException($"Property '{property.Name}' binding id is required.");
-
-            binding = view.Bindings.GetRequired(bindingId);
-
-            if (TryResolveStaticBindingValue(context, binding, out var bindingValue, out var scopeItem))
-            {
-                // Translated here too: an author-declared item reaches its template through a binding — unless the item says its
-                // words are content.
-                var translatable = propertyValue.IsTranslatable && !IsContentItem(scopeItem);
-
-                word = word with { Key = ReadWordKey(translatable, bindingValue), FromItem = true, Painted = bindingValue as UIPhrase };
-                bindingValue = TranslateRenderedValue(context, translatable, bindingValue, markup);
-
-                value = CastRenderedValue<T>(bindingValue, property);
-                return WebRenderValueKind.Static;
-            }
-
-            // Still a binding, but carrying this session's value so a renderer deriving from several properties
-            // at once (a slider's fill from value, min and max) sees the real ones.
-            _ = TryReadSessionValue(context, property, propertyValue, binding, markup, out value, out UIPhrase? painted);
-            word = word with { Painted = painted };
-
-            return WebRenderValueKind.Binding;
-        }
-
-        // The first paint of a rule reading another component's own value, which the page's rules would write as they start (ShownWhen).
-        var rawValue = view.Interactions.TryGetFirstPaintValue(new UIPropertyAddress(context.Node.ComponentId, property), out var firstPaint) ? firstPaint : propertyValue.Value;
-
-        word = word with { Key = ReadWordKey(propertyValue.IsTranslatable, rawValue), Painted = rawValue as UIPhrase };
-        rawValue = TranslateRenderedValue(context, propertyValue.IsTranslatable, rawValue, markup);
-
-        value = CastRenderedValue<T>(rawValue, property);
-        return WebRenderValueKind.Static;
-    }
-
-    /// <summary>The key a rendered value was translated from — a phrase, or a plain string on a translatable property — else none.</summary>
-    private static object? ReadWordKey(bool translatable, object? value)
-    {
-        if (value is UIPhrase)
-            return value;
-
-        return translatable && value is string text && !string.IsNullOrWhiteSpace(text) ? value : null;
-    }
-
-    /// <summary>
-    /// A phrase is always translated, its string arguments escaped where its words are <paramref name="markup"/>; a plain string only
-    /// on a translatable property this instance does not show as written, read off no item marked content.
-    /// </summary>
-    private static object? TranslateRenderedValue(WebRenderContext context, bool translatable, object? value, bool markup)
-        => value switch
-        {
-            UIPhrase phrase => context.Translate(phrase, markup),
-            string text when translatable => context.Translate(text),
-            _ => value
-        };
-
-    /// <summary>Whether the item a value was read off says its words are content (<see cref="IContentItem"/>).</summary>
-    private static bool IsContentItem(object? item)
-        => item is IContentItem { IsContent: true };
-
-    /// <summary>
-    /// Whether a property's value is translatable here, whether it is translatable text this instance shows as written, the key a
-    /// static value was translated from, whether that value was read off the row's item rather than the component's own, and the
-    /// phrase the painted value was, whatever its source — a moment in it is written again before the body paints.
-    /// </summary>
-    private sealed record FlagRender(Action<IHtmlElementBuilder, bool?> Render, WebDomOperation[] Operations);
-
-    private readonly record struct RenderedWord(bool Translatable, bool Content, object? Key, bool FromItem, UIPhrase? Painted = null);
-
-    protected static bool TryResolveStaticBindingValue(WebRenderContext context, CompiledUIBinding binding, out object? value)
-        => TryResolveStaticBindingValue(context, binding, out value, out _);
-
-    /// <summary>A bound value read off the items in scope, and the item it was read off.</summary>
-    private static bool TryResolveStaticBindingValue(WebRenderContext context, CompiledUIBinding binding, out object? value, out object? scopeItem)
-    {
-        scopeItem = null;
-        ArgumentNullException.ThrowIfNull(context);
-        ArgumentNullException.ThrowIfNull(binding);
-
-        value = null;
-
-        CompiledView view = context.ViewResolution.View;
-        CompiledUIBindingSource source = view.Sources.GetRequired(binding.SourceId);
-
-        if (source.Kind != CompiledUIBindingSourceKind.ComponentItems)
-            return false;
-
-        return TryReadItemScopeValue(context, binding, out value, out scopeItem);
-    }
-
-    /// <summary>
-    /// A bound value read off the items in scope, innermost first — an author-declared item's, or a bound row's own for a binding
-    /// with a Dynamic parameter — and the item that answered.
-    /// </summary>
-    private static bool TryReadItemScopeValue(WebRenderContext context, CompiledUIBinding binding, out object? value, out object? scopeItem)
-    {
-        value = null;
-        scopeItem = null;
-
-        if (context.Parameters.Count == 0)
-            return false;
-
-        CompiledUIBindingTemplate template = context.ViewResolution.View.Templates.GetRequired(binding.TemplateId);
-
-        for (var i = context.Parameters.Count - 1; i >= 0; i--)
-        {
-            if (new ItemContext(context.Parameters[i].Item).TryResolveBindingTemplate(template, binding.Parameters, context.Parameters, out value))
-            {
-                scopeItem = context.Parameters[i].Item;
-
-                // An item saying nothing about a property is not an item saying "nothing": fall back to the template's literal.
-                value ??= binding.TargetFallbackValue;
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>This session's value for a bound property, when the render was given any.</summary>
-    private static bool TryReadSessionValue<T>(WebRenderContext context, UIProperty property, CompiledUIPropertyValue propertyValue, CompiledUIBinding binding, bool markup, out T? value, out UIPhrase? painted)
-    {
-        value = default;
-        painted = null;
-
-        if (context.Values is null)
-            return false;
-
-        // A Dynamic parameter's value travels as the row and never updates on its own, so the binding decides the shape
-        // rather than a lookup that can't hit.
-        object? raw;
-        var translatable = propertyValue.IsTranslatable;
-
-        if (HasDynamicParameter(binding))
-        {
-            if (!TryReadItemScopeValue(context, binding, out raw, out var scopeItem))
-                return false;
-
-            translatable &= !IsContentItem(scopeItem);
-        }
-        else
-        {
-            // A binding taking no key — a Root-scoped ability on a row's template — is one value for every row, sent under no row.
-            UIPropertyAddress address = new(context.Node.ComponentId, property, binding.Parameters.Length == 0 ? null : ResolveDynamicParameters(context));
-
-            if (!context.Values.TryGetValue(address, out raw))
-                return false;
-        }
-
-        painted = raw as UIPhrase;
-        raw = TranslateRenderedValue(context, translatable, raw, markup);
-
-        if (raw is null)
-            return true;
-
-        // Not CastRenderedValue: a value that does not fit is left to the client rather than failing the page.
-        if (!RecursiveValueCoercion.TryCoerce(raw, out T typed))
-            return false;
-
-        value = typed;
-        return true;
-    }
-
-    private static bool HasDynamicParameter(CompiledUIBinding binding)
-    {
-        for (var i = 0; i < binding.Parameters.Length; i++)
-        {
-            if (binding.Parameters[i].Kind == CompiledUIBindingParameterKind.Dynamic)
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>The keys addressing the item this component is rendered inside, innermost last.</summary>
-    protected static object?[]? ResolveDynamicParameters(WebRenderContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        var count = context.Node.ContextParameterCount;
-
-        if (count <= 0 || context.Parameters.Count < count)
-            return null;
-
-        var parameters = new object?[count];
-
-        for (var i = 0; i < count; i++)
-            parameters[i] = context.Parameters[context.Parameters.Count - count + i].Key;
-
-        return parameters;
-    }
-
-    /// <summary>The culture this session's page is written in, for a value the renderer formats itself.</summary>
-    protected static CultureInfo ResolveCulture(WebRenderContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        return UICultures.Resolve(context.ViewResolution.Session.Language);
-    }
-
-    /// <summary>The culture a formatted input writes its value in: its own <c>Culture</c>, else the page's — the session's language.</summary>
-    protected static CultureInfo ResolveInputCulture(WebRenderContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        _ = ResolveRenderValue(context, IFormattedInputComponent.CultureProperty, out string? culture, out _);
-
-        return string.IsNullOrWhiteSpace(culture) ? ResolveCulture(context) : UICultures.Resolve(culture);
-    }
-
-    /// <summary>The items of an items component, and whether they are left to the client to render.</summary>
-    protected static (IReadOnlyList<object?> Items, bool IsBound) ResolveItems(WebRenderContext context)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        CompiledView view = context.ViewResolution.View;
-
-        if (!view.State.TryGetValue(context.Node.ComponentId, IItemsComponent.ItemsProperty, out CompiledUIPropertyValue? propertyValue) || propertyValue is null)
-            return ([], false);
-
-        if (!propertyValue.IsBind)
-            return ResolveStaticItems(propertyValue.Value);
-
-        if (propertyValue.BindingId is not UIBindingId bindingId || bindingId.IsEmpty)
-            throw new InvalidOperationException($"Property '{IItemsComponent.ItemsProperty.Name}' binding id is required.");
-
-        CompiledUIBinding binding = view.Bindings.GetRequired(bindingId);
-
-        // A bound Items is not automatically a client-rendered one: it resolves statically whenever the binding is
-        // reachable from an already-known parent item.
-        if (TryResolveStaticBindingValue(context, binding, out var bindingValue))
-            return ResolveStaticItems(bindingValue);
-
-        // A controller-bound one is server-rendered too when this render was handed the session's items.
-        return TryResolveSessionItems(context, out IReadOnlyList<object?> sessionItems)
-            ? (sessionItems, false)
-            : ([], true);
-    }
-
-    private static (IReadOnlyList<object?> Items, bool IsBound) ResolveStaticItems(object? value)
-    {
-        if (value is null)
-            return ([], false);
-
-        if (value is IReadOnlyList<object?> objectList)
-            return (objectList, false);
-
-        if (value is IEnumerable enumerable and not string)
-        {
-            List<object?> result = [];
-
-            foreach (var item in enumerable)
-                result.Add(item);
-
-            return (result, false);
-        }
-
-        throw new InvalidOperationException($"Property '{IItemsComponent.ItemsProperty.Name}' value must be an item collection.");
-    }
-
-    private static bool TryResolveSessionItems(WebRenderContext context, out IReadOnlyList<object?> items)
-    {
-        items = [];
-
-        if (context.Values is null)
-            return false;
-
-        UIComponentAddress component = new(context.Node.ComponentId, ResolveDynamicParameters(context));
-
-        return context.Values.TryGetItems(component, out items);
-    }
-
     private static string CreateBindingAttributeName(UIProperty property)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(property.Name);
@@ -1510,15 +782,5 @@ public abstract class WebComponentRendererBase : IWebComponentRenderer
         return BindingAttributeNames.GetOrAdd(property.Name, static name => WebAttributes.BindingPrefix + WebNaming.ToKebabCase(name));
     }
 
-    private static T? CastRenderedValue<T>(object? source, UIProperty property)
-    {
-        if (source is null)
-            return default;
-
-        // The same coercion a server update applies: a plain value against a responsive property is legal authoring.
-        if (RecursiveValueCoercion.TryCoerce(source, out T typed))
-            return typed;
-
-        throw new InvalidOperationException($"Property '{property.Name}' value has type '{source.GetType().FullName}', but '{typeof(T).FullName}' was expected.");
-    }
+    private sealed record FlagRender(Action<IHtmlElementBuilder, bool?> Render, WebDomOperation[] Operations);
 }

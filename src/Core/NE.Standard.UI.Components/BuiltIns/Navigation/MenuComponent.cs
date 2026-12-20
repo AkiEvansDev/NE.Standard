@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NE.Standard.UI.Abstractions.Binding.Properties;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.BuiltIns.Models;
 using NE.Standard.UI.Authoring.Components;
@@ -40,6 +41,7 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
 
     private readonly Dictionary<string, IVisualComponent> _regions = [with(StringComparer.Ordinal)];
     private int _submenuDepth;
+    private bool _submenuDepthAuthored;
     private bool _readsSubmenus;
 
     // Unset, rather than the block's Background, which would paint every menu: a sidebar menu draws no ground, while a popup menu
@@ -200,6 +202,7 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
         ArgumentOutOfRangeException.ThrowIfNegative(depth);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(depth, MaxSubmenuDepth);
 
+        _submenuDepthAuthored = true;
         ConfigureSubmenuDepth(depth);
         return Self;
     }
@@ -259,9 +262,32 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
     protected override void OnItemsChanged()
     {
         var depth = MeasureSubmenuDepth(Items, MaxSubmenuDepth);
+        if (depth == 0 && HasSelectMenuItem(Items))
+            depth = 1;
 
-        if (depth > _submenuDepth)
+        if (depth > _submenuDepth || (!_submenuDepthAuthored && Nested != true && !HasBinding(ItemsProperty)))
             ConfigureSubmenuDepth(depth);
+    }
+
+    /// <inheritdoc/>
+    protected override void OnPropertyBound(UIProperty property)
+    {
+        if (property == ItemsProperty && !_submenuDepthAuthored && Nested != true && _submenuDepth < DefaultSubmenuDepth)
+            ConfigureSubmenuDepth(DefaultSubmenuDepth);
+    }
+
+    private static bool HasSelectMenuItem(IEnumerable<IMenuItemModel>? items)
+    {
+        if (items is null)
+            return false;
+
+        foreach (IMenuItemModel item in items)
+        {
+            if (item.Kind == UIMenuItemKind.Select || HasSelectMenuItem(item.Items))
+                return true;
+        }
+
+        return false;
     }
 
     private static int MeasureSubmenuDepth(IEnumerable<IMenuItemModel>? items, int remainingCap)
@@ -323,8 +349,9 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
     {
         Action? restoreBase = base.SnapshotAuthoredState();
         var defaultDepth = Nested == true ? 0 : DefaultSubmenuDepth;
-        var hadOwnDepth = _submenuDepth != defaultDepth;
+        var hadOwnDepth = _submenuDepth != defaultDepth || _submenuDepthAuthored;
         var ownSubmenuDepth = _submenuDepth;
+        var ownSubmenuDepthAuthored = _submenuDepthAuthored;
         var hadToggleContent = _regions.TryGetValue(RegionNames.ToggleContent, out IVisualComponent? ownToggleContent);
         var ownShowSearch = ShowSearch;
 
@@ -340,14 +367,20 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
         }
 
         if (hadOwnDepth)
+        {
+            _submenuDepthAuthored = false;
             ConfigureSubmenuDepth(defaultDepth);
+        }
 
         return () =>
         {
             restoreBase?.Invoke();
 
             if (hadOwnDepth)
+            {
+                _submenuDepthAuthored = ownSubmenuDepthAuthored;
                 ConfigureSubmenuDepth(ownSubmenuDepth);
+            }
 
             if (hadToggleContent)
             {

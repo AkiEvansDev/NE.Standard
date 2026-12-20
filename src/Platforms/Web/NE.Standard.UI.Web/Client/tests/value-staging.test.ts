@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { LargeValueBytes, fetchStagedValuesAsync, hasStagedValues, largeValueBody } from "../src/transport/value-staging.ts";
+import { GzipValueBytes, LargeValueBytes, fetchStagedValuesAsync, hasStagedValues, largeValueBody, stageValueAsync } from "../src/transport/value-staging.ts";
 
 test("a value within the threshold goes inline", () => {
     assert.equal(largeValueBody("short"), null);
@@ -120,6 +120,35 @@ test("a staged value that never arrives fails once its time is up, rather than h
     }
     finally {
         clearTimeout(alive);
+        globalThis.fetch = original;
+    }
+});
+
+test("stageValueAsync sends raw JSON up to 16 KB and gzip-compresses larger compressible payloads", async () => {
+    const original = globalThis.fetch;
+    const calls: { readonly headers: Record<string, string>; readonly byteLength: number }[] = [];
+
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+        const rawHeaders = (init?.headers ?? {}) as Record<string, string>;
+        const body = init?.body as Uint8Array;
+        calls.push({ headers: rawHeaders, byteLength: body.byteLength });
+        return new Response(JSON.stringify({ token: "tok-1" }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }) as typeof fetch;
+
+    try {
+        const belowGzip = largeValueBody("x".repeat(LargeValueBytes + 64))!;
+        const aboveGzip = largeValueBody("x".repeat(GzipValueBytes + 2048))!;
+
+        assert.equal(await stageValueAsync(belowGzip), "tok-1");
+        assert.equal(await stageValueAsync(aboveGzip), "tok-1");
+
+        assert.equal(calls.length, 2);
+        assert.equal(calls[0].headers["Content-Encoding"], undefined);
+        assert.equal(calls[0].byteLength, belowGzip.byteLength);
+        assert.equal(calls[1].headers["Content-Encoding"], "gzip");
+        assert.equal(calls[1].byteLength < aboveGzip.byteLength, true);
+    }
+    finally {
         globalThis.fetch = original;
     }
 });

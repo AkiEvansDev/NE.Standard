@@ -75,7 +75,7 @@ public sealed class MenuEntryRoleRenderTests
     [Fact]
     public async Task AnEntrysTemplateCarriesTheActingMarkAndNoButtonRole()
     {
-        var menu = PageMenu(await RenderedView.RenderAsync<EntryRolesView>());
+        var menu = PageMenu(await RenderedView.RenderAsync<BoundEntryRolesView>());
         var template = menu[menu.IndexOf("<template", StringComparison.Ordinal)..];
         var body = template[..template.IndexOf("</template>", StringComparison.Ordinal)];
 
@@ -138,5 +138,13 @@ public sealed class MenuEntryRoleRenderTests
                     new MenuItem { Id = "popup-rule", Kind = UIMenuItemKind.Separator },
                     new MenuItem { Id = "open", Title = "Open", Url = "/open" }
                 ])));
+    }
+
+    private sealed class BoundEntryRolesView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.menu-entry-roles-bound";
+
+        protected override IVisualComponent CreateContent()
+            => new StackPanelComponent().AddChild(new MenuComponent().BindItems("Items"));
     }
 }

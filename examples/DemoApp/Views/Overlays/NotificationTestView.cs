@@ -146,7 +146,7 @@ internal sealed class NotificationTestView : DemoTestView, IUIViewDefinition
                     )
                     .AddChild(UILayout.Row(8)
                         .AddChild(new ButtonComponent()
-                            .InteractOn(EventNames.Click, new RequestNotificationPermissionEffect())
+                            .InteractOn(EventNames.Click, new RequestNotificationPermissionEffect().WithDeniedNotification(Words + "system.denied"))
                             .BindVisibility<SystemGroupContext>(static x => x.AskVisibility, UIBindingScope.Relative)
                             .SetVariant(UIButtonVariant.Primary)
                             .SetHorizontalAlignment(UIAlignment.Start)

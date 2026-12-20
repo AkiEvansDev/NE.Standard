@@ -2,26 +2,41 @@ using System;
 using System.Text.Json.Serialization;
 using NE.Standard.UI.Abstractions.Binding;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
+using NE.Standard.UI.Primitives.Localization;
+using NE.Standard.UI.Primitives.Styling;
 
 namespace NE.Standard.UI.Abstractions.Effects;
 
 /// <summary>
-/// Puts text on the viewer's clipboard: either a literal, or what a component holds — a field's value, else the words it shows.
+/// Puts text on the viewer's clipboard: either a literal, or what a component holds — a field's value, else the words it shows —
+/// and optionally shows a toast once the clipboard write succeeds.
 /// </summary>
 public sealed class CopyToClipboardEffect : ClientEffect
 {
-    private CopyToClipboardEffect(string? text, UIComponentReference? target, UIComponentAddress? resolvedTarget = null)
+    // UIStrings.NotificationCopied: Shell's key, written out since Abstractions does not reference Shell.
+    private const string DefaultCopiedKey = "ui.notification.copied";
+
+    private CopyToClipboardEffect(
+        string? text,
+        UIComponentReference? target,
+        UIComponentAddress? resolvedTarget = null,
+        UIPhrase? message = null,
+        UIColorStyle? tone = null)
     {
         Text = text;
         Target = target;
         ResolvedTarget = resolvedTarget;
+        Message = message;
+        Tone = tone;
     }
 
     [JsonConstructor]
-    internal CopyToClipboardEffect(string? text, UIComponentAddress? resolvedTarget)
+    internal CopyToClipboardEffect(string? text, UIComponentAddress? resolvedTarget, UIPhrase? message = null, UIColorStyle? tone = null)
     {
         Text = text;
         ResolvedTarget = resolvedTarget;
+        Message = message;
+        Tone = tone;
     }
 
     /// <summary>
@@ -81,6 +96,43 @@ public sealed class CopyToClipboardEffect : ClientEffect
     [JsonPropertyName("target")]
     public UIComponentAddress? ResolvedTarget { get; }
 
+    /// <summary>
+    /// Gets the optional notification words shown once the clipboard write succeeds, or <see langword="null"/> for a silent copy.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public UIPhrase? Message { get; }
+
+    /// <summary>
+    /// Gets the optional notification tone when <see cref="Message"/> is set.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public UIColorStyle? Tone { get; }
+
+    /// <summary>
+    /// Shows the framework's localized "Copied." notification once the clipboard write succeeds.
+    /// </summary>
+    public CopyToClipboardEffect WithNotification(UIColorStyle tone = UIColorStyle.Info)
+        => WithNotification(new UIPhrase(DefaultCopiedKey), tone);
+
+    /// <summary>
+    /// Shows a notification with <paramref name="message"/> (author text or translation key) once the clipboard write succeeds.
+    /// </summary>
+    public CopyToClipboardEffect WithNotification(string message, UIColorStyle tone = UIColorStyle.Info)
+        => WithNotification(UIPhrase.Text(message), tone);
+
+    /// <summary>
+    /// Shows a notification with <paramref name="message"/> once the clipboard write succeeds.
+    /// </summary>
+    public CopyToClipboardEffect WithNotification(UIPhrase message, UIColorStyle tone = UIColorStyle.Info)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        if (!UIPhrase.HasWords(message))
+            throw new ArgumentException("A notification needs words.", nameof(message));
+
+        return new CopyToClipboardEffect(Text, Target, ResolvedTarget, message, tone);
+    }
+
     /// <inheritdoc />
     public override ClientEffect Resolve(IUIReferenceResolver resolver)
     {
@@ -89,6 +141,6 @@ public sealed class CopyToClipboardEffect : ClientEffect
         if (ResolvedTarget is not null || Target is null)
             return this;
 
-        return new CopyToClipboardEffect(Text, Target, resolver.ResolveComponent(Target.Value));
+        return new CopyToClipboardEffect(Text, Target, resolver.ResolveComponent(Target.Value), Message, Tone);
     }
 }

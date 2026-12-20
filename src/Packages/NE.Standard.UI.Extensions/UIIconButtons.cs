@@ -1,7 +1,11 @@
 using System.Collections.Generic;
+using NE.Standard.UI.Abstractions.Binding;
+using NE.Standard.UI.Abstractions.Binding.Addresses;
+using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Models;
+using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Primitives.Styling;
 
@@ -33,6 +37,39 @@ public static class UIIconButtons
     /// <summary>Copy it.</summary>
     public static ButtonComponent Copy()
         => Create(UIStandardAction.Copy);
+
+    /// <summary>
+    /// Copy what <paramref name="targetComponentId"/> holds when pressed — a field's value, else the words it shows — with no round trip,
+    /// showing the localized "Copied." notification by default.
+    /// </summary>
+    public static ButtonComponent CopyValue(string targetComponentId, bool showNotification = true)
+        => CopyValue(new UIComponentReference(targetComponentId), showNotification);
+
+    /// <summary>
+    /// Copy what <paramref name="targetComponent"/> holds when pressed — a field's value, else the words it shows — with no round trip,
+    /// showing the localized "Copied." notification by default.
+    /// </summary>
+    public static ButtonComponent CopyValue(IBindableComponent targetComponent, bool showNotification = true)
+        => CopyValue(new UIComponentReference(targetComponent), showNotification);
+
+    /// <summary>
+    /// Copy what <paramref name="target"/> holds when pressed — a field's value, else the words it shows — with no round trip,
+    /// showing the localized "Copied." notification by default.
+    /// </summary>
+    public static ButtonComponent CopyValue(UIComponentReference target, bool showNotification = true)
+    {
+        CopyToClipboardEffect effect = CopyToClipboardEffect.ValueOf(target);
+        return Copy().InteractOn(EventNames.Click, showNotification ? effect.WithNotification() : effect);
+    }
+
+    /// <summary>
+    /// Copy <paramref name="text"/> to the clipboard on click with no round trip, showing the localized "Copied." notification by default.
+    /// </summary>
+    public static ButtonComponent CopyLiteral(string text, bool showNotification = true)
+    {
+        CopyToClipboardEffect effect = CopyToClipboardEffect.Literal(text);
+        return Copy().InteractOn(EventNames.Click, showNotification ? effect.WithNotification() : effect);
+    }
 
     /// <summary>Make a copy of it beside it.</summary>
     public static ButtonComponent Duplicate()

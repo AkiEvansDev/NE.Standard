@@ -86,6 +86,10 @@ public sealed class TabsComponentRenderer : WebComponentRendererBase
                         _ = page.Element("template", template =>
                         {
                             _ = template.Attribute(WebAttributes.TabTemplate);
+
+                            if (context.ViewResolution.View.Graph.TryGetSlot(context.Node.ComponentId, UIComponentSlotKind.Region, out UIComponentSlot? pageSlot, TabRegionNames.Page(key)))
+                                context.WriteDeferredSubtreeAssets(template, pageSlot.RootComponentId);
+
                             RenderRegion(context, template, TabRegionNames.Page(key));
                         });
                     }

@@ -233,6 +233,51 @@ public sealed class UIAnswerDeliveryTests
         Assert.Empty(flushed.Updates.OfType<ServerValidationUIUpdate>());
     }
 
+    [Fact]
+    public async Task ScheduledProcessChangeSetDeliversDependentValuesAndWindowReloadsImmediately()
+    {
+        using UITestHost testHost = UITestHostFactory.CreateRuntimeTestHost(static application => _ = application.ConfigurePersistence(static persistence => persistence.FlushSchedulerInterval = System.TimeSpan.FromHours(1)));
+
+        RuntimeResolution scenario = await UITestHostFactory.AttachRuntimeAsync(testHost.Host, "/runtime-scenario", "tab-sync");
+        NE.Standard.UI.Compiled.Models.CompiledUIBinding input = UITestHostFactory.GetInputValueBinding(scenario.CompiledView);
+
+        testHost.Updates.Clear();
+
+        ServerChangeSet syncAnswer = await testHost.Host.ProcessChangeSetAsync(
+            scenario.Handle,
+            new ClientChangeSet { Updates = [new ClientValueUIUpdate { Address = input.Address, Value = "ImmediateDependent" }] },
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(syncAnswer.IsEmpty);
+        UITestHostFactory.AssertContainsValueUpdate(testHost.Updates.SentTo(scenario.Handle.Instance.Id), "ImmediateDependent");
+
+        RuntimeResolution windowed = await UITestHostFactory.AttachRuntimeAsync(testHost.Host, "/runtime-item-source", "tab-window");
+
+        _ = await RequestWindowAsync(testHost, windowed);
+        testHost.Updates.Clear();
+
+        ServerChangeSet windowAnswer = await testHost.Host.ProcessChangeSetAsync(
+            windowed.Handle,
+            new ClientChangeSet
+            {
+                Updates =
+                [
+                    new ClientValueUIUpdate
+                    {
+                        Address = new UIPropertyAddress(windowed.CompiledView.Graph.GetRequiredComponentId("runtime-window-filter"), IInputComponent.ValueProperty),
+                        Value = "Message 2"
+                    }
+                ]
+            },
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(windowAnswer.IsEmpty);
+        ServerChangeSet delivered = testHost.Updates.SentTo(windowed.Handle.Instance.Id);
+        Assert.Contains(delivered.Updates.OfType<ServerCollectionChangeUIUpdate>(), static update => update.Action == CollectionUpdateAction.Insert);
+    }
+
     /// <summary>Records sends in order, with the instances each names; while closed, a send waits until the test opens it.</summary>
     internal sealed class GatedSink : IUIUpdateSink
     {

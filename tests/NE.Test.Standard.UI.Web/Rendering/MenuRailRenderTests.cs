@@ -109,13 +109,36 @@ public sealed class MenuRailRenderTests
 
         var dot = RenderedView.FirstTag(RenderedView.From(EntryOf(html, "Main"), "ui-text__badge"));
         var count = RenderedView.FirstTag(RenderedView.From(EntryOf(html, "All chats"), "ui-text__badge"));
-        var none = RenderedView.FirstTag(RenderedView.From(EntryOf(html, "Work"), "ui-text__badge"));
+        var work = EntryOf(html, "Work");
 
         Assert.Contains("data-ui-badge-set", dot, StringComparison.Ordinal);
         Assert.DoesNotContain("data-ui-badge-title", dot, StringComparison.Ordinal);
         Assert.Contains("data-ui-badge-set", count, StringComparison.Ordinal);
         Assert.Contains("data-ui-badge-title=\"compact\"", count, StringComparison.Ordinal);
-        Assert.DoesNotContain("data-ui-badge-set", none, StringComparison.Ordinal);
+        Assert.DoesNotContain("ui-text__badge", work, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-ui-badge-set", work, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AStaticMenuOmitsClientItemTemplateAndUnusedParts()
+    {
+        var html = await RenderedView.RenderAsync<RailView>();
+        var work = EntryOf(html, "Work");
+        var searchable = await RenderedView.RenderAsync<SearchableStaticMenuView>();
+        var bound = await RenderedView.RenderAsync<ReboundMenuView>();
+
+        Assert.DoesNotContain("data-ui-template=\"default\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-ui-template=\"Submenu\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("ui-text__icon", work, StringComparison.Ordinal);
+        Assert.DoesNotContain("ui-text__description", work, StringComparison.Ordinal);
+        Assert.DoesNotContain("ui-menu-item__shortcut", work, StringComparison.Ordinal);
+        Assert.DoesNotContain("ui-menu-item__value", work, StringComparison.Ordinal);
+
+        Assert.DoesNotContain("data-ui-template=\"default\"", searchable, StringComparison.Ordinal);
+        Assert.Contains("data-ui-empty-template", searchable, StringComparison.Ordinal);
+
+        Assert.Contains("data-ui-template=\"default\"", bound, StringComparison.Ordinal);
+        Assert.Contains("data-ui-template=\"Submenu\"", bound, StringComparison.Ordinal);
     }
 
     /// <summary>The entry whose title is <paramref name="title"/>, from its opening tag to its closing one.</summary>
@@ -203,5 +226,21 @@ public sealed class MenuRailRenderTests
 
         protected override IVisualComponent CreateContent()
             => new StackPanelComponent().AddChild(new MenuComponent().SetExpanded(false).SetShowCollapseToggle(true).AddItems([new MenuItem { Id = "all", Title = "All chats" }]));
+    }
+
+    internal sealed class SearchableStaticMenuView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.render-menu-searchable-static";
+
+        protected override IVisualComponent CreateContent()
+            => new StackPanelComponent().AddChild(new MenuComponent().SetSearch().AddItems([new MenuItem { Id = "all", Title = "All chats" }]));
+    }
+
+    internal sealed class ReboundMenuView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.render-menu-rebound";
+
+        protected override IVisualComponent CreateContent()
+            => new StackPanelComponent().AddChild(new MenuComponent().AddItems([new MenuItem { Id = "all", Title = "All chats" }]).BindItems("Items"));
     }
 }

@@ -168,4 +168,5 @@ test("surface loader wave keyframes animate only transform and opacity on the co
     assert.doesNotMatch(match[1], /background-position|top:|margin|height|width/);
     assert.match(match[1], /transform:\s*translateY/);
     assert.match(match[1], /opacity:/);
+    assert.match(css, /:where\(\[data-ui-region\]\[data-ui-surface-loading\],\s*\.ui-tabs__page\[data-ui-surface-loading\]\)\s*\{\s*position:\s*relative;\s*\}/);
 });

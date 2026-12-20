@@ -189,7 +189,7 @@ public sealed class RenderResilienceTests
         (_, WebRenderMetadata expandedDelta) = await RenderedView.RenderResultAsync<SymbolIconView>(values);
         (_, WebRenderMetadata expandedPromoted) = await RenderedView.RenderResultAsync<SymbolIconView>(values);
         expandedDelta.RegisterItemValues(hostAddress, items);
-        var unusedPropertyId = expandedDelta.ActiveBaseline!.AllPropertyDefinitions.First(definition => !expandedDelta.ActiveBaseline.UsedPropertyDefinitionIds.Contains(definition.PropertyId)).PropertyId;
+        var unusedPropertyId = expandedDelta.Baseline!.AllPropertyDefinitions.First(definition => !expandedDelta.Baseline.UsedPropertyDefinitionIds.Contains(definition.PropertyId)).PropertyId;
         expandedDelta.AddWord(new UIComponentId(2), unusedPropertyId, ["row-1"], "unused.prop.key");
 
         Assert.True(expandedDelta.UsesBaseline);

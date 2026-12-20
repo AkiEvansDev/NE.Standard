@@ -285,13 +285,14 @@ public sealed partial class DesktopWebHost : IAsyncDisposable, IDisposable
     }
 
     /// <summary>Creates an <see cref="HttpClient"/> configured for <see cref="BaseUri"/>, carrying the per-process loopback credential and certificate pin when in-process.</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Returned HttpClient owns and disposes the SocketsHttpHandler.")]
     public HttpClient CreateHttpClient()
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
 
         Uri baseUri = BaseUri;
         if (LoopbackAuthToken is null || _serverCertificateSha256 is null)
-            return new HttpClient { BaseAddress = baseUri };
+            return new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All }, disposeHandler: true) { BaseAddress = baseUri };
 
         CookieContainer cookies = new();
         cookies.Add(new Cookie(GetLoopbackAuthCookieName(baseUri.Port), LoopbackAuthToken, "/", baseUri.Host) { HttpOnly = true, Secure = true });
@@ -300,7 +301,8 @@ public sealed partial class DesktopWebHost : IAsyncDisposable, IDisposable
         SocketsHttpHandler? handler = new()
         {
             UseCookies = true,
-            CookieContainer = cookies
+            CookieContainer = cookies,
+            AutomaticDecompression = DecompressionMethods.All
         };
         try
         {

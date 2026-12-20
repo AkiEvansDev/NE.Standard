@@ -108,7 +108,7 @@ public sealed class ClientEffectCorpusTests
             ("a language", new SetLanguageEffect("ru")),
             ("a language a session holds", new UIStoredLanguageWireEffect("ru", "/_ui/words/ru")),
             ("an item renamed", new RenameItemEffect("files", "readme")),
-            ("a literal copied", CopyToClipboardEffect.Literal("copied")),
+            ("a literal copied", CopyToClipboardEffect.Literal("copied").WithNotification(UIPhrase.Text("Copied."), UIColorStyle.Success)),
             ("a value copied", CopyToClipboardEffect.ValueOf("field")),
             ("a literal inserted", InsertTextEffect.Literal("composer", "hello")),
             ("a row's key inserted", InsertTextEffect.CurrentItemKey("composer")),
@@ -119,7 +119,7 @@ public sealed class ClientEffectCorpusTests
             ("a leave asked about", new ConfirmLeaveEffect("/target")),
             ("an address replaced", new ReplaceAddressEffect(Parameters)),
             ("an address pushed", new PushAddressEffect(Parameters)),
-            ("a notification permission asked", new RequestNotificationPermissionEffect()),
+            ("a notification permission asked", new RequestNotificationPermissionEffect().WithDeniedNotification(UIPhrase.Text("Notifications are blocked."), UIColorStyle.Warning)),
             ("a system notification", new ShowSystemNotificationEffect(UIPhrase.Text("New reply"), UIPhrase.Text("From Ann"))
             {
                 Tag = "chat:42",

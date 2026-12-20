@@ -1036,4 +1036,10 @@ public static class WebAttributes
 
     /// <summary>Marks a two-part leading/trailing host that wraps its trailing block onto a second line at the far edge when short of horizontal room.</summary>
     public const string EndsWrap = "data-ui-ends-wrap";
+
+    /// <summary>Marks a field's built-in copy button (<c>ICopyableInputComponent.Copyable</c>).</summary>
+    public const string FieldCopy = "data-ui-field-copy";
+
+    /// <summary>Marks a built-in copy button that suppresses the localized "Copied." toast (<c>ICopyableInputComponent.CopyNotification == false</c>).</summary>
+    public const string FieldCopySilent = "data-ui-field-copy-silent";
 }

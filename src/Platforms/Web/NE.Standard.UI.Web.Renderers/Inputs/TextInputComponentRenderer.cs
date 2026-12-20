@@ -115,6 +115,12 @@ public sealed class TextInputComponentRenderer : TextContentRendererBase
 
             NativeInputRendererBase.RenderClearButton(context, row, $"{ClassName}__clear");
 
+            if (ReadRenderValue<bool?>(context, ICopyableInputComponent.CopyableProperty, false) == true)
+            {
+                var silent = ReadRenderValue<bool?>(context, ICopyableInputComponent.CopyNotificationProperty, true) == false;
+                RenderInputCopyButton(context, row, $"{ClassName}__copy", silent, ghostButton: false);
+            }
+
             // After the clear, what the field can do with its value stands past what takes it away.
             FieldActionsRenderer.RenderTrailingGroups(context, row, $"{ClassName}__action", $"{ClassName}__below");
         });

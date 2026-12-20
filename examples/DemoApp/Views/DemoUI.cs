@@ -601,7 +601,7 @@ internal static class DemoUI
     private static FlyoutComponent CreateCodeFlyout(string expression, string? controller)
     {
         var view = FormatSource(expression);
-        var rows = Math.Clamp(Math.Max(CountLines(view), controller is null ? 0 : CountLines(controller)) + 1, 3, 24);
+        var rows = Math.Clamp(Math.Max(CountLines(view), controller is null ? 0 : CountLines(controller)), 3, 24);
 
         IVisualComponent content = controller is null
             ? CreateCodePane(view, rows)
@@ -725,18 +725,10 @@ internal static class DemoUI
             .SetLanguage(UICodeLanguages.CSharp)
             .SetValue(source)
             .SetIsReadOnly(true)
+            .SetCopyable()
             .SetStatusBar(false)
             .SetSearch(false)
             .SetCompletions(false)
-            // A literal rather than the field's value: the text is fixed, and a literal needs no id unique across the page.
-            .SetHeaderAction(new ButtonComponent()
-                .SetVariant(UIButtonVariant.Ghost)
-                .SetSize(UISize.Small)
-                .SetIcon(DemoIcons.Outline(DemoIcons.Copy))
-                .SetTooltip("demo.copy")
-                .InteractOn(EventNames.Click, CopyToClipboardEffect.Literal(source))
-            )
-            // One row over the text's own: a long line brings a horizontal scrollbar, which would cover the last one.
             .SetRows(rows)
             .SetPlacement(1, 1, 24, 1);
 

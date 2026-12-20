@@ -104,24 +104,20 @@ public sealed class WebShellContext
     public WebRenderMetadata? Metadata { get; init; }
 
     /// <summary>
-    /// Gets <see cref="Metadata"/> already serialized as UTF-8, as a view's cached render keeps it; set, it is written instead.
-    /// </summary>
-    public ReadOnlyMemory<byte> MetadataJson { get; init; }
-
-    /// <summary>
     /// Gets the immutable address of the view's shared baseline metadata (<c>/_ne/views/{hash}.meta.json</c>); set, the head preloads
     /// it and the body's metadata script carries only the session's delta.
     /// </summary>
     public string? MetadataHref { get; init; }
 
     /// <summary>
-    /// Gets the framework's own words resolved for <see cref="Language"/>, for the client to write where it draws chrome itself — see <see cref="UIStrings"/>.
+    /// Gets the versioned address of the language's words table (<c>/_ne/words/{lang}.json?v=...</c>); set, the head preloads it
+    /// alongside the view's metadata and script modules.
     /// </summary>
-    public IReadOnlyDictionary<string, string>? Strings { get; init; }
+    public string? WordsHref { get; init; }
 
     /// <summary>
-    /// Gets <see cref="Strings"/> already serialized, as <see cref="WebShellRenderer.SerializeStrings"/> writes them; set, it is
-    /// used instead, so a host keeps one per language rather than serializing them on every page.
+    /// Gets the framework's own words resolved for <see cref="Language"/> as JSON, for the client to write where it draws chrome itself —
+    /// serialized once per language (<see cref="UIStrings"/>).
     /// </summary>
     public string? StringsJson { get; init; }
 
@@ -132,14 +128,9 @@ public sealed class WebShellContext
     public string? TemporalJson { get; init; }
 
     /// <summary>
-    /// Gets the values this page was rendered with, for the client to apply before its first paint — see <see cref="WebHydration"/>.
+    /// Gets the values this page was rendered with as UTF-8 JSON, for the client to apply before its first paint — see <see cref="WebHydration"/>.
     /// </summary>
-    public string? HydrationJson { get; init; }
-
-    /// <summary>
-    /// Gets <see cref="HydrationJson"/> already serialized as UTF-8; set, it is written directly without allocating a string.
-    /// </summary>
-    public ReadOnlyMemory<byte> HydrationJsonUtf8 { get; init; }
+    public ReadOnlyMemory<byte> HydrationJson { get; init; }
 
     /// <summary>
     /// Gets the navigation the page was rendered for when it stands in for the one asked for — a sign-in, not-found or error

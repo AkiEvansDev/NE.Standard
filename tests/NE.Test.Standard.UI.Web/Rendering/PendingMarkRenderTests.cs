@@ -47,11 +47,11 @@ public sealed class PendingMarkRenderTests
         (_, WebRenderMetadata metadata) = await RenderedView.RenderResultAsync<PendingView, PendingMarkController>();
 
         using JsonDocument json = JsonDocument.Parse(WebShellRenderer.SerializeMetadata(metadata));
-        JsonElement[] events = [.. json.RootElement.GetProperty("events").EnumerateArray()];
+        JsonElement[] events = [.. json.RootElement.GetProperty("e").EnumerateArray()];
 
         Assert.Equal(2, events.Length);
-        Assert.False(events[0].TryGetProperty("showsPending", out _));
-        Assert.False(events[1].GetProperty("showsPending").GetBoolean());
+        Assert.Equal(3, events[0].GetArrayLength());
+        Assert.Equal(1, events[1][4].GetInt32());
     }
 
     private sealed class PendingView : UIViewBase, IUIViewDefinition

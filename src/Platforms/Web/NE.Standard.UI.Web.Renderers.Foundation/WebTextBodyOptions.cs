@@ -55,6 +55,9 @@ public readonly record struct WebTextBodyOptions
     /// </summary>
     public WebDomOperation? PartsShownOperation { get; init; }
 
+    /// <summary>Whether <c>.ui-text__icon</c> is emitted even when no icon property is set or bound (e.g. CSS-drawn tree folder glyphs).</summary>
+    public bool AlwaysRenderIcon { get; init; }
+
     /// <summary>
     /// Fallback words for the badge when <c>BadgeTitle</c> is neither set nor bound and <c>BadgeIcon</c> draws nothing — a button
     /// multi-select's initial chosen count.

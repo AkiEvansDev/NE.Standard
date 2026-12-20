@@ -2,8 +2,10 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using Microsoft.Extensions.Hosting;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Identity;
@@ -26,6 +28,7 @@ using NE.Standard.UI.Shell.Hosting;
 using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Shell.Navigation;
 using NE.Standard.UI.Shell.Sessions;
+using NE.Standard.UI.Web.Abstractions.Assets;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
@@ -66,9 +69,11 @@ internal sealed class WebViewRenderer : IWebViewRenderer
     // In development a page is told what each host's rows carry, so a read of a path the server did not ship warns, and what its view's
     // compile warned of, which its console then says where the author is looking.
     private readonly bool _development;
-    private readonly ConditionalWeakTable<CompiledView, ConcurrentDictionary<string, WebRenderMetadataBaseline>> _metadataBaselines = [];
+    private readonly IWebAssetRegistry? _assets;
+    private readonly ConditionalWeakTable<CompiledView, Lazy<WebRenderMetadataBaseline>> _metadataBaselines = [];
+    private readonly ConditionalWeakTable<CompiledView, ConcurrentDictionary<string, WebCachedViewRender>> _warmStatelessRenders = [];
 
-    public WebViewRenderer(IWebRendererRegistry renderers, UIApplication application, IHostEnvironment? environment = null)
+    public WebViewRenderer(IWebRendererRegistry renderers, UIApplication application, IHostEnvironment? environment = null, IWebAssetRegistry? assets = null)
     {
         ArgumentNullException.ThrowIfNull(renderers);
         ArgumentNullException.ThrowIfNull(application);
@@ -79,6 +84,7 @@ internal sealed class WebViewRenderer : IWebViewRenderer
         _theme = application.Theme;
         _temporal = application.Temporal;
         _development = environment?.IsDevelopment() == true;
+        _assets = assets;
     }
 
     public WebRenderResult Render(UIViewResolution resolution, IWebRenderValues? values = null)
@@ -119,7 +125,7 @@ internal sealed class WebViewRenderer : IWebViewRenderer
 
     internal void WarmAllBaselines()
     {
-        IReadOnlyList<string> languages = _translator.Languages.Count > 0 ? _translator.Languages : [_translator.DefaultLanguage];
+        var defaultLanguage = _translator.DefaultLanguage;
         IReadOnlyList<UIRouteDefinition> routes = _application.RouteRegistry.Routes;
 
         for (var i = 0; i < routes.Count; i++)
@@ -127,27 +133,55 @@ internal sealed class WebViewRenderer : IWebViewRenderer
             UIRouteDefinition route = routes[i];
             CompiledView view = _application.GetCompiledView(route.Route);
 
-            for (var j = 0; j < languages.Count; j++)
+            if (!HasAllRenderers(view))
+                continue;
+
+            UIViewResolution resolution = new()
             {
-                UIViewResolution resolution = new()
-                {
-                    Route = route,
-                    Navigation = new UINavigationRequest { Route = route.Route },
-                    View = view,
-                    Session = new BaselineSessionContext(languages[j])
-                };
-                _ = GetOrBuildMetadataBaseline(resolution);
-            }
+                Route = route,
+                Navigation = new UINavigationRequest { Route = route.Route },
+                View = view,
+                Session = new BaselineSessionContext(defaultLanguage)
+            };
+            _ = GetOrBuildMetadataBaseline(resolution);
         }
+    }
+
+    internal bool TryTakeWarmStatelessRender(UIViewResolution resolution, [NotNullWhen(true)] out WebCachedViewRender? render)
+    {
+        if (resolution.Navigation.Parameters is not { Count: > 0 }
+            && _warmStatelessRenders.TryGetValue(resolution.View, out ConcurrentDictionary<string, WebCachedViewRender>? byLanguage)
+            && byLanguage.TryRemove(resolution.Session.Language, out render))
+        {
+            return true;
+        }
+
+        render = null;
+        return false;
+    }
+
+    private bool HasAllRenderers(CompiledView view)
+    {
+        foreach (var componentType in view.ComponentTypes)
+        {
+            if (!_renderers.TryGet(componentType, out _))
+                return false;
+        }
+
+        return true;
     }
 
     private WebRenderMetadataBaseline GetOrBuildMetadataBaseline(UIViewResolution resolution)
     {
-        ConcurrentDictionary<string, WebRenderMetadataBaseline> byLanguage = _metadataBaselines.GetValue(resolution.View, static _ => new ConcurrentDictionary<string, WebRenderMetadataBaseline>(StringComparer.Ordinal));
+        Lazy<WebRenderMetadataBaseline> lazy = _metadataBaselines.GetValue(
+            resolution.View,
+            _ => new Lazy<WebRenderMetadataBaseline>(() => BuildMetadataBaseline(resolution), LazyThreadSafetyMode.ExecutionAndPublication)
+        );
+        return lazy.Value;
+    }
 
-        if (byLanguage.TryGetValue(resolution.Session.Language, out WebRenderMetadataBaseline? cached))
-            return cached;
-
+    private WebRenderMetadataBaseline BuildMetadataBaseline(UIViewResolution resolution)
+    {
         HtmlContentBuilder staticHtml = new();
         WebRenderMetadata staticMetadata = new();
 
@@ -161,16 +195,40 @@ internal sealed class WebViewRenderer : IWebViewRenderer
             staticMetadata.CompileWarnings = [.. resolution.View.Warnings.Select(static warning => warning.Message)];
         }
 
-        (ReadOnlyMemory<byte> metadataJson, var propertyDefinitionsEnd, var itemValuesClose, var wordsClose) = WebShellRenderer.SerializeBaselineMetadata(staticMetadata);
         var compactJson = WebMetadataCompactSerializer.SerializeToUtf8(staticMetadata);
         var compactHash = WebViewMetadataEndpoint.ComputeHash(compactJson);
         var compactHref = WebViewMetadataEndpoint.CreateHref(compactHash);
-        WebRenderMetadataBaseline baseline = staticMetadata.ToBaseline(metadataJson, propertyDefinitionsEnd, itemValuesClose, wordsClose, compactJson, compactHash, compactHref);
-        WebRenderMetadataBaseline stored = byLanguage.GetOrAdd(resolution.Session.Language, baseline);
+        WebRenderMetadataBaseline baseline = staticMetadata.ToBaseline(
+            compactJson,
+            compactHash,
+            compactHref
+        );
 
-        _ = WebViewMetadataEndpoint.Register(_application, stored);
+        _ = WebViewMetadataEndpoint.Register(_application, baseline);
 
-        return stored;
+        if (!resolution.HasController && resolution.Navigation.Parameters is not { Count: > 0 })
+        {
+            IReadOnlyList<UIBindingId> bindingIds = staticMetadata.InitBindingIds;
+            var initBindingIds = new int[bindingIds.Count];
+            for (var i = 0; i < initBindingIds.Length; i++)
+                initBindingIds[i] = bindingIds[i].Value;
+
+            WebCachedViewRender warm = new()
+            {
+                Html = WebEndpointRouteBuilderExtensions.RenderToUtf8(staticHtml),
+                MetadataJson = compactJson,
+                InitBindingIds = initBindingIds
+            };
+            warm.Validate();
+
+            ConcurrentDictionary<string, WebCachedViewRender> byLanguage = _warmStatelessRenders.GetValue(
+                resolution.View,
+                static _ => new ConcurrentDictionary<string, WebCachedViewRender>(StringComparer.Ordinal)
+            );
+            _ = byLanguage.TryAdd(resolution.Session.Language, warm);
+        }
+
+        return baseline;
     }
 
     private sealed class BaselineSessionContext(string language) : IUserSessionContext
@@ -264,6 +322,7 @@ internal sealed class WebViewRenderer : IWebViewRenderer
                     _ = section.Element("template", template =>
                     {
                         _ = template.Attribute(WebAttributes.DrawerTemplate);
+                        WriteDeferredTemplateAssets(viewResolution, template, region.RootComponentId, metadata, values);
                         RenderRoot(viewResolution, region.RootComponentId, template, metadata, values);
                     });
                 }
@@ -496,7 +555,24 @@ internal sealed class WebViewRenderer : IWebViewRenderer
     {
         UIComponentNode root = viewResolution.View.Graph.GetRequired(rootId);
 
-        WebRenderContext context = new()
+        WebRenderContext context = CreateRootContext(viewResolution, root, html, metadata, values);
+
+        context.Validate();
+
+        _renderers.GetRequired(root.TypeKey).Render(context);
+    }
+
+    private void WriteDeferredTemplateAssets(UIViewResolution viewResolution, IHtmlElementBuilder template, UIComponentId rootId, WebRenderMetadata metadata, IWebRenderValues? values)
+    {
+        if (_assets is null)
+            return;
+
+        UIComponentNode root = viewResolution.View.Graph.GetRequired(rootId);
+        CreateRootContext(viewResolution, root, template, metadata, values).WriteDeferredSubtreeAssets(template, rootId);
+    }
+
+    private WebRenderContext CreateRootContext(UIViewResolution viewResolution, UIComponentNode root, IHtmlElementBuilder html, WebRenderMetadata metadata, IWebRenderValues? values)
+        => new()
         {
             ViewResolution = viewResolution,
             Node = root,
@@ -504,17 +580,13 @@ internal sealed class WebViewRenderer : IWebViewRenderer
             Html = html,
             Renderer = this,
             Renderers = _renderers,
+            Assets = _assets,
             Metadata = metadata,
             Translator = _translator,
             Theme = _theme,
             Temporal = _temporal,
             Values = values
         };
-
-        context.Validate();
-
-        _renderers.GetRequired(root.TypeKey).Render(context);
-    }
 
     /// <summary>The width a centred panel with no width of its own is capped at, from the Sm tier up; below it the panel is the screen less a margin.</summary>
     private const string CenteredDialogWidthCap = "560px";
@@ -589,6 +661,7 @@ internal sealed class WebViewRenderer : IWebViewRenderer
                     _ = surface.Element("template", template =>
                     {
                         _ = template.Attribute(WebAttributes.DialogTemplate);
+                        WriteDeferredTemplateAssets(viewResolution, template, dialog.RootComponentId, metadata, values);
                         RenderRoot(viewResolution, dialog.RootComponentId, template, metadata, values);
                     });
                 });

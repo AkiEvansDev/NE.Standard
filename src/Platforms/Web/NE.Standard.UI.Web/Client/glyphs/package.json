@@ -6,7 +6,7 @@
     "build": "node build.mjs"
   },
   "devDependencies": {
-    "material-symbols": "0.50.0",
+    "material-symbols": "0.51.0",
     "subset-font": "2.10.0"
   }
 }

@@ -103,6 +103,9 @@ internal sealed class WebOutgoingValues
     /// </summary>
     private byte[]? MeasuredJson(object? value)
     {
+        if (value is WebRawJsonValue raw)
+            return raw.Json;
+
         if (value is null or bool or char or Enum or DateTime or DateTimeOffset or TimeSpan or DateOnly or TimeOnly or Guid or decimal
             or UIThickness or UICornerRadius or UIAspectRatio or UIGridPlacement or UIGridUnit or UILayoutLength or UIThemeColor or UITextAppearance
             or UISelectionStyle or UITemporalStep or UIFileSize or UIMoment
@@ -128,6 +131,9 @@ internal sealed class WebOutgoingValues
 
         if (collection.Action == CollectionUpdateAction.Remove && collection.Items.Length <= 32)
             return null;
+
+        if (WebRawCollectionItems.TryGet(collection.Items, out var cachedJson))
+            return cachedJson;
 
         return JsonSerializer.SerializeToUtf8Bytes(collection.Items, _options);
     }

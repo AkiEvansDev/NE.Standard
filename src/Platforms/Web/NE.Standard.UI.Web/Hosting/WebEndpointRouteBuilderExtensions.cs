@@ -64,6 +64,15 @@ public static partial class WebEndpointRouteBuilderExtensions
     /// <summary>Returned when a soft-navigation render issued or rotated the session cookie, telling the client to do a full load instead.</summary>
     internal const string SessionIssuedHeader = "X-NE-Session-Issued";
 
+    /// <summary>Returned on soft-navigation responses when the target view carries an external baseline metadata asset.</summary>
+    internal const string MetadataHeader = "X-NE-Metadata";
+
+    /// <summary>Returned on soft-navigation responses with comma-separated eager stylesheet URLs so the client preloads them while streaming HTML.</summary>
+    internal const string StylesHeader = "X-NE-Styles";
+
+    /// <summary>Returned on soft-navigation responses with comma-separated eager module script URLs so the client imports them while streaming HTML.</summary>
+    internal const string ModulesHeader = "X-NE-Modules";
+
     // Renders of a cache key under way, so the requests that miss one key together render it once and write its files once.
     private static readonly ConcurrentDictionary<(IWebViewRenderCache Cache, string Key), Task<WebCachedViewRender>> RendersInFlight = [];
 
@@ -87,6 +96,10 @@ public static partial class WebEndpointRouteBuilderExtensions
         ServerEndpointCore.MapServerCoreEndpoints(endpoints, group, options, mapClientViewEndpoint: options.EnableClientViewEndpoint);
         WebManifestEndpoint.Map(group);
         WebViewMetadataEndpoint.Map(group);
+
+        if (endpoints.ServiceProvider.GetService<IWebViewRenderer>() is WebViewRenderer webViewRenderer)
+            webViewRenderer.WarmAllBaselines();
+
         ServerEndpointCore.RequireAuthorization(group.MapGet("/{**route}", RenderAsync), options);
 
         return Task.FromResult(endpoints);
@@ -282,7 +295,7 @@ public static partial class WebEndpointRouteBuilderExtensions
             content = page.Content;
             metadata = page.Metadata;
 
-            if (metadata.Baseline is { CompactMetadataHref: { } baselineHref } baseline)
+            if (metadata.Baseline is { MetadataHref: { } baselineHref } baseline)
             {
                 _ = WebViewMetadataEndpoint.Register(application, baseline);
                 metadataHref = baselineHref;
@@ -291,7 +304,11 @@ public static partial class WebEndpointRouteBuilderExtensions
 
         var painted = Stopwatch.GetTimestamp();
 
-        (IReadOnlyList<WebAssetDescriptor> eagerAssets, IReadOnlyList<WebAssetDescriptor> deferredAssets) = WebViewAssetFilter.Filter(assets.Assets, resolution, hydration.Values);
+        (IReadOnlyList<WebAssetDescriptor> eagerAssets, _) = WebViewAssetFilter.Filter(assets.Assets, resolution, hydration.Values);
+
+        if (softNavigation && !http.Response.Headers.ContainsKey(SessionIssuedHeader))
+            WriteSoftNavigationAssetHeaders(http.Response.Headers, metadataHref, eagerAssets);
+
         WebEndpointOptions endpointOptions = http.RequestServices.GetRequiredService<IOptions<WebEndpointOptions>>().Value;
         WebShellContext shell = new()
         {
@@ -299,7 +316,6 @@ public static partial class WebEndpointRouteBuilderExtensions
             Theme = application.Theme,
             ThemeColors = resolution.Session.ThemeColors,
             Assets = eagerAssets,
-            DeferredAssets = deferredAssets,
             Language = resolution.Session.Language,
             Title = TranslateTitle(application.Translator, resolution),
             Icon = endpointOptions.Icon ?? application.Icon,
@@ -318,9 +334,10 @@ public static partial class WebEndpointRouteBuilderExtensions
             ContentFills = WebViewRenderer.ContentFills(resolution.View, hydration.Values),
             Metadata = metadata,
             MetadataHref = metadataHref,
+            WordsHref = words.Table.Href,
             StringsJson = words.StringsJson,
             TemporalJson = words.TemporalJson,
-            HydrationJsonUtf8 = hydration.JsonUtf8,
+            HydrationJson = hydration.JsonUtf8,
             StandInNavigation = string.Equals(UIRoutePath.Normalize(resolution.Navigation.Route), requestedRoute, StringComparison.Ordinal) ? null : resolution.Navigation
         };
 
@@ -329,6 +346,31 @@ public static partial class WebEndpointRouteBuilderExtensions
             http.Response.StatusCode = StatusCodes.Status404NotFound;
 
         return new ShellDocumentResult(shell, resolution, endpointOptions, metrics, logger, started, shaped, hydrated, painted);
+    }
+
+    private static void WriteSoftNavigationAssetHeaders(IHeaderDictionary headers, string? metadataHref, IReadOnlyList<WebAssetDescriptor> eagerAssets)
+    {
+        if (!string.IsNullOrEmpty(metadataHref))
+            headers[MetadataHeader] = metadataHref;
+
+        List<string>? styles = null;
+        List<string>? modules = null;
+
+        for (var i = 0; i < eagerAssets.Count; i++)
+        {
+            WebAssetDescriptor asset = eagerAssets[i];
+
+            if (asset.Kind == UIWebAssetKind.Css)
+                (styles ??= []).Add(asset.ResolveVersionedPublicPath());
+            else if (asset.Kind == UIWebAssetKind.JavaScript)
+                (modules ??= []).Add(asset.ResolveVersionedPublicPath());
+        }
+
+        if (styles is { Count: > 0 })
+            headers[StylesHeader] = string.Join(",", styles);
+
+        if (modules is { Count: > 0 })
+            headers[ModulesHeader] = string.Join(",", modules);
     }
 
     /// <summary>The view's title in the session's language: a plain key, or a key filled with the view's own arguments.</summary>
@@ -549,6 +591,9 @@ public static partial class WebEndpointRouteBuilderExtensions
                 IssuedSecret = resolution.IssuedSecret
             };
 
+        if (renderer is WebViewRenderer webViewRenderer && webViewRenderer.TryTakeWarmStatelessRender(cacheResolution, out WebCachedViewRender? warm))
+            return warm;
+
         WebRenderResult render = renderer.Render(cacheResolution);
 
         IReadOnlyList<UIBindingId> bindingIds = render.Metadata.InitBindingIds;
@@ -569,7 +614,7 @@ public static partial class WebEndpointRouteBuilderExtensions
         return cached;
     }
 
-    private static byte[] RenderToUtf8(IHtmlContent content)
+    internal static byte[] RenderToUtf8(IHtmlContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
 
