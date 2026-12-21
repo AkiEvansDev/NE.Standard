@@ -78,7 +78,12 @@ test("a row the server drew inside a template keeps its values: its own scope is
     table.append(drawn);
 
     assert.equal(readsDrawnRow(real<Element>(drawn), own, outer), true);
+    // Wrapped items (`ItemsView` `.ui-items-view__item[data-ui-key] > [data-ui-id]`, `Table` `td[data-ui-key] > [data-ui-id]`) carry the key on the parent wrapper.
+    const wrappedItem = FakeElement.of("ui-badge", { "data-ui-id": "137" });
+    FakeElement.of("ui-items-view__item", { "data-ui-key": "Starter" }).append(wrappedItem);
+    assert.equal(readsDrawnRow(real<Element>(wrappedItem), own, outer), true);
     // A row built from the template holds its item, and one without a drawn row is a real miss the evaluator reports.
     assert.equal(readsDrawnRow(real<Element>(drawn), own, [...outer, { scopeComponentId: 137, item: { id: "Starter" } }]), false);
+    assert.equal(readsDrawnRow(real<Element>(wrappedItem), own, [...outer, { scopeComponentId: 137, item: { id: "Starter" } }]), false);
     assert.equal(readsDrawnRow(real<Element>(built), own, outer), false);
 });

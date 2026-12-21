@@ -169,7 +169,7 @@ internal sealed partial class UIRuntime
             return true;
 
         // Each row the host stands in ends at a key or an index of its path, the innermost last; what follows names the collection.
-        RecursivePath path = View.Bindings.MaterializePath(binding, NonNullParameters(component.DynamicParameters));
+        RecursivePath path = View.Bindings.MaterializePath(binding, CompiledUIBindingParameterResolver.Build(binding.Parameters, NonNullParameters(component.DynamicParameters)));
         var rows = 0;
 
         for (var i = 0; i < path.Count; i++)

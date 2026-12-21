@@ -455,8 +455,8 @@ public abstract partial class WebComponentRendererBase
         }
         else
         {
-            // A binding taking no key — a Root-scoped ability on a row's template — is one value for every row, sent under no row.
-            UIPropertyAddress address = new(context.Node.ComponentId, property, binding.Parameters.Length == 0 ? null : ResolveDynamicParameters(context));
+            // A binding with no Dynamic parameter — Root-scoped, with or without Fixed keys — holds one value for every row, sent under no row.
+            UIPropertyAddress address = new(context.Node.ComponentId, property, null);
 
             if (!context.Values.TryGetValue(address, out raw))
                 return false;
@@ -547,7 +547,7 @@ public abstract partial class WebComponentRendererBase
             return ResolveStaticItems(bindingValue);
 
         // A controller-bound one is server-rendered too when this render was handed the session's items.
-        return TryResolveSessionItems(context, out IReadOnlyList<object?> sessionItems)
+        return TryResolveSessionItems(context, binding, out IReadOnlyList<object?> sessionItems)
             ? (sessionItems, false)
             : ([], true);
     }
@@ -573,16 +573,80 @@ public abstract partial class WebComponentRendererBase
         throw new InvalidOperationException($"Property '{IItemsComponent.ItemsProperty.Name}' value must be an item collection.");
     }
 
-    private static bool TryResolveSessionItems(WebRenderContext context, out IReadOnlyList<object?> items)
+    private static bool TryResolveSessionItems(WebRenderContext context, CompiledUIBinding binding, out IReadOnlyList<object?> items)
     {
         items = [];
 
-        if (context.Values is null)
+        if (context.Values is null || context.IsTemplate || !TryResolveBindingParameters(context, binding, out var parameters))
             return false;
 
-        UIComponentAddress component = new(context.Node.ComponentId, ResolveDynamicParameters(context));
+        return context.Values.TryGetItems(new UIComponentAddress(context.Node.ComponentId, parameters), out items);
+    }
 
-        return context.Values.TryGetItems(component, out items);
+    private static bool TryResolveBindingParameters(WebRenderContext context, CompiledUIBinding binding, out object?[]? parameters)
+    {
+        parameters = null;
+
+        var dynamicCount = 0;
+        var addressCount = 0;
+
+        for (var i = 0; i < binding.Parameters.Length; i++)
+        {
+            CompiledUIBindingParameterKind kind = binding.Parameters[i].Kind;
+
+            if (kind == CompiledUIBindingParameterKind.Dynamic)
+            {
+                dynamicCount++;
+                addressCount++;
+            }
+            else if (kind == CompiledUIBindingParameterKind.Scope)
+            {
+                addressCount++;
+            }
+        }
+
+        if (dynamicCount == 0)
+            return addressCount == 0;
+
+        var resolved = new object?[addressCount];
+        var targetIndex = 0;
+
+        for (var i = 0; i < binding.Parameters.Length; i++)
+        {
+            CompiledUIBindingParameter parameter = binding.Parameters[i];
+
+            if (parameter.Kind == CompiledUIBindingParameterKind.Scope)
+            {
+                resolved[targetIndex++] = null;
+                continue;
+            }
+
+            if (parameter.Kind != CompiledUIBindingParameterKind.Dynamic)
+                continue;
+
+            if (parameter.ComponentId is not { IsEmpty: false } scopeId || !TryFindParameterKey(context.Parameters, scopeId, out var key))
+                return false;
+
+            resolved[targetIndex++] = key;
+        }
+
+        parameters = resolved;
+        return true;
+    }
+
+    private static bool TryFindParameterKey(IReadOnlyList<UIDynamicParameterScope> scopes, UIComponentId scopeId, out string key)
+    {
+        for (var i = scopes.Count - 1; i >= 0; i--)
+        {
+            if (scopes[i].ComponentId.Equals(scopeId))
+            {
+                key = scopes[i].Key;
+                return true;
+            }
+        }
+
+        key = string.Empty;
+        return false;
     }
 
     private static T? CastRenderedValue<T>(object? source, UIProperty property)

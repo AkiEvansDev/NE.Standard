@@ -68,20 +68,15 @@ public sealed partial class UIClientPage
             return (held ?? binding?.TargetFallbackValue, translatable);
         }
 
-        if (rowKeys.Length > 0 && binding is not null)
+        if (rowKeys.Length > 0 && binding is not null && TryBuildPushedRowKeys(binding.Parameters, rowKeys, out var pushedKeys))
         {
-            var boundDepth = CompiledUIBindingParameterResolver.CountDynamic(binding.Parameters);
-
-            if (boundDepth < rowKeys.Length)
+            UIPropertyAddress prefixAddress = new(new UIComponentAddress(componentId, pushedKeys), property);
+            if (_values.TryGetValue(prefixAddress, out held))
             {
-                UIPropertyAddress prefixAddress = new(new UIComponentAddress(componentId, rowKeys[..boundDepth]), property);
-                if (_values.TryGetValue(prefixAddress, out held))
-                {
-                    if (_contentValues.Contains(prefixAddress) || _redirectedTargets.Contains(prefixAddress))
-                        translatable = false;
+                if (_contentValues.Contains(prefixAddress) || _redirectedTargets.Contains(prefixAddress))
+                    translatable = false;
 
-                    return (held ?? binding.TargetFallbackValue, translatable);
-                }
+                return (held ?? binding.TargetFallbackValue, translatable);
             }
         }
 
@@ -100,6 +95,50 @@ public sealed partial class UIClientPage
         }
 
         return (binding.TargetFallbackValue, translatable);
+    }
+
+    internal static bool TryBuildPushedRowKeys(CompiledUIBindingParameter[] parameters, object?[] rowKeys, out object?[] pushedKeys)
+    {
+        var boundDepth = CompiledUIBindingParameterResolver.CountDynamic(parameters);
+        var scopeCount = CompiledUIBindingParameterResolver.CountScope(parameters);
+
+        if (boundDepth > rowKeys.Length || (boundDepth == rowKeys.Length && scopeCount == 0))
+        {
+            pushedKeys = [];
+            return false;
+        }
+
+        if (boundDepth == 0)
+        {
+            pushedKeys = [];
+            return true;
+        }
+
+        if (scopeCount == 0)
+        {
+            pushedKeys = rowKeys[..boundDepth];
+            return true;
+        }
+
+        pushedKeys = new object?[boundDepth];
+        var keyIndex = 0;
+
+        for (var i = 0; i < parameters.Length; i++)
+        {
+            CompiledUIBindingParameterKind kind = parameters[i].Kind;
+
+            if (kind == CompiledUIBindingParameterKind.Dynamic)
+            {
+                pushedKeys[keyIndex] = rowKeys[keyIndex];
+                keyIndex++;
+            }
+            else if (kind == CompiledUIBindingParameterKind.Scope)
+            {
+                pushedKeys[keyIndex++] = null;
+            }
+        }
+
+        return true;
     }
 
     private static bool IsContentItem(object? item)

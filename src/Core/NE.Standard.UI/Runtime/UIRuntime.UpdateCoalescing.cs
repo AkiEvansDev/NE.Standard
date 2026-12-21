@@ -307,12 +307,9 @@ internal sealed partial class UIRuntime
 
         var parameters = address.DynamicParameters;
 
-        if (parameters.Length < ownerParameters.Length || !IsDynamicParameterPrefix(ownerParameters, parameters))
-            return false;
-
-        if (parameters.Length == ownerParameters.Length)
+        if (address.Id.Equals(hostId) && parameters.Length == ownerParameters.Length && parameters.AsSpan().SequenceEqual(ownerParameters))
         {
-            if (update is not ServerCollectionChangeUIUpdate hostCollection || !address.Id.Equals(hostId))
+            if (update is not ServerCollectionChangeUIUpdate hostCollection)
                 return false;
 
             if (TryGetSingleReplacedKey(hostCollection, out var singleKey))
@@ -321,12 +318,30 @@ internal sealed partial class UIRuntime
             return true;
         }
 
-        if (!IsComponentInside(address.Id, hostId))
+        if (parameters.Length <= ownerParameters.Length || !IsDynamicParameterPrefix(ownerParameters, parameters))
             return false;
 
-        rowKey = parameters[ownerParameters.Length];
+        var hostDepth = FindHostScopeDepth(address.Id, hostId);
+
+        if (hostDepth < 0 || parameters.Length <= hostDepth || parameters[hostDepth] is null)
+            return false;
+
+        rowKey = parameters[hostDepth];
 
         return true;
+    }
+
+    private int FindHostScopeDepth(UIComponentId componentId, UIComponentId hostId)
+    {
+        IReadOnlyList<UIComponentId> scopes = View.Graph.GetItemScopes(componentId);
+
+        for (var i = 0; i < scopes.Count; i++)
+        {
+            if (View.Graph.TryGet(scopes[i], out UIComponentNode? root) && root.ParentId is UIComponentId parentId && parentId.Equals(hostId))
+                return i;
+        }
+
+        return -1;
     }
 
     /// <summary>

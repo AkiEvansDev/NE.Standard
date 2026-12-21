@@ -290,7 +290,7 @@ public sealed partial class UIClientPage
 
         for (var i = 0; i < prefix.Length; i++)
         {
-            if (!Equals(full[i], prefix[i]))
+            if (prefix[i] is not null && !Equals(full[i], prefix[i]))
                 return false;
         }
 

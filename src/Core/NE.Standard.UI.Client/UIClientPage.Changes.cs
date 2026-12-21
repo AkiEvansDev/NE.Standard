@@ -260,11 +260,14 @@ public sealed partial class UIClientPage
 
         foreach (UIPropertyAddress held in candidates)
         {
-            if (held.Component.DynamicParameters.Length > outer.Component.DynamicParameters.Length
-                && !_held.ContainsKey(held)
+            if (held.Component.DynamicParameters.Length >= outer.Component.DynamicParameters.Length
+                && !held.Equals(outer)
                 && HasRowKeyPrefix(held.Component.DynamicParameters, outer.Component.DynamicParameters))
             {
-                (shadowed ??= []).Add(held);
+                if (_held.ContainsKey(held))
+                    _serverValues[held] = _values.TryGetValue(outer, out var latest) ? latest : null;
+                else
+                    (shadowed ??= []).Add(held);
             }
         }
 
@@ -303,7 +306,11 @@ public sealed partial class UIClientPage
 
         for (var i = 0; i < count; i++)
         {
-            UIComponentAddress host = new(HostOf(scopes[i]), address.Component.DynamicParameters[..i]);
+            if (address.Component.DynamicParameters[i] is null)
+                continue;
+
+            UIComponentId hostId = HostOf(scopes[i]);
+            UIComponentAddress host = new(hostId, ResolveHostRowKeys(hostId, address.Component.DynamicParameters, i));
             var rowKey = KeyString(address.Component.DynamicParameters[i]);
 
             if (_valuesByRow.TryGetValue((host, rowKey), out HashSet<UIPropertyAddress>? byRow))
@@ -345,7 +352,11 @@ public sealed partial class UIClientPage
 
         for (var i = 0; i < count; i++)
         {
-            UIComponentAddress host = new(HostOf(scopes[i]), address.Component.DynamicParameters[..i]);
+            if (address.Component.DynamicParameters[i] is null)
+                continue;
+
+            UIComponentId hostId = HostOf(scopes[i]);
+            UIComponentAddress host = new(hostId, ResolveHostRowKeys(hostId, address.Component.DynamicParameters, i));
             var rowKey = KeyString(address.Component.DynamicParameters[i]);
 
             if (!_valuesByRow.TryGetValue((host, rowKey), out HashSet<UIPropertyAddress>? byRow))
@@ -364,6 +375,17 @@ public sealed partial class UIClientPage
 
             _ = keys.Add(rowKey);
         }
+    }
+
+    private object?[] ResolveHostRowKeys(UIComponentId hostId, object?[] rowKeys, int depth)
+    {
+        var prefix = rowKeys[..depth];
+
+        return prefix.Length > 0
+            && View.Bindings.TryGetCollection(hostId, out CompiledUIBinding? binding)
+            && TryBuildPushedRowKeys(binding.Parameters, prefix, out var pushedKeys)
+            ? pushedKeys
+            : prefix;
     }
 
     private static string KeyString(object? key)
@@ -545,7 +567,7 @@ public sealed partial class UIClientPage
     /// <summary>The source rows a host holds before client-side filtering or sorting: those the page holds, else the list its binding reads off its row's item or its own static items.</summary>
     private List<UIClientRowEntry> ReadSourceRowsNoLock(UIComponentAddress host)
     {
-        if (_rows.TryGetValue(host, out UIClientRowBuffer? held))
+        if (TryGetHeldRowsNoLock(host, out UIClientRowBuffer? held))
             return held.Items;
 
         if (ReadNoLock(host.Id, host.DynamicParameters, IItemsComponent.ItemsProperty) is not IEnumerable items || items is string)
@@ -562,9 +584,25 @@ public sealed partial class UIClientPage
         return rows;
     }
 
+    private bool TryGetHeldRowsNoLock(UIComponentAddress host, [NotNullWhen(true)] out UIClientRowBuffer? held)
+    {
+        if (_rows.TryGetValue(host, out held))
+            return true;
+
+        if (host.DynamicParameters.Length > 0
+            && View.Bindings.TryGetCollection(host.Id, out CompiledUIBinding? binding)
+            && TryBuildPushedRowKeys(binding.Parameters, host.DynamicParameters, out var pushedKeys))
+        {
+            return _rows.TryGetValue(new UIComponentAddress(host.Id, pushedKeys), out held);
+        }
+
+        held = null;
+        return false;
+    }
+
     internal bool TryGetSourceRowNoLock(UIComponentAddress host, string key, [NotNullWhen(true)] out UIClientRowEntry? entry)
     {
-        if (_rows.TryGetValue(host, out UIClientRowBuffer? held))
+        if (TryGetHeldRowsNoLock(host, out UIClientRowBuffer? held))
             return held.TryGetByKey(key, out entry);
 
         foreach (UIClientRowEntry candidate in ReadSourceRowsNoLock(host))
@@ -761,11 +799,12 @@ public sealed partial class UIClientPage
     private bool IsUnderRow(UIComponentAddress component, UIComponentAddress host, string? key)
     {
         var keys = component.DynamicParameters;
-        var depth = host.DynamicParameters.Length;
+        var hostDepth = View.Graph.GetItemScopes(host.Id).Count;
 
-        return keys.Length > depth
-            && StartsWith(keys, host.DynamicParameters)
-            && (key is null || Equals(keys[depth], key))
+        return keys.Length > hostDepth
+            && keys[hostDepth] is not null
+            && HasRowKeyPrefix(keys, host.DynamicParameters)
+            && (key is null || Equals(keys[hostDepth], key))
             && IsInHostSubtree(component.Id, host.Id);
     }
 
@@ -778,17 +817,6 @@ public sealed partial class UIClientPage
         }
 
         return false;
-    }
-
-    private static bool StartsWith(object?[] keys, object?[] prefix)
-    {
-        for (var i = 0; i < prefix.Length; i++)
-        {
-            if (!Equals(keys[i], prefix[i]))
-                return false;
-        }
-
-        return true;
     }
 
     private UIClientField FieldNoLock(UIComponentAddress component)

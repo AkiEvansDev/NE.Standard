@@ -11,7 +11,6 @@ using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Compiled.Indexes;
 using NE.Standard.UI.Compiled.Items;
 using NE.Standard.UI.Compiled.Models;
-using NE.Standard.UI.Primitives.Binding;
 using NE.Standard.UI.Primitives.Recursive;
 using NE.Standard.UI.Shell.Updates.Server;
 
@@ -113,7 +112,9 @@ internal sealed partial class UIRuntime
             CompiledUIBinding binding = collectionBindings[i];
             UIComponentId hostId = binding.Address.Component.Id;
 
-            var redraws = IsTemplateKeyProperty(hostId, path, row + 1) || (own && IsGroupProperty(hostId, path[^1].Property)) || TakesItemValues(hostId);
+            var redraws = IsTemplateKeyProperty(hostId, path, row + 1)
+                || (own && IsGroupProperty(hostId, path[^1].Property))
+                || TakesItemValues(hostId);
 
             // One the host's rows bind reaches its rules as that value does, and a row the reader writes in is not redrawn under it.
             if (!redraws && (!ReadsByRule(hostId, path, row + 1) || IsBoundInRows(hostId, path)))
@@ -288,14 +289,15 @@ internal sealed partial class UIRuntime
         return false;
     }
 
-    /// <summary>Whether a component in the host's rows binds exactly the changed path, which then reaches the page as a value.</summary>
+    /// <summary>Whether a component in the host's rows binds exactly the changed path and pushes it to the page as a value.</summary>
     private bool IsBoundInRows(UIComponentId hostId, RecursivePath path)
     {
-        IReadOnlyList<CompiledUIBinding> bindings = View.Bindings.GetControllerProperties(path, out _);
+        if (!View.Bindings.TryGetControllerProperties(path, out IReadOnlyList<CompiledUIBinding> bindings, out var materializedParameters))
+            return false;
 
         for (var i = 0; i < bindings.Count; i++)
         {
-            if (bindings[i].Mode != UIBindingMode.OneWayToSource && IsComponentInside(bindings[i].Address.Component.Id, hostId))
+            if (IsComponentInside(bindings[i].Address.Component.Id, hostId) && TryAddressPush(bindings[i], materializedParameters, out _))
                 return true;
         }
 

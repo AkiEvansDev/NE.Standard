@@ -800,8 +800,11 @@ internal sealed partial class UIRuntime
     /// </summary>
     private void HoldWrittenValueNoLock(ClientValueUIUpdate update, CompiledUIBinding binding, string instanceId)
     {
-        if (CompiledUIBindingParameterResolver.CountDynamic(binding.Parameters) == update.Address.Component.DynamicParameters.Length)
+        if (CompiledUIBindingParameterResolver.CountScope(binding.Parameters) == 0
+            && CompiledUIBindingParameterResolver.CountDynamic(binding.Parameters) == update.Address.Component.DynamicParameters.Length)
+        {
             _heldValues.Add(new HeldValue(update, instanceId));
+        }
     }
 
     /// <summary>

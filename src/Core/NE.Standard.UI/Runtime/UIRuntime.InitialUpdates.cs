@@ -281,10 +281,10 @@ internal sealed partial class UIRuntime
     {
         EnsureParametersMatch(template, parameters);
 
-        return EnumerateMaterializedCollectionPaths(template, parameters, 0, RecursivePath.Empty, []);
+        return EnumerateMaterializedCollectionPaths(template, parameters, 0, 0, RecursivePath.Empty, []);
     }
 
-    private IEnumerable<(RecursivePath Path, object?[] DynamicParameters)> EnumerateMaterializedCollectionPaths(RecursivePathTemplate template, CompiledUIBindingParameter[] parameters, int partIndex, RecursivePath currentPath, object?[] dynamicParameters)
+    private IEnumerable<(RecursivePath Path, object?[] DynamicParameters)> EnumerateMaterializedCollectionPaths(RecursivePathTemplate template, CompiledUIBindingParameter[] parameters, int partIndex, int parameterIndex, RecursivePath currentPath, object?[] dynamicParameters)
     {
         for (; partIndex < template.Parts.Length; partIndex++)
         {
@@ -296,7 +296,13 @@ internal sealed partial class UIRuntime
                 continue;
             }
 
-            CompiledUIBindingParameter parameter = CompiledUIBindingParameterResolver.GetSlot(parameters, part.ParameterIndex);
+            while (parameterIndex < parameters.Length && parameters[parameterIndex].Kind == CompiledUIBindingParameterKind.Scope)
+            {
+                dynamicParameters = AppendDynamicParameter(dynamicParameters, null);
+                parameterIndex++;
+            }
+
+            CompiledUIBindingParameter parameter = parameters[parameterIndex++];
 
             if (parameter.Kind != CompiledUIBindingParameterKind.Dynamic)
             {
@@ -315,13 +321,19 @@ internal sealed partial class UIRuntime
                 RecursivePath itemPath = currentPath.AppendIndex(index);
                 var nextDynamicParameters = AppendDynamicParameter(dynamicParameters, key);
 
-                foreach ((RecursivePath Path, object?[] DynamicParameters) result in EnumerateMaterializedCollectionPaths(template, parameters, partIndex + 1, itemPath, nextDynamicParameters))
+                foreach ((RecursivePath Path, object?[] DynamicParameters) result in EnumerateMaterializedCollectionPaths(template, parameters, partIndex + 1, parameterIndex, itemPath, nextDynamicParameters))
                     yield return result;
 
                 index++;
             }
 
             yield break;
+        }
+
+        while (parameterIndex < parameters.Length && parameters[parameterIndex].Kind == CompiledUIBindingParameterKind.Scope)
+        {
+            dynamicParameters = AppendDynamicParameter(dynamicParameters, null);
+            parameterIndex++;
         }
 
         yield return (currentPath, dynamicParameters);

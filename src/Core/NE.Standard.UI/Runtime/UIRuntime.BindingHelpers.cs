@@ -68,23 +68,33 @@ internal sealed partial class UIRuntime
         if (binding.Mode == UIBindingMode.OneWayToSource)
             return false;
 
-        // A binding under a nested items source is unaddressable from a controller change: its scope key has no materialized path.
-        if (CompiledUIBindingParameterResolver.CountScope(binding.Parameters) > 0)
-            return false;
-
-        if (binding.Parameters.Length != materializedParameters.Length)
+        if (CompiledUIBindingParameterResolver.CountSlots(binding.Parameters) != materializedParameters.Length)
             return false;
 
         var dynamicCount = 0;
+        var addressCount = 0;
 
         for (var i = 0; i < binding.Parameters.Length; i++)
         {
-            if (binding.Parameters[i].Kind == CompiledUIBindingParameterKind.Dynamic)
+            CompiledUIBindingParameterKind kind = binding.Parameters[i].Kind;
+
+            if (kind == CompiledUIBindingParameterKind.Dynamic)
+            {
                 dynamicCount++;
+                addressCount++;
+            }
+            else if (kind == CompiledUIBindingParameterKind.Scope)
+            {
+                addressCount++;
+            }
         }
 
         if (dynamicCount == 0)
         {
+            // A binding under an author-declared ComponentItems list carries only Scope parameters and has no materialized controller row.
+            if (addressCount > 0)
+                return false;
+
             for (var i = 0; i < binding.Parameters.Length; i++)
             {
                 CompiledUIBindingParameter parameter = binding.Parameters[i];
@@ -96,9 +106,10 @@ internal sealed partial class UIRuntime
             return true;
         }
 
-        dynamicParameters = new object?[dynamicCount];
+        dynamicParameters = new object?[addressCount];
 
-        var dynamicIndex = 0;
+        var addressIndex = 0;
+        var slotIndex = 0;
 
         for (var i = 0; i < binding.Parameters.Length; i++)
         {
@@ -107,15 +118,18 @@ internal sealed partial class UIRuntime
             switch (parameter.Kind)
             {
                 case CompiledUIBindingParameterKind.Dynamic:
-                    dynamicParameters[dynamicIndex++] = materializedParameters[i];
-                    break;
-
-                case CompiledUIBindingParameterKind.Fixed:
-                    if (!Equals(parameter.Value, materializedParameters[i]))
-                        return false;
+                    dynamicParameters[addressIndex++] = materializedParameters[slotIndex++];
                     break;
 
                 case CompiledUIBindingParameterKind.Scope:
+                    dynamicParameters[addressIndex++] = null;
+                    break;
+
+                case CompiledUIBindingParameterKind.Fixed:
+                    if (!Equals(parameter.Value, materializedParameters[slotIndex++]))
+                        return false;
+                    break;
+
                 default:
                     throw new UnreachableException();
             }
@@ -131,7 +145,7 @@ internal sealed partial class UIRuntime
 
         for (var i = 0; i < prefix.Length; i++)
         {
-            if (!Equals(prefix[i], value[i]))
+            if (prefix[i] is not null && !Equals(prefix[i], value[i]))
                 return false;
         }
 

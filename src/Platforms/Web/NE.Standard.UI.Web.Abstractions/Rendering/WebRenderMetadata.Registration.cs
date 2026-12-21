@@ -8,6 +8,7 @@ using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Compiled.Indexes;
 using NE.Standard.UI.Compiled.Items;
 using NE.Standard.UI.Compiled.Models;
+using NE.Standard.UI.Compiled.Resolution;
 using NE.Standard.UI.Primitives.Interaction;
 
 namespace NE.Standard.UI.Web.Abstractions.Rendering;
@@ -124,7 +125,7 @@ public sealed partial class WebRenderMetadata
         string? itemTemplate = null;
         IReadOnlyList<WebRenderBindingParameterMetadata>? itemTemplateParameters = null;
 
-        if (binding.Parameters.Length > 0)
+        if (CompiledUIBindingParameterResolver.CountDynamic(binding.Parameters) > 0)
         {
             CompiledUIBindingTemplate template = context.ViewResolution.View.Templates.GetRequired(binding.TemplateId);
 
