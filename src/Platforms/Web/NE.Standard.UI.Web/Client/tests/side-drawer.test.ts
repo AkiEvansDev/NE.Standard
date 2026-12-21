@@ -331,3 +331,46 @@ test("opening a drawer raises open at once so state updates run alongside the sl
     assert.equal(root.getAttribute("data-ui-drawer-open"), "left");
     assert.equal(opened, 2);
 });
+
+test("data-ui-drawer-moving is stamped before data-ui-drawer-open flips and stays active until the current slide transition finishes", async () => {
+    const { root, toggle, drawer } = shell();
+    const observedStates: { open: string | null; moving: boolean }[] = [];
+    const resolvers: (() => void)[] = [];
+
+    Object.assign(drawer, {
+        getAnimations: () => {
+            observedStates.push({
+                open: root.getAttribute("data-ui-drawer-open"),
+                moving: drawer.hasAttribute("data-ui-drawer-moving")
+            });
+
+            return [{
+                finished: new Promise<void>(resolve => {
+                    resolvers.push(resolve);
+                })
+            }];
+        }
+    });
+
+    toggle.dispatchEvent(new FakeEvent("click"));
+    assert.deepEqual(observedStates, [{ open: "left", moving: true }]);
+    await Promise.resolve();
+    assert.equal(drawer.hasAttribute("data-ui-drawer-moving"), true, "stays set across microtasks while slide transition runs");
+
+    // Closing mid-open starts a newer transition generation; the interrupted open's finish must not clear moving early.
+    toggle.dispatchEvent(new FakeEvent("click"));
+    assert.deepEqual(observedStates, [
+        { open: "left", moving: true },
+        { open: null, moving: true }
+    ]);
+
+    resolvers[0]();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(drawer.hasAttribute("data-ui-drawer-moving"), true, "stale transition completion is ignored");
+
+    resolvers[1]();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(drawer.hasAttribute("data-ui-drawer-moving"), false, "cleared once the latest slide transition finishes");
+});

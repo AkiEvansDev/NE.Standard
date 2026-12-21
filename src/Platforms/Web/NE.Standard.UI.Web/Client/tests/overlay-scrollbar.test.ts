@@ -4,12 +4,49 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FakeElement, fakeDocument, installFakeDom, real } from "./fake-dom.ts";
+import { FakeElement, FakeEvent, fakeDocument, fakeWindow, fakeWindowGlobals, installFakeDom, real } from "./fake-dom.ts";
 
 // Each element's computed style, as a test gives it; any other reads as a plain block that clips nothing.
 const styles = new Map<FakeElement, Readonly<Record<string, string>>>();
+const frames: (() => void)[] = [];
+let resizeCallbacks: ((entries: readonly { target: Element }[]) => void)[] = [];
+
+const testWindow = {
+    ...fakeWindow,
+    setTimeout,
+    clearTimeout,
+    matchMedia: () => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined }),
+    requestAnimationFrame: (callback: () => void) => {
+        frames.push(callback);
+        return frames.length;
+    },
+    cancelAnimationFrame: () => {
+        frames.length = 0;
+    }
+};
 
 installFakeDom({
+    ...fakeWindowGlobals,
+    window: testWindow,
+    matchMedia: testWindow.matchMedia,
+    requestAnimationFrame: testWindow.requestAnimationFrame,
+    cancelAnimationFrame: testWindow.cancelAnimationFrame,
+    ResizeObserver: class {
+        public constructor(callback: (entries: readonly { target: Element }[]) => void) {
+            resizeCallbacks.push(callback);
+        }
+
+        public observe(): void {}
+
+        public unobserve(): void {}
+
+        public disconnect(): void {}
+    },
+    MutationObserver: class {
+        public observe(): void {}
+
+        public disconnect(): void {}
+    },
     getComputedStyle: (element: FakeElement) => {
         const style = { overflowX: "visible", overflowY: "visible", position: "static", ...styles.get(element) };
 
@@ -19,7 +56,7 @@ installFakeDom({
 
 fakeDocument.documentElement.rect = { left: 0, top: 0, width: 1000, height: 800 };
 
-const { barBox, canScroll, clientBox, dragScroll, nearsBar, thumbBox, visibleBox } = await import("../src/interactions/overlay-scrollbar-engine.ts");
+const { OverlayScrollbarEngine, barBox, canScroll, clientBox, dragScroll, nearsBar, thumbBox, visibleBox, writeBoxStyle } = await import("../src/interactions/overlay-scrollbar-engine.ts");
 
 /** A scroller laid out `width` by `height`, holding `scrollWidth` by `scrollHeight`, drawn on the viewport at `rect`. */
 function scroller(rect: { left: number; top: number; width: number; height: number }, laidOut: { width: number; height: number }, held: { width: number; height: number }, style: Readonly<Record<string, string>> = {}): FakeElement {
@@ -229,4 +266,100 @@ test("a resizable text area keeps its thumbs clear of the lower-right resize gri
     const horizontalEnd = thumbBox(real(resizable), "x", clientBox(real(resizable)), false);
 
     assert.equal(horizontalEnd.left + horizontalEnd.width, 300 - 14);
+});
+
+test("writeBoxStyle skips unchanged coordinates and sub-centipixel jitter while updating only changed axes", () => {
+    const part = FakeElement.of("ui-overlay-scrollbar__thumb");
+
+    assert.equal(writeBoxStyle(real(part), 12, 4, 8, 64), 4);
+    assert.equal(part.style.left, "12px");
+    assert.equal(part.style.height, "64px");
+
+    // Identical geometry or IEEE-754 float noise under 0.005px performs zero style writes.
+    assert.equal(writeBoxStyle(real(part), 12.0000000001, 4, 8, 64), 0);
+
+    // Changing only thumb height during an accordion expand writes 1 property instead of 4.
+    assert.equal(writeBoxStyle(real(part), 12, 4, 8, 48), 1);
+    assert.equal(part.style.height, "48px");
+});
+
+test("content resizes inside a scroller skip rAF and layout reads while hidden, then refresh from cached track bounds when shown", () => {
+    resizeCallbacks = [];
+    frames.length = 0;
+
+    const list = scroller({ left: 0, top: 0, width: 400, height: 400 }, { width: 400, height: 400 }, { width: 400, height: 800 });
+    const content = FakeElement.of("content");
+
+    list.append(content);
+    fakeDocument.documentElement.children.length = 0;
+    fakeDocument.documentElement.append(fakeDocument.body);
+    fakeDocument.body.children.length = 0;
+    fakeDocument.body.append(list);
+
+    const engine = new OverlayScrollbarEngine(real<Document>(fakeDocument));
+    const notifyResize = resizeCallbacks.at(-1)!;
+    let rectReads = 0;
+    const baseGetRect = list.getBoundingClientRect.bind(list);
+
+    list.getBoundingClientRect = () => {
+        rectReads++;
+        return baseGetRect();
+    };
+
+    try {
+        // Pointer enters over the middle of the scroller: picks and measures once, keeping the bar hidden.
+        content.dispatchEvent(Object.assign(new FakeEvent("pointermove"), { pointerType: "mouse", clientX: 200, clientY: 200 }));
+        assert.equal(frames.length, 1);
+        frames.splice(0)[0]();
+
+        const yBox = fakeDocument.body.querySelector(".ui-overlay-scrollbar__box--y")!;
+        const yThumb = fakeDocument.body.querySelector(".ui-overlay-scrollbar__thumb--y")!;
+
+        assert.equal(yBox.classes.has("ui-overlay-scrollbar--shown"), false);
+        assert.equal(yThumb.style.height, "196px");
+        rectReads = 0;
+
+        // Content folds taller while the bar is hidden: zero rAF frames scheduled and zero getBoundingClientRect calls.
+        Object.assign(list, { scrollHeight: 1600 });
+        notifyResize([{ target: real(content) }]);
+        assert.equal(frames.length, 0);
+        assert.equal(rectReads, 0);
+
+        // Moving near the right edge lazily schedules one refresh frame before showing the updated thumb.
+        content.dispatchEvent(Object.assign(new FakeEvent("pointermove"), { pointerType: "mouse", clientX: 394, clientY: 200 }));
+        assert.equal(frames.length, 1);
+        frames.splice(0)[0]();
+        assert.equal(yBox.classes.has("ui-overlay-scrollbar--shown"), true);
+        assert.equal(yThumb.style.height, "98px");
+        rectReads = 0;
+
+        // While shown, content-only ResizeObserver ticks update thumb height directly along the cached track with zero rAF or rect reads.
+        Object.assign(list, { scrollHeight: 800 });
+        notifyResize([{ target: real(content) }]);
+        assert.equal(frames.length, 0);
+        assert.equal(rectReads, 0);
+        assert.equal(yThumb.style.height, "196px");
+
+        // Folding below overflow clears view and near; unfolding again while hidden wakes on pointermove even over the same target.
+        Object.assign(list, { scrollHeight: 300 });
+        notifyResize([{ target: real(content) }]);
+        assert.equal(frames.length, 1);
+        frames.splice(0)[0]();
+        assert.equal(yBox.classes.has("ui-overlay-scrollbar--shown"), false);
+        rectReads = 0;
+
+        Object.assign(list, { scrollHeight: 800 });
+        notifyResize([{ target: real(content) }]);
+        assert.equal(frames.length, 0);
+        assert.equal(rectReads, 0);
+
+        content.dispatchEvent(Object.assign(new FakeEvent("pointermove"), { pointerType: "mouse", clientX: 395, clientY: 202 }));
+        assert.equal(frames.length, 1);
+        frames.splice(0)[0]();
+        assert.equal(yBox.classes.has("ui-overlay-scrollbar--shown"), true);
+        assert.equal(yThumb.style.height, "196px");
+    }
+    finally {
+        engine.dispose();
+    }
 });

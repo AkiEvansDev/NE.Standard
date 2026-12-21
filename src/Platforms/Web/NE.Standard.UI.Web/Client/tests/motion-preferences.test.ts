@@ -57,9 +57,20 @@ test("the reader's reduced motion is answered in one block, for animations as we
     const everything = rulesOf(reducedMotion[0]).find(rule => rule.selectors.includes("*"));
 
     assert.ok(everything !== undefined, "no rule on every element");
+    assert.ok(everything.selectors.includes("*::details-content"), "reduced motion misses ::details-content block-size transitions");
     assert.match(everything.body, /transition-duration: 0s !important/);
     assert.match(everything.body, /animation-duration: 0s !important/);
     assert.match(everything.body, /animation-iteration-count: 1 !important/);
+
+    const reducedRules = rulesOf(reducedMotion[0]);
+
+    for (const thumb of ["*::-webkit-slider-thumb", "*::-moz-range-thumb"]) {
+        const thumbRule = reducedRules.find(rule => rule.selectors.includes(thumb));
+
+        assert.ok(thumbRule !== undefined, `reduced motion misses ${thumb}`);
+        assert.equal(thumbRule.selectors.length, 1, `${thumb} must stand in its own rule so other engines do not drop it`);
+        assert.match(thumbRule.body, /transition-duration: 0s !important/);
+    }
 });
 
 test("every loading ring keeps turning under reduced motion, a windowed list's indicator among them", () => {
@@ -189,7 +200,7 @@ function rootTransitions(text: string): { readonly selector: string; readonly tr
 
 function assertKeepsTheRootsFade(rules: readonly { readonly selector: string; readonly transition: string }[]): void {
     for (const { selector, transition } of rules) {
-        assert.match(transition, /^opacity 200ms (?:[^,(]|\([^)]*\))+, visibility 200ms allow-discrete\b/, `${selector} replaces the root's fade: ${transition}`);
+        assert.match(transition, /^opacity 200ms (?:[^,(]|\([^)]*\))+, visibility var\(--ui-visibility-motion, 200ms\) allow-discrete\b/, `${selector} replaces the root's fade: ${transition}`);
         assert.doesNotMatch(transition, /display \d+ms/, `${selector} lingers after a collapse`);
     }
 }
@@ -212,7 +223,7 @@ test("a collapse goes at once, as a show arrives", () => {
     const root = allRules.find(rule => rule.selectors.length === 1 && rule.selectors[0] === "[data-ui-id]" && /(^|;)\s*transition:/.test(rule.body));
 
     assert.ok(root !== undefined, "the component root has no transition list");
-    assert.match(root.body, /visibility 200ms allow-discrete/, "Hide does not fade as Show does");
+    assert.match(root.body, /visibility var\(--ui-visibility-motion, 200ms\) allow-discrete/, "Hide does not fade as Show does");
     assert.doesNotMatch(root.body, /display \d+ms/, "a collapsed root stays drawn through a fade Show never had");
 });
 

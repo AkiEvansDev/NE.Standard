@@ -267,3 +267,20 @@ test("a side that is a drawer at every width keeps the base tier's list at every
         assert.equal(alwaysRail.menu.classList.contains(RailClass), false, `at ${to} px`);
     }
 });
+
+test("toggling an inline menu group stamps data-ui-menu-unfolded only on the toggled group rather than invalidating the whole .ui-menu root", () => {
+    resize(390);
+
+    const group = alwaysRail.menu.querySelector("[data-ui-menu-group]");
+    const header = group?.querySelector(".ui-menu-item");
+
+    assert.notEqual(group, null);
+    assert.notEqual(header, null);
+    assert.equal(alwaysRail.menu.hasAttribute("data-ui-menu-unfolded"), false);
+    assert.equal(group!.hasAttribute("data-ui-menu-unfolded"), false);
+
+    header!.click();
+
+    assert.equal(group!.hasAttribute("data-ui-menu-unfolded"), true);
+    assert.equal(alwaysRail.menu.hasAttribute("data-ui-menu-unfolded"), false);
+});

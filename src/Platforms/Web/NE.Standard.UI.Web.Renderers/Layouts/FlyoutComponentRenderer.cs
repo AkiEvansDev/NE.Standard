@@ -107,6 +107,7 @@ public sealed class FlyoutComponentRenderer : WebComponentRendererBase
             if (!TryGetStatic(view, anchorId, IButtonComponent.VariantProperty, out UIButtonVariant? variant)
                 || variant is not (UIButtonVariant.Ghost or UIButtonVariant.Link)
                 || HasValueOrBinding(view, anchorId, ITextBaseComponent.TitleProperty)
+                || HasValueOrBinding(view, anchorId, ITextComponent.DescriptionProperty)
                 || !HasValueOrBinding(view, anchorId, ITextBaseComponent.IconProperty))
             {
                 return false;

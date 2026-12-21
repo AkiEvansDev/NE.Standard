@@ -30,3 +30,10 @@ test("from the medium breakpoint it stands 18 px down, 2 above the header's 20 p
 
     assert.match(declarations(selector, "@media (min-width: 768px) {") ?? "", /margin-top: 1\.125rem;/);
 });
+
+test("drawer open and moving rules use --ui-visibility-motion without invalidating or overriding [data-ui-id] transitions", () => {
+    assert.doesNotMatch(css, /\[data-ui-drawer-(?:open|moving)[^\n{]*\[data-ui-id\]/);
+    assert.doesNotMatch(css, /\[data-ui-region="(?:left|right)-side"\][^\n{]*\[data-ui-id\]\s*\{\s*transition:/);
+    assert.match(declarations("[data-ui-id]") ?? "", /visibility var\(--ui-visibility-motion, 200ms\) allow-discrete/);
+    assert.match(declarations("[data-ui-region][data-ui-drawer-moving]") ?? "", /--ui-visibility-motion: 0s !important;/);
+});

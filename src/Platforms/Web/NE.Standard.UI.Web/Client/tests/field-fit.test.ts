@@ -60,10 +60,10 @@ test("compound buttons and switchers among a field's or tab strip's actions keep
         // Padded here too, a compound button stood 36px+ tall to the others' 28px and stretched a 32px field row to 38px.
         assert.doesNotMatch(declarationsOf(`${host} > .ui-button`), /padding/);
         assert.match(declarationsOf(`${host} > .ui-button${compound}`), /padding: [^;]*0\.25rem 0\.5rem\)/);
-        assert.match(declarationsOf(`${host} > .ui-button${compound}:is([data-ui-text-icon]:not([data-ui-text-title]), .ui-theme-switcher)`), /padding: [^;]*0\.25rem\)/);
+        assert.match(declarationsOf(`${host} > .ui-button${compound}:is([data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description]), .ui-theme-switcher)`), /padding: [^;]*0\.25rem\)/);
         assert.match(declarationsOf(`${host} > .ui-button > .ui-split-button__main`), /padding: [^;]*0\.25rem 0\.5rem\)/);
         assert.match(declarationsOf(`${host} > .ui-button > .ui-language-switcher__trigger`), /padding: [^;]*0\.25rem 0\.5rem\)/);
-        assert.match(declarationsOf(`${host} > .ui-button[data-ui-text-icon]:not([data-ui-text-title]) > .ui-split-button__main`), /padding: [^;]*0\.25rem\)/);
+        assert.match(declarationsOf(`${host} > .ui-button[data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description]) > .ui-split-button__main`), /padding: [^;]*0\.25rem\)/);
     }
 
     for (const host of [".ui-text-input__action", ".ui-text-area__action", ".ui-select__action"]) {
@@ -74,8 +74,8 @@ test("compound buttons and switchers among a field's or tab strip's actions keep
     assert.ok(css.indexOf(".ui-split-button__main {") < css.indexOf(".ui-tabs__actions > .ui-button"));
     assert.ok(css.indexOf(".ui-theme-switcher {") < css.indexOf(".ui-tabs__actions > .ui-button"));
     assert.ok(css.indexOf(".ui-language-switcher__trigger {") < css.indexOf(".ui-tabs__actions > .ui-button"));
-    assert.match(declarationsOf(":is(.ui-split-button, .ui-multi-select--button)[data-ui-text-icon]:not([data-ui-text-title]) > .ui-split-button__main"), /padding: [^;]*0\.375rem\)/);
-    assert.match(declarationsOf(".ui-button--small:is(.ui-split-button, .ui-multi-select--button)[data-ui-text-icon]:not([data-ui-text-title]) > .ui-split-button__main"), /padding: [^;]*0\.125rem\)/);
+    assert.match(declarationsOf(":is(.ui-split-button, .ui-multi-select--button)[data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description]) > .ui-split-button__main"), /padding: [^;]*0\.375rem\)/);
+    assert.match(declarationsOf(".ui-button--small:is(.ui-split-button, .ui-multi-select--button)[data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description]) > .ui-split-button__main"), /padding: [^;]*0\.125rem\)/);
     assert.match(declarationsOf(".ui-theme-switcher"), /padding: [^;]*0\.375rem\)/);
     assert.match(declarationsOf(".ui-theme-switcher.ui-button--small"), /padding: [^;]*0\.125rem\)/);
     assert.match(declarationsOf(".ui-language-switcher__trigger"), /padding: [^;]*0\.25rem 0\.75rem\)/);
@@ -87,12 +87,12 @@ test("a small field's icon-only action fits its line: a small glyph and a hair o
     const compound = ":not(.ui-split-button, .ui-multi-select--button, .ui-language-switcher)";
 
     for (const host of [".ui-text-input__action", ".ui-text-area__action", ".ui-select__action"]) {
-        const iconOnly = `.ui-input--small ${host} > .ui-button${compound}:is([data-ui-text-icon]:not([data-ui-text-title]), .ui-theme-switcher)`;
+        const iconOnly = `.ui-input--small ${host} > .ui-button${compound}:is([data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description]), .ui-theme-switcher)`;
 
         // At the medium's 18 px glyph and 4 px round it stood 28 px tall and stretched the 24 px line.
         assert.match(declarationsOf(iconOnly), /padding: [^;]*0\.125rem\)/);
         // Read whole: the :not() list holds commas of its own, which the entry split above would cut.
-        const glyph = `.ui-input--small ${host} > .ui-button[data-ui-text-icon]:not([data-ui-text-title]) .ui-text__icon:not(.ui-icon-size--small, .ui-icon-size--medium, .ui-icon-size--large)`;
+        const glyph = `.ui-input--small ${host} > .ui-button[data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description]) .ui-text__icon:not(.ui-icon-size--small, .ui-icon-size--medium, .ui-icon-size--large)`;
         const themeGlyph = `.ui-input--small ${host} > .ui-button.ui-theme-switcher .ui-theme-switcher__icon:not(.ui-icon-size--small, .ui-icon-size--medium, .ui-icon-size--large)`;
 
         assert.match(css, new RegExp(`${glyph.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[\\s\\S]*?\\{\\s*font-size: 1rem;`));
@@ -116,14 +116,14 @@ test("caption-line header actions and expand triggers stay inside a 16 px box so
     const compound = ":not(.ui-split-button, .ui-multi-select--button, .ui-language-switcher)";
 
     assert.match(declarationsOf(".ui-input__header-action > .ui-button"), /min-height: [^;]*1rem/);
-    assert.match(declarationsOf(`.ui-input__header-action > .ui-button${compound}:is([data-ui-text-icon]:not([data-ui-text-title]), .ui-theme-switcher)`), /padding: [^;]*max\(0px, calc\(0\.0625rem - var\(--ui-border-width, 1px\)\)\)\)/);
-    assert.match(declarationsOf(".ui-input__header-action > .ui-button[data-ui-text-icon]:not([data-ui-text-title]) > .ui-split-button__main"), /padding: [^;]*max\(0px, calc\(0\.0625rem - var\(--ui-border-width, 1px\)\)\)\)/);
+    assert.match(declarationsOf(`.ui-input__header-action > .ui-button${compound}:is([data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description]), .ui-theme-switcher)`), /padding: [^;]*max\(0px, calc\(0\.0625rem - var\(--ui-border-width, 1px\)\)\)\)/);
+    assert.match(declarationsOf(".ui-input__header-action > .ui-button[data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description]) > .ui-split-button__main"), /padding: [^;]*max\(0px, calc\(0\.0625rem - var\(--ui-border-width, 1px\)\)\)\)/);
     assert.doesNotMatch(declarationsOf(".ui-input__expand"), /padding:/);
     assert.match(declarationsOf(".ui-field-expand-dialog__close"), /padding:\s*0\.125rem;/);
 });
 
 test("an icon-only split button's root keeps no padding: an icon-only button's own would outrank the root's zero and pad its parts twice", () => {
-    assert.match(declarationsOf(".ui-split-button.ui-button[data-ui-text-icon]:not([data-ui-text-title])"), /padding: [^;]*var\(--ui-padding, 0\)\)/);
+    assert.match(declarationsOf(".ui-split-button.ui-button[data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description])"), /padding: [^;]*var\(--ui-padding, 0\)\)/);
 });
 
 test("a select's chevron stays the rightmost divided cell after any trailing action group", () => {

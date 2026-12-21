@@ -25,9 +25,10 @@ test("a menu button without its chevron draws no end part and rounds its main pa
     assert.match(declarations(`${NoChevron} > .ui-split-button__main`) ?? "", /border-radius: inherit;/);
 });
 
-test("with an icon alone it is square, padded as an icon button", () => {
-    assert.match(declarations(`${NoChevron}.ui-button[data-ui-text-icon]:not([data-ui-text-title])`) ?? "", /aspect-ratio: 1;/);
-    assert.match(declarations(`${NoChevron}[data-ui-text-icon]:not([data-ui-text-title]) > .ui-split-button__main`) ?? "", /padding:/);
+test("with an icon alone it is square at rest via min-width, padded as an icon button", () => {
+    assert.match(declarations(`${NoChevron}.ui-button[data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description])`) ?? "", /min-width: var\(--ui-min-width-xxl, .*2rem/);
+    assert.doesNotMatch(declarations(`${NoChevron}.ui-button[data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description])`) ?? "", /aspect-ratio/);
+    assert.match(declarations(`${NoChevron}[data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description]) > .ui-split-button__main`) ?? "", /padding:/);
 });
 
 test("the main part keeps its tight end only where a chevron follows it", () => {

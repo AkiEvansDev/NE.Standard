@@ -856,3 +856,113 @@ test("editing a watched bound field keeps the confirmed server baseline intact f
     assert.equal(state.get(DraftValue, []), "server-baseline");
     assert.deepEqual(heard, ["local-draft", "server-baseline"]);
 });
+
+test("EnabledWhen on a caret field updates immediately on input during IME composition while Effect rules still wait for change", () => {
+    const page = createPage();
+    const filterPage = createFilterPage();
+
+    assert.equal(page.button.getAttribute("data-enabled"), "false");
+
+    // Typing during tablet IME composition raises `input` before any `change` commits.
+    page.text.value = "Orvane";
+    page.text.dispatchEvent(Object.assign(new FakeEvent("input"), { isComposing: true }));
+
+    assert.equal(page.button.getAttribute("data-enabled"), "true");
+    assert.deepEqual(page.sent, []);
+
+    page.text.value = "Orvan";
+    page.text.dispatchEvent(Object.assign(new FakeEvent("input"), { isComposing: true }));
+
+    assert.equal(page.button.getAttribute("data-enabled"), "false");
+
+    // Effect interactions do not fire on `input`, only on committed `change`.
+    filterPage.filter.value = "ore";
+    filterPage.filter.dispatchEvent(new FakeEvent("input"));
+    assert.deepEqual(filterPage.effects, []);
+
+    filterPage.filter.dispatchEvent(new FakeEvent("change"));
+    assert.deepEqual(filterPage.effects, ["filter"]);
+});
+
+test("a server value first pushed while a field is held still notifies rules when pushed again after the hold clears, and restoreBoundValue notifies unconfirmed clears", () => {
+    const DraftValue: Reference = { componentId: 31, propertyId: "composer.value" };
+    const SendEnabled: Reference = { componentId: 32, propertyId: "send.enabled" };
+    const input = new FakeInput("text");
+    input.setAttribute("data-ui-bind-value", "51");
+
+    const composer = FakeElement.of("", { "data-ui-id": "31" }).append(input);
+    const send = FakeElement.of("", { "data-ui-id": "32" }, "button");
+    const root = FakeElement.of("", {}).append(composer, send);
+    const bindings = new Map([[51, { ...DraftValue, mode: "TwoWay" }]]);
+    const names: Readonly<Record<string, string>> = { "composer.value": "Value", "send.enabled": "Enabled" };
+    const metadata = {
+        metadata: {
+            interactions: [
+                { sourceKind: "Property", source: DraftValue, target: SendEnabled, operator: "Required", trueValue: true, falseValue: false }
+            ]
+        },
+        getBindingById: (id: number) => bindings.get(id),
+        getPropertyDefinition: (propertyId: string) => ({ propertyId, propertyName: names[propertyId] })
+    };
+    const addressResolver = {
+        resolveProperties: (reference: Reference) => {
+            const component = reference.componentId === 31 ? composer : send;
+
+            return [{ component, propertyName: names[reference.propertyId], definition: { operations: [{ name: names[reference.propertyId] }] } }];
+        },
+        resolveOperationTargets: (resolved: { component: FakeElement }) => [resolved.component.children[0] ?? resolved.component],
+        hasRenderedComponent: () => true,
+        getPropertyName: (propertyId: string) => names[propertyId],
+        getBindingById: (id: number) => bindings.get(id),
+        isTranslatable: () => false
+    };
+    const patches = new PropertyPatchEngine(
+        real(addressResolver),
+        real({
+            apply: (ctx: { target: FakeElement; value: unknown; resolved: { propertyName: string } }) => {
+                if (ctx.target instanceof FakeInput)
+                    ctx.target.value = String(ctx.value ?? "");
+                else
+                    ctx.target.setAttribute(`data-${ctx.resolved.propertyName.toLowerCase()}`, String(ctx.value));
+            }
+        }),
+        real({ converters: { convert: (_: string, value: unknown) => value } }),
+        new PropertyStateStore()
+    );
+    let held = false;
+    patches.setHeldTargets({ isHeld: () => held, holdsPush: () => held });
+
+    new InteractionEngine(new InteractionIndex(real(metadata)), patches, new InteractionEvaluator(), {
+        root: real(root),
+        effects: real({}),
+        dom: real({
+            resolveNearestComponent: (start: FakeElement) => {
+                const element = start.closest("[data-ui-id]");
+
+                return element === null ? null : { element, componentId: Number(element.getAttribute("data-ui-id")), dynamicParameters: [] };
+            }
+        }),
+        metadata: real(metadata),
+        valueReaders: new ValueReaderRegistry()
+    });
+
+    // User types unconfirmed draft; `restoreBoundValue` clears DOM and re-locks Send even without ReactiveSourceRegistry.
+    input.value = "draft";
+    input.dispatchEvent(new FakeEvent("input"));
+    assert.equal(send.getAttribute("data-enabled"), "true");
+
+    patches.restoreBoundValue(real(input), []);
+    assert.equal(input.value, "");
+    assert.equal(send.getAttribute("data-enabled"), "false");
+
+    // Server pushes "queued" while field is held: suppressed during hold, then notified when pushed again after hold clears.
+    held = true;
+    patches.applyPropertyValue(DraftValue, [], "queued", false);
+    assert.equal(input.value, "");
+    assert.equal(send.getAttribute("data-enabled"), "false");
+
+    held = false;
+    patches.applyPropertyValue(DraftValue, [], "queued", false);
+    assert.equal(input.value, "queued");
+    assert.equal(send.getAttribute("data-enabled"), "true");
+});

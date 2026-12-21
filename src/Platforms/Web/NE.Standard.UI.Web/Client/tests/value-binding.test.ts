@@ -587,3 +587,38 @@ test("a value carried over a reload for a field inside an unmounted flyout templ
     assert.equal(flyoutField.value, "flyout draft");
     assert.deepEqual(page.hub.sent, ["flyout draft"]);
 });
+
+test("a stashed value whose DOM field the browser already pre-filled over SSR defaultValue still fires input/change and sends to the server", async () => {
+    const server = recorded("");
+    const page = createPage("", undefined, { readRecorded: server.read });
+    const reloaded = textInput(page);
+    let inputs = 0;
+
+    Object.assign(reloaded, { defaultValue: "", value: "browser-restored" });
+    reloaded.addEventListener("input", () => inputs++);
+
+    const write = (): boolean => true;
+
+    assert.equal(page.engine.restoreUnsaved([{ bindingId: "13", dynamicParameters: [], value: "browser-restored", start: "" }], write), 1);
+    await settle();
+
+    assert.equal(inputs, 1);
+    assert.deepEqual(page.hub.sent, ["browser-restored"]);
+    assert.equal(page.engine.restoreUnsaved([{ bindingId: "13", dynamicParameters: [], value: "browser-restored", start: "" }], write), 0);
+});
+
+test("reconcileBrowserRestored syncs and notifies a browser-restored native field across a reload with an empty stash and empty delta attach", async () => {
+    const page = createPage("", undefined, { readRecorded: () => undefined });
+    const reloaded = textInput(page);
+    let inputs = 0;
+
+    Object.assign(reloaded, { defaultValue: "", value: "after-upgrade" });
+    reloaded.addEventListener("input", () => inputs++);
+
+    assert.equal(page.engine.reconcileBrowserRestored(), 1);
+    await settle();
+
+    assert.equal(inputs, 1);
+    assert.deepEqual(page.hub.sent, ["after-upgrade"]);
+    assert.equal(page.engine.reconcileBrowserRestored(), 0);
+});

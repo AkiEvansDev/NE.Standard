@@ -65,6 +65,7 @@ public sealed class GlyphEdgeRenderTests
         Assert.Contains("data-ui-glyph-hung=\"small\"", RenderedView.NamedTag(html, "flyout-quiet-small"), StringComparison.Ordinal);
         Assert.Contains("data-ui-glyph-hung", RenderedView.NamedTag(html, "flyout-quiet-medium"), StringComparison.Ordinal);
         Assert.DoesNotContain("data-ui-glyph-hung", RenderedView.NamedTag(html, "flyout-worded"), StringComparison.Ordinal);
+        Assert.DoesNotContain("data-ui-glyph-hung", RenderedView.NamedTag(html, "flyout-described"), StringComparison.Ordinal);
     }
 
     private static async Task<string> TagAsync(string name)
@@ -119,6 +120,9 @@ public sealed class GlyphEdgeRenderTests
                 )
                 .AddChild(new FlyoutComponent("flyout-worded")
                     .SetAnchor(new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetTitle("Filter"))
+                )
+                .AddChild(new FlyoutComponent("flyout-described")
+                    .SetAnchor(new ButtonComponent().SetVariant(UIButtonVariant.Ghost).SetIcon(UIGlyphs.Close).SetDescription("Dismiss"))
                 );
     }
 }

@@ -1,15 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clearDeferredAssetCacheForTests, mountDeferredSurface } from "../src/interactions/deferred-surface.ts";
+import { clearDeferredAssetCacheForTests, hasPendingDeferredStylesheets, mountDeferredSurface, prefetchDeferredStylesheets } from "../src/interactions/deferred-surface.ts";
 import { DialogEngine } from "../src/interactions/dialog-engine.ts";
+import { FlyoutInteractionEngine } from "../src/interactions/flyout-interaction-engine.ts";
 import { getLogLevel, setLogLevel } from "../src/metadata/logger.ts";
 import { applyPrePaintPass } from "../src/rendering/pre-paint-pass.ts";
-import { FakeElement, fakeDocument, installFakeDom, real } from "./fake-dom.ts";
+import { FakeElement, fakeDocument, fakeWindow, fakeWindowGlobals, installFakeDom, real } from "./fake-dom.ts";
 
 installFakeDom({
+    ...fakeWindowGlobals,
     window: {
+        ...fakeWindow,
         setTimeout: globalThis.setTimeout.bind(globalThis),
         clearTimeout: globalThis.clearTimeout.bind(globalThis)
+    },
+    getComputedStyle: () => ({ transform: "none", filter: "none", perspective: "none", direction: "ltr", display: "block", getPropertyValue: () => "" }),
+    ResizeObserver: class {
+        public observe(): void {
+        }
+
+        public unobserve(): void {
+        }
+
+        public disconnect(): void {
+        }
     }
 });
 
@@ -311,6 +325,117 @@ test("failed deferred stylesheet removes its link tag without poisoning the cach
     finally {
         Object.assign(fakeDocument.body, { ownerDocument: fakeDocument });
         setLogLevel(previousLogLevel);
+        clearDeferredAssetCacheForTests();
+    }
+});
+
+test("pre-paint pass injects deferred stylesheet links synchronously, hover prefetch warms CSS ahead of open, and Flyout waits for unloaded CSS before opening", async () => {
+    clearDeferredAssetCacheForTests();
+
+    const head = new FakeElement("head");
+    const body = new FakeElement("body");
+    const documentElement = new FakeElement("html");
+    const createdLinks: (FakeElement & { sheet?: object | null })[] = [];
+    const customDoc = {
+        documentElement,
+        head,
+        body,
+        defaultView: { innerWidth: 1440 },
+        location: { origin: "https://app.example" },
+        createElement: (tag: string) => {
+            const el = Object.assign(new FakeElement(tag), tag === "link" ? { sheet: null as object | null } : {});
+            if (tag === "link")
+                createdLinks.push(el);
+            return el;
+        },
+        querySelector: (selector: string) => head.querySelector(selector) ?? body.querySelector(selector),
+        querySelectorAll: (selector: string) => [...head.querySelectorAll(selector), ...body.querySelectorAll(selector)]
+    };
+    Object.assign(body, { ownerDocument: customDoc });
+
+    try {
+        // 1. Pre-paint pass injects `<link rel="stylesheet">` into `head` before First Paint, and `mountDeferredSurface` reuses it while unsettled.
+        const tabs = FakeElement.of("ui-tabs", { "data-ui-address-key": "tab", "data-ui-tabs-selected": "overview", "data-ui-tabs-default": "overview" });
+        const strip = FakeElement.of("ui-tabs__strip").append(
+            FakeElement.of("ui-tab-caption ui-tab-caption--selected", { "data-ui-tab-key": "overview", "aria-selected": "true" }),
+            FakeElement.of("ui-tab-caption", { "data-ui-tab-key": "code", "aria-selected": "false" })
+        );
+        const overviewPage = FakeElement.of("ui-tabs__page", { "data-ui-tab-page": "overview" });
+        const codePage = FakeElement.of("ui-tabs__page", { "data-ui-tab-page": "code", hidden: "" });
+        const codeTemplate = makeDeferredTemplate("data-ui-tab-template", FakeElement.of("", { "data-ui-id": "21" }));
+        codeTemplate.setAttribute("data-ui-deferred-assets", JSON.stringify({ css: ["/_ne/css/ui-code-input.css?v=1"] }));
+        codePage.append(codeTemplate);
+        tabs.append(strip, overviewPage, codePage);
+        body.append(tabs);
+
+        applyPrePaintPass(real<Element>(body), real<Document>(customDoc), "?tab=code");
+        assert.equal(createdLinks.length, 1);
+        assert.equal(createdLinks[0].getAttribute("href"), "/_ne/css/ui-code-input.css?v=1");
+
+        let prePaintTabHydrated = false;
+        mountDeferredSurface(real<HTMLElement>(codePage), real<ParentNode>(body), () => { prePaintTabHydrated = true; });
+        assert.equal(createdLinks.length, 1, "mountDeferredSurface reuses the unsettled pre-paint link instead of duplicating it");
+        assert.equal(prePaintTabHydrated, false);
+
+        createdLinks[0].sheet = {};
+        createdLinks[0].dispatchEvent(real<Event>(new Event("load")));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.equal(prePaintTabHydrated, true);
+
+        // 2. Hover prefetch loads CSS without unwrapping `<template>`, clearing `hasPendingDeferredStylesheets`.
+        const prefetchSurface = FakeElement.of("ui-flyout__content");
+        const prefetchTemplate = makeDeferredTemplate("data-ui-flyout-template", FakeElement.of("", { "data-ui-id": "22" }));
+        prefetchTemplate.setAttribute("data-ui-deferred-assets", JSON.stringify({
+            css: ["/_ne/css/ui-data-grid.css?v=1"],
+            js: ["/_ne/js/ui-data-grid.js?v=1"]
+        }));
+        prefetchSurface.append(prefetchTemplate);
+        body.append(prefetchSurface);
+
+        assert.equal(hasPendingDeferredStylesheets(real<Element>(prefetchSurface), real<ParentNode>(body)), true);
+        prefetchDeferredStylesheets(real<Element>(prefetchSurface), real<ParentNode>(body));
+        assert.equal(createdLinks.length, 2);
+        assert.notEqual(prefetchSurface.querySelector("template"), null, "prefetch leaves template inert");
+
+        createdLinks[1].sheet = {};
+        createdLinks[1].dispatchEvent(real<Event>(new Event("load")));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        assert.equal(hasPendingDeferredStylesheets(real<Element>(prefetchSurface), real<ParentNode>(body)), false);
+
+        // 3. Flyout with unloaded CSS waits to show its popover until the stylesheet finishes loading.
+        const trigger = FakeElement.of("ui-button", {}, "button");
+        const anchor = FakeElement.of("ui-flyout__anchor").append(trigger);
+        const flyoutContent = FakeElement.of("ui-flyout__content");
+        const flyoutTemplate = makeDeferredTemplate("data-ui-flyout-template", FakeElement.of("", { "data-ui-id": "23" }));
+        flyoutTemplate.setAttribute("data-ui-deferred-assets", JSON.stringify({ css: ["/_ne/css/ui-graph.css?v=1"] }));
+        flyoutContent.append(flyoutTemplate);
+        const flyout = FakeElement.of("ui-flyout").append(anchor, flyoutContent);
+        fakeDocument.body.replaceChildren(flyout);
+        Object.assign(fakeDocument.body, { ownerDocument: customDoc });
+
+        let openedCount = 0;
+        flyout.addEventListener("open", () => { openedCount++; });
+
+        const flyoutEngine = new FlyoutInteractionEngine({ root: real<ParentNode>(fakeDocument.body) });
+        trigger.click();
+
+        assert.equal(flyout.classes.has("ui-flyout--open"), true);
+        assert.equal(trigger.getAttribute("aria-expanded"), "false", "flyout stays unpresented while add-on CSS is still loading");
+        assert.equal(flyoutContent.style.left ?? "", "", "popup placement measurement waits until add-on CSS loads");
+        assert.equal(openedCount, 0);
+        assert.equal(createdLinks.length, 3);
+
+        createdLinks[2].sheet = {};
+        createdLinks[2].dispatchEvent(real<Event>(new Event("load")));
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        assert.equal(trigger.getAttribute("aria-expanded"), "true", "flyout opens once add-on CSS has loaded");
+        assert.notEqual(flyoutContent.style.left ?? "", "", "popup measures and positions once add-on CSS has loaded");
+        assert.equal(openedCount, 1);
+        flyoutEngine.dispose();
+    }
+    finally {
+        Object.assign(fakeDocument.body, { ownerDocument: fakeDocument });
         clearDeferredAssetCacheForTests();
     }
 });

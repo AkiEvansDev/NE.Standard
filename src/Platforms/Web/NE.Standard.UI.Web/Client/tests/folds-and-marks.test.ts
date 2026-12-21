@@ -28,12 +28,14 @@ test("a menu's inline group folds from a zero minimum, on one curve both ways, a
     assert.match(declarations(`${inlineGroup} > .ui-menu-item::after`) ?? "", /transition-duration: 200ms;/, "the chevron does not turn at the fold's tempo");
 });
 
-test("an expander's air above its content is inside the fold", () => {
+test("an expander's air above its content is inside the fold, and ::details-content shares @ui-motion-ease both ways", () => {
     const content = declarations(".ui-expander__content") ?? "";
 
     assert.doesNotMatch(content, /margin/, "a margin collapses out of ::details-content and jumps at the fold's ends");
     assert.match(content, /padding: calc\(0\.75rem - 1px\) 1rem 1rem;/);
     assert.match(content, /border-top: 1px solid/, "the rule under the header comes with the content");
+    assert.match(declarations(".ui-expander::details-content") ?? "", /block-size 200ms cubic-bezier\(0\.4, 0, 0\.2, 1\)/);
+    assert.match(declarations(".ui-expander[open]::details-content") ?? "", /block-size 200ms cubic-bezier\(0\.4, 0, 0\.2, 1\)/);
 });
 
 test("a validation line with no words takes no room, whatever marks the field", () => {
@@ -68,8 +70,9 @@ test("a chosen row with pinned cells draws its mark once, above them, and keeps 
     assert.doesNotMatch(css, /\.ui-table \[data-ui-items-host\] > \.ui-table__row/, "a table row rule reaches a nested table's rows");
 });
 
-test("a folded panel with no switch of its own takes no room at all", () => {
+test("a folded panel with no switch of its own takes no room at all, and collapsed or folding panels suppress descendant visibility transitions", () => {
     assert.match(declarations(".ui-collapsible-panel.ui-collapsible--no-switch[data-ui-collapsed]") ?? "", /display: none;/, "its fill and padding stood as an empty strip");
+    assert.match(declarations(".ui-collapsible-panel:is([data-ui-collapsed], [data-ui-folding]) > .ui-collapsible-panel__content") ?? "", /--ui-visibility-motion: 0s !important;/);
 });
 
 test("a folded right or bottom panel keeps its rail on its own edge", () => {

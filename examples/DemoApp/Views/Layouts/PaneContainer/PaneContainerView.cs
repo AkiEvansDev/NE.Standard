@@ -120,27 +120,32 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateBoardGroup()
     {
         return DemoUI.CreateExample("Browser-persisted grid",
-            new PaneContainerComponent("demo-panes-board")
-                .SetRow(1, UIGridUnit.Star())
-                .AddRow(UIGridUnit.Star())
-                .SetSpacing(12)
-                .SetHeight(UILayoutLength.Absolute(260))
-                .AddPane("deploys", UIGridPlacement.At(1, 1, 12, 1), BoardTile(
-                    DemoIcons.Upload, UIColorStyle.Primary, "Deploys", "3 running", UIBadgeVariant.Success,
-                    "billing #482 · 12/12 healthy in eu-west"
-                ))
-                .AddPane("alerts", UIGridPlacement.At(13, 1, 12, 1), BoardTile(
-                    DemoIcons.Alert, UIColorStyle.Warning, "Alerts", "1 open", UIBadgeVariant.Warning,
-                    "db-us-east-2 disk at 78% · snapshot queued"
-                ))
-                .AddPane("costs", UIGridPlacement.At(1, 2, 12, 1), BoardTile(
-                    DemoIcons.Clock, UIColorStyle.Info, "Monthly spend", "€1 420", UIBadgeVariant.Surface,
-                    "Under €1 800 forecast · 14 days remaining"
-                ))
-                .AddPane("on-call", UIGridPlacement.At(13, 2, 12, 1), BoardTile(
-                    DemoIcons.User, UIColorStyle.Default, "On call", "Platform", UIBadgeVariant.Surface,
-                    "Robin Hale · eu-west shift until 18:00 UTC"
-                )),
+            new ScrollContainerComponent()
+                .HorizontalScrollOnly()
+                .AddChild(new PaneContainerComponent("demo-panes-board")
+                    .SetWidth(UILayoutLength.Fill())
+                    .SetMinWidth(UILayoutLength.Absolute(480))
+                    .SetRow(1, UIGridUnit.Star())
+                    .AddRow(UIGridUnit.Star())
+                    .SetSpacing(12)
+                    .SetHeight(UILayoutLength.Absolute(260))
+                    .AddPane("deploys", UIGridPlacement.At(1, 1, 12, 1), BoardTile(
+                        DemoIcons.Upload, UIColorStyle.Primary, "Deploys", "3 running", UIBadgeVariant.Success,
+                        "billing #482 · 12/12 healthy in eu-west"
+                    ))
+                    .AddPane("alerts", UIGridPlacement.At(13, 1, 12, 1), BoardTile(
+                        DemoIcons.Alert, UIColorStyle.Warning, "Alerts", "1 open", UIBadgeVariant.Warning,
+                        "db-us-east-2 disk at 78% · snapshot queued"
+                    ))
+                    .AddPane("costs", UIGridPlacement.At(1, 2, 12, 1), BoardTile(
+                        DemoIcons.Clock, UIColorStyle.Info, "Monthly spend", "€1 420", UIBadgeVariant.Surface,
+                        "Under €1 800 forecast · 14 days remaining"
+                    ))
+                    .AddPane("on-call", UIGridPlacement.At(13, 2, 12, 1), BoardTile(
+                        DemoIcons.User, UIColorStyle.Default, "On call", "Platform", UIBadgeVariant.Surface,
+                        "Robin Hale · eu-west shift until 18:00 UTC"
+                    ))
+                ),
             columns: 24,
             note: "Named and unbound: hover the top edge of any tile to reveal its grip and drag to swap; order is saved per browser."
         );
@@ -216,51 +221,56 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
     private static ContainerComponent CreateWallGroup()
     {
         return DemoUI.CreateExample("Swapping across slot sizes",
-            new PaneContainerComponent("demo-panes-wall")
-                .SetRow(1, UIGridUnit.Star())
-                .AddRow(UIGridUnit.Star())
-                .SetSpacing(10)
-                .SetHeight(UILayoutLength.Absolute(260))
-                .AddPane("cpu", UIGridPlacement.At(1, 1, 15, 2), new SurfaceComponent()
-                    .SetSurface(UISurfaceStyle.Surface)
-                    .SetVerticalAlignment(UIAlignment.Stretch)
-                    .SetPadding(UIThickness.All(16, 18, 16, 16))
-                    .SetContent(UILayout.Stack(10,
-                        new TextComponent()
-                            .SetTitle("42%")
-                            .SetTitleType(UITextAppearance.Display)
-                            .SetDescription("CPU · api-eu-west-1")
-                            .SetDescriptionType(UITextAppearance.Caption)
-                            .SetDescriptionColor(UIThemeColor.Muted),
-                        new ProgressComponent().SetValue(42)
-                    ))
-                )
-                .AddPane("memory", UIGridPlacement.At(16, 1, 9, 1), new SurfaceComponent()
-                    .SetSurface(UISurfaceStyle.Surface)
-                    .SetVerticalAlignment(UIAlignment.Stretch)
-                    .SetPadding(UIThickness.All(14, 18, 14, 12))
-                    .SetContent(new TextComponent()
-                        .SetTitle("61%")
-                        .SetTitleType(UITextAppearance.Title)
-                        .SetBadgeTitle("9.8 GB")
-                        .SetBadgeVariant(UIBadgeVariant.Surface)
-                        .SetDescription("Memory · db-us-east-2")
-                        .SetDescriptionType(UITextAppearance.Caption)
-                        .SetDescriptionColor(UIThemeColor.Muted)
+            new ScrollContainerComponent()
+                .HorizontalScrollOnly()
+                .AddChild(new PaneContainerComponent("demo-panes-wall")
+                    .SetWidth(UILayoutLength.Fill())
+                    .SetMinWidth(UILayoutLength.Absolute(420))
+                    .SetRow(1, UIGridUnit.Star())
+                    .AddRow(UIGridUnit.Star())
+                    .SetSpacing(10)
+                    .SetHeight(UILayoutLength.Absolute(260))
+                    .AddPane("cpu", UIGridPlacement.At(1, 1, 15, 2), new SurfaceComponent()
+                        .SetSurface(UISurfaceStyle.Surface)
+                        .SetVerticalAlignment(UIAlignment.Stretch)
+                        .SetPadding(UIThickness.All(16, 18, 16, 16))
+                        .SetContent(UILayout.Stack(10,
+                            new TextComponent()
+                                .SetTitle("42%")
+                                .SetTitleType(UITextAppearance.Display)
+                                .SetDescription("CPU · api-eu-west-1")
+                                .SetDescriptionType(UITextAppearance.Caption)
+                                .SetDescriptionColor(UIThemeColor.Muted),
+                            new ProgressComponent().SetValue(42)
+                        ))
                     )
-                )
-                .AddPane("requests", UIGridPlacement.At(16, 2, 9, 1), new SurfaceComponent()
-                    .SetSurface(UISurfaceStyle.Surface)
-                    .SetVerticalAlignment(UIAlignment.Stretch)
-                    .SetPadding(UIThickness.All(14, 18, 14, 12))
-                    .SetContent(new TextComponent()
-                        .SetTitle("18.4k")
-                        .SetTitleType(UITextAppearance.Title)
-                        .SetBadgeTitle("+6%")
-                        .SetBadgeVariant(UIBadgeVariant.Success)
-                        .SetDescription("Req / min · edge-router")
-                        .SetDescriptionType(UITextAppearance.Caption)
-                        .SetDescriptionColor(UIThemeColor.Muted)
+                    .AddPane("memory", UIGridPlacement.At(16, 1, 9, 1), new SurfaceComponent()
+                        .SetSurface(UISurfaceStyle.Surface)
+                        .SetVerticalAlignment(UIAlignment.Stretch)
+                        .SetPadding(UIThickness.All(14, 18, 14, 12))
+                        .SetContent(new TextComponent()
+                            .SetTitle("61%")
+                            .SetTitleType(UITextAppearance.Title)
+                            .SetBadgeTitle("9.8 GB")
+                            .SetBadgeVariant(UIBadgeVariant.Surface)
+                            .SetDescription("Memory · db-us-east-2")
+                            .SetDescriptionType(UITextAppearance.Caption)
+                            .SetDescriptionColor(UIThemeColor.Muted)
+                        )
+                    )
+                    .AddPane("requests", UIGridPlacement.At(16, 2, 9, 1), new SurfaceComponent()
+                        .SetSurface(UISurfaceStyle.Surface)
+                        .SetVerticalAlignment(UIAlignment.Stretch)
+                        .SetPadding(UIThickness.All(14, 18, 14, 12))
+                        .SetContent(new TextComponent()
+                            .SetTitle("18.4k")
+                            .SetTitleType(UITextAppearance.Title)
+                            .SetBadgeTitle("+6%")
+                            .SetBadgeVariant(UIBadgeVariant.Success)
+                            .SetDescription("Req / min · edge-router")
+                            .SetDescriptionType(UITextAppearance.Caption)
+                            .SetDescriptionColor(UIThemeColor.Muted)
+                        )
                     )
                 ),
             note: "Drag any compact metric pane onto the large slot to promote it; the displaced pane adopts the smaller slot automatically."
@@ -320,33 +330,38 @@ internal sealed class PaneContainerView : DemoComponentView, IUIViewDefinition
 
     private static ContainerComponent CreateDarkCommandCenterGroup()
         => DemoUI.CreateExample("Dark-theme command center board",
-            DemoUI.CreateDarkIsland(new PaneContainerComponent("demo-panes-dark-matrix")
-                .SetRow(1, UIGridUnit.Star())
-                .AddRow(UIGridUnit.Star())
-                .SetSpacing(12)
-                .SetHeight(UILayoutLength.Absolute(260))
-                .AddPane("topology", UIGridPlacement.At(1, 1, 12, 2), new SurfaceComponent()
-                    .SetSurface(UISurfaceStyle.Surface)
-                    .SetVerticalAlignment(UIAlignment.Stretch)
-                    .SetPadding(UIThickness.All(16, 18, 16, 16))
-                    .SetContent(UILayout.Stack(10,
-                        new TextComponent()
-                            .SetIcon(DemoIcons.Outline(DemoIcons.Server))
-                            .SetTitle("Cluster topology")
-                            .SetTitleType(UITextAppearance.Subtitle)
-                            .SetBadgeTitle("Healthy")
-                            .SetBadgeVariant(UIBadgeVariant.Success),
-                        UIDetails.List(("Primary", "eu-west · 12 pods"), ("Warm standby", "eu-central · 6 pods"), ("Edge ingress", "5 PoPs active"))
+            DemoUI.CreateDarkIsland(new ScrollContainerComponent()
+                .HorizontalScrollOnly()
+                .AddChild(new PaneContainerComponent("demo-panes-dark-matrix")
+                    .SetWidth(UILayoutLength.Fill())
+                    .SetMinWidth(UILayoutLength.Absolute(480))
+                    .SetRow(1, UIGridUnit.Star())
+                    .AddRow(UIGridUnit.Star())
+                    .SetSpacing(12)
+                    .SetHeight(UILayoutLength.Absolute(260))
+                    .AddPane("topology", UIGridPlacement.At(1, 1, 12, 2), new SurfaceComponent()
+                        .SetSurface(UISurfaceStyle.Surface)
+                        .SetVerticalAlignment(UIAlignment.Stretch)
+                        .SetPadding(UIThickness.All(16, 18, 16, 16))
+                        .SetContent(UILayout.Stack(10,
+                            new TextComponent()
+                                .SetIcon(DemoIcons.Outline(DemoIcons.Server))
+                                .SetTitle("Cluster topology")
+                                .SetTitleType(UITextAppearance.Subtitle)
+                                .SetBadgeTitle("Healthy")
+                                .SetBadgeVariant(UIBadgeVariant.Success),
+                            UIDetails.List(("Primary", "eu-west · 12 pods"), ("Warm standby", "eu-central · 6 pods"), ("Edge ingress", "5 PoPs active"))
+                        ))
+                    )
+                    .AddPane("latency", UIGridPlacement.At(13, 1, 12, 1), BoardTile(
+                        DemoIcons.Bolt, UIColorStyle.Success, "p99 latency", "14.2 ms", UIBadgeVariant.Success,
+                        "Nominal across all 5 regions · SLO 50 ms"
+                    ))
+                    .AddPane("events", UIGridPlacement.At(13, 2, 12, 1), BoardTile(
+                        DemoIcons.Shield, UIColorStyle.Info, "Recent events", "TLS", UIBadgeVariant.Info,
+                        "Wildcard certificate renewed · valid 90 days"
                     ))
                 )
-                .AddPane("latency", UIGridPlacement.At(13, 1, 12, 1), BoardTile(
-                    DemoIcons.Bolt, UIColorStyle.Success, "p99 latency", "14.2 ms", UIBadgeVariant.Success,
-                    "Nominal across all 5 regions · SLO 50 ms"
-                ))
-                .AddPane("events", UIGridPlacement.At(13, 2, 12, 1), BoardTile(
-                    DemoIcons.Shield, UIColorStyle.Info, "Recent events", "TLS", UIBadgeVariant.Info,
-                    "Wildcard certificate renewed · valid 90 days"
-                ))
             ),
             columns: 24,
             note: "Dark-theme telemetry panes inside a borderless dark stage — zero nested frame double-borders."

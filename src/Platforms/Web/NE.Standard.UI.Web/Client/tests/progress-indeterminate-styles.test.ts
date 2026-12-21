@@ -19,11 +19,17 @@ function declarations(selector: string): string | null {
     return start < 0 ? null : css.slice(css.indexOf("{", start) + 1, css.indexOf("}", start));
 }
 
-test("a bar with no reading sweeps a segment across its track", () => {
+test("a bar with a reading slides its fill via transform, while one with no reading sweeps a segment across its track", () => {
+    const determinate = declarations(".ui-progress--linear > .ui-progress__track > .ui-progress__fill") ?? "";
     const fill = declarations(".ui-progress--linear:not([aria-valuenow]) > .ui-progress__track > .ui-progress__fill") ?? "";
 
+    assert.match(determinate, /--ui-progress-share: clamp\(0, calc\(\(var\(--ui-progress-value\) - var\(--ui-progress-min\)\) \/ \(var\(--ui-progress-max\) - var\(--ui-progress-min\)\)\), 1\);/);
+    assert.match(determinate, /width: 100%;/);
+    assert.match(determinate, /transform: translateX\(calc\(\(var\(--ui-progress-share\) - 1\) \* 100%\)\);/);
+    assert.match(determinate, /transition: transform 200ms cubic-bezier\(0\.4, 0, 0\.2, 1\);/);
     assert.match(fill, /width: 40%;/);
     assert.match(fill, /margin-inline: auto;/);
+    assert.match(fill, /transform: none;/);
     assert.match(fill, /animation: ui-progress-sweep 1600ms cubic-bezier\(0\.4, 0, 0\.2, 1\) infinite;/);
     assert.match(css, /@keyframes ui-progress-sweep \{\s*from \{\s*transform: translateX\(-175%\);/);
 });
