@@ -380,3 +380,65 @@ test("IME composition opens and filters live without mutating field value until 
         scope.dispose();
     }
 });
+
+test("choosing an action trigger item with empty insertText clears the slash query without inserting a token pill", () => {
+    const triggersJson = JSON.stringify([{ prefix: "/" }]);
+    const itemsJson = JSON.stringify([
+        { id: "role:npc", title: "npc" },
+        { id: "impersonate", title: "impersonate", insertText: "" }
+    ]);
+
+    const field = new FakeInput();
+    field.className = "ui-text-input__field ui-field";
+
+    const owner = FakeElement.of("ui-text-input", {
+        "data-ui-triggers": triggersJson,
+        "data-ui-trigger-items": itemsJson
+    }, "label").append(FakeElement.of("ui-text-input__row").append(field));
+
+    fakeDocument.body.replaceChildren(owner);
+    const scope = new CleanupScope();
+
+    try {
+        scope.run(() => new TextTriggerEngine({ root: real<ParentNode>(fakeDocument.body) }));
+
+        const selected: { trigger: string; scope: string; value: string }[] = [];
+        field.addEventListener("trigger-select", (ev: FakeEvent) => {
+            selected.push((ev as unknown as { detail: { trigger: string; scope: string; value: string } }).detail);
+        });
+
+        // Choosing `impersonate` (`insertText: ""`) after existing text strips `/imp` cleanly and draws no pill token.
+        field.focus();
+        field.value = "пап /imp";
+        field.setSelectionRange(field.value.length, field.value.length);
+        field.dispatchEvent(new FakeEvent("input"));
+
+        const impersonateOption = owner.querySelector('.ui-select__option[data-ui-key="impersonate"]');
+        assert.notEqual(impersonateOption, null);
+        impersonateOption?.dispatchEvent(new FakeEvent("click"));
+
+        assert.equal(field.value, "пап ");
+        assert.equal(owner.querySelector(".ui-text-trigger__token"), null);
+        assert.deepEqual(selected, [{ trigger: "/", scope: "", value: "impersonate" }]);
+
+        // Typing `/impersonate ` manually does not falsely match as a completed pill token either, whereas `/npc ` still does.
+        field.value = "/impersonate ";
+        field.setSelectionRange(field.value.length, field.value.length);
+        field.dispatchEvent(new FakeEvent("input"));
+        assert.equal(owner.querySelector(".ui-text-trigger__token"), null);
+
+        field.value = "пап /";
+        field.setSelectionRange(field.value.length, field.value.length);
+        field.dispatchEvent(new FakeEvent("input"));
+
+        const npcOption = owner.querySelector('.ui-select__option[data-ui-key="role:npc"]');
+        assert.notEqual(npcOption, null);
+        npcOption?.dispatchEvent(new FakeEvent("click"));
+
+        assert.equal(stripTriggerTokenPadding(field.value), "пап /npc ");
+        assert.notEqual(owner.querySelector(".ui-text-trigger__token"), null);
+    }
+    finally {
+        scope.dispose();
+    }
+});

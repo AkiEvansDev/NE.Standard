@@ -376,3 +376,32 @@ test("an items view in accordion layout keeps one row's expander open, closes si
     assert.equal(second.details.open, false);
     assert.equal(added.details.open, true);
 });
+
+test("EventCatalog toggle ignores top-layer popover toggle events while dispatching component toggles", () => {
+    const catalog = new EventCatalog();
+    const heard: FakeElement[] = [];
+    const root = FakeElement.of("page");
+    const flyout = FakeElement.of("ui-flyout", { "data-ui-id": "1" });
+    const liftedContent = FakeElement.of("ui-flyout__content", { popover: "manual", "data-ui-popup-lifted": "" });
+    const details = new DetailsElement();
+
+    flyout.append(liftedContent);
+    root.append(flyout, details);
+    fakeDocument.body.replaceChildren(root);
+
+    registerBuiltInEvents(catalog);
+    catalog.get("toggle")?.attach({
+        root: real<ParentNode>(root),
+        dispatch: domEvent => heard.push(domEvent.target as unknown as FakeElement)
+    });
+
+    liftedContent.dispatchEvent(Object.assign(new FakeEvent("toggle"), { oldState: "closed", newState: "open" }));
+    liftedContent.removeAttribute("popover");
+    liftedContent.removeAttribute("data-ui-popup-lifted");
+    liftedContent.dispatchEvent(Object.assign(new FakeEvent("toggle"), { oldState: "open", newState: "closed" }));
+    assert.deepEqual(heard, []);
+
+    flyout.dispatchEvent(new FakeEvent("toggle"));
+    details.dispatchEvent(Object.assign(new FakeEvent("toggle"), { oldState: "closed", newState: "open" }));
+    assert.deepEqual(heard, [flyout, details]);
+});

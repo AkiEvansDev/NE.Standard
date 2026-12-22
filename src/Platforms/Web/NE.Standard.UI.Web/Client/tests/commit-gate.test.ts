@@ -486,3 +486,25 @@ test("a command pressed without blurring flushes dirty TwoWay fields ahead of th
 
     assert.deepEqual(order, ["value:1:Hello 👋", "command:send"]);
 });
+
+test("a programmatic edit that aborts IME composition without compositionend still commits after the debounce pause", async () => {
+    const page = createPage();
+
+    page.field.focus();
+    page.field.dispatchEvent(new FakeEvent("compositionstart"));
+    page.field.value = "пап /";
+    page.field.dispatchEvent(Object.assign(new FakeEvent("input"), { isComposing: true }));
+
+    pause();
+    await settle();
+    assert.deepEqual(page.sent, [], "active IME composition holds the debounced commit");
+
+    // Selecting a popup trigger option mutates `field.value` and dispatches a non-composing `input` without `compositionend`.
+    page.field.value = "пап /npc ";
+    page.field.dispatchEvent(new FakeEvent("input"));
+
+    pause();
+    await settle();
+    assert.deepEqual(page.sent, ["пап /npc "]);
+    assert.equal(page.heard(), 1);
+});

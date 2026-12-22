@@ -966,3 +966,120 @@ test("a server value first pushed while a field is held still notifies rules whe
     assert.equal(input.value, "queued");
     assert.equal(send.getAttribute("data-enabled"), "true");
 });
+
+test("lifted popover toggle events and auxiliary inner search inputs do not overwrite EnabledWhen or ReactiveSourceRegistry values", () => {
+    const ComposerValue: Reference = { componentId: 41, propertyId: "composer.value" };
+    const SelectValue: Reference = { componentId: 42, propertyId: "select.value" };
+    const SendEnabled: Reference = { componentId: 43, propertyId: "send.enabled" };
+    const RunEnabled: Reference = { componentId: 44, propertyId: "run.enabled" };
+
+    const textarea = new FakeInput("text");
+    textarea.setAttribute("data-ui-bind-value", "61");
+
+    const triggerPopup = FakeElement.of("ui-select__popup ui-select__list", { popover: "manual", "data-ui-popup-lifted": "" });
+    const composer = FakeElement.of("ui-text-area", { "data-ui-id": "41" }).append(textarea, triggerPopup);
+
+    const searchBox = new FakeInput("search");
+    searchBox.className = "ui-search-input";
+    const selectPopup = FakeElement.of("ui-select__popup ui-select__list").append(searchBox);
+    const select = FakeElement.of("ui-select", { "data-ui-id": "42", "data-ui-value-kind": "selected-key", "data-ui-selected-key": "npc" }).append(selectPopup);
+
+    const send = FakeElement.of("ui-button", { "data-ui-id": "43" }, "button");
+    const run = FakeElement.of("ui-button", { "data-ui-id": "44" }, "button");
+    const root = FakeElement.of("page").append(composer, select, send, run);
+
+    const bindings = new Map([[61, { ...ComposerValue, mode: "TwoWay" }]]);
+    const names: Readonly<Record<string, string>> = {
+        "composer.value": "Value",
+        "select.value": "SelectedKey",
+        "send.enabled": "Enabled",
+        "run.enabled": "Enabled"
+    };
+    const metadata = {
+        metadata: {
+            interactions: [
+                { sourceKind: "Property", actionKind: "SetProperty", source: ComposerValue, target: SendEnabled, operator: "Required", trueValue: true, falseValue: false },
+                { sourceKind: "Property", actionKind: "SetProperty", source: SelectValue, target: RunEnabled, operator: "Required", trueValue: true, falseValue: false }
+            ]
+        },
+        getBindingById: (id: number) => bindings.get(id),
+        getPropertyDefinition: (propertyId: string) => ({ propertyId, propertyName: names[propertyId] })
+    };
+    const components = new Map<number, FakeElement>([[41, composer], [42, select], [43, send], [44, run]]);
+    const addressResolver = {
+        resolveProperties: (reference: Reference) => {
+            const component = components.get(reference.componentId);
+
+            return component === undefined ? [] : [{ component, propertyName: names[reference.propertyId], definition: { operations: [{ name: names[reference.propertyId] }] } }];
+        },
+        resolveOperationTargets: (resolved: { component: FakeElement }) => [resolved.component === composer ? textarea : resolved.component],
+        hasRenderedComponent: () => true,
+        getPropertyName: (propertyId: string) => names[propertyId],
+        getBindingById: (id: number) => bindings.get(id),
+        isTranslatable: () => false
+    };
+    const state = new PropertyStateStore();
+    const patches = new PropertyPatchEngine(
+        real(addressResolver),
+        real({
+            apply: (ctx: { target: FakeElement; value: unknown; resolved: { propertyName: string } }) => {
+                if (ctx.target instanceof FakeInput)
+                    ctx.target.value = String(ctx.value ?? "");
+                else
+                    ctx.target.setAttribute(`data-${ctx.resolved.propertyName.toLowerCase()}`, String(ctx.value));
+            }
+        }),
+        real({ converters: { convert: (_: string, value: unknown) => value } }),
+        state
+    );
+    const valueReaders = new ValueReaderRegistry();
+    const sources = new ReactiveSourceRegistry(patches, { root: real(root), valueReaders, metadata: real(metadata) });
+    const watchedComposer: unknown[] = [];
+    const watchedSelect: unknown[] = [];
+
+    sources.watch(ComposerValue, change => watchedComposer.push(change.value));
+    sources.watch(SelectValue, change => watchedSelect.push(change.value));
+
+    new InteractionEngine(new InteractionIndex(real(metadata)), patches, new InteractionEvaluator(), {
+        root: real(root),
+        effects: real({}),
+        dom: real({
+            resolveNearestComponent: (start: FakeElement) => {
+                const element = start.closest("[data-ui-id]");
+
+                return element === null ? null : { element, componentId: Number(element.getAttribute("data-ui-id")), dynamicParameters: [] };
+            }
+        }),
+        metadata: real(metadata),
+        valueReaders
+    });
+
+    // User types "пап /npc " and commits via trigger-select flush before the browser's queued Popover `toggle` event arrives.
+    textarea.value = "пап /npc ";
+    textarea.dispatchEvent(new FakeEvent("input"));
+    textarea.dispatchEvent(new FakeEvent("change"));
+    assert.equal(send.getAttribute("data-enabled"), "true");
+    assert.deepEqual(watchedComposer, ["пап /npc "]);
+
+    // Native HTML Popover API `ToggleEvent` on `.ui-select__popup` (including after `popover` attribute cleanup) must not disable Send.
+    triggerPopup.dispatchEvent(Object.assign(new FakeEvent("toggle"), { oldState: "open", newState: "closed" }));
+    triggerPopup.removeAttribute("popover");
+    triggerPopup.removeAttribute("data-ui-popup-lifted");
+    triggerPopup.dispatchEvent(Object.assign(new FakeEvent("toggle"), { oldState: "open", newState: "closed" }));
+
+    assert.equal(send.getAttribute("data-enabled"), "true");
+    assert.equal(state.get(ComposerValue, []), "пап /npc ");
+    assert.deepEqual(watchedComposer, ["пап /npc "]);
+
+    // Selecting an option in `select` enables `run`; typing or clearing the auxiliary search box inside `select` must not overwrite it.
+    select.dispatchEvent(new FakeEvent("change"));
+    assert.equal(run.getAttribute("data-enabled"), "true");
+
+    searchBox.value = "";
+    searchBox.dispatchEvent(new FakeEvent("input"));
+    searchBox.dispatchEvent(new FakeEvent("change"));
+
+    assert.equal(run.getAttribute("data-enabled"), "true");
+    assert.equal(state.get(SelectValue, []), "npc");
+    assert.deepEqual(watchedSelect, []);
+});
