@@ -49,8 +49,8 @@ test("a panel's band under the line is as tall as a field's box of the size writ
     assert.match(rule, /--ui-field-box-small: 1\.5rem;/);
     assert.match(rule, /--ui-field-box-medium: 2rem;/);
     assert.match(rule, /--ui-field-box-large: 2\.5rem;/);
-    assert.match(css, /\.ui-input--small > :is\([^)]*\) \{\s*min-height: 1\.5rem;/);
-    assert.match(css, /\.ui-input--large > :is\([^)]*\) \{\s*min-height: 2\.5rem;/);
+    assert.match(css, /\.ui-input--small > \.ui-text-input__row,[\s\S]*?\.ui-input--small > \.ui-select__trigger \{\s*min-height: 1\.5rem;/);
+    assert.match(css, /\.ui-input--large > \.ui-text-input__row,[\s\S]*?\.ui-input--large > \.ui-select__trigger \{\s*min-height: 2\.5rem;/);
 });
 
 test("a row's children are centred across the band unless they say otherwise", () => {

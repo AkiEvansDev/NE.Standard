@@ -121,7 +121,7 @@ test("items view and tree ScrollFade use sibling .ui-items-view__fade-y and .ui-
 });
 
 test("less motion leaves scroll-timeline fades on the scroll's own length, as a strip's fade", () => {
-    assert.match(css, /\.ui-button-group,\s*\.ui-scroll\[data-ui-scroll-fade\],\s*\.ui-table > \.ui-table__scroll::before,\s*\.ui-table > \.ui-table__scroll::after,\s*\.ui-table > \.ui-table__scroll > \.ui-table__fade-y::before,\s*\.ui-table > \.ui-table__scroll > \.ui-table__fade-y::after,\s*\.ui-items-view > \.ui-items-view__fade-y::before,\s*\.ui-items-view > \.ui-items-view__fade-y::after,\s*\.ui-tree > \.ui-tree__fade-y::before,\s*\.ui-tree > \.ui-tree__fade-y::after,\s*:is\([^)]+\)::before,\s*:is\([^)]+\)::after \{\s*animation-duration: auto !important;/);
+    assert.match(css, /\.ui-button-group,\s*\.ui-scroll\[data-ui-scroll-fade\],\s*\.ui-table > \.ui-table__scroll::before,\s*\.ui-table > \.ui-table__scroll::after,\s*\.ui-table > \.ui-table__scroll > \.ui-table__fade-y::before,\s*\.ui-table > \.ui-table__scroll > \.ui-table__fade-y::after,\s*\.ui-items-view > \.ui-items-view__fade-y::before,\s*\.ui-items-view > \.ui-items-view__fade-y::after,\s*\.ui-tree > \.ui-tree__fade-y::before,\s*\.ui-tree > \.ui-tree__fade-y::after \{\s*animation-duration: auto !important;\s*\}\s*\.ui-select__popup::before,[\s\S]*?\[data-ui-sheet\]\[popover\] > \.ui-sheet__handle::after \{\s*animation-duration: auto !important;/);
 });
 
 test("a button group wears mask-image: none at rest so fitting strips keep ClearType subpixel AA, activating its fade mask only while scroll(self inline) runs", () => {

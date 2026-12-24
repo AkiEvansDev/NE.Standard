@@ -135,7 +135,7 @@ test("the veil dims toward black on dark themes and the page background on light
 test("the blur's layer stands under the content on the pseudo-element the root leaves free, steps corner-shape to round, and keeps a scroller's in view", () => {
     const blur = "[data-ui-surface-image][data-ui-surface-image-blur]:not(.ui-loading, [data-ui-row-drop])";
 
-    assert.match(declarations(":is(.ui-surface, .ui-card, .ui-expander)[data-ui-surface-image][data-ui-surface-image-blur]") ?? "", /corner-shape: round;/);
+    assert.match(declarations([".ui-surface", ".ui-card", ".ui-expander"].map(surface => `${surface}[data-ui-surface-image][data-ui-surface-image-blur]`).join(",\n")) ?? "", /corner-shape: round;/);
     assert.match(declarations(".ui-container[data-ui-surface-image][data-ui-surface-image-blur]") ?? "", /corner-shape: round;/);
     assert.match(declarations(`.ui-container${blur}`) ?? "", /isolation: isolate;[\s\S]*position: relative;/);
     assert.match(declarations(`.ui-container${blur}::after`) ?? "", /z-index: -1;[\s\S]*corner-shape: inherit;[\s\S]*backdrop-filter: blur\(var\(--ui-surface-image-blur\)\);[\s\S]*inset: 0;/);

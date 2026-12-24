@@ -122,7 +122,8 @@ test("a drop line, a marked day's dot and an upload's bar are redrawn in system 
     const host = ".ui-table > .ui-table__scroll > [data-ui-items-host] > .ui-table__row";
 
     for (const selector of [
-        ":is(.ui-items-view > [data-ui-items-host] > [data-ui-row-drop], .ui-items-view > [data-ui-items-host] > .ui-items-view__item > [data-ui-row-drop])::after",
+        ".ui-items-view > [data-ui-items-host] > [data-ui-row-drop]::after",
+        ".ui-items-view > [data-ui-items-host] > .ui-items-view__item > [data-ui-row-drop]::after",
         `${host}[data-ui-row-drop] > .ui-row__grip::after`,
         `${host}[data-ui-row-drop] > .ui-table__cell::before`,
         ".ui-table[data-ui-table-reordering] .ui-table__header-cell[data-ui-table-drop]::before",

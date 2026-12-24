@@ -104,7 +104,7 @@ test("in forced colours, the keyboard's row of a key-value list, a table and a l
 });
 
 test("in forced colours, every focused field shows its focus in the selection colour, its edge's colour and shadow being dropped", () => {
-    assert.match(forced, /:not\(\.ui-disabled\) > :is\(\.ui-text-input__row, [^)]*\.ui-field-box, \.ui-image-input__surface\):focus-within:where\(:not\(\[data-ui-pointer-focus\], \[data-ui-focus-within='pointer'\]\)\) \{\s*outline: 2px solid Highlight;\s*outline-offset: -2px;/);
+    assert.match(forced, /:not\(\.ui-disabled\) > \.ui-text-input__row:focus-within:where\(:not\(\[data-ui-pointer-focus\], \[data-ui-focus-within='pointer'\]\)\),[\s\S]*?:not\(\.ui-disabled\) > \.ui-image-input__surface:focus-within:where\(:not\(\[data-ui-pointer-focus\], \[data-ui-focus-within='pointer'\]\)\) \{\s*outline: 2px solid Highlight;\s*outline-offset: -2px;/);
     assert.doesNotMatch(forced, /\.ui-input--no-focus-edge:not\(\.ui-disabled\)/, "the field told to draw no edge is one of every field");
 
     // The active edge's mixin carries it too, so an own field-shaped control and a package's field show it as well.

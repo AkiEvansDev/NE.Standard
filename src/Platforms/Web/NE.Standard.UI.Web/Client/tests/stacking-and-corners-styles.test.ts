@@ -31,7 +31,7 @@ test("a small part's corner — a grip, a stepper, a time segment, a tree's chev
 test("children laid in one cell stand in their order: each is positioned, weightless and with no layer of its own", async () => {
     const source = resolve(styles, "../ui.less");
     const css = (await less.render(readFileSync(source, "utf8"), { filename: source })).css;
-    const rule = /:where\(\.ui-container, \.ui-surface,[^)]*\) > :where\(\[data-ui-id\], \.ui-pane-container__place\) \{([^}]*)\}/.exec(css);
+    const rule = /:where\(\.ui-container, \.ui-surface,[^)]*\) > :where\(\[data-ui-id\]\),\s*:where\(\.ui-container, \.ui-surface,[^)]*\) > :where\(\.ui-pane-container__place\) \{([^}]*)\}/.exec(css);
 
     assert.ok(rule !== null, "no rule positions a placed child");
     assert.match(rule[1], /position: relative;/);
@@ -81,7 +81,7 @@ test("rounded corners follow @ui-corner-shape, nested 2px channels step to @ui-n
         ".ui-icon--image.ui-icon--circle::before",
         ".ui-icon--circle[data-ui-icon-failed]::before",
         ".ui-text--icon-content > .ui-text__icon:is(.ui-icon--image, [data-ui-icon-failed]).ui-icon--circle",
-        ":is(.ui-surface, .ui-card, .ui-expander)[data-ui-surface-image][data-ui-surface-image-blur]"
+        [".ui-surface", ".ui-card", ".ui-expander"].map(surface => `${surface}[data-ui-surface-image][data-ui-surface-image-blur]`).join(",\n")
     ])
         assert.match(ruleBody(circleSelector), /corner-shape: round;/, circleSelector);
 

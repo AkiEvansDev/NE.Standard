@@ -88,7 +88,7 @@ test("a disabled day reads at more than half its muted ink, and a month or an ar
 
 test("a period with its caption inside reads from the trailing edge, the spare width between the caption and the period", () => {
     assert.match(declarations(".ui-input--title-inside.ui-temporal-input[data-ui-temporal-range] > .ui-temporal-input__row > .ui-input__header") ?? "", /margin-inline-end: auto;/);
-    assert.match(declarations(".ui-input--title-inside.ui-temporal-input[data-ui-temporal-range] > .ui-temporal-input__row > :is(.ui-temporal-input__toggle, .ui-temporal-input__stepper)") ?? "", /margin-inline-start: 0;/);
+    assert.match(declarations(".ui-input--title-inside.ui-temporal-input[data-ui-temporal-range] > .ui-temporal-input__row > .ui-temporal-input__toggle,\n.ui-input--title-inside.ui-temporal-input[data-ui-temporal-range] > .ui-temporal-input__row > .ui-temporal-input__stepper") ?? "", /margin-inline-start: 0;/);
 });
 
 test("a small underlined picture row starts at the rule's start, as its neighbours do", () => {

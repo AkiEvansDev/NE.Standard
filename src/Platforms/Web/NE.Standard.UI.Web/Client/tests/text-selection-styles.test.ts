@@ -98,8 +98,23 @@ function escape(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-const ControlHosts = ":is(.ui-button, .ui-action, .ui-tabs__strip, .ui-tabs-view__host, .ui-tab-item, .ui-steps, .ui-menu, .ui-context-menu, .ui-action-bar, .ui-tree__row, .ui-table__header, .ui-select__trigger, .ui-select__popup, .ui-command-bar, .ui-button-group, .ui-split-button, .ui-breadcrumbs, .ui-collapsible__toggle, .ui-expander__header, .ui-key-value-action__action)";
-const Editable = ':is(input, textarea, [contenteditable=""], [contenteditable="true"])';
+const ControlHostList = [
+    ".ui-button", ".ui-action", ".ui-tabs__strip", ".ui-tabs-view__host", ".ui-tab-item", ".ui-steps", ".ui-menu",
+    ".ui-context-menu", ".ui-action-bar", ".ui-tree__row", ".ui-table__header", ".ui-select__trigger", ".ui-select__popup",
+    ".ui-command-bar", ".ui-button-group", ".ui-split-button", ".ui-breadcrumbs", ".ui-collapsible__toggle",
+    ".ui-expander__header", ".ui-key-value-action__action"
+];
+const ControlHosts = `:is(${ControlHostList.join(", ")})`;
+const EditableList = ['input:is(input, [contenteditable])', 'textarea:is(textarea, [contenteditable])', '[contenteditable=""]', '[contenteditable="true"]'];
+
+/** The last rule outside any at-rule whose selector matches `test` (after component `.ui-interactive-base()` defaults). */
+function lastRule(test: (selector: string) => boolean, conditions: readonly string[] = []): CssRule {
+    const matching = rules.filter(rule => test(rule.selector) && rule.conditions.join("|") === conditions.join("|") && rule.body.includes("user-select"));
+
+    assert.ok(matching.length >= 1, "Expected at least one selection rule, found none.");
+
+    return matching[matching.length - 1];
+}
 
 test("the page selects nothing by itself, the prefixed property too", () => {
     selects(only(selector => selector === "body"), "none");
@@ -122,43 +137,55 @@ test("reading words in a row or a pressable surface are its caption, which TextS
 });
 
 test("a control's words never select, nor reading words or a TextSelectable inside one", () => {
-    selects(only(selector => selector === ControlHosts), "none");
-    selects(only(selector => selector === `${ControlHosts} :is(.ui-content-text, [data-ui-text-select])`), "none");
-
-    const own = only(selector => selector === ControlHosts);
     const switched = only(selector => selector === "[data-ui-text-select]");
 
-    // Equal weight, so the order decides: the control after the switch, which a TextSelectable on a button's own root must not undo.
-    assert.ok(own.order > switched.order);
+    for (const host of ControlHostList) {
+        const own = lastRule(selector => selector === host);
+
+        selects(own, "none");
+        // Equal weight, so the order decides: the control after the switch, which a TextSelectable on a button's own root must not undo.
+        assert.ok(own.order > switched.order, host);
+    }
+
+    selects(only(selector => selector === `${ControlHosts} .ui-content-text`), "none");
+    selects(only(selector => selector === `${ControlHosts} [data-ui-text-select]`), "none");
 });
 
 test("a row dragged by itself never selects, but for a part a press never drags it by, which the place and the switch decide", () => {
-    const dragged = rules.filter(rule => rule.selector.startsWith(":is(.ui-items-view:is([data-ui-rows-draggable], [data-ui-drag-kind])") && rule.body.includes("user-select"));
+    const draggedItems = only(selector => selector.startsWith(".ui-items-view:is([data-ui-rows-draggable], [data-ui-drag-kind])") && selector.endsWith(".ui-items-view__item:not([data-ui-undraggable])"));
+    const draggedTableRows = only(selector => selector.startsWith(".ui-table:is([data-ui-rows-draggable], [data-ui-drag-kind])") && selector.endsWith(".ui-table__row:not([data-ui-undraggable])"));
+    const draggedText = only(selector => selector.startsWith(":is(.ui-items-view:is([data-ui-rows-draggable], [data-ui-drag-kind])") && selector.endsWith(".ui-content-text:not([data-ui-no-row-drag] *)"));
+    const draggedSelect = only(selector => selector.startsWith(":is(.ui-items-view:is([data-ui-rows-draggable], [data-ui-drag-kind])") && selector.endsWith("[data-ui-text-select]:not([data-ui-no-row-drag] *)"));
+    const noRowDrag = only(selector => selector.startsWith(":is(.ui-items-view:is([data-ui-rows-draggable], [data-ui-drag-kind])") && selector.endsWith(") [data-ui-no-row-drag]"));
 
-    assert.equal(dragged.length, 3);
-    selects(dragged.find(rule => rule.selector.endsWith(".ui-table__row:not([data-ui-undraggable]))"))!, "none");
-    selects(dragged.find(rule => rule.selector.endsWith(":not([data-ui-no-row-drag] *)"))!, "none");
-    selects(dragged.find(rule => rule.selector.endsWith(") [data-ui-no-row-drag]"))!, "var(--ui-text-select, none)");
+    selects(draggedItems, "none");
+    selects(draggedTableRows, "none");
+    selects(draggedText, "none");
+    selects(draggedSelect, "none");
+    selects(noRowDrag, "var(--ui-text-select, none)");
 });
 
 test("on a touch screen a long press on a menu's owner opens the menu: nothing in it selects and it shows no callout", () => {
     const touch = ["@media (hover: none) and (pointer: coarse)"];
 
     selects(only(selector => selector === "[data-ui-context-menu-owner]", touch), "none");
-    selects(only(selector => selector === "[data-ui-context-menu-owner] :is(.ui-content-text, [data-ui-text-select])", touch), "none");
+    selects(only(selector => selector === "[data-ui-context-menu-owner] .ui-content-text", touch), "none");
+    selects(only(selector => selector === "[data-ui-context-menu-owner] [data-ui-text-select]", touch), "none");
     assert.match(rules.find(rule => rule.selector === "[data-ui-context-menu-owner]" && rule.conditions.length === 0)!.body, /-webkit-touch-callout: none;/);
 });
 
 test("a field's value always selects and keeps its callout, after every rule it could tie with", () => {
-    const field = only(selector => selector === Editable);
+    for (const editable of EditableList) {
+        const field = only(selector => selector === editable);
 
-    selects(field, "text");
-    assert.match(field.body, /-webkit-touch-callout: default;/);
+        selects(field, "text");
+        assert.match(field.body, /-webkit-touch-callout: default;/);
 
-    for (const selector of [ControlHosts, ".ui-content-text", "[data-ui-text-select]", "body"])
-        assert.ok(only(other => other === selector).order < field.order, selector);
+        for (const selector of [...ControlHostList, ".ui-content-text", "[data-ui-text-select]", "body"])
+            assert.ok(lastRule(other => other === selector).order < field.order, `${selector} < ${editable}`);
 
-    assert.equal(rules.some(rule => rule.order > field.order && /(^|\s|,)(input|textarea)(\s|,|\)|$)/.test(rule.selector) && rule.body.includes("user-select")), false);
+        assert.equal(rules.some(rule => rule.order > field.order && /(^|\s|,)(input|textarea)(\s|,|\)|$)/.test(rule.selector) && rule.body.includes("user-select")), false);
+    }
 });
 
 test("outside the one rule set only a drag's own surface refuses selection: a glyph, a control's base, a grip, the crop stage", () => {
@@ -168,16 +195,24 @@ test("outside the one rule set only a drag's own surface refuses selection: a gl
         '[data-ui-text-select]',
         ".ui-content-text",
         ":is(.ui-items-view__item, .ui-table__row, .ui-surface--clickable, .ui-key-value-action) .ui-content-text",
-        ControlHosts,
-        `${ControlHosts} :is(.ui-content-text, [data-ui-text-select])`,
+        ...ControlHostList,
+        `${ControlHosts} .ui-content-text`,
+        `${ControlHosts} [data-ui-text-select]`,
         "[data-ui-context-menu-owner]",
-        "[data-ui-context-menu-owner] :is(.ui-content-text, [data-ui-text-select])",
-        Editable,
+        "[data-ui-context-menu-owner] .ui-content-text",
+        "[data-ui-context-menu-owner] [data-ui-text-select]",
+        ...EditableList,
         ".ui-image-crop__stage"
     ]);
 
     for (const selector of owners) {
-        if (selector.startsWith(":is(.ui-items-view:is([data-ui-rows-draggable], [data-ui-drag-kind])") || selector.endsWith("> .ui-row__grip") || expected.has(selector))
+        if (
+            selector.startsWith(":is(.ui-items-view:is([data-ui-rows-draggable], [data-ui-drag-kind])") ||
+            selector.startsWith(".ui-items-view:is([data-ui-rows-draggable], [data-ui-drag-kind])") ||
+            selector.startsWith(".ui-table:is([data-ui-rows-draggable], [data-ui-drag-kind])") ||
+            selector.endsWith("> .ui-row__grip") ||
+            expected.has(selector)
+        )
             continue;
 
         // A glyph drawn by `.ui-glyph()` on a pseudo-element, or a control the pointer works through `.ui-interactive-base()`.

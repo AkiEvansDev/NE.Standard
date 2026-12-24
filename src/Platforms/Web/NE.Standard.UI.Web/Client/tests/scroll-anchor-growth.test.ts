@@ -439,3 +439,145 @@ test("a smooth end-anchored list opens immediately on mount, glides across anima
         globalThis.cancelAnimationFrame = savedCancel;
     }
 });
+
+test("a smooth end-anchored list whose own box shrinks under a growing composer stays at its end at once, gliding nothing", () => {
+    const frames: ((now: number) => void)[] = [];
+    const savedRaf = globalThis.requestAnimationFrame;
+
+    globalThis.requestAnimationFrame = (callback: (now: number) => void): number => {
+        frames.push(callback);
+        return frames.length;
+    };
+
+    try {
+        const host = feed(700, rowAt("m1", 0, 100));
+
+        host.setAttribute("data-ui-scroll-anchor-smooth", "");
+        new ScrollAnchorEngine({ root: real<ParentNode>(fakeDocument.body) });
+        assert.equal(host.scrollTop, 1000);
+
+        // The composer below grew a line: the list's box is 20 shorter, its content as it was, so its end moved by the box alone.
+        host.rect = { ...host.rect, height: 280 };
+        host.scrollTop = 980;
+        resized(host);
+
+        assert.equal(host.scrollTop, 1000);
+        assert.equal(frames.length, 0);
+    }
+    finally {
+        globalThis.requestAnimationFrame = savedRaf;
+    }
+});
+
+test("shrinking the last row (closing an inline editor or fold) never re-arms EndReserve, while BindEndReserve arms in-place streams and clears on finish", () => {
+    let patchListener = null as ((change: { readonly components: readonly Element[] }) => void) | null;
+    const propertyPatchEngine = {
+        addValueChangeHandler(handler: (change: { readonly components: readonly Element[] }) => void): () => void {
+            patchListener = handler;
+            return () => {
+                patchListener = null;
+            };
+        }
+    };
+
+    const m1 = rowAt("m1", 0, 100);
+    const last = rowAt("m2", 100, 436);
+    const host = feed(700, m1, last);
+    const wrapper = FakeElement.of("ui-items-view");
+
+    fakeDocument.body.replaceChildren(wrapper.append(host));
+    host.setAttribute("style", "--ui-items-view-end-reserve: 200px;");
+    host.style["--ui-items-view-end-reserve"] = "200px";
+
+    let contentHeight = 1136;
+
+    Object.defineProperty(host, "scrollHeight", {
+        configurable: true,
+        get(): number {
+            const reserve = Number.parseFloat(String(host.style["--ui-scroll-end-reserve"] ?? "")) || 0;
+            return contentHeight + reserve;
+        }
+    });
+
+    new ScrollAnchorEngine({ root: real<ParentNode>(fakeDocument.body), propertyPatchEngine });
+    resized(m1, last);
+    assert.equal(host.style["--ui-scroll-end-reserve"], undefined);
+
+    // Closing an inline editor shrinks the last message by 38px (436 -> 398): no reserve hole must open below it.
+    contentHeight = 1098;
+    last.rect = { ...last.rect, height: 398 };
+    resized(last);
+    assert.equal(host.style["--ui-scroll-end-reserve"], undefined);
+
+    // Dynamic BindEndReserve: idle (0) -> streaming in-place regenerate (200) -> finished short reply (0).
+    host.setAttribute("style", "");
+    delete host.style["--ui-items-view-end-reserve"];
+    patchListener?.({ components: [real<Element>(wrapper)] });
+
+    contentHeight = 760;
+    last.rect = { ...last.rect, height: 60 };
+    host.setAttribute("style", "--ui-items-view-end-reserve: 200px;");
+    host.style["--ui-items-view-end-reserve"] = "200px";
+    patchListener?.({ components: [real<Element>(wrapper)] });
+    resized(last);
+    assert.equal(host.style["--ui-scroll-end-reserve"], "200px");
+    assert.equal(host.scrollTop, 960);
+
+    // Stream finishes after +80px (120px reserve still left): binding EndReserve back to 0 clears the leftover room immediately.
+    contentHeight = 840;
+    last.rect = { ...last.rect, height: 140 };
+    resized(last);
+    assert.equal(host.style["--ui-scroll-end-reserve"], "120px");
+
+    host.setAttribute("style", "");
+    delete host.style["--ui-items-view-end-reserve"];
+    patchListener?.({ components: [real<Element>(wrapper)] });
+    assert.equal(host.style["--ui-scroll-end-reserve"], undefined);
+});
+
+test("a transient composer collapse during text replacement clamps scrollTop without unpinning the feed on the late scroll event", () => {
+    const frames: ((now: number) => void)[] = [];
+    const savedRaf = globalThis.requestAnimationFrame;
+
+    globalThis.requestAnimationFrame = (callback: (now: number) => void): number => {
+        frames.push(callback);
+        return frames.length;
+    };
+
+    try {
+        const reply = rowAt("m1", 0, 100);
+        const host = feed(700, reply);
+        const composer = FakeElement.of("ui-text-area__field", {}, "textarea");
+
+        Object.defineProperty(host, "clientHeight", { configurable: true, get: () => host.rect.height });
+        fakeDocument.body.replaceChildren(host, composer);
+
+        new ScrollAnchorEngine({ root: real<ParentNode>(fakeDocument.body) });
+        resized(reply);
+
+        // Browser clamped max scrollTop = 1000 - 300 = 700.
+        host.scrollTop = 700;
+
+        // Replacing multi-line text fires input, clamps scrollTop to 600 while composer collapses, then restores clientHeight=300 before scroll fires.
+        composer.dispatchEvent(new FakeEvent("beforeinput"));
+        host.scrollTop = 600;
+        composer.dispatchEvent(new FakeEvent("input"));
+        host.dispatchEvent(new FakeEvent("scroll"));
+
+        // Feed stays pinned and restores scrollTop to the end instead of detaching 100px short.
+        assert.equal(host.scrollTop, 1000);
+
+        while (frames.length > 0)
+            frames.shift()?.(16);
+
+        // Once the edit frame settles, an ordinary scroll upward still unpins the feed.
+        host.scrollTop = 500;
+        host.dispatchEvent(new FakeEvent("scroll"));
+        grow(reply, 200, host);
+        resized(reply);
+        assert.equal(host.scrollTop, 500);
+    }
+    finally {
+        globalThis.requestAnimationFrame = savedRaf;
+    }
+});

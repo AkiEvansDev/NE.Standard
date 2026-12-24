@@ -43,7 +43,7 @@ test("a folded entry's and a rail entry's badge stands on the icon's corner, an 
 });
 
 test("a rail's groups never unfold inline and its captions are rules, as a folded menu's", () => {
-    const folded = ":is(.ui-menu[data-ui-collapsed]:not([data-ui-folding], .ui-menu--rail), .ui-menu--rail)";
+    const folded = ".ui-menu:is([data-ui-collapsed]:not([data-ui-folding], .ui-menu--rail), .ui-menu--rail)";
 
     assert.match(declarations(`${folded} .ui-menu__submenu:not([data-ui-menu-flyout])`) ?? "", /display: none;/);
     assert.match(declarations(`${folded} [data-ui-menu-group] > .ui-menu-item::after`) ?? "", /display: none;/);

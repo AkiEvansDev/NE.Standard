@@ -52,7 +52,7 @@ test("a component's own spacing tiers and the splitter's tracks are fenced where
 
 test("aspect-ratio tiers are fenced on images and surfaces under :where([data-ui-r])", () => {
     assert.ok(fence(".ui-image:where([data-ui-r])", "--ui-aspect-ratio-xl", "1279.98px"));
-    assert.ok(fence(":is(.ui-surface, .ui-card):where([data-ui-r])", "--ui-aspect-ratio-md", "767.98px"));
+    assert.ok(fence(".ui-surface:where([data-ui-r]),\n  .ui-card:where([data-ui-r])", "--ui-aspect-ratio-md", "767.98px"));
 });
 
 test("client style hooks mirror responsive tiers, pill radii, alignment tokens, fill heights and selection marks", () => {

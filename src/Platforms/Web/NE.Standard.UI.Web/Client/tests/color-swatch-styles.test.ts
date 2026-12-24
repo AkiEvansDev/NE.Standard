@@ -46,7 +46,7 @@ test("the popup's mode switcher is a full-width recessed segmented track with eq
 });
 
 test("without the palette, the switcher and palette pane hide cleanly and the picker pane adds no top spacing", () => {
-    const hidden = declarations(".ui-color-input[data-ui-color-no-palette] :is(.ui-color-input__tabs, [data-ui-color-pane=\"palette\"]),\n.ui-color-input[data-ui-color-no-opacity] .ui-color-input__slider--opacity") ?? "";
+    const hidden = declarations(".ui-color-input[data-ui-color-no-palette] .ui-color-input__tabs,\n.ui-color-input[data-ui-color-no-palette] [data-ui-color-pane=\"palette\"],\n.ui-color-input[data-ui-color-no-opacity] .ui-color-input__slider--opacity") ?? "";
     const pickerOnly = declarations(".ui-color-input[data-ui-color-no-palette] .ui-color-input__pane[data-ui-color-pane=\"picker\"]") ?? "";
     const pane = declarations(".ui-color-input__pane") ?? "";
 

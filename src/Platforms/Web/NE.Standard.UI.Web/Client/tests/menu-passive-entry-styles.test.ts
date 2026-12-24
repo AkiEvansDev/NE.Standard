@@ -470,7 +470,7 @@ test("no rule that sizes a menu entry sizes its rule or its caption: each is out
 });
 
 test("a flyout's caption is a popup list's, words and all: no folded menu's or rail's rule turns it into the rule", () => {
-    const folded = [":is(.ui-menu[data-ui-collapsed]:not([data-ui-folding], .ui-menu--rail), .ui-menu--rail) ", ".ui-menu[data-ui-collapsed]:not([data-ui-folding], .ui-menu--rail) "];
+    const folded = [".ui-menu:is([data-ui-collapsed]:not([data-ui-folding], .ui-menu--rail), .ui-menu--rail) ", ".ui-menu[data-ui-collapsed]:not([data-ui-folding], .ui-menu--rail) "];
     const captionRules = rules.filter(rule => folded.some(prefix => rule.selector.startsWith(prefix)) && rule.selector.includes(".ui-menu-header"));
 
     assert.ok(captionRules.length >= 2, "the folded caption's rules are not read");
@@ -484,7 +484,7 @@ test("a flyout's caption is a popup list's, words and all: no folded menu's or r
 
 test("a folded caption's words are out of sight, and no folded entry's line stands under a caption or a rule", () => {
     const content = (selector: string) => rules.find(rule => rule.selector === selector)?.declarations;
-    const foldedWords = ":is(.ui-menu[data-ui-collapsed]:not([data-ui-folding], .ui-menu--rail), .ui-menu--rail) .ui-menu-header:not([data-ui-menu-flyout] *) > .ui-text";
+    const foldedWords = ".ui-menu:is([data-ui-collapsed]:not([data-ui-folding], .ui-menu--rail), .ui-menu--rail) .ui-menu-header:not([data-ui-menu-flyout] *) > .ui-text";
 
     // A rail's caption is the rule it stands for, as a collapsed menu's: its words stood as a line under the rule.
     assert.equal(content(foldedWords)?.get("position"), "absolute");

@@ -16,15 +16,26 @@ const css = (await less.render(readFileSync(source, "utf8"), { filename: source 
 
 const roots = ":is(.ui-text-area, .ui-text-input)";
 const box = ":is(.ui-text-area__box, .ui-text-input__row)";
-const inFieldStart = ":is(.ui-text-area__action--in-field.ui-text-area__action--leading, .ui-text-input__action--in-field.ui-text-input__action--leading)";
-const inFieldEnd = ":is(.ui-text-area__action--in-field, .ui-text-input__action--in-field):not(.ui-text-area__action--leading, .ui-text-input__action--leading)";
-const tools = ":is(:is(.ui-text-area__action, .ui-text-input__action):not(.ui-text-area__action--in-field, .ui-text-input__action--in-field), .ui-text-area__below, .ui-text-input__below)";
-const endTools = ":is(.ui-text-area__action:not(.ui-text-area__action--leading, .ui-text-area__action--in-field, .ui-text-area__action--below-start), .ui-text-input__action:not(.ui-text-input__action--leading, .ui-text-input__action--in-field, .ui-text-input__action--below-start), .ui-text-area__action--below-end, .ui-text-input__action--below-end, .ui-text-area__below--end, .ui-text-input__below--end)";
+const boxes = [".ui-text-area__box", ".ui-text-input__row"];
+const inFieldStarts = [".ui-text-area__action--in-field.ui-text-area__action--leading", ".ui-text-input__action--in-field.ui-text-input__action--leading"];
+const inFieldEnds = [".ui-text-area__action--in-field:not(.ui-text-area__action--leading)", ".ui-text-input__action--in-field:not(.ui-text-input__action--leading)"];
+const toolParts = [".ui-text-area__action:not(.ui-text-area__action--in-field)", ".ui-text-input__action:not(.ui-text-input__action--in-field)", ".ui-text-area__below", ".ui-text-input__below"];
+const endToolParts = [
+    ".ui-text-area__action:not(.ui-text-area__action--leading, .ui-text-area__action--in-field, .ui-text-area__action--below-start)",
+    ".ui-text-input__action:not(.ui-text-input__action--leading, .ui-text-input__action--in-field, .ui-text-input__action--below-start)",
+    ".ui-text-area__action--below-end",
+    ".ui-text-input__action--below-end",
+    ".ui-text-area__below--end",
+    ".ui-text-input__below--end"
+];
 const pair = ":is(.ui-text-area__below, .ui-text-input__below)";
+const pairs = [".ui-text-area__below", ".ui-text-input__below"];
 const pairStart = ":is(.ui-text-area__below--start, .ui-text-input__below--start)";
 const pairEnd = ":is(.ui-text-area__below--end, .ui-text-input__below--end)";
 const sentStart = ":is(.ui-text-area__action--below-start, .ui-text-input__action--below-start)";
+const sentStarts = [".ui-text-area__action--below-start", ".ui-text-input__action--below-start"];
 const sentEnd = ":is(.ui-text-area__action--below-end, .ui-text-input__action--below-end)";
+const sentEnds = [".ui-text-area__action--below-end", ".ui-text-input__action--below-end"];
 const leadingHolders = ":is(.ui-text-area__action--leading, .ui-text-input__action--leading, .ui-text-area__below, .ui-text-input__below)";
 const trailingHolders = ":is(.ui-text-area__action:not(.ui-text-area__action--leading), .ui-text-input__action:not(.ui-text-input__action--leading), .ui-text-area__below, .ui-text-input__below)";
 const notInFieldOrSentEnd = ":not(.ui-text-area__action--in-field, .ui-text-input__action--in-field, .ui-text-area__action--below-end, .ui-text-input__action--below-end)";
@@ -34,12 +45,20 @@ const leadingGroups = ":is(.ui-text-area__action--leading, .ui-text-input__actio
 const trailingGroups = ":is(.ui-text-area__action, .ui-text-input__action):not(.ui-text-area__action--leading, .ui-text-input__action--leading)";
 const words = ".ui-button--ghost[data-ui-text-title]";
 
+function under(prefix: string, parts: readonly string[], combinator = " > ", indent = ""): string {
+    return parts.map((part, index) => `${index === 0 ? "" : indent}${prefix}${combinator}${part}`).join(",\n");
+}
+
 /** Each width band's media query with its body, outermost blocks only. */
 const bands = [...css.matchAll(/@media ([^{]*)\{((?:[^{}]*\{[^}]*\})*)\s*\}/g)].map(match => ({ query: match[1].trim(), body: match[2] }));
 
 /** The bands that lay the box out on its root, by the root selector they name. */
 const laidOut = bands
-    .map(band => ({ query: band.query, root: new RegExp(`(${escape(roots)}[^{}]*?) > ${escape(box)} \\{\\s*display: contents;`).exec(band.body)?.[1], body: band.body }))
+    .map(band => ({
+        query: band.query,
+        root: new RegExp(`(${escape(roots)}(?:[^{},]|\\([^)]*\\))*?) > \\.ui-text-area__box,\\s*\\1 > \\.ui-text-input__row \\{\\s*display: contents;`).exec(band.body)?.[1],
+        body: band.body
+    }))
     .filter(band => band.root !== undefined);
 
 /** The stylesheet with every media block taken out. */
@@ -53,8 +72,11 @@ test("each band narrower than a named tier lays both fields out on the root, the
         ["(min-width: 1280px) and (max-width: 1535.98px)", `${roots}[data-ui-actions-below='xxl']`]
     ]);
 
-    for (const band of laidOut)
-        assert.match(rule(band.body, band.root!), /display: grid;\s*gap: 0;/, band.query);
+    for (const band of laidOut) {
+        const tier = band.root!.slice(roots.length);
+
+        assert.match(rule(band.body, `.ui-text-area${tier},\n  .ui-text-input${tier}`), /display: grid;\s*gap: 0;/, band.query);
+    }
 });
 
 test("outside the bands the tier only places parts, which a flex item ignores, and the boxes stay rows", () => {
@@ -66,7 +88,7 @@ test("outside the bands the tier only places parts, which a flex item ignores, a
 });
 
 test("the field's ground is a stand-in under both rows that takes every edge and mark the box's rules give it, so the tools stand on it", () => {
-    const before = rule(outside, `${roots}[data-ui-actions-below] > ${box}::before`);
+    const before = rule(outside, under(`${roots}[data-ui-actions-below]`, boxes.map(part => `${part}::before`)));
 
     assert.match(before, /grid-row: 2 \/ 4;/);
     assert.match(before, /grid-column: 1 \/ -1;/);
@@ -75,11 +97,11 @@ test("the field's ground is a stand-in under both rows that takes every edge and
         assert.match(before, new RegExp(`(^|\\s)${property}: inherit;`), property);
 
     for (const band of laidOut)
-        assert.match(rule(band.body, `${band.root} > ${box}::before,\n  ${band.root} > ${box}::after`), /content: "";/, band.query);
+        assert.match(rule(band.body, under(band.root!, ["::before", "::after"].flatMap(pseudo => boxes.map(part => `${part}${pseudo}`)), " > ", "  ")), /content: "";/, band.query);
 });
 
 test("the field's row keeps the box's height with a hairline at its foot across the field, inert, the tools six pixels under it", () => {
-    const after = rule(outside, `${roots}[data-ui-actions-below] > ${box}::after`);
+    const after = rule(outside, under(`${roots}[data-ui-actions-below]`, boxes.map(part => `${part}::after`)));
 
     assert.match(after, /grid-row: 2;/);
     assert.match(after, /grid-column: 1 \/ -1;/);
@@ -87,11 +109,11 @@ test("the field's row keeps the box's height with a hairline at its foot across 
     assert.match(after, /border-bottom: 1px solid var\(--ui-color-border\);/);
     assert.match(after, /pointer-events: none;/);
     // Ghost draws no box or rule at rest, so its tools' row under the text stands without a hairline between them.
-    assert.match(rule(outside, `.ui-input--ghost[data-ui-actions-below] > ${box}::after`), /^\s*border-bottom: 0;\s*$/);
+    assert.match(rule(outside, under(".ui-input--ghost[data-ui-actions-below]", boxes.map(part => `${part}::after`))), /^\s*border-bottom: 0;\s*$/);
 
     // Top and bottom alone: the sides keep the groups' own half step, as in the field's row.
     for (const band of laidOut)
-        assert.match(rule(band.body, `${band.root} > ${box} > ${tools}`), /^\s*margin-top: 0\.375rem;\s*margin-bottom: calc\(1\.5 \* 0\.25rem \+ var\(--ui-border-width, 1px\)\);\s*$/, band.query);
+        assert.match(rule(band.body, under(`${band.root} > ${box}`, toolParts, " > ", "  ")), /^\s*margin-top: 0\.375rem;\s*margin-bottom: calc\(1\.5 \* 0\.25rem \+ var\(--ui-border-width, 1px\)\);\s*$/, band.query);
 });
 
 test("the box's ::after is the hairline's alone", () => {
@@ -100,23 +122,23 @@ test("the box's ::after is the hairline's alone", () => {
 });
 
 test("the in-field actions keep the field's row at its two ends and the others stand under it, leading at the start and trailing at the end", () => {
-    assert.match(rule(outside, `${roots}[data-ui-actions-below] > ${box} > ${inFieldStart}`), /grid-column: 2;/);
-    assert.match(rule(outside, `${roots}[data-ui-actions-below] > ${box} > ${inFieldEnd}`), /grid-column: -3;/);
+    assert.match(rule(outside, under(`${roots}[data-ui-actions-below] > ${box}`, inFieldStarts)), /grid-column: 2;/);
+    assert.match(rule(outside, under(`${roots}[data-ui-actions-below] > ${box}`, inFieldEnds)), /grid-column: -3;/);
 
-    const below = rule(outside, `${roots}[data-ui-actions-below] > ${box} > ${tools}`);
+    const below = rule(outside, under(`${roots}[data-ui-actions-below] > ${box}`, toolParts));
 
     assert.match(below, /grid-row: 3;/);
     assert.match(below, /justify-self: start;/);
-    assert.match(rule(outside, `${roots}[data-ui-actions-below] > ${box} > ${tools}${endTools}`), /^\s*justify-self: end;\s*$/);
+    assert.match(rule(outside, under(`${roots}[data-ui-actions-below] > ${box}`, endToolParts)), /^\s*justify-self: end;\s*$/);
 
     for (const band of laidOut) {
-        assert.match(rule(band.body, `${band.root} > ${box} > ${inFieldStart}`), /^\s*margin-right: var\(--ui-field-gap\);\s*$/, band.query);
-        assert.match(rule(band.body, `${band.root} > ${box} > ${inFieldEnd}`), /^\s*margin-left: var\(--ui-field-gap\);\s*$/, band.query);
+        assert.match(rule(band.body, under(`${band.root} > ${box}`, inFieldStarts, " > ", "  ")), /^\s*margin-right: var\(--ui-field-gap\);\s*$/, band.query);
+        assert.match(rule(band.body, under(`${band.root} > ${box}`, inFieldEnds, " > ", "  ")), /^\s*margin-left: var\(--ui-field-gap\);\s*$/, band.query);
     }
 });
 
 test("the tools' row stands between the field's insets with the groups' own half step, so its ends line up with the field's buttons", () => {
-    assert.match(rule(outside, `${roots}[data-ui-actions-below] > ${box} > ${tools}`), /grid-column: 2 \/ -2;/);
+    assert.match(rule(outside, under(`${roots}[data-ui-actions-below] > ${box}`, toolParts)), /grid-column: 2 \/ -2;/);
 
     for (const kind of ["ui-text-input", "ui-text-area"]) {
         assert.match(rule(outside, `.${kind}__action`), /margin-right: -0\.25rem;/, kind);
@@ -130,15 +152,17 @@ test("the tools' row stands between the field's insets with the groups' own half
 
     // The insets the columns take by appearance and size: the row's or the box's own padding and border.
     const insets: [string, string, string][] = [
-        [":is(.ui-input--filled, .ui-input--outline)", "--ui-field-inset", "calc(0.75rem + var(--ui-border-width, 1px))"],
+        [".ui-input--filled,\n.ui-input--outline", "--ui-field-inset", "calc(0.75rem + var(--ui-border-width, 1px))"],
         [".ui-input--ghost", "--ui-field-inset", "calc(0.5rem + var(--ui-border-width, 1px))"],
         [".ui-input--underline", "--ui-field-inset", "0px"],
         [".ui-input--small", "--ui-field-inset", "calc(0.375rem + var(--ui-border-width, 1px))"],
         [".ui-input--underline.ui-input--small", "--ui-field-inset", "0px"],
         [".ui-text-area", "--ui-text-area-inset", "calc(0.75rem + var(--ui-border-width, 1px))"],
         [".ui-text-area.ui-input--ghost", "--ui-text-area-inset", "calc(0.5rem + var(--ui-border-width, 1px))"],
-        [".ui-text-area.ui-input--underline", "--ui-text-area-inset", "0px"]
+        [".ui-text-area.ui-input--underline", "--ui-text-area-inset", "calc(0px)"]
     ];
+
+    insets[7][2] = "0px";
 
     for (const [selector, variable, value] of insets)
         assert.match(rules(outside, selector), new RegExp(`${escape(variable)}: ${escape(value)};`), selector);
@@ -175,21 +199,21 @@ test("a ghost button with words at a field's outer end stands its words on the i
 
 test("a group sent to the tools' row's other end stands at that end, two groups there in one pair, each with that end's half step", () => {
     // Beside the field a pair is no box, so each of its groups keeps its own side in the flex order.
-    assert.match(rule(outside, pair), /^\s*display: contents;\s*$/);
+    assert.match(rule(outside, pairs.join(",\n")), /^\s*display: contents;\s*$/);
 
     // Under it the row's end holds one item: the trailing tools, a leading group sent there, or the pair of both.
-    assert.match(rule(outside, `${roots}[data-ui-actions-below] > ${box} > ${tools}${endTools}`), /justify-self: end;/);
+    assert.match(rule(outside, under(`${roots}[data-ui-actions-below] > ${box}`, endToolParts)), /justify-self: end;/);
 
     for (const band of laidOut) {
         const notUnderline = `${roots}:not(.ui-input--underline)${band.root!.slice(roots.length)}`;
 
-        assert.match(rule(band.body, `${band.root} > ${box} > ${pair}`), /^\s*display: flex;\s*gap: var\(--ui-field-gap\);\s*$/, band.query);
+        assert.match(rule(band.body, under(`${band.root} > ${box}`, pairs, " > ", "  ")), /^\s*display: flex;\s*gap: var\(--ui-field-gap\);\s*$/, band.query);
         // None toward the row's middle, nor the words' step toward the side the group left beside the text.
-        assert.match(rule(band.body, `${band.root} > ${box} ${sentStart}`), /^\s*--ui-field-words-end: auto;\s*margin-right: 0;\s*$/, band.query);
-        assert.match(rule(band.body, `${band.root} > ${box} ${sentEnd}`), /^\s*--ui-field-words-start: auto;\s*margin-left: 0;\s*$/, band.query);
+        assert.match(rule(band.body, under(`${band.root} > ${box}`, sentStarts, " ", "  ")), /^\s*--ui-field-words-end: auto;\s*margin-right: 0;\s*$/, band.query);
+        assert.match(rule(band.body, under(`${band.root} > ${box}`, sentEnds, " ", "  ")), /^\s*--ui-field-words-start: auto;\s*margin-left: 0;\s*$/, band.query);
         // By itself it stands at the row's outer side, half a step into the inset, as the group of that side would.
-        assert.match(rule(band.body, `${notUnderline} > ${box} > ${sentStart}`), /^\s*margin-left: -0\.25rem;\s*$/, band.query);
-        assert.match(rule(band.body, `${notUnderline} > ${box} > ${sentEnd}`), /^\s*margin-right: -0\.25rem;\s*$/, band.query);
+        assert.match(rule(band.body, under(`${notUnderline} > ${box}`, sentStarts, " > ", "  ")), /^\s*margin-left: -0\.25rem;\s*$/, band.query);
+        assert.match(rule(band.body, under(`${notUnderline} > ${box}`, sentEnds, " > ", "  ")), /^\s*margin-right: -0\.25rem;\s*$/, band.query);
     }
 });
 
@@ -204,7 +228,7 @@ test("a text input's parts stand in the row's order after the leading in-field a
 test("a text area's text keeps the row between its in-field actions, all three ending on its last line", () => {
     assert.match(rule(outside, ".ui-text-area[data-ui-actions-below]"), /grid-template-columns: var\(--ui-text-area-inset\) auto minmax\(0, 1fr\) auto var\(--ui-text-area-inset\);/);
     assert.match(rule(outside, ".ui-text-area[data-ui-actions-below] > .ui-text-area__box > .ui-text-area__field"), /grid-column: 3;/);
-    assert.match(rule(outside, ".ui-text-area[data-ui-actions-below] > .ui-text-area__box > :is(.ui-text-area__field, .ui-text-area__action--in-field)"), /align-self: end;/);
+    assert.match(rule(outside, ".ui-text-area[data-ui-actions-below] > .ui-text-area__box > .ui-text-area__field,\n.ui-text-area[data-ui-actions-below] > .ui-text-area__box > .ui-text-area__action--in-field"), /align-self: end;/);
 });
 
 test("each group stands on its side of the field by its order, and a band's grid lets the keyboard walk its rows as they are drawn", () => {
@@ -213,18 +237,21 @@ test("each group stands on its side of the field by its order, and a band's grid
         assert.match(rules(outside, `${group}--leading`), /order: -1;/, `${group}--leading`);
     }
 
-    for (const band of laidOut)
-        assert.match(rule(band.body, band.root!), /reading-flow: grid-rows;/, band.query);
+    for (const band of laidOut) {
+        const tier = band.root!.slice(roots.length);
+
+        assert.match(rule(band.body, `.ui-text-area${tier},\n  .ui-text-input${tier}`), /reading-flow: grid-rows;/, band.query);
+    }
 });
 
-/** The body of the rule whose selector is exactly <selector>, or "" where there is none. */
+/** The body of the rule whose selector list is exactly <selector>, or "" where there is none. */
 function rule(text: string, selector: string): string {
-    return new RegExp(`(?:^|[}\\s])${escape(selector)} \\{([^}]*)\\}`).exec(text)?.[1] ?? "";
+    return new RegExp(`(?:^|\\})\\s*${escape(selector)} \\{([^}]*)\\}`).exec(text)?.[1] ?? "";
 }
 
-/** The bodies of every rule whose selector is exactly <selector>, one after another. */
+/** The bodies of every rule whose selector list is exactly <selector>, one after another. */
 function rules(text: string, selector: string): string {
-    return [...text.matchAll(new RegExp(`(?:^|[}\\s])${escape(selector)} \\{([^}]*)\\}`, "g"))].map(match => match[1]).join("");
+    return [...text.matchAll(new RegExp(`(?:^|\\})\\s*${escape(selector)} \\{([^}]*)\\}`, "g"))].map(match => match[1]).join("");
 }
 
 function escape(text: string): string {

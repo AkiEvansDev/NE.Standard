@@ -108,7 +108,8 @@ test("checkboxes, switches and toggle-group items hug their content width withou
 
 test("toggles keep label spacing and row-2 validation span while drawing no outer row wash contour", () => {
     for (const root of [".ui-checkbox", ".ui-switch"]) {
-        assert.match(bodiesOf(`${root}${labelled} > :is(.ui-text, .ui-validation-message)`), /margin-inline-start: 0\.5rem;/, root);
+        assert.match(bodiesOf(`${root}${labelled} > .ui-text`), /margin-inline-start: 0\.5rem;/, root);
+        assert.match(bodiesOf(`${root}${labelled} > .ui-validation-message`), /margin-inline-start: 0\.5rem;/, root);
         assert.match(bodiesOf(`${root} > .ui-validation-message`), /grid-column: 2 \/ -1;/, root);
     }
 

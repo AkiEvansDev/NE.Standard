@@ -186,6 +186,8 @@ public sealed partial class ResponsivePropertyCollisionTests
             "Nothing is swallowed — the chain is moved. On a ring the authored size is the ring's, and it is re-declared through the same `--ui-width` chain on `.ui-progress__dial`, which is the ring; the root goes back to `auto` so a label can stand beside it. The custom properties inherit, so the author's value still arrives."),
         new("ui-progress.less", ".ui-progress--circular", "height",
             "Paired with the `width` entry above — same relocation of the chain onto the ring."),
+        new("ui-sheet.less", "[data-ui-sheet][popover] .ui-menu-item:not(.ui-action-bar > *, .ui-temporal-input__time-cell)", "min-height",
+            "Swallowing a desktop entry's authored MinHeight is the point: once a popup menu is presented as a phone bottom sheet (`[data-ui-sheet][popover]`), every entry takes a 48 px (`3rem`) touch row alongside role-based options and menu items."),
         new("ui-temporal-input.less", ".ui-calendar[data-ui-id]", "max-width",
             "Swallowing the authored MaxWidth is the point: a calendar in place is never wider than the grid a date input's popup draws, whatever room or Width it is given, so a larger MaxWidth has nothing to allow and a smaller one would only leave the grid, held at its floor, overflowing the root. An authored Width below the grid still applies.")
     ];

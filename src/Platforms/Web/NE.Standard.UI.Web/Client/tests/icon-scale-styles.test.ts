@@ -125,7 +125,7 @@ test("the core's own glyphs are drawn at a step of the scale, or at the em of a 
 
 test("an icon-only button takes the scale's step by its size, where 1.25em of its label's type stood on half pixels", () => {
     // The button's own glyph alone, on the root or in a split button's main part, never a glyph in a list the button holds.
-    const icon = (button: string): string => `:where(${button}[data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description]) > .ui-button__content > .ui-text__icon, ${button}[data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description]) > .ui-split-button__main > .ui-button__content > .ui-text__icon)`;
+    const icon = (button: string): string => `:where(${button}[data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description]) > .ui-button__content > .ui-text__icon),\n:where(${button}[data-ui-text-icon]:not([data-ui-text-title], [data-ui-text-description]) > .ui-split-button__main > .ui-button__content > .ui-text__icon)`;
 
     assert.match(rule(icon(".ui-button")), new RegExp(`font-size: ${rem("md-lg")};`));
     assert.match(rule(icon(".ui-button--small")), new RegExp(`font-size: ${rem("md")};`));

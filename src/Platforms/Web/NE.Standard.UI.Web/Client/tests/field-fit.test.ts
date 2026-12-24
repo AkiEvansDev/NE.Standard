@@ -67,7 +67,8 @@ test("compound buttons and switchers among a field's or tab strip's actions keep
     }
 
     for (const host of [".ui-text-input__action", ".ui-text-area__action", ".ui-select__action"]) {
-        assert.match(declarationsOf(`.ui-input--small ${host} > .ui-button > :is(.ui-split-button__main, .ui-language-switcher__trigger)`), /padding: [^;]*0 0\.25rem\)/);
+        assert.match(declarationsOf(`.ui-input--small ${host} > .ui-button > .ui-split-button__main`), /padding: [^;]*0 0\.25rem\)/);
+        assert.match(declarationsOf(`.ui-input--small ${host} > .ui-button > .ui-language-switcher__trigger`), /padding: [^;]*0 0\.25rem\)/);
     }
 
     // Standalone button-shaped controls must appear before compact action hosts so host rules win ties, and follow 24 / 32 / 40 px paddings.

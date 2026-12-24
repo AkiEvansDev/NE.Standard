@@ -73,7 +73,7 @@ test("a button with words (title or description) is not hung on a glyph edge whi
 test("the switchers and quiet selects hang too: the theme switcher by its glyph, the language switcher and quiet select by their trigger padding", () => {
     assert.match(css, /\(\.ui-button--ghost, \.ui-button--link\)/);
     assert.match(css, /:is\(\.ui-button\[data-ui-text-icon\]:not\(\[data-ui-text-title\], \[data-ui-text-description\]\), \.ui-theme-switcher, \.ui-language-switcher\)/);
-    assert.match(css, /\.ui-select\.ui-select--quiet:is\(\.ui-input--title-inside, :not\(\[data-ui-text-title\], \[data-ui-text-icon\], \[data-ui-text-badge-icon\], \[data-ui-text-badge-title\]\)\)/);
+    assert.match(css, /\.ui-select\.ui-select--quiet:is\(\.ui-select\.ui-input--title-inside, \.ui-select:not\(\[data-ui-text-title\], \[data-ui-text-icon\], \[data-ui-text-badge-icon\], \[data-ui-text-badge-title\]\)\)/);
     assert.match(inset(".ui-theme-switcher"), /--ui-glyph-size: 1\.125rem;/);
     assert.match(inset(".ui-language-switcher"), /--ui-glyph-inset: 0\.75rem;/);
     assert.match(inset(".ui-select--quiet"), /--ui-glyph-inset: 0\.5rem;/);
@@ -115,11 +115,11 @@ test("the core's own bands are edges by default: a card header's far end (with c
 });
 
 test("an input's header action keeps its compact 16 px box round its 14 px glyph flush with the field's end and 2 px clear of its top rule", () => {
-    assert.match(css, /\.ui-input__header-action > :is\(:is\(\.ui-button\[data-ui-text-icon\]:not\(\[data-ui-text-title\], \[data-ui-text-description\]\), \.ui-theme-switcher, \.ui-language-switcher\):is\(\.ui-button--ghost, \.ui-button--link\), \.ui-select\.ui-select--quiet[^{]*\),\n\.ui-input__header-action > \.ui-stack-panel\.ui-orientation--horizontal > [^{]*\{\s*--ui-glyph-box: 1rem;\s*--ui-glyph-size: 0\.875rem;\s*--ui-glyph-inset: 0px;/);
+    assert.match(css, /\.ui-input__header-action > \.ui-button--ghost:is\(\.ui-button\[data-ui-text-icon\]:not\(\[data-ui-text-title\], \[data-ui-text-description\]\), \.ui-theme-switcher, \.ui-language-switcher\),[\s\S]*?\.ui-input__header-action > \.ui-stack-panel\.ui-orientation--horizontal > \.ui-flyout > \.ui-flyout__anchor > \.ui-select\.ui-select--quiet[^{]*\{\s*--ui-glyph-box: 1rem;\s*--ui-glyph-size: 0\.875rem;\s*--ui-glyph-inset: 0px;/);
 });
 
 test("a tab strip's action hangs by a field action's small box round its glyph, whatever the button's size", () => {
-    assert.match(css, /\.ui-tabs__actions > :is\(:is\(\.ui-button\[data-ui-text-icon\]:not\(\[data-ui-text-title\], \[data-ui-text-description\]\), \.ui-theme-switcher, \.ui-language-switcher\):is\(\.ui-button--ghost, \.ui-button--link\), \.ui-select\.ui-select--quiet[^{]*\),\n\.ui-tabs__actions > \.ui-tabs__tab-actions > [^{]*\{\s*--ui-glyph-box: 1\.5rem;/);
+    assert.match(css, /\.ui-tabs__actions > \.ui-button--ghost:is\(\.ui-button\[data-ui-text-icon\]:not\(\[data-ui-text-title\], \[data-ui-text-description\]\), \.ui-theme-switcher, \.ui-language-switcher\),[\s\S]*?\.ui-tabs__actions > \.ui-tabs__tab-actions > \.ui-flyout > \.ui-flyout__anchor > \.ui-select\.ui-select--quiet[^{]*\{\s*--ui-glyph-box: 1\.5rem;/);
 });
 
 test("a toast's close hangs past the toast's end by its 4 px inset, its cross on the content's edge", () => {

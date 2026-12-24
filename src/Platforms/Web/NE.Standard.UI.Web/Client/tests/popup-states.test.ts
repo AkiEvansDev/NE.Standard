@@ -128,5 +128,5 @@ test("a field lights its edge for no focus the pointer handed back, and a field 
 
     assert.doesNotMatch(css, /:focus-within \{\s*border-color: var\(--ui-mark-field\)/, "a field's edge lights on a bare :focus-within");
     assert.ok(css.includes(`${handedBack} {\n  border-color: var(--ui-mark-field);`), "a field's edge does not skip a focus the pointer handed back");
-    assert.match(css, /\n:is\(\.ui-invalid, \.ui-validation--warning, \.ui-validation--info\) > :is\([^)]*\) \{\s*border-color: var\(--ui-validation-color/, "a field with a message has no edge of its own");
+    assert.match(css, /\n:is\(\.ui-invalid, \.ui-validation--warning, \.ui-validation--info\) > \.ui-text-input__row,[\s\S]*?\{\s*border-color: var\(--ui-validation-color/, "a field with a message has no edge of its own");
 });

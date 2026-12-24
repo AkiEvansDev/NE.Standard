@@ -188,8 +188,8 @@ test("a bordered element's every width and corner comes through the border's cha
 });
 
 test("the guard reads the shared surfaces, a field's row and a button, so a list that drifted would show", () => {
-    for (const selector of [":is(.ui-surface, .ui-card, .ui-expander)", ".ui-text-input__row", ".ui-button", ".ui-table__scroll"])
-        assert.ok(all.some(rule => rule.selector === selector && rule.declarations.some(([property]) => property === "border-width")), `no border chain on ${selector}`);
+    for (const selector of [".ui-surface", ".ui-card", ".ui-expander", ".ui-text-input__row", ".ui-button", ".ui-table__scroll"])
+        assert.ok(all.some(rule => rule.selector.split(/,(?![^(]*\))/).map(part => part.trim()).includes(selector) && rule.declarations.some(([property]) => property === "border-width")), `no border chain on ${selector}`);
 });
 
 test("every approved flat declaration still exists, so the list never outlives its rule", () => {

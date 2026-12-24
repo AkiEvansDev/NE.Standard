@@ -54,9 +54,10 @@ test("a read-only time segment fills under a key's focus only", () => {
 });
 
 test("a quiet button brightens its parts under the pointer, never the root a popup inside is placed from", () => {
-    assert.doesNotMatch(css, /\.ui-button--link[^{,]*:hover \{\s*filter: brightness/, "a Link button filters its root");
+    assert.doesNotMatch(css, /\.ui-button--link[^{,>]*:hover \{\s*filter: brightness/, "a Link button filters its root");
     assert.doesNotMatch(css, /\):hover,\n[^{]*\{\s*background-color: transparent;\s*filter: brightness/, "a hovered row filters a quiet button's root");
-    assert.match(css, /:hover > :not\(\[role="menu"\], \[role="listbox"\], \.ui-split-button__menu\) \{\s*filter: brightness\(1\.25\);/, "a Link button's parts do not brighten");
+    assert.match(css, /:hover > \.ui-button__content,[\s\S]*?:hover > \.ui-language-switcher__trigger,[\s\S]*?:hover > \.ui-theme-switcher__icon \{\s*filter: brightness\(1\.25\);/, "a Link button's parts do not brighten");
+    assert.doesNotMatch(css, /:hover > \.(?:ui-split-button__menu|ui-language-switcher__menu|ui-select__popup)\b/, "a button's popup menu is filtered");
 });
 
 test("a quote paragraph's line is its own box, out of the reach of a tile's wash on the root's background", () => {

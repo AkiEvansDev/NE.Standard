@@ -12,7 +12,17 @@ import less from "less";
 
 const source = resolve(dirname(fileURLToPath(import.meta.url)), "../src/ui.less");
 const css = (await less.render(readFileSync(source, "utf8"), { filename: source })).css;
-const fields = ".ui-text-input__row, .ui-number-input__row, .ui-temporal-input__row, .ui-file-input__row, .ui-color-input__row, .ui-select__trigger";
+const fieldList = [".ui-text-input__row", ".ui-number-input__row", ".ui-temporal-input__row", ".ui-file-input__row", ".ui-color-input__row", ".ui-select__trigger"];
+const boxList = [...fieldList, ".ui-field-box"];
+const stateList = [...boxList, ".ui-image-input__surface"];
+
+function onBoxes(prefix: string, suffix = "", indent = ""): string {
+    return boxList.map(part => `${indent}${prefix} > ${part}${suffix}`).join(",\n");
+}
+
+function onStates(prefix: string, suffix = "", indent = ""): string {
+    return stateList.map(part => `${indent}${prefix} > ${part}${suffix}`).join(",\n");
+}
 
 /** The declarations of the first rule whose selector is exactly `selector`, or null. */
 function declarations(selector: string): string | null {
@@ -22,15 +32,15 @@ function declarations(selector: string): string | null {
 }
 
 test("a Filled field is the elevated ground alone at rest, rounded all round, and reveals a soft mark contour under the pointer", () => {
-    assert.equal(declarations(`.ui-input--filled > :is(${fields}),\n.ui-input--filled > .ui-field-box`), null);
+    assert.equal(declarations(onBoxes(".ui-input--filled")), null);
     assert.equal(declarations(".ui-input--filled.ui-image-input--inline > .ui-image-input__surface"), null);
     assert.doesNotMatch(css, /\.ui-input--tonal/);
     assert.match(css, /:where\(\.ui-input--filled:not\(\.ui-select--quiet\)[^{]*:hover \{\s*border-color: var\(--ui-color-mark\);/);
 });
 
 test("an Outline field's border and an Underline field's rule are the mark, not a divider's border", () => {
-    assert.match(declarations(`.ui-input--outline > :is(${fields}),\n.ui-input--outline > .ui-field-box`) ?? "", /border-color: var\(--ui-color-mark\);/);
-    assert.match(declarations(`.ui-input--underline > :is(${fields}),\n.ui-input--underline > .ui-field-box`) ?? "", /border-color: var\(--ui-color-mark\);/);
+    assert.match(declarations(onBoxes(".ui-input--outline")) ?? "", /border-color: var\(--ui-color-mark\);/);
+    assert.match(declarations(onBoxes(".ui-input--underline")) ?? "", /border-color: var\(--ui-color-mark\);/);
     assert.match(declarations(".ui-input--outline.ui-image-input--inline > .ui-image-input__surface") ?? "", /border-color: var\(--ui-color-mark\);/);
 });
 
@@ -54,19 +64,21 @@ test("a search's field in its list is drawn by the same rules, under a head wear
 
 test("a Ghost field shows its focus's wash under the pointer and no edge, steps up its text when hovered while focused, and drops its wash under a row's own wash", () => {
     const wash = /background: var\(--ui-wash-hover\);/;
-    const hover = /\n {2}:where\(\.ui-input--ghost[^{]*:hover,\s*:where\(\.ui-text-area\.ui-input--ghost[^{]*\) > \.ui-field-box:hover \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    const hover = /\n {2}:where\(\.ui-input--ghost[^{]*:hover \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    const boxHover = /\n {2}:where\(\.ui-text-area\.ui-input--ghost[^{]*\) > \.ui-field-box:hover \{([^}]*)\}/.exec(css)?.[1] ?? "";
 
     assert.match(hover, wash);
+    assert.match(boxHover, wash);
     assert.doesNotMatch(hover, /border-color/);
     assert.ok(!css.includes(":where(.ui-input--ghost:not(.ui-disabled):not(.ui-readonly)) > .ui-field-box:hover"), "every ghost box answers the pointer");
-    assert.match(css, /:where\(\.ui-input--ghost[^{]*:hover :is\(\.ui-field, \.ui-select__trigger-content, \.ui-language-switcher__label, \.ui-theme-switcher__label\)[^{]*\{\s*color: var\(--ui-text-selected\);/);
+    assert.match(css, /:where\(\.ui-input--ghost[^{]*:hover \.ui-field,[\s\S]*?:hover \.ui-theme-switcher__label \{\s*color: var\(--ui-text-selected\);/);
 
     const pictureRow = /\.ui-input--ghost\.ui-image-input:not\(\.ui-image-input--multiple\)[^{]*:hover \{([^}]*)\}/.exec(css)?.[1] ?? "";
 
     assert.match(pictureRow, wash);
     assert.doesNotMatch(css, /\.ui-key-value-action__value-input \.ui-input--ghost:not\([^{]*\):hover \{/);
 
-    const underRow = /\.ui-key-value-action__row[^{]*:hover \.ui-input--ghost:not\(\.ui-disabled\) > :is\([^)]*\) \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    const underRow = /\.ui-key-value-action__row[^{]*:hover \.ui-input--ghost:not\(\.ui-disabled\) > \.ui-text-input__row,[\s\S]*?\{([^}]*)\}/.exec(css)?.[1] ?? "";
 
     assert.match(underRow, /background: none;/);
 });
@@ -82,18 +94,16 @@ test("a range's track reads in the mark, a picture's drop edge rests in the bord
 
 test("a warning and an info colour a field's edge in their own colour as an error does, in every appearance and through a focus", () => {
     const marked = ":is(.ui-invalid, .ui-validation--warning, .ui-validation--info)";
-    const state = `${fields}, .ui-field-box, .ui-image-input__surface`;
     const focus = ":focus-within:where(:not([data-ui-pointer-focus], [data-ui-focus-within='pointer']))";
     const color = /var\(--ui-validation-color, var\(--ui-color-danger-ink\)\)/;
 
-    assert.match(declarations(`${marked} > :is(${state})`) ?? "", color);
-    assert.match(declarations(`${marked}:not(.ui-disabled):where(:not(.ui-input--no-focus-edge)) > :is(${state})${focus}`) ?? "", /border-color: var\(--ui-validation-color, var\(--ui-color-danger-ink\)\);/);
-    assert.ok(css.includes(`.ui-input--ghost${marked}:not(.ui-disabled) > :is(${state}):focus-within`), "a ghost's edge drops a message under focus");
+    assert.match(declarations(onStates(marked)) ?? "", color);
+    assert.match(declarations(onStates(`${marked}:not(.ui-disabled):where(:not(.ui-input--no-focus-edge))`, focus)) ?? "", /border-color: var\(--ui-validation-color, var\(--ui-color-danger-ink\)\);/);
+    assert.ok(css.includes(onStates(`.ui-input--ghost${marked}:not(.ui-disabled)`, ":focus-within")), "a ghost's edge drops a message under focus");
     assert.ok(css.includes(":not(.ui-invalid, .ui-validation--warning, .ui-validation--info) > .ui-image-input__surface"), "a picture's hover covers a message's edge");
 });
 
 test("a field told to leave out its focus edge draws no brand edge under a focus, and the forced palette still marks it", () => {
-    const state = `${fields}, .ui-field-box, .ui-image-input__surface`;
     const focus = ":focus-within:where(:not([data-ui-pointer-focus], [data-ui-focus-within='pointer']))";
     const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(match => ({ selector: match[1].trim(), body: match[2] }));
     const edges = rules.filter(rule => rule.selector.includes(focus) && rule.body.includes("var(--ui-mark-field)") && !rule.selector.startsWith(".ui-color-input__field-input"));
@@ -103,8 +113,8 @@ test("a field told to leave out its focus edge draws no brand edge under a focus
     for (const rule of edges)
         assert.ok(rule.selector.split(",\n").filter(part => part.includes(focus)).every(part => part.includes(":where(:not(.ui-input--no-focus-edge))")), `a focus edge drawn without the guard: ${rule.selector}`);
 
-    assert.match(declarations(`:not(.ui-disabled):where(:not(.ui-input--no-focus-edge)) > :is(${state})${focus}`) ?? "", /border-color: var\(--ui-mark-field\);/, "the shared focus border is missing");
-    assert.match(declarations(`  :not(.ui-disabled) > :is(${state})${focus}`) ?? "", /outline: 2px solid Highlight;/, "the forced palette drops the field's focus");
+    assert.match(declarations(onStates(":not(.ui-disabled):where(:not(.ui-input--no-focus-edge))", focus)) ?? "", /border-color: var\(--ui-mark-field\);/, "the shared focus border is missing");
+    assert.match(declarations(onStates(":not(.ui-disabled)", focus, "  ")) ?? "", /outline: 2px solid Highlight;/, "the forced palette drops the field's focus");
 });
 
 test("disabled Filled controls compensate their ground share under 0.4 root opacity and sideways tables keep max-content header tracks", () => {

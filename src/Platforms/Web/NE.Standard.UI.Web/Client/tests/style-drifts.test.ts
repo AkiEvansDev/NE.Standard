@@ -170,5 +170,265 @@ test("every toggle group, scrolling host and stacked switcher label shares its m
     assert.match(bodiesOf(":is(.ui-select, .ui-switcher-field):not(.ui-disabled):not(.ui-readonly):not([data-ui-select-locked]) > .ui-select__trigger:not([data-ui-inner-pointer~=\"hover\"]):hover .ui-select__chevron"), /color: var\(--ui-color-on-surface\);/);
     assert.match(bodiesOf(":is(.ui-select--open, .ui-language-switcher--open, .ui-theme-switcher--open) .ui-select__chevron"), /color: var\(--ui-color-on-surface\);/);
     assert.match(bodiesOf(":is(.ui-select--open, .ui-language-switcher--open, .ui-theme-switcher--open) .ui-select__chevron::before"), /transform: rotate\(180deg\);/);
-    assert.match(bodiesOf(":is(.ui-field, .ui-select__trigger-content, .ui-language-switcher__label, .ui-theme-switcher__label)"), /color: var\(--ui-text-selected\);/);
+    assert.match(bodiesOf(":hover .ui-language-switcher__label"), /color: var\(--ui-text-selected\);/);
+    assert.match(bodiesOf(":hover .ui-theme-switcher__label"), /color: var\(--ui-text-selected\);/);
+});
+
+function scanTopSelector(selector: string, visit: (character: string, index: number) => boolean | void): void {
+    let depth = 0;
+    let brackets = 0;
+    let quote: string | null = null;
+
+    for (let index = 0; index < selector.length; index++) {
+        const character = selector[index];
+
+        if (quote !== null) {
+            if (character === "\\")
+                index++;
+            else if (character === quote)
+                quote = null;
+
+            continue;
+        }
+
+        if (character === "\"" || character === "'") {
+            quote = character;
+            continue;
+        }
+
+        if (character === "\\") {
+            index++;
+            continue;
+        }
+
+        if (character === "(") {
+            depth++;
+            continue;
+        }
+
+        if (character === ")") {
+            depth--;
+            continue;
+        }
+
+        if (character === "[") {
+            if (depth === 0 && brackets === 0 && visit(character, index) === false)
+                return;
+
+            brackets++;
+            continue;
+        }
+
+        if (character === "]") {
+            brackets--;
+            continue;
+        }
+
+        if (depth === 0 && brackets === 0 && visit(character, index) === false)
+            return;
+    }
+}
+
+function splitTopSelectorList(selectorList: string): string[] {
+    const parts: string[] = [];
+    let last = 0;
+
+    scanTopSelector(selectorList, (character, index) => {
+        if (character === ",") {
+            parts.push(selectorList.slice(last, index).trim());
+            last = index + 1;
+        }
+    });
+
+    parts.push(selectorList.slice(last).trim());
+    return parts.filter(part => part.length > 0);
+}
+
+function subjectStartIndex(selector: string): number {
+    let start = 0;
+
+    scanTopSelector(selector, (character, index) => {
+        if (character === ">" || character === "+" || character === "~" || character === " ")
+            start = index + 1;
+    });
+
+    return start;
+}
+
+function hasSubjectFeature(compound: string): boolean {
+    const stripped = compound.replace(/::?(?:before|after|placeholder|selection|backdrop|marker|-webkit-[\w-]+|details-content)(?:\(.*\))?$/, "");
+
+    if (/^[a-zA-Z]/.test(stripped))
+        return true;
+
+    let feature = false;
+
+    scanTopSelector(stripped, character => {
+        if (character === "." || character === "#" || character === "[") {
+            feature = true;
+            return false;
+        }
+    });
+
+    if (feature)
+        return true;
+
+    const group = /^:(?:is|where)\((.*)\)$/.exec(stripped);
+
+    return group !== null && splitTopSelectorList(group[1]).every(argument => subjectStartIndex(argument) === 0 && hasSubjectFeature(argument));
+}
+
+test("no interactive state rule ends in a featureless subject or negates ancestor role/aria state across a subtree", () => {
+    const dynamicLeft = /:(?:hover|active|focus|focus-visible|focus-within)\b|\[data-ui-(?:drawer-open|focus-within|pointer-focus)\b/;
+    const dynamicDescendantNot = /:not\((?:[^()]|\([^()]*\))*\[(?:role|aria-(?:expanded|selected|modal|checked|current|pressed))\b(?:[^()]|\([^()]*\))*\s+\*\)/;
+    const featurelessInteractive: string[] = [];
+    const roleSubtreeNegations: string[] = [];
+
+    for (const rule of rules) {
+        if (rule.selector.startsWith("@"))
+            continue;
+
+        for (const selector of splitTopSelectorList(rule.selector)) {
+            const split = subjectStartIndex(selector);
+
+            if (split > 0 && dynamicLeft.test(selector.slice(0, split)) && !hasSubjectFeature(selector.slice(split)))
+                featurelessInteractive.push(selector);
+
+            if (dynamicDescendantNot.test(selector))
+                roleSubtreeNegations.push(selector);
+        }
+    }
+
+    assert.deepEqual(featurelessInteractive, []);
+    assert.deepEqual(roleSubtreeNegations, []);
+});
+
+function hasBlinkSubjectBucket(selector: string): boolean {
+    const compound = selector.slice(subjectStartIndex(selector)).trim();
+    let index = 0;
+    let bare = "";
+    const pseudos: { readonly name: string; readonly arg: string | null }[] = [];
+
+    while (index < compound.length) {
+        const character = compound[index];
+
+        if (character === "[")
+            return true;
+
+        if (character === ":") {
+            let end = index;
+
+            while (end < compound.length && compound[end] === ":")
+                end++;
+
+            while (end < compound.length && /[a-zA-Z0-9_-]/.test(compound[end]))
+                end++;
+
+            const name = compound.slice(index, end).toLowerCase();
+
+            if (compound[end] === "(") {
+                let depth = 1;
+                let cursor = end + 1;
+
+                while (cursor < compound.length && depth > 0) {
+                    const current = compound[cursor];
+
+                    if (current === "\"" || current === "'") {
+                        const quote = current;
+                        cursor++;
+
+                        while (cursor < compound.length && compound[cursor] !== quote) {
+                            if (compound[cursor] === "\\")
+                                cursor++;
+
+                            cursor++;
+                        }
+                    }
+                    else if (current === "(") {
+                        depth++;
+                    }
+                    else if (current === ")") {
+                        depth--;
+                    }
+
+                    cursor++;
+                }
+
+                pseudos.push({ name, arg: compound.slice(end + 1, cursor - 1).trim() });
+                index = cursor;
+                continue;
+            }
+
+            pseudos.push({ name, arg: null });
+            index = end;
+            continue;
+        }
+
+        bare += character;
+        index++;
+    }
+
+    if (/#[a-zA-Z0-9_-]+/.test(bare) || /\.[a-zA-Z0-9_-]+/.test(bare) || /^[a-zA-Z][a-zA-Z0-9-]*/.test(bare))
+        return true;
+
+    for (const pseudo of pseudos) {
+        if (pseudo.name === ":root" || pseudo.name === ":focus" || pseudo.name === ":focus-visible" || pseudo.name === "::-webkit-scrollbar" || pseudo.name.startsWith("::view-transition"))
+            return true;
+
+        if ((pseudo.name === ":is" || pseudo.name === ":where") && pseudo.arg !== null) {
+            const branches = splitTopSelectorList(pseudo.arg);
+
+            if (branches.length === 1 && !branches[0].startsWith(":not(") && hasBlinkSubjectBucket(branches[0]))
+                return true;
+        }
+    }
+
+    return !pseudos.some(pseudo => (pseudo.name === ":is" || pseudo.name === ":where") && pseudo.arg !== null && splitTopSelectorList(pseudo.arg).length > 1);
+}
+
+test("no rule across core or add-on stylesheets lands in Blink's universal bucket via a multi-branch :is() or :where() subject", async () => {
+    const addonSources = [
+        "../../../../../../addons/Charts/src/NE.Standard.UI.Web.Charts/Client/src/styles/ui-charts.less",
+        "../../../../../../addons/CodeInput/src/NE.Standard.UI.Web.CodeInput/Client/src/styles/ui-code-input.less",
+        "../../../../../../addons/CodeInput/src/NE.Standard.UI.Web.CodeInput/Client/src/styles/ui-markdown.less",
+        "../../../../../../addons/DataGrid/src/NE.Standard.UI.Web.DataGrid/Client/src/styles/ui-data-grid.less",
+        "../../../../../../addons/Graph/src/NE.Standard.UI.Web.Graph/Client/src/styles/ui-graph.less"
+    ];
+    const stylesheets: { readonly name: string; readonly css: string }[] = [{ name: "ui.less", css }];
+
+    for (const relativePath of addonSources) {
+        const full = resolve(dirname(fileURLToPath(import.meta.url)), relativePath);
+
+        try {
+            let content = readFileSync(full, "utf8");
+
+            if (full.endsWith("ui-markdown.less"))
+                content = `@import (reference) "../../plugin/ne-standard-ui.less";\n@import (reference) "./ui-code-input.less";\n${content}`;
+
+            const rendered = await less.render(content, { filename: full });
+            stylesheets.push({ name: relativePath.slice(relativePath.lastIndexOf("/") + 1), css: rendered.css });
+        }
+        catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+                throw error;
+        }
+    }
+
+    const unbucketed: string[] = [];
+
+    for (const sheet of stylesheets) {
+        for (const match of sheet.css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+            const header = match[1].trim();
+
+            if (header.startsWith("@") || header === "from" || header === "to" || /^\d+%$/.test(header))
+                continue;
+
+            for (const selector of splitTopSelectorList(header)) {
+                if (!hasBlinkSubjectBucket(selector))
+                    unbucketed.push(`${sheet.name}: ${selector.replace(/\s+/g, " ")}`);
+            }
+        }
+    }
+
+    assert.deepEqual(unbucketed, []);
 });

@@ -80,20 +80,23 @@ test("an open bottom sheet (a phone's context menu or list popup) colours the sy
 
     const engine = new WindowFootEngine({ root: real(fakeDocument) });
 
-    assert.equal(fakeDocument.documentElement.style["--ui-window-foot"], "color-mix(in srgb, rgb(0, 0, 0) 60%, rgb(18, 18, 18))");
+    assert.equal(fakeDocument.documentElement.style["background-color"], "color-mix(in srgb, rgb(0, 0, 0) 60%, rgb(18, 18, 18))");
 
     presentSheet(real(menu), { close: () => undefined, trapsTab: false });
-    assert.equal(fakeDocument.documentElement.style["--ui-window-foot"], "rgb(34, 34, 34)");
+    assert.equal(fakeDocument.documentElement.style["background-color"], "rgb(34, 34, 34)");
 
     releaseSheet(real(menu));
-    assert.equal(fakeDocument.documentElement.style["--ui-window-foot"], "color-mix(in srgb, rgb(0, 0, 0) 60%, rgb(18, 18, 18))");
+    assert.equal(fakeDocument.documentElement.style["background-color"], "color-mix(in srgb, rgb(0, 0, 0) 60%, rgb(18, 18, 18))");
 
     engine.dispose();
+    assert.equal(fakeDocument.documentElement.style["background-color"], undefined);
+    assert.equal(fakeDocument.documentElement.style["--ui-window-foot"], undefined, "no custom property on <html>: one would restyle every node under it");
 });
 
-test("the document's background is the foot's colour, none without one; a foot on the edge keeps clear of the bar in its colour", () => {
-    assert.match(rule("html"), /background-color: var\(--ui-window-foot, transparent\);/);
+test("the document's background is transparent without a foot; a foot on the edge keeps clear of the bar, its colour written inline", () => {
+    assert.match(rule("html"), /background-color: transparent;/);
     assert.match(rule("[data-ui-window-foot][data-ui-window-foot-edge]"), /border-bottom: env\(safe-area-inset-bottom, 0px\) solid var\(--ui-window-foot-ink, transparent\);/);
+    assert.doesNotMatch(css, /--ui-window-foot(?![-a-z])/);
 });
 
 test("the toasts stand over the system bar the page runs under, a bottom bar's lift holding it already", () => {

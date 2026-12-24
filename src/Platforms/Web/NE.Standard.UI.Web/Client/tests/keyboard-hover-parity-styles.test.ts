@@ -18,10 +18,11 @@ test("a link button keeps its brand ink and brightens its parts on keyboard focu
     assert.ok(linkFocus !== undefined, "no keyboard-focus rule for .ui-button--link");
     assert.doesNotMatch(linkFocus.body, /(?:^|[\s;])color:/);
 
-    const linkBrighten = rules.find(rule => rule.selector.includes(".ui-button.ui-button--link") && rule.selector.includes(":focus-visible") && rule.selector.includes("> :not("));
+    const linkBrighten = rules.find(rule => rule.selector.includes(".ui-button.ui-button--link") && rule.selector.includes(":focus-visible") && rule.selector.includes("> .ui-button__content"));
 
     assert.ok(linkBrighten !== undefined, "no part-brightening rule for .ui-button--link");
     assert.match(linkBrighten.body, /filter:\s*brightness\(1\.25\)/);
+    assert.ok(linkBrighten.selector.includes("> .ui-split-button__main"), "menu-mode split link button parts are not brightened");
 });
 
 test("a surface split button washes its focused part rather than darkening it with the filled shade", () => {

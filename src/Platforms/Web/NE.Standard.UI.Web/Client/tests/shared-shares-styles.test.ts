@@ -40,7 +40,7 @@ test("a scrollbar's thumb and a dragged bar's thick line are one ink at rest and
     for (const selector of ["*::-webkit-scrollbar-thumb", ".ui-overlay-scrollbar__thumb::before", ".ui-grid-splitter.ui-orientation--vertical[data-ui-splitting]::before"])
         assert.ok(rule(selector).includes(`background: ${rest};`), `${selector} is not the scroll ink`);
 
-    for (const selector of ["*::-webkit-scrollbar-thumb:hover", ":is(.ui-overlay-scrollbar__thumb:hover, .ui-overlay-scrollbar__thumb--held)::before"])
+    for (const selector of ["*::-webkit-scrollbar-thumb:hover", ".ui-overlay-scrollbar__thumb:is(:hover, .ui-overlay-scrollbar__thumb--held)::before"])
         assert.ok(rule(selector).includes(`background: ${hover};`), `${selector} is not the scroll ink under the pointer`);
 });
 

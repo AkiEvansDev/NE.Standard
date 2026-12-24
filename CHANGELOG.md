@@ -2,18 +2,14 @@
 
 Each section below becomes the GitHub release body for that tag and is removed from this file after the release is cut; published history lives on the [Releases page](https://github.com/AkiEvansDev/NE.Standard/releases).
 
-## 2.22.6
-
-### Added
-
-- `IScrollableComponent.ScrollAnchorSmooth` and `ScrollableComponentExtensions.AnchorToEnd(bool smooth)` (`data-ui-scroll-anchor-smooth`) for smooth `rAF` glide on end-anchored viewports that yields immediately on upward reader scroll, with `UIComponentConstructorAnalyzer` mapping for `AnchorToEnd(smooth)`.
-- `ItemsViewComponent.EndReserve` (`SetEndReserve` with responsive `UIResponsive<double>` support via `--ui-items-view-end-reserve` / `--ui-scroll-end-reserve` on `[data-ui-items-host]::after`), arming absorbing trailing space below newly appended or reset tail rows on end-anchored views so initial streamed lines grow without shifting history above.
+## 2.22.7
 
 ### Changed
 
-- Switched vertical stack `ItemsViewComponent` hosts from flex column to block flow (`display: flow-root` with `:nth-child` margin spacing) so growing a streaming row re-lays out only that row instead of every sibling.
-- Reduced client style and DOM churn during streaming and periodic ticks by skipping root/host pointer-focus attribute toggles on row-internal focusable presses and roving rows carrying `tabindex`, and by lazily invalidating the DOM registry and skipping unaffected row-binding scans on periodic relative-moment rewrites.
+- Wrote `WindowFoot` surface color directly as `background-color` on `<html>` (with `--ui-window-foot-ink` kept on the foot element) instead of a root custom property, avoiding whole-document style recalculations when modal dialogs, drawers, or popovers open and close.
+- Replaced featureless `> :not(...)` button hover brightening with explicit `.ui-brighten-button-parts()` selectors and expanded multi-branch `:is(...)` / `:where(...)` CSS subjects into bucketed selectors across the core stylesheet and plugin mixins to avoid Blink subtree invalidations and universal-bucket style matching.
+- Eliminated forced synchronous layout flushes in `soleControlOf` (skipping `getClientRects()` on rows with no pressable controls), `SideDrawerEngine` (reading focus and restoring it before settling drawer motion), and `OwnedPopups` (batching `describe` attribute writes before `place` layout reads).
 
 ### Fixed
 
-- Updated `keepShownRow` in `ItemsWindowEngine` to record the row's updated content offset after restoring scroll position so subsequent layouts without a fresh `noteShownRow` stay idempotent.
+- Updated `ScrollAnchorEngine` to snap end-anchored containers immediately on container box resizes, guard against transient `scrollTop` clamps while an auto-growing field replaces text or the viewport expands, and react to `BindEndReserve` property patches (`0` to positive and back to `0`) instead of a row-shrink heuristic.
