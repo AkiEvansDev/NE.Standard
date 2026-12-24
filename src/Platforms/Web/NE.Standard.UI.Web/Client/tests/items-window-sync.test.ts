@@ -165,3 +165,68 @@ test("an end-anchored feed invalidated during a command reveals the end window w
     assert.deepEqual(asked, ["End"]);
     assert.equal(host.scrollTop, 3000);
 });
+
+test("an end-anchored cursor feed standing at its end does not pull scrollTop backward when top rows trim or the viewport resizes", () => {
+    let resizeCallback = null as (() => void) | null;
+    const savedResize = globalThis.ResizeObserver;
+
+    globalThis.ResizeObserver = class {
+        public constructor(callback: () => void) {
+            resizeCallback = callback;
+        }
+
+        public observe(): void {
+        }
+
+        public unobserve(): void {
+        }
+
+        public disconnect(): void {
+        }
+    } as unknown as typeof ResizeObserver;
+
+    try {
+        const host = FakeElement.of("ui-items-view__host", {
+            "data-ui-items-host": "",
+            "data-ui-host-mode": "windowed",
+            "data-ui-scroll-anchor": "End",
+            "data-ui-window-more-before": "true"
+        });
+        const r1 = FakeElement.of("ui-items-view__item", { "data-ui-key": "m1" });
+        const r2 = FakeElement.of("ui-items-view__item", { "data-ui-key": "m2" });
+        const r3 = FakeElement.of("ui-items-view__item", { "data-ui-key": "m3" });
+
+        r1.rect = { left: 0, top: -200, width: 800, height: 200 };
+        r2.rect = { left: 0, top: 0, width: 800, height: 300 };
+        r3.rect = { left: 0, top: 300, width: 800, height: 300 };
+        host.rect = { left: 0, top: 0, width: 800, height: 600 };
+        host.scrollTop = 400;
+        Object.assign(host, { scrollHeight: 1000 });
+
+        const component = FakeElement.of("ui-items-view ui-items-view--indicator", { "data-ui-id": "42" }).append(host.append(r1, r2, r3));
+
+        fakeDocument.body.replaceChildren(component);
+
+        const engine = new ItemsWindowEngine({ root: real<ParentNode>(fakeDocument.body), requestWindow: async () => undefined });
+
+        engine.noteShownRows();
+
+        // Top row m1 trims (-200px) while a new reply row appends (+200px); `r2` shifted up in host coordinates, yet end-anchored scroll stays put.
+        r1.remove();
+        r2.rect = { left: 0, top: -200, width: 800, height: 300 };
+        r3.rect = { left: 0, top: 100, width: 800, height: 300 };
+        const r4 = FakeElement.of("ui-items-view__item", { "data-ui-key": "m4" });
+        r4.rect = { left: 0, top: 400, width: 800, height: 200 };
+        host.append(r4);
+
+        engine.sync([real<Element>(host)]);
+        assert.equal(host.scrollTop, 400);
+
+        // Composer / virtual keyboard resize afterward must not replay any stale `shown` snapshot either.
+        resizeCallback?.();
+        assert.equal(host.scrollTop, 400);
+    }
+    finally {
+        globalThis.ResizeObserver = savedResize;
+    }
+});

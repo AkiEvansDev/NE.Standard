@@ -20,14 +20,15 @@ public static class ScrollStyleRenderer
     private static readonly WebDomOperation[] YOperations = [WebDomOperation.Class(converter: WebDomConverters.ScrollYClass)];
     private static readonly WebDomOperation[] SnapOperations = [WebDomOperation.Class(converter: WebDomConverters.ScrollSnapClass)];
     private static readonly WebDomOperation[] AnchorOperations = [WebDomOperation.Attribute(WebAttributes.ScrollAnchor)];
+    private static readonly WebDomOperation[] AnchorSmoothOperations = [WebDomOperation.ToggleAttribute(WebAttributes.ScrollAnchorSmooth, condition: WebValueCondition.IsTrue)];
     private static readonly WebDomOperation[] FadeOperations = [WebDomOperation.ToggleAttribute(ScrollFadeAttribute, condition: WebValueCondition.IsTrue)];
 
     /// <summary>Onto the component's root, which scrolls itself.</summary>
     public static void RenderScroll(WebRenderContext context, IHtmlElementBuilder root)
-        => RenderScroll(context, root, XOperations, YOperations, SnapOperations, AnchorOperations, FadeOperations);
+        => RenderScroll(context, root, XOperations, YOperations, SnapOperations, AnchorOperations, FadeOperations, AnchorSmoothOperations);
 
     /// <summary>Onto an element inside the root, each property's patch aimed by its own operations.</summary>
-    public static void RenderScroll(WebRenderContext context, IHtmlElementBuilder target, WebDomOperation[] horizontal, WebDomOperation[] vertical, WebDomOperation[] snap, WebDomOperation[] anchor, WebDomOperation[]? fade = null)
+    public static void RenderScroll(WebRenderContext context, IHtmlElementBuilder target, WebDomOperation[] horizontal, WebDomOperation[] vertical, WebDomOperation[] snap, WebDomOperation[] anchor, WebDomOperation[]? fade = null, WebDomOperation[]? anchorSmooth = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(target);
@@ -62,5 +63,11 @@ public static class ScrollStyleRenderer
             if (value == true)
                 _ = element.Attribute(ScrollFadeAttribute);
         }, fade ?? FadeOperations);
+
+        _ = WebComponentRendererBase.RenderProperty<bool?>(context, target, IScrollableComponent.ScrollAnchorSmoothProperty, static (element, value) =>
+        {
+            if (value == true)
+                _ = element.Attribute(WebAttributes.ScrollAnchorSmooth);
+        }, anchorSmooth ?? AnchorSmoothOperations);
     }
 }

@@ -554,6 +554,8 @@ public static class WebAttributes
     public const string RowLimits = "data-ui-row-limits";
 
     public const string ScrollAnchor = "data-ui-scroll-anchor";
+    /// <summary>On an end-anchored scrolling viewport: glides smoothly as trailing content grows rather than jumping immediately.</summary>
+    public const string ScrollAnchorSmooth = "data-ui-scroll-anchor-smooth";
     /// <summary>On a scrolling viewport: its top and bottom edges softly fade while content is scrolled beneath them.</summary>
     public const string ScrollFade = "data-ui-scroll-fade";
     /// <summary>On a component root: the scroll group it scrolls with.</summary>

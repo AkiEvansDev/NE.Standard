@@ -143,3 +143,59 @@ test("SSR items-view row bound to MenuItem.Title with a controller-only UIPhrase
     const datedItem = { id: "chat-2", title: { key: "chatai.chats.at", args: { at: { moment: "2026-09-23T12:00:00.000Z", format: "date" } } } };
     assert.equal(itemMatchesFilters(undefined, datedItem, new PropertyStateStore(), { filters: [], sorts: [], search: "2026-09-23" }), true);
 });
+
+test("rewriteRowWords with holdsPageWritten skips DOM queries for item scopes that hold no page-written values", () => {
+    const metadata = new MetadataIndex({
+        propertyDefinitions: [{
+            propertyId: "standard.text:Title",
+            componentTypeKey: "standard.text",
+            propertyName: "Title",
+            translatable: true,
+            operations: [{ kind: "Text" }]
+        }],
+        bindings: [
+            { bindingId: 1, componentId: 12, propertyId: "standard.text:Title", mode: "OneWay", itemTemplate: "[].title", itemTemplateParameters: [{ kind: "Dynamic", componentId: 11 }] },
+            { bindingId: 2, componentId: 22, propertyId: "standard.text:Title", mode: "OneWay", itemTemplate: "[].text", itemTemplateParameters: [{ kind: "Dynamic", componentId: 21 }] }
+        ],
+        events: [],
+        interactions: [],
+        validations: [],
+        validationTargets: [],
+        items: [],
+        itemsFilterSort: []
+    });
+    const renderer = new ItemsTemplateRenderer(
+        metadata,
+        new ItemsTemplateRegistry(new DomRegistry(FakeElement.of("root") as unknown as ParentNode)),
+        { converters: { convert: (_name, value) => value }, rowDecorators: { get: () => undefined } },
+        { apply: ({ target, convertedValue }) => { target.textContent = String(convertedValue ?? ""); } },
+        new PropertyStateStore()
+    );
+
+    const page = FakeElement.of("page");
+    const chatRow = FakeElement.of("ui-container", { "data-ui-id": "11", "data-ui-key": "chat-1" });
+    const chatText = FakeElement.of("ui-text", { "data-ui-id": "12", "data-ui-bind-title": "1" });
+    const feedRow = FakeElement.of("ui-container", { "data-ui-id": "21", "data-ui-key": "msg-1" });
+    const feedText = FakeElement.of("ui-text", { "data-ui-id": "22", "data-ui-bind-title": "2" });
+
+    page.append(chatRow.append(chatText), feedRow.append(feedText));
+
+    renderer.registerItemScope(chatRow as unknown as Element, 11, {
+        id: "chat-1",
+        title: { key: "chatai.chats.at", args: { at: { moment: "2026-09-23T12:00:00.000Z", format: "relative" } } }
+    });
+    renderer.registerItemScope(feedRow as unknown as Element, 21, { id: "msg-1", text: "Plain message" });
+
+    const queried: string[] = [];
+    const originalQuery = page.querySelectorAll.bind(page);
+
+    page.querySelectorAll = (selector: string) => {
+        queried.push(selector);
+        return originalQuery(selector);
+    };
+
+    renderer.rewriteRowWords(page as unknown as ParentNode, holdsPageWritten);
+
+    assert.equal(queried.length, 1);
+    assert.match(queried[0], /"1"/);
+});

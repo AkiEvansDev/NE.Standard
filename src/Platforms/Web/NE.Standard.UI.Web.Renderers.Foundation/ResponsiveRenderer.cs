@@ -113,6 +113,12 @@ public static class ResponsiveRenderer
         ApplyResponsiveSpacing(context, target, context.Node.TypeKey, property, cssVariableName);
     }
 
+    public static void ApplyResponsiveSpacing(WebRenderContext context, IHtmlElementBuilder target, UIProperty property, string cssVariableName, string? part)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ApplyResponsive<double>(context, target, context.Node.TypeKey, property, cssVariableName, WebCssValues.Pixels, WebDomConverters.ResponsivePixelsCss, part: part);
+    }
+
     public static void ApplyResponsiveSpacing(WebRenderContext context, IHtmlElementBuilder target, string propertyOwnerTypeKey, UIProperty property, string cssVariableName)
         => ApplyResponsive<double>(context, target, propertyOwnerTypeKey, property, cssVariableName, WebCssValues.Pixels, WebDomConverters.ResponsivePixelsCss);
 

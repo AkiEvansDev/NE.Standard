@@ -127,3 +127,15 @@ test("a press outside the list leaves its box as it is", () => {
 
     assert.equal(host.getAttribute("tabindex"), "-1");
 });
+
+test("a press on a row's own button leaves the list root unmarked and the host box's tabindex untouched", () => {
+    const { root, host, text } = list();
+    const button = FakeElement.of("ui-button", {}, "button");
+
+    text.append(button);
+    root.removeAttribute("data-ui-pointer-focus");
+    press("pointerdown", button);
+
+    assert.equal(root.hasAttribute("data-ui-pointer-focus"), false);
+    assert.equal(host.getAttribute("tabindex"), "-1");
+});

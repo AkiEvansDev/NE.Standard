@@ -69,5 +69,5 @@ public sealed class OrderSource : UIItemSourceBase<OrderItem>
   - `Move(item, oldIndex, newIndex)`
   - `Remove(key, sourceIndex?)`
   - `Invalidate()` (forces the client to re-request the window from its current edge, including `AnchorToEnd` chat views); `LoadWindowAsync` reads a window on the server, and `UIComparisonEvaluator` evaluates `UIItemsQuery` filters in memory.
-- Use `.AnchorToEnd()` for chat/log views that start at the bottom and load older history when scrolling up.
+- Use `.AnchorToEnd()` for chat/log views that start at the bottom and load older history when scrolling up, or `.AnchorToEnd(smooth: true)` with `.SetEndReserve(200)` on streaming chat feeds so newly appended replies grow into an absorbing bottom cushion before gliding smoothly.
 - Use `.SetLoadingLook(UIItemsLoadingLook.Indicator)` when rows have variable heights.

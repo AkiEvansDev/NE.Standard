@@ -3256,6 +3256,45 @@
       ]
     },
     {
+      "name": "ScrollStyleRenderer.cs#6: ScrollAnchorSmooth",
+      "site": "ScrollStyleRenderer.cs#6",
+      "component": "patch-scroll-anchor-smooth",
+      "property": "ScrollAnchorSmooth",
+      "element": "root",
+      "targets": [
+        null,
+        "root"
+      ],
+      "attributes": [
+        "data-ui-scroll-anchor-smooth"
+      ],
+      "classes": [],
+      "styles": [],
+      "operations": [
+        {
+          "kind": "ToggleAttribute",
+          "name": "data-ui-scroll-anchor-smooth",
+          "condition": "IsTrue"
+        }
+      ],
+      "states": [
+        {
+          "value": false,
+          "attributes": {},
+          "classes": [],
+          "styles": {}
+        },
+        {
+          "value": true,
+          "attributes": {
+            "data-ui-scroll-anchor-smooth": ""
+          },
+          "classes": [],
+          "styles": {}
+        }
+      ]
+    },
+    {
       "name": "SelectionStyleRenderer.cs#1: SelectionStyle",
       "site": "SelectionStyleRenderer.cs#1",
       "component": "patch-selection-style",

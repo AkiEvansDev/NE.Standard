@@ -137,6 +137,13 @@ public abstract partial class ItemsViewComponent<T> : GroupedItemsComponentBase<
     public UIResponsive<double>? ContentMaxWidth { get; set; }
 
     /// <summary>
+    /// Gets or sets the absorbing trailing room in pixels armed below newly appended or reset tail rows on an end-anchored view,
+    /// optionally overridden per breakpoint, so initial streamed lines grow into empty air without shifting the history above.
+    /// </summary>
+    [UIComponentProperty]
+    public UIResponsive<double>? EndReserve { get; set; }
+
+    /// <summary>
     /// Gets or sets whether a vertical stack whose rows wear a hover or selection wash aligns its row content with the view's inline
     /// edges and bleeds those washes 8 px into the parent's padding on each side; use inside a container padded at least 8 px.
     /// </summary>

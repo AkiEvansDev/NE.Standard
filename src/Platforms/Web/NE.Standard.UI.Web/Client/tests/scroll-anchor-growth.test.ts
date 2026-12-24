@@ -246,3 +246,196 @@ test("an end-anchored list the reader scrolled up re-pins to its end when emptie
         globalThis.MutationObserver = saved;
     }
 });
+
+test("streamed character mutations inside an already-measured row skip synchronous scrollHeight reads until ResizeObserver reports growth", () => {
+    let mutate = null as ((records: readonly { readonly type: string; readonly target: FakeElement; readonly addedNodes?: readonly FakeElement[]; readonly removedNodes?: readonly FakeElement[] }[]) => void) | null;
+    const saved = globalThis.MutationObserver;
+
+    globalThis.MutationObserver = class {
+        public constructor(callback: typeof mutate) {
+            mutate = callback;
+        }
+
+        public observe(): void {
+        }
+
+        public disconnect(): void {
+        }
+    } as unknown as typeof MutationObserver;
+
+    try {
+        const span = FakeElement.of("token");
+        const reply = rowAt("m2", 100, 100).append(span);
+        const host = feed(700, rowAt("m1", 0, 100), reply);
+
+        new ScrollAnchorEngine({ root: real<ParentNode>(fakeDocument.body) });
+        resized(...host.children.slice(1));
+
+        let scrollHeightReads = 0;
+        let currentScrollHeight = 1000;
+
+        Object.defineProperty(host, "scrollHeight", {
+            configurable: true,
+            get(): number {
+                scrollHeightReads++;
+                return currentScrollHeight;
+            },
+            set(next: number): void {
+                currentScrollHeight = next;
+            }
+        });
+
+        // Streaming tokens inside `span` without line wrap must not read `host.scrollHeight`.
+        mutate?.([{ type: "characterData", target: span }]);
+        mutate?.([{ type: "childList", target: span, addedNodes: [FakeElement.of("code")], removedNodes: [] }]);
+        assert.equal(scrollHeightReads, 0);
+
+        // Once layout actually wraps a line, ResizeObserver scrolls to the new end.
+        currentScrollHeight = 1020;
+        reply.rect = { ...reply.rect, height: 120 };
+        resized(reply);
+        assert.equal(host.scrollTop, 1020);
+    }
+    finally {
+        globalThis.MutationObserver = saved;
+    }
+});
+
+test("an end-anchored list with EndReserve starts at zero on mount, absorbs streamed tail growth without moving scrollTop, and keeps leftover room on short replies", () => {
+    let mutate = null as ((records: readonly { readonly type: string; readonly target: FakeElement; readonly addedNodes?: readonly FakeElement[]; readonly removedNodes?: readonly FakeElement[] }[]) => void) | null;
+    const saved = globalThis.MutationObserver;
+
+    globalThis.MutationObserver = class {
+        public constructor(callback: typeof mutate) {
+            mutate = callback;
+        }
+
+        public observe(): void {
+        }
+
+        public disconnect(): void {
+        }
+    } as unknown as typeof MutationObserver;
+
+    try {
+        const m1 = rowAt("m1", 0, 100);
+        const m2 = rowAt("m2", 100, 100);
+        const host = feed(700, m1, m2);
+
+        host.setAttribute("style", "--ui-items-view-end-reserve: 200px;");
+        host.style["--ui-items-view-end-reserve"] = "200px";
+
+        let contentHeight = 1000;
+
+        Object.defineProperty(host, "scrollHeight", {
+            configurable: true,
+            get(): number {
+                const reserve = Number.parseFloat(String(host.style["--ui-scroll-end-reserve"] ?? "")) || 0;
+                return contentHeight + reserve;
+            }
+        });
+
+        new ScrollAnchorEngine({ root: real<ParentNode>(fakeDocument.body) });
+        resized(m1, m2);
+
+        // Opening an existing conversation arms no empty hole beneath finished messages.
+        assert.equal(host.style["--ui-scroll-end-reserve"], undefined);
+        assert.equal(host.scrollTop, 1000);
+
+        // Appending user + assistant rows arms the 200px reserve once and scrolls to the new end (1100 + 200 = 1300).
+        const user = rowAt("m3", 200, 60);
+        const reply = rowAt("m4", 260, 40);
+
+        host.append(user, reply);
+        contentHeight = 1100;
+        mutate?.([{ type: "childList", target: host, addedNodes: [user, reply], removedNodes: [] }]);
+        resized(user, reply);
+
+        assert.equal(host.style["--ui-scroll-end-reserve"], "200px");
+        assert.equal(host.scrollTop, 1300);
+
+        // Streamed lines (+80px, then +60px) shrink the reserve (200 -> 120 -> 60) while scrollHeight (1300) and scrollTop stay frozen.
+        contentHeight += 80;
+        reply.rect = { ...reply.rect, height: 120 };
+        resized(reply);
+        assert.equal(host.style["--ui-scroll-end-reserve"], "120px");
+        assert.equal(host.scrollTop, 1300);
+
+        contentHeight += 60;
+        reply.rect = { ...reply.rect, height: 180 };
+        resized(reply);
+        assert.equal(host.style["--ui-scroll-end-reserve"], "60px");
+        assert.equal(host.scrollTop, 1300);
+
+        // Exceeding the remaining 60px (+100px -> net +40px) consumes the rest of the reserve and advances scrollTop to 1340.
+        contentHeight += 100;
+        reply.rect = { ...reply.rect, height: 280 };
+        resized(reply);
+        assert.equal(host.style["--ui-scroll-end-reserve"], undefined);
+        assert.equal(host.scrollTop, 1340);
+    }
+    finally {
+        globalThis.MutationObserver = saved;
+    }
+});
+
+test("a smooth end-anchored list opens immediately on mount, glides across animation frames on growth, and yields to an upward reader scroll", () => {
+    const frames: ((now: number) => void)[] = [];
+    const savedRaf = globalThis.requestAnimationFrame;
+    const savedCancel = globalThis.cancelAnimationFrame;
+
+    globalThis.requestAnimationFrame = (callback: (now: number) => void): number => {
+        frames.push(callback);
+        return frames.length;
+    };
+    globalThis.cancelAnimationFrame = (): void => {
+        frames.length = 0;
+    };
+
+    try {
+        const reply = rowAt("m1", 0, 100);
+        const host = feed(500, reply);
+
+        host.setAttribute("data-ui-scroll-anchor-smooth", "");
+
+        new ScrollAnchorEngine({ root: real<ParentNode>(fakeDocument.body) });
+        resized(reply);
+
+        // Initial mount snaps straight to the end without animating through history.
+        assert.equal(host.scrollTop, 1000);
+        assert.equal(frames.length, 0);
+
+        // Simulate realistic browser clamping (max scrollTop = scrollHeight - clientHeight = 700), then grow by +100px (target = 800).
+        host.scrollTop = 700;
+        grow(reply, 200, host);
+        resized(reply);
+
+        assert.equal(frames.length, 1);
+        assert.equal(host.scrollTop, 700);
+
+        // Step two frames: scrollTop advances smoothly and intermediate scroll events do not unpin the container.
+        let now = 16;
+        const firstStep = frames.shift();
+        firstStep?.(now);
+        host.dispatchEvent(new FakeEvent("scroll"));
+        assert.ok(host.scrollTop > 700 && host.scrollTop < 800, `expected intermediate glide, got ${host.scrollTop}`);
+
+        // Reader pulls upward mid-glide: chase cancels immediately and subsequent growth leaves scrollTop where the reader put it.
+        host.scrollTop -= 20;
+        host.dispatchEvent(new FakeEvent("scroll"));
+
+        while (frames.length > 0) {
+            now += 16;
+            frames.shift()?.(now);
+        }
+
+        const readerTop = host.scrollTop;
+        grow(reply, 260, host);
+        resized(reply);
+        assert.equal(host.scrollTop, readerTop);
+    }
+    finally {
+        globalThis.requestAnimationFrame = savedRaf;
+        globalThis.cancelAnimationFrame = savedCancel;
+    }
+});

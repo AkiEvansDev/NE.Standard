@@ -566,6 +566,7 @@ public sealed partial class RenderPatchParityTests
                 .AddChild(new ScrollContainerComponent("patch-scroll-y").Bind(IScrollableComponent.VerticalScrollProperty, Path))
                 .AddChild(new ScrollContainerComponent("patch-scroll-snap").Bind(IScrollableComponent.ScrollSnapProperty, Path))
                 .AddChild(new ScrollContainerComponent("patch-scroll-anchor").Bind(IScrollableComponent.ScrollAnchorProperty, Path))
+                .AddChild(new ScrollContainerComponent("patch-scroll-anchor-smooth").Bind(IScrollableComponent.ScrollAnchorSmoothProperty, Path))
                 .AddChild(new ScrollContainerComponent("patch-scroll-fade").Bind(IScrollableComponent.ScrollFadeProperty, Path))
                 .AddChild(new ItemsViewComponent("patch-selection-style").Bind(ISelectionStyleComponent.SelectionStyleProperty, Path))
                 .AddChild(new ContainerComponent("patch-background").Bind(ISurfaceComponent.BackgroundProperty, Path))

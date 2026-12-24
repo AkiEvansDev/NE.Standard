@@ -271,6 +271,7 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
     private static readonly WebDomOperation[] HostScrollYOperations = [WebDomOperation.Class($"[{WebAttributes.ItemsHost}]", WebDomConverters.ScrollYClass)];
     private static readonly WebDomOperation[] HostScrollSnapOperations = [WebDomOperation.Class($"[{WebAttributes.ItemsHost}]", WebDomConverters.ScrollSnapClass)];
     private static readonly WebDomOperation[] HostScrollAnchorOperations = [WebDomOperation.Attribute(WebAttributes.ScrollAnchor, $"[{WebAttributes.ItemsHost}]")];
+    private static readonly WebDomOperation[] HostScrollAnchorSmoothOperations = [WebDomOperation.ToggleAttribute(WebAttributes.ScrollAnchorSmooth, target: $"[{WebAttributes.ItemsHost}]", condition: WebValueCondition.IsTrue)];
     private static readonly WebDomOperation[] HostScrollFadeOperations = [WebDomOperation.ToggleAttribute(ScrollStyleRenderer.ScrollFadeAttribute, target: $"[{WebAttributes.ItemsHost}]", condition: WebValueCondition.IsTrue)];
 
     /// <summary>
@@ -282,7 +283,7 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(host);
 
-        ScrollStyleRenderer.RenderScroll(context, host, horizontalOperations ?? HostScrollXOperations, HostScrollYOperations, HostScrollSnapOperations, HostScrollAnchorOperations, HostScrollFadeOperations);
+        ScrollStyleRenderer.RenderScroll(context, host, horizontalOperations ?? HostScrollXOperations, HostScrollYOperations, HostScrollSnapOperations, HostScrollAnchorOperations, HostScrollFadeOperations, HostScrollAnchorSmoothOperations);
     }
 
     private static readonly WebDomOperation[] WindowPagedOperations = [WebDomOperation.ToggleAttribute(WebAttributes.WindowPaged, target: $"[{WebAttributes.ItemsHost}]", condition: WebValueCondition.IsTrue)];

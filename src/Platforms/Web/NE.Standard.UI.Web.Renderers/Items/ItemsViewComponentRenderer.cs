@@ -147,6 +147,7 @@ public sealed class ItemsViewComponentRenderer : ItemsCollectionRendererBase
             ApplyHostScroll(context, host);
             // On the host, the scroll box: the overlay bar's room its tiers yield to is the scroller's own (ui-items-view.less).
             ResponsiveRenderer.ApplyResponsivePadding(context, host, ItemsViewComponent.PaddingProperty, "--ui-items-view-padding", $"[{WebAttributes.ItemsHost}]");
+            ResponsiveRenderer.ApplyResponsiveSpacing(context, host, ItemsViewComponent.EndReserveProperty, "--ui-items-view-end-reserve", $"[{WebAttributes.ItemsHost}]");
             ApplyHostMode(host, hostMode);
             ApplyWindowProperties(context, host, hostMode);
             RenderSelectedKeys(context, host);

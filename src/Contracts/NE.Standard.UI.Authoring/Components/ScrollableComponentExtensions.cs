@@ -18,6 +18,16 @@ public static class ScrollableComponentExtensions
     }
 
     /// <summary>
+    /// Follows content appended at the end while the viewer is already at the end, optionally gliding smoothly as content grows.
+    /// </summary>
+    public static T AnchorToEnd<T>(this T component, bool smooth) where T : IScrollableComponent
+    {
+        component.ScrollAnchor = UIScrollAnchor.End;
+        component.ScrollAnchorSmooth = smooth;
+        return component;
+    }
+
+    /// <summary>
     /// Disables both horizontal and vertical scrolling.
     /// </summary>
     public static T DisableScroll<T>(this T component) where T : IScrollableComponent

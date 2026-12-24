@@ -31,6 +31,11 @@ public interface IScrollableComponent : IVisualComponent
     static UIProperty ScrollAnchorProperty { get; } = new UIProperty(nameof(ScrollAnchor));
 
     /// <summary>
+    /// Gets the registered property key for <see cref="ScrollAnchorSmooth"/>.
+    /// </summary>
+    static UIProperty ScrollAnchorSmoothProperty { get; } = new UIProperty(nameof(ScrollAnchorSmooth));
+
+    /// <summary>
     /// Gets the registered property key for <see cref="ScrollFade"/>.
     /// </summary>
     static UIProperty ScrollFadeProperty { get; } = new UIProperty(nameof(ScrollFade));
@@ -59,6 +64,12 @@ public interface IScrollableComponent : IVisualComponent
     /// </remarks>
     [UIComponentProperty(DefaultValue = UIScrollAnchor.None)]
     UIScrollAnchor? ScrollAnchor { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether an end-anchored viewport glides smoothly as trailing content grows rather than jumping immediately; default false.
+    /// </summary>
+    [UIComponentProperty(DefaultValue = false)]
+    bool? ScrollAnchorSmooth { get; set; }
 
     /// <summary>
     /// Gets or sets whether the viewport softly fades its top and bottom edges while content is scrolled beneath them; default false (true on tables).

@@ -144,9 +144,14 @@ public sealed class UIComponentConstructorAnalyzer : DiagnosticAnalyzer
     }
 
     private static bool TryAddDirectSetterProperties(IMethodSymbol target, INamedTypeSymbol containingType, INamedTypeSymbol propertyAttribute, INamedTypeSymbol? blockAttribute, ref List<string>? mutated)
-        => TryAddDirectSetterPropertiesByName(target.Name, containingType, propertyAttribute, blockAttribute, ref mutated);
+    {
+        var hasArguments = target.ReducedFrom is not null
+            ? target.Parameters.Length > 0
+            : target.IsExtensionMethod ? target.Parameters.Length > 1 : target.Parameters.Length > 0;
+        return TryAddDirectSetterPropertiesByName(target.Name, hasArguments, containingType, propertyAttribute, blockAttribute, ref mutated);
+    }
 
-    private static bool TryAddDirectSetterPropertiesByName(string methodName, INamedTypeSymbol containingType, INamedTypeSymbol propertyAttribute, INamedTypeSymbol? blockAttribute, ref List<string>? mutated)
+    private static bool TryAddDirectSetterPropertiesByName(string methodName, bool hasArguments, INamedTypeSymbol containingType, INamedTypeSymbol propertyAttribute, INamedTypeSymbol? blockAttribute, ref List<string>? mutated)
     {
         var added = false;
 
@@ -161,7 +166,7 @@ public sealed class UIComponentConstructorAnalyzer : DiagnosticAnalyzer
             }
         }
 
-        var mapped = GetMappedProperties(methodName);
+        var mapped = GetMappedProperties(methodName, hasArguments);
 
         if (mapped is not null)
         {
@@ -178,7 +183,7 @@ public sealed class UIComponentConstructorAnalyzer : DiagnosticAnalyzer
         return added;
     }
 
-    private static string[]? GetMappedProperties(string methodName)
+    private static string[]? GetMappedProperties(string methodName, bool hasArguments = false)
         => methodName switch
         {
             "Disable" => ["Disabled", "Enabled"],
@@ -190,7 +195,7 @@ public sealed class UIComponentConstructorAnalyzer : DiagnosticAnalyzer
             "SetOrderedMin" => ["Min"],
             "SetOrderedMax" => ["Max"],
             "VerticalScrollOnly" or "HorizontalScrollOnly" or "DisableScroll" or "BothScroll" or "NoScroll" or "SetScroll" => ["HorizontalScroll", "VerticalScroll"],
-            "AnchorToEnd" => ["ScrollAnchor"],
+            "AnchorToEnd" => hasArguments ? ["ScrollAnchor", "ScrollAnchorSmooth"] : ["ScrollAnchor"],
             "SetActionBar" => ["ActionBar", "ActionBarRepeatInMore"],
             _ => null
         };
@@ -273,7 +278,7 @@ public sealed class UIComponentConstructorAnalyzer : DiagnosticAnalyzer
                     break;
 
                 case InvocationExpressionSyntax { Expression: IdentifierNameSyntax callIdentifier } call:
-                    if (selfParameterName is null && TryAddDirectSetterPropertiesByName(callIdentifier.Identifier.ValueText, containingType, propertyAttribute, blockAttribute, ref mutated))
+                    if (selfParameterName is null && TryAddDirectSetterPropertiesByName(callIdentifier.Identifier.ValueText, call.ArgumentList.Arguments.Count > 0, containingType, propertyAttribute, blockAttribute, ref mutated))
                         break;
 
                     CollectUnqualifiedSyntaxCallMutations(compilation, semanticModel, ownerMethod, root, call, callIdentifier.Identifier.ValueText, selfParameterName, containingType, propertyAttribute, blockAttribute, ref visited, ref visitedLocalFunctions, ref mutated, cancellationToken);
@@ -282,7 +287,7 @@ public sealed class UIComponentConstructorAnalyzer : DiagnosticAnalyzer
                 case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax callMember } memberCall:
                     if (IsSelfSyntax(callMember.Expression, selfParameterName, containingType))
                     {
-                        if (!TryAddDirectSetterPropertiesByName(callMember.Name.Identifier.ValueText, containingType, propertyAttribute, blockAttribute, ref mutated))
+                        if (!TryAddDirectSetterPropertiesByName(callMember.Name.Identifier.ValueText, memberCall.ArgumentList.Arguments.Count > 0, containingType, propertyAttribute, blockAttribute, ref mutated))
                             CollectMemberSyntaxCallMutations(compilation, semanticModel, ownerMethod, callMember.Name.Identifier.ValueText, containingType, propertyAttribute, blockAttribute, ref visited, ref mutated, cancellationToken);
                     }
                     else if (PassesSelfAsFirstArgument(memberCall, selfParameterName, containingType) && callMember.Expression is IdentifierNameSyntax typeIdentifier)
