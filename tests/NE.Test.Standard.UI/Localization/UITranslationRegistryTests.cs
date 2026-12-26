@@ -66,12 +66,11 @@ public sealed class UITranslationRegistryTests
     public void UnderPrefixesAPlainStringShouldBeLookedUpOnlyWhenPrefixed()
     {
         UITranslationRegistry registry = new("en", [CreateSource()], keyPrefixes: ["page."]);
-        ITranslator translator = registry;
 
         Assert.Equal("Human", registry.Translate("ru", "Human"));
         Assert.Equal("Карты", registry.Translate("ru", "page.cards"));
         Assert.Equal("Сегодня", registry.Translate("ru", UIStrings.PickerToday));
-        Assert.Equal("Человек", translator.Translate("ru", "Human", arguments: null));
+        Assert.Equal("Человек", registry.Translate("ru", "Human", arguments: null));
         Assert.Equal(["page.", "ui."], registry.ListWords("ru").KeyPrefixes.Order(StringComparer.Ordinal));
         Assert.Empty(new UITranslationRegistry("en", [CreateSource()]).ListWords("ru").KeyPrefixes);
     }
@@ -79,7 +78,7 @@ public sealed class UITranslationRegistryTests
     [Fact]
     public void ACountShouldPickThePluralFormThenOtherThenTheKey()
     {
-        ITranslator translator = new UITranslationRegistry("en", [CreateSource()]);
+        UITranslationRegistry translator = new("en", [CreateSource()]);
 
         Assert.Equal("1 файл", translator.Translate("ru", "files", Count(1)));
         Assert.Equal("3 файла", translator.Translate("ru", "files", Count(3)));
@@ -139,7 +138,7 @@ public sealed class UITranslationRegistryTests
     public void AnAuthorsTextAsAnArgumentShouldFollowThePrefixesAndMissNothing()
     {
         UIMissingWords missing = new(new RecordingLogger());
-        ITranslator translator = new UITranslationRegistry("en", [CreateSource()], keyPrefixes: ["page."], missing: missing);
+        UITranslationRegistry translator = new("en", [CreateSource()], keyPrefixes: ["page."], missing: missing);
 
         Assert.Equal("Remove Monday", translator.Translate("en", UIStrings.SelectRemove, new Dictionary<string, object?> { ["label"] = UIPhrase.Text("Monday") }));
         Assert.Equal("Remove Cards", translator.Translate("en", UIStrings.SelectRemove, new Dictionary<string, object?> { ["label"] = UIPhrase.Text("page.cards") }));
@@ -155,7 +154,7 @@ public sealed class UITranslationRegistryTests
     public void AProbeShouldAnswerAKeyWhateverThePrefixesAndMissNothing()
     {
         UIMissingWords missing = new(new RecordingLogger());
-        ITranslator translator = new UITranslationRegistry("en", [CreateSource()], keyPrefixes: ["page."], missing: missing);
+        UITranslationRegistry translator = new("en", [CreateSource()], keyPrefixes: ["page."], missing: missing);
 
         Assert.True(translator.TryTranslate("ru", "files.one", out var one));
         Assert.Equal("{count} файл", one);
@@ -185,7 +184,7 @@ public sealed class UITranslationRegistryTests
     public void APluralLookupShouldCountItsKeyOnce()
     {
         UIMissingWords missing = new(new RecordingLogger());
-        ITranslator translator = new UITranslationRegistry("en", [CreateSource()], missing: missing);
+        UITranslationRegistry translator = new("en", [CreateSource()], missing: missing);
 
         _ = translator.Translate("ru", "things", Count(7));
         _ = translator.Translate("ru", "nothing", Count(7));
@@ -401,6 +400,15 @@ public sealed class UITranslationRegistryTests
 
         public string? Translate(string language, string? key)
             => key is not null && _words.TryGetValue(key, out var word) ? word : key;
+
+        public bool TryTranslate(string language, string key, [NotNullWhen(true)] out string? words)
+            => _words.TryGetValue(key, out words);
+
+        public string? Translate(string language, string? key, IReadOnlyDictionary<string, object?>? arguments)
+            => UIWords.Translate(this, language, key, arguments);
+
+        public UIWordTable ListWords(string language)
+            => UIWordTable.Unlisted;
     }
 }
 

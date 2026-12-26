@@ -26,6 +26,6 @@ app.UseStandardUIResponseCompression();
 app.UseStaticFiles();
 app.UseRouting();
 
-await app.MapStandardUIWebAsync().ConfigureAwait(false);
+app.MapStandardUIWeb();
 
 await app.RunAsync().ConfigureAwait(false);

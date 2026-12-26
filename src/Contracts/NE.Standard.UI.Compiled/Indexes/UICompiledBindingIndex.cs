@@ -287,6 +287,60 @@ public sealed class UICompiledBindingIndex
     public bool TryGetControllerDescendantCollections(RecursivePath path, out IReadOnlyList<CompiledUIBinding> bindings, out object[] parameters)
         => TryGetDescendants(_sources.Controller.Id, path, CompiledUIBindingKind.ComponentCollection, out bindings, out parameters);
 
+    /// <summary>Checks whether <paramref name="path"/> matches any controller-source property binding without extracting path parameters.</summary>
+    public bool TryPeekControllerProperties(RecursivePath path, out IReadOnlyList<CompiledUIBinding> bindings)
+        => TryPeek(_sources.Controller.Id, path, CompiledUIBindingKind.ComponentProperty, out bindings);
+
+    /// <summary>Checks whether <paramref name="path"/> matches any controller-source collection binding without extracting path parameters.</summary>
+    public bool TryPeekControllerCollections(RecursivePath path, out IReadOnlyList<CompiledUIBinding> bindings)
+        => TryPeek(_sources.Controller.Id, path, CompiledUIBindingKind.ComponentCollection, out bindings);
+
+    /// <summary>Checks whether any controller-source property binding reads below <paramref name="path"/> without extracting path parameters.</summary>
+    public bool TryPeekControllerDescendantProperties(RecursivePath path, out IReadOnlyList<CompiledUIBinding> bindings)
+        => TryPeekDescendants(_sources.Controller.Id, path, CompiledUIBindingKind.ComponentProperty, out bindings);
+
+    /// <summary>Checks whether any controller-source collection binding reads below <paramref name="path"/> without extracting path parameters.</summary>
+    public bool TryPeekControllerDescendantCollections(RecursivePath path, out IReadOnlyList<CompiledUIBinding> bindings)
+        => TryPeekDescendants(_sources.Controller.Id, path, CompiledUIBindingKind.ComponentCollection, out bindings);
+
+    private bool TryPeek(UIBindingSourceId sourceId, RecursivePath path, CompiledUIBindingKind kind, out IReadOnlyList<CompiledUIBinding> bindings)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+
+        if (_templatesByShape.TryGetValue(path, out var template))
+        {
+            CompiledUIBinding[] matched = GetByTemplateString(sourceId, template, kind);
+
+            if (matched.Length > 0)
+            {
+                bindings = matched;
+                return true;
+            }
+        }
+
+        bindings = Empty;
+        return false;
+    }
+
+    private bool TryPeekDescendants(UIBindingSourceId sourceId, RecursivePath path, CompiledUIBindingKind kind, out IReadOnlyList<CompiledUIBinding> bindings)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+
+        if (_templatesByShape.TryGetValue(path, out var template))
+        {
+            CompiledUIBinding[] matched = GetDescendantsByTemplateString(sourceId, template, kind);
+
+            if (matched.Length > 0)
+            {
+                bindings = matched;
+                return true;
+            }
+        }
+
+        bindings = Empty;
+        return false;
+    }
+
     private bool TryGet(UIBindingSourceId sourceId, RecursivePath path, CompiledUIBindingKind kind, out IReadOnlyList<CompiledUIBinding> bindings, out object[] parameters)
     {
         ArgumentNullException.ThrowIfNull(path);

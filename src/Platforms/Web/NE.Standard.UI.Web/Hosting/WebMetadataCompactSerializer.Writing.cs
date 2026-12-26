@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text.Json;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 
 namespace NE.Standard.UI.Web.Hosting;
@@ -628,6 +629,6 @@ internal static partial class WebMetadataCompactSerializer
             return;
         }
 
-        JsonSerializer.Serialize(writer, value, value.GetType(), WebWireJson.Options);
+        JsonSerializer.Serialize(writer, value, value.GetType(), UIWireJson.Options);
     }
 }

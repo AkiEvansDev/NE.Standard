@@ -27,8 +27,9 @@ internal static class SwitcherChromeRenderer
     /// <summary>The field shape's root.</summary>
     public const string FieldClassName = "ui-switcher-field";
 
-    // The caption's words, and the box's name with them, falling back to the switcher's own translation key when pushed blank.
+    // The caption's words, and the box's name with them unless AccessibleName named it, falling back to the switcher's own translation key when pushed blank.
     private static readonly ConcurrentDictionary<string, WebDomOperation[]> FieldTitleOperationsByDefault = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, WebDomOperation[]> FieldTriggerNameOperationsByDefault = new(StringComparer.Ordinal);
 
     private static readonly WebDomOperation[] GlyphOperations =
     [
@@ -58,10 +59,15 @@ internal static class SwitcherChromeRenderer
         // A caption always shows, the framework's word where the author gives none, so the header the input family hides until then opens.
         _ = root.Attribute(WebAttributes.TextTitle);
 
+        var fieldOwnerTypeKey = $"{context.Node.TypeKey}.field";
+
         WebComponentRendererBase.RenderTooltip(context, root);
-        TextContentRendererBase.RenderFieldAppearance(context, root, ISwitcherComponent.FieldVariantProperty);
+        TextContentRendererBase.RenderFieldAppearance(context, root, ISwitcherComponent.AppearanceProperty);
+        TextContentRendererBase.RenderFieldSize(context, root, fieldOwnerTypeKey, ISwitcherComponent.SizeProperty);
 
         _ = WebComponentRendererBase.ResolveRenderValue(context, ISwitcherComponent.TitleProperty, out string? title, out _);
+        WebRenderValueKind accessibleNameKind = WebComponentRendererBase.ResolveRenderValue(context, IAccessibleNameComponent.AccessibleNameProperty, out string? accessibleName, out _);
+        var hasAccessibleName = !string.IsNullOrWhiteSpace(accessibleName);
 
         _ = root.Element("span", header =>
         {
@@ -93,10 +99,18 @@ internal static class SwitcherChromeRenderer
             _ = trigger.Attribute("aria-haspopup", "listbox");
             _ = trigger.Attribute("aria-expanded", "false");
 
-            if (string.IsNullOrWhiteSpace(title))
-                WebWords.Write(context, trigger, "aria-label", defaultTitleKey);
-            else
-                _ = trigger.Attribute("aria-label", title);
+            if (accessibleNameKind != WebRenderValueKind.Binding && !hasAccessibleName)
+                _ = trigger.Attribute(TextContentRendererBase.LabelledAttribute);
+
+            if (!hasAccessibleName)
+            {
+                if (string.IsNullOrWhiteSpace(title))
+                    WebWords.Write(context, trigger, "aria-label", defaultTitleKey);
+                else
+                    _ = trigger.Attribute("aria-label", title);
+            }
+
+            WebComponentRendererBase.RenderAccessibleName(context, trigger, GetFieldTriggerNameOperations(defaultTitleKey), fieldOwnerTypeKey);
 
             renderValue(trigger);
 
@@ -126,11 +140,17 @@ internal static class SwitcherChromeRenderer
         }, GetFieldTitleOperations(defaultTitleKey));
     }
 
+    private static WebDomOperation[] GetFieldTriggerNameOperations(string defaultTitleKey)
+        => FieldTriggerNameOperationsByDefault.GetOrAdd(defaultTitleKey, static key =>
+        [
+            new WebDomOperation { Kind = WebComponentRendererBase.FallbackNameOperationKind, Target = $".{WebClassNames.SelectTrigger}", Value = key }
+        ]);
+
     private static WebDomOperation[] GetFieldTitleOperations(string defaultTitleKey)
         => FieldTitleOperationsByDefault.GetOrAdd(defaultTitleKey, static key =>
         [
             new WebDomOperation { Kind = WebComponentRendererBase.DefaultWordsOperationKind, Value = key },
-            new WebDomOperation { Kind = WebComponentRendererBase.DefaultWordsOperationKind, Name = "aria-label", Target = $".{WebClassNames.SelectTrigger}", Value = key }
+            new WebDomOperation { Kind = WebComponentRendererBase.DefaultWordsOperationKind, Name = "aria-label", Target = $".{WebClassNames.SelectTrigger}[{TextContentRendererBase.LabelledAttribute}]", Value = key, Optional = true }
         ]);
 
     /// <summary>The tooltip, the button's look, the padding, the ground, its picture and the edge, on the root the pointer rests on.</summary>

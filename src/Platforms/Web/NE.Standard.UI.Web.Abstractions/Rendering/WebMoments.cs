@@ -47,13 +47,13 @@ public static class WebMoments
     }
 
     /// <summary>The patterns a first paint writes in, and the culture's names it writes with.</summary>
-    private sealed record MomentPaint(string Date, string Time, string DateTime, WebTemporalCulturePack Names)
+    private sealed record MomentPaint(string Date, string Time, string DateTime, UITemporalCulturePack Names)
     {
         public static MomentPaint Read(CultureInfo culture, UITemporalOptions? options)
         {
-            WebTemporalPatterns patterns = WebTemporalPatterns.Resolve(culture, options, ownCulture: false);
+            UITemporalPatterns patterns = UITemporalPatterns.Resolve(culture, options, ownCulture: false);
 
-            return new MomentPaint(patterns.Date, patterns.ShortTime, patterns.DateTime(seconds: false), WebTemporalCulturePack.FromCulture(culture));
+            return new MomentPaint(patterns.Date, patterns.ShortTime, patterns.DateTime(seconds: false), UITemporalCulturePack.FromCulture(culture));
         }
     }
 

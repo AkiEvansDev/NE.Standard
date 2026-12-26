@@ -64,7 +64,7 @@ public sealed class UIScriptNumberTests
     [InlineData(double.NegativeInfinity)]
     public void AWordsSlotHoldingANumberJsonHasNoLiteralForIsEmpty(double value)
     {
-        ITranslator translator = new UITranslationRegistry("en", [new DictionaryTranslationSource(new Dictionary<string, IReadOnlyDictionary<string, string>>
+        UITranslationRegistry translator = new("en", [new DictionaryTranslationSource(new Dictionary<string, IReadOnlyDictionary<string, string>>
         {
             ["en"] = new Dictionary<string, string> { ["files"] = "Files: {count}", ["files.other"] = "{count} files" }
         })]);

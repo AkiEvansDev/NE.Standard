@@ -20,6 +20,7 @@ using NE.Standard.UI.Abstractions.Navigation;
 using NE.Standard.UI.Abstractions.Styling.Theme;
 using NE.Standard.UI.Application;
 using NE.Standard.UI.Navigation;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Shell.Hosting;
 using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Shell.Navigation;
@@ -77,11 +78,9 @@ public static partial class WebEndpointRouteBuilderExtensions
     private static readonly ConcurrentDictionary<(IWebViewRenderCache Cache, string Key), Task<WebCachedViewRender>> RendersInFlight = [];
 
     /// <summary>Maps all <c>NE.Standard.UI.Web</c> browser assets, SignalR hub, file/value/words endpoints, and the catch-all page shell route.</summary>
-    public static Task<IEndpointRouteBuilder> MapStandardUIWebAsync(this IEndpointRouteBuilder endpoints, CancellationToken cancellationToken = default)
+    public static IEndpointRouteBuilder MapStandardUIWeb(this IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
-
-        cancellationToken.ThrowIfCancellationRequested();
 
         _ = endpoints.ServiceProvider.GetRequiredService<UIApplication>();
         _ = endpoints.ServiceProvider.GetRequiredService<WebSessionCookie>();
@@ -102,7 +101,7 @@ public static partial class WebEndpointRouteBuilderExtensions
 
         ServerEndpointCore.RequireAuthorization(group.MapGet("/{**route}", RenderAsync), options);
 
-        return Task.FromResult(endpoints);
+        return endpoints;
     }
 
     private static void MapAssets(IEndpointRouteBuilder endpoints)

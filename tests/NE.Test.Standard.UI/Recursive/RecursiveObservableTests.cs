@@ -415,4 +415,27 @@ public sealed class RecursiveObservableTests
         Assert.False(numberWrapper.TrySetRecursiveValue("Value", null));
         Assert.Equal(8, numberWrapper.Value);
     }
+
+    [Fact]
+    public void RepeatedCollectionCountNotificationsReuseCachedForwardedChangeWhileUniqueWritesPropagateExactPaths()
+    {
+        RootModel root = new();
+        root.Child.Leaf.Value = 2;
+        root.Child.Leaf.Value = 4;
+
+        Assert.Equal(2, root.Notifications.Count);
+        Assert.NotSame(root.Notifications[0], root.Notifications[1]);
+        Assert.Equal("Child.Leaf.Value", root.Notifications[0].Path.ToString());
+        Assert.Equal("Child.Leaf.Value", root.Notifications[1].Path.ToString());
+
+        root.ClearNotifications();
+        root.Child.KeyedItems.Add(new KeyedLeafItem("k1", "One"));
+        root.Child.KeyedItems.Add(new KeyedLeafItem("k2", "Two"));
+        root.Child.KeyedItems.Add(new KeyedLeafItem("k3", "Three"));
+        root.Child.KeyedItems.Add(new KeyedLeafItem("k4", "Four"));
+
+        RecursiveChange[] countChanges = [.. root.Notifications.FindAll(static c => c.Path.ToString() == "Child.KeyedItems.Count")];
+        Assert.Equal(4, countChanges.Length);
+        Assert.Same(countChanges[2], countChanges[3]);
+    }
 }

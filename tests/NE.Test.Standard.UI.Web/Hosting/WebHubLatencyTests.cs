@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Options;
-using NE.Standard.UI.Web.Hosting;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Web.Renderers.DI;
 using NE.Standard.UI.Web.Startup;
 using Xunit;
@@ -92,7 +92,7 @@ public sealed class WebHubLatencyTests
     [InlineData("00:00:01.5", 1500)]
     public void TheLatencyIsReadAsMillisecondsOrATimeSpan(string text, int milliseconds)
     {
-        WebHubOptions options = new();
+        UIHubOptions options = new();
 
         options.ReadConfiguration(Configuration(text));
 
@@ -102,7 +102,7 @@ public sealed class WebHubLatencyTests
     [Fact]
     public void ALatencyThatIsNoTimeIsRefused()
     {
-        WebHubOptions options = new();
+        UIHubOptions options = new();
 
         _ = Assert.Throws<InvalidOperationException>(() => options.ReadConfiguration(Configuration("soon")));
     }
@@ -120,14 +120,14 @@ public sealed class WebHubLatencyTests
 
         using ServiceProvider provider = services.BuildServiceProvider(validateScopes: true);
 
-        Assert.Equal(Latency, provider.GetRequiredService<IOptions<WebHubOptions>>().Value.SimulatedLatency);
+        Assert.Equal(Latency, provider.GetRequiredService<IOptions<UIHubOptions>>().Value.SimulatedLatency);
     }
 
     private static WebHubLatency Create(TimeSpan? latency, string environment, ManualTime time, RecordingLogger<WebHubLatency> logger)
-        => new(Options.Create(new WebHubOptions { SimulatedLatency = latency }), time, logger, new HostingEnvironment { EnvironmentName = environment });
+        => new(Options.Create(new UIHubOptions { SimulatedLatency = latency }), time, logger, new HostingEnvironment { EnvironmentName = environment });
 
     private static IConfiguration Configuration(string latency)
-        => new ConfigurationBuilder().AddInMemoryCollection([new KeyValuePair<string, string?>(WebHubOptions.SimulatedLatencyKey, latency)]).Build();
+        => new ConfigurationBuilder().AddInMemoryCollection([new KeyValuePair<string, string?>(UIHubOptions.SimulatedLatencyKey, latency)]).Build();
 
     private static HubInvocationContext Invocation()
         => new(new CallerContext(), new ServiceCollection().BuildServiceProvider(), Hub, typeof(ProbeHub).GetMethod(nameof(ProbeHub.Call))!, []);

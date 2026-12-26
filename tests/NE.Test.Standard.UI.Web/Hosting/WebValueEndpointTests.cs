@@ -17,11 +17,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Files;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Shell.Sessions;
 using NE.Standard.UI.Shell.Updates.Server;
 using NE.Standard.UI.Startup;
-using NE.Standard.UI.Web.Hosting;
 using NE.Standard.UI.Web.Startup;
 using Xunit;
 
@@ -192,7 +192,7 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
     {
         JsonHubProtocolOptions protocol = new();
         WebHubProtocol.Configure(protocol);
-        WebValueStagingStore store = new(Options.Create(new WebValueOptions()), Options.Create(protocol), TimeProvider.System);
+        WebValueStagingStore store = new(Options.Create(new UIValueOptions()), Options.Create(protocol), TimeProvider.System);
         WebOutgoingValues outgoing = new(store, Options.Create(protocol));
         var medium = new string('x', 32 * 1024);
         var large = new string('x', WebOutgoingValues.LargeValueBytes);
@@ -215,7 +215,7 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
         JsonHubProtocolOptions protocol = new();
         WebHubProtocol.Configure(protocol);
         var large = new string('x', WebOutgoingValues.LargeValueBytes);
-        WebValueStagingStore store = new(Options.Create(new WebValueOptions { MaxOutgoingStagedBytesPerSession = WebOutgoingValues.LargeValueBytes + Entry + 2 }), Options.Create(protocol), TimeProvider.System);
+        WebValueStagingStore store = new(Options.Create(new UIValueOptions { MaxOutgoingStagedBytesPerSession = WebOutgoingValues.LargeValueBytes + Entry + 2 }), Options.Create(protocol), TimeProvider.System);
         WebOutgoingValues outgoing = new(store, Options.Create(protocol));
         ServerChangeSet changes = new() { Updates = [new ServerValueUIUpdate { Address = new(new UIComponentId(1), "Value"), Value = large }] };
 
@@ -238,7 +238,7 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
     {
         JsonHubProtocolOptions protocol = new();
         WebHubProtocol.Configure(protocol);
-        WebValueStagingStore store = new(Options.Create(new WebValueOptions()), Options.Create(protocol), TimeProvider.System);
+        WebValueStagingStore store = new(Options.Create(new UIValueOptions()), Options.Create(protocol), TimeProvider.System);
         WebOutgoingValues outgoing = new(store, Options.Create(protocol));
         ServerChangeSet changes = new() { Updates = [new ServerValueUIUpdate { Address = new(new UIComponentId(1), "Value"), Value = new string('x', 100 * 1024) }] };
 
@@ -275,7 +275,7 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
     public void ExpiryTakesTheOlderValuesAndLeavesTheYounger()
     {
         ManualTime time = new();
-        WebValueStagingStore store = CreateStore(new WebValueOptions { StagingRetention = TimeSpan.FromMinutes(2) }, time);
+        WebValueStagingStore store = CreateStore(new UIValueOptions { StagingRetention = TimeSpan.FromMinutes(2) }, time);
         string older;
         string younger;
 
@@ -304,7 +304,7 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
     {
         JsonHubProtocolOptions protocol = new();
         WebHubProtocol.Configure(protocol);
-        WebValueStagingStore store = new(Options.Create(new WebValueOptions()), Options.Create(protocol), TimeProvider.System);
+        WebValueStagingStore store = new(Options.Create(new UIValueOptions()), Options.Create(protocol), TimeProvider.System);
         WebOutgoingValues outgoing = new(store, Options.Create(protocol));
         var large = new string('x', WebOutgoingValues.LargeValueBytes);
         ServerChangeSet small = new() { Updates = [new ServerValueUIUpdate { Address = new(new UIComponentId(1), "Value"), Value = "short" }] };
@@ -344,7 +344,7 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
     {
         JsonHubProtocolOptions protocol = new();
         WebHubProtocol.Configure(protocol);
-        WebValueStagingStore store = new(Options.Create(new WebValueOptions()), Options.Create(protocol), TimeProvider.System);
+        WebValueStagingStore store = new(Options.Create(new UIValueOptions()), Options.Create(protocol), TimeProvider.System);
         WebOutgoingValues outgoing = new(store, Options.Create(protocol));
         ServerChangeSet large = new() { Updates = [new ServerValueUIUpdate { Address = new(new UIComponentId(1), "Value"), Value = new string('x', WebOutgoingValues.LargeValueBytes) }] };
 
@@ -368,7 +368,7 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
     public void StagedValueExpires()
     {
         ManualTime time = new();
-        WebValueStagingStore store = CreateStore(new WebValueOptions { StagingRetention = TimeSpan.FromMinutes(2) }, time);
+        WebValueStagingStore store = CreateStore(new UIValueOptions { StagingRetention = TimeSpan.FromMinutes(2) }, time);
         string token;
 
         using (WebSessionAllowance.Claim claim = store.Open(SessionId))
@@ -383,7 +383,7 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
     public void ExpiredValueGivesItsBytesBack()
     {
         ManualTime time = new();
-        WebValueStagingStore store = CreateStore(new WebValueOptions { MaxStagedBytesPerSession = 10 }, time);
+        WebValueStagingStore store = CreateStore(new UIValueOptions { MaxStagedBytesPerSession = 10 }, time);
 
         using (WebSessionAllowance.Claim claim = store.Open(SessionId))
         {
@@ -470,7 +470,7 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
     {
         JsonHubProtocolOptions protocol = new();
         WebHubProtocol.Configure(protocol);
-        WebValueStagingStore store = new(Options.Create(new WebValueOptions()), Options.Create(protocol), TimeProvider.System);
+        WebValueStagingStore store = new(Options.Create(new UIValueOptions()), Options.Create(protocol), TimeProvider.System);
         WebOutgoingValues outgoing = new(store, Options.Create(protocol));
         var payload = new string('z', WebOutgoingValues.LargeValueBytes);
         ServerChangeSet changes = new()
@@ -497,7 +497,7 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
 
     [Fact]
     public void ANegativeProcessWideLimitIsRefused()
-        => Assert.Throws<InvalidOperationException>(() => CreateStore(new WebValueOptions { MaxStagedBytesTotal = -1 }, TimeProvider.System));
+        => Assert.Throws<InvalidOperationException>(() => CreateStore(new UIValueOptions { MaxStagedBytesTotal = -1 }, TimeProvider.System));
 
     [Fact]
     public async Task GzipCompressedValuesStageAndEnforceDecompressedLimits()
@@ -550,7 +550,7 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
         return output.ToArray();
     }
 
-    private static WebValueStagingStore CreateStore(WebValueOptions options, TimeProvider time)
+    private static WebValueStagingStore CreateStore(UIValueOptions options, TimeProvider time)
     {
         JsonHubProtocolOptions protocol = new();
         WebHubProtocol.Configure(protocol);
@@ -606,7 +606,7 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
     private sealed class TestWebStartup : WebStartupBase<TestUIStartup>
     {
         protected override void ConfigureServices(IServiceCollection services)
-            => services.Configure<WebValueOptions>(options =>
+            => services.Configure<UIValueOptions>(options =>
             {
                 options.MaxValueSize = MaxValueSize;
                 options.MaxStagedBytesPerSession = MaxStagedBytesPerSession;

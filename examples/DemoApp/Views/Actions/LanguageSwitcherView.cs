@@ -51,7 +51,8 @@ internal sealed class LanguageSwitcherView : DemoComponentView, IUIViewDefinitio
     private static LanguageSwitcherComponent CreateField()
         => BindStandard(new LanguageSwitcherComponent().AsField())
             .BindIcon<LanguageSwitcherController>(static x => x.SwitcherGroup.Icon)
-            .BindFieldVariant<LanguageSwitcherController>(static x => x.SwitcherGroup.FieldVariant)
+            .BindAppearance<LanguageSwitcherController>(static x => x.SwitcherGroup.Appearance)
+            .BindSize<LanguageSwitcherController>(static x => x.SwitcherGroup.Size)
             .SetMaxWidth(UILayoutLength.Absolute(280))
             .SetPlacement(1, 1, 24, 1);
 
@@ -171,7 +172,7 @@ internal sealed class LanguageSwitcherView : DemoComponentView, IUIViewDefinitio
                 ).SetWrap(true),
                 UILayout.Stack(12,
                     new LanguageSwitcherComponent().AsField().SetMaxWidth(UILayoutLength.Absolute(260)),
-                    new LanguageSwitcherComponent().AsField().SetFieldVariant(UIInputAppearance.Outline).SetMaxWidth(UILayoutLength.Absolute(260))
+                    new LanguageSwitcherComponent().AsField().SetAppearance(UIInputAppearance.Outline).SetMaxWidth(UILayoutLength.Absolute(260))
                 )
             ),
             columns: 24

@@ -234,7 +234,8 @@ test("a value held over a conflict goes only with the reader's next edit: a subm
     assert.equal(page.engine.conflictedField("profile"), page.component);
     assert.equal(page.engine.conflictedField("another form"), null);
 
-    await page.engine.submitFormAsync("profile");
+    page.engine.queueFormSubmit("profile");
+    await page.engine.whenSent();
 
     assert.deepEqual(page.hub.sent, ["mine"]);
     assert.equal(page.engine.isHeld(real<Element>(page.field)), true);

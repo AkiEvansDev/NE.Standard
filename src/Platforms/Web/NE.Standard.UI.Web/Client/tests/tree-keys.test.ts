@@ -209,7 +209,6 @@ test("a named tree keeps the fold its next page paints by folder: the folders it
     const root = FakeElement.of("ui-tree", { "data-ui-id": "8", "data-ui-name": "files" }).append(host);
     const page = FakeElement.of("page").append(root);
 
-    stored.set("ne.ui:files:boot", JSON.stringify({ "fold-hidden": { selector: ".ui-tree__row[data-ui-key=\"readme\"]", attributes: { "data-ui-tree-boot": "hidden" } } }));
     fakeDocument.body.replaceChildren(page);
     new TreeEngine({ root: real<ParentNode>(page) });
 

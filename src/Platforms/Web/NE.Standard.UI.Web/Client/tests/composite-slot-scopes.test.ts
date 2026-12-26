@@ -8,7 +8,7 @@ import { FakeElement, installFakeDom, real } from "./fake-dom.ts";
 installFakeDom();
 
 const { findSlotRoots } = await import("../src/items/composite-slots.ts");
-const { tryResolveItemTemplateValue } = await import("../src/items/binding-template-evaluator.ts");
+const { compileBindingTemplate, evaluateCompiledBindingTemplate } = await import("../src/items/binding-template-evaluator.ts");
 const { ItemsTemplateRenderer } = await import("../src/items/items-template-renderer.ts");
 const { PropertyStateStore } = await import("../src/state/property-state-store.ts");
 const { registerRenderedRows } = await import("../src/updates/collection-updates.ts");
@@ -46,11 +46,13 @@ test("a cell's binding reads the row's item only through the cell's own scope", 
     const parameters = [{ kind: "Dynamic" as const, componentId: StatusCellId }];
     const rowScope = { scopeComponentId: RowTemplateId, item };
 
+    const compiled = compileBindingTemplate("Subscriptions[].StatusCaption", parameters);
+
     // The row's scope alone, as a drawn row held before: the binding names the cell's template, and nothing answers it.
-    assert.equal(tryResolveItemTemplateValue([rowScope], "Subscriptions[].StatusCaption", parameters).ok, false);
+    assert.equal(evaluateCompiledBindingTemplate([rowScope], compiled).ok, false);
 
     const cellScopes = findSlotRoots(real<Element>(drawnRow().row)).map(([, scopeComponentId]) => ({ scopeComponentId, item }));
-    const resolution = tryResolveItemTemplateValue([rowScope, ...cellScopes], "Subscriptions[].StatusCaption", parameters);
+    const resolution = evaluateCompiledBindingTemplate([rowScope, ...cellScopes], compiled);
 
     assert.deepEqual(resolution, { ok: true, value: "grid-demo.status.active", scope: item });
 });

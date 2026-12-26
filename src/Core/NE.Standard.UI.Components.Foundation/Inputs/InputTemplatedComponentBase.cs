@@ -22,7 +22,7 @@ namespace NE.Standard.UI.Components.Foundation.Inputs;
 [UIComponentPropertyDefault(nameof(ITextBaseComponent.TitleType), nameof(DefaultTitleType))]
 [UIComponentPropertyDefault(nameof(ITextBaseComponent.BadgePlacement), nameof(DefaultBadgePlacement))]
 [UIComponentPropertyDefault(nameof(VerticalAlignment), nameof(DefaultVerticalAlignment))]
-public abstract partial class InputTemplatedComponentBase<TComponent, TItem, TValue, TTemplate> : GroupedItemsComponentBase<TComponent, TItem, TTemplate>, IInputComponent, ITextBaseComponent, IAccessibleNameComponent, ICaptionRowComponent, IRegionContainerComponent
+public abstract partial class InputTemplatedComponentBase<TComponent, TItem, TValue, TTemplate> : GroupedItemsComponentBase<TComponent, TItem, TTemplate>, IInputComponent, ITextBaseComponent, IAccessibleNameComponent, ICaptionRowComponent, IRegionContainerComponent, IHeaderActionComponent<TComponent>
     where TComponent : InputTemplatedComponentBase<TComponent, TItem, TValue, TTemplate>, IUIComponentDefinition
     where TItem : class
     where TTemplate : class, IVisualComponent

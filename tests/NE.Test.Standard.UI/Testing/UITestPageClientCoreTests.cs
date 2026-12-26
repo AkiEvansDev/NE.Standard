@@ -48,7 +48,7 @@ public sealed class UITestPageClientCoreTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent banner = page.Component("responsive-banner");
+        UIClientComponent banner = page.Component("responsive-banner");
 
         Assert.Equal(UIResponsiveTier.Xxl, page.ResponsiveTier);
         Assert.True(banner.IsVisible);
@@ -77,7 +77,7 @@ public sealed class UITestPageClientCoreTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent list = page.Component("catalog");
+        UIClientComponent list = page.Component("catalog");
 
         Assert.Equal(["p1", "p2", "p3", "p4"], list.Rows.Select(static r => r.Key));
 
@@ -103,7 +103,7 @@ public sealed class UITestPageClientCoreTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent list = page.Component("catalog");
+        UIClientComponent list = page.Component("catalog");
 
         UIItemsQuery query = new(
             [new UIItemFilterTerm(nameof(ClientCoreItem.Price), UIComparisonOperator.GreaterOrEqual, 20)],
@@ -125,7 +125,7 @@ public sealed class UITestPageClientCoreTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent windowed = page.Component("windowed-list");
+        UIClientComponent windowed = page.Component("windowed-list");
 
         Assert.Empty(windowed.Rows);
 
@@ -147,10 +147,10 @@ public sealed class UITestPageClientCoreTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent rows = page.Component("editable-rows");
+        UIClientComponent rows = page.Component("editable-rows");
 
         _ = await rows.Row("r1").Component("row-title").SetValueAsync("", TestContext.Current.CancellationToken);
-        UITestCommandResult refused = await page.Component("save-rows").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult refused = await page.Component("save-rows").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.False(refused.Sent);
         Assert.False(refused.Succeeded);
@@ -162,7 +162,7 @@ public sealed class UITestPageClientCoreTests
 
         Assert.Equal("Alpha", page.Controller<UITestClientCoreController>().EditableRows[0].Title);
 
-        UITestCommandResult accepted = await page.Component("save-rows").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult accepted = await page.Component("save-rows").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(accepted.Sent);
         Assert.True(accepted.Succeeded);
@@ -191,7 +191,7 @@ public sealed class UITestPageClientCoreTests
 
         Assert.Equal("/client-core?tab=b", page.Address);
 
-        UITestCommandResult back = await page.GoBackAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult back = await page.GoBackAsync(TestContext.Current.CancellationToken);
 
         Assert.True(back.Succeeded);
         Assert.Equal("/client-core?tab=a", page.Address);
@@ -199,7 +199,7 @@ public sealed class UITestPageClientCoreTests
         Assert.True(page.CanGoBack);
         Assert.True(page.CanGoForward);
 
-        UITestCommandResult forward = await page.GoForwardAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult forward = await page.GoForwardAsync(TestContext.Current.CancellationToken);
 
         Assert.True(forward.Succeeded);
         Assert.Equal("/client-core?tab=b", page.Address);
@@ -234,7 +234,7 @@ public sealed class UITestPageClientCoreTests
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
         List<UIClientPageChange> batches = [];
-        page.ClientPage.Changed += batches.Add;
+        page.Changed += batches.Add;
 
         page.SetResponsiveTier(UIResponsiveTier.Sm);
 
@@ -264,12 +264,8 @@ public sealed class UITestPageClientCoreTests
 
 internal static class UITestComponentExtensions
 {
-    public static NE.Standard.UI.Abstractions.Identity.UIComponentId ClientComponentId(this UITestComponent component)
-        => component.GetType()
-            .GetField("_component", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(component) is UIClientComponent clientComponent
-            ? clientComponent.Node.ComponentId
-            : default;
+    public static NE.Standard.UI.Abstractions.Identity.UIComponentId ClientComponentId(this UIClientComponent component)
+        => component.Node.ComponentId;
 }
 
 internal sealed partial class ClientCoreItem : RecursiveObservable, IBindableItem

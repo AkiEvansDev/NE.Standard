@@ -9,6 +9,7 @@ using NE.Standard.UI.Abstractions.Items;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Primitives.Constants;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
@@ -575,7 +576,7 @@ public static class NativeInputRendererBase
         _ = WebComponentRendererBase.ResolveRenderValue(context, ITextEntryInputComponent.TriggersProperty, out IReadOnlyList<UITextTrigger>? triggers, out _);
 
         if (triggers is { Count: > 0 })
-            _ = root.Attribute(WebAttributes.Triggers, JsonSerializer.Serialize(triggers, WebWireJson.Options));
+            _ = root.Attribute(WebAttributes.Triggers, JsonSerializer.Serialize(triggers, UIWireJson.Options));
 
         if (HandlesEvent(context, EventNames.TriggerSearch))
             _ = root.Attribute(WebAttributes.TriggerSearch);
@@ -586,7 +587,7 @@ public static class NativeInputRendererBase
         _ = WebComponentRendererBase.RenderProperty<IReadOnlyList<UITextTriggerItem>?>(context, root, ITextEntryInputComponent.TriggerItemsProperty, static (target, value) =>
         {
             if (value is { Count: > 0 })
-                _ = target.Attribute(WebAttributes.TriggerItems, JsonSerializer.Serialize(value, WebWireJson.Options));
+                _ = target.Attribute(WebAttributes.TriggerItems, JsonSerializer.Serialize(value, UIWireJson.Options));
         }, TriggerItemsOperations);
     }
 }

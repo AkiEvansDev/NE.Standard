@@ -35,7 +35,7 @@ namespace NE.Standard.UI.Client;
 /// One open client page: holds its live state, applies server change sets and effects, evaluates client interactions,
 /// validation rules, item filters and sorts, and acts through an <see cref="IUIClientTransport"/>.
 /// </summary>
-public sealed partial class UIClientPage
+public partial class UIClientPage
 {
     private readonly Lock _sync = new();
 

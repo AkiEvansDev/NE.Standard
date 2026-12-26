@@ -184,3 +184,28 @@ test("a picture icon of any shape on the page as it starts is asked for, and sta
     assert.equal(square.getAttribute("data-ui-icon-failed"), "failed");
     assert.ok(glyphOf(square)?.classList.contains("ui-icon-glyph--ne-image"));
 });
+
+test("standing in and pushing a new fallback glyph never rewrites an unchanged stand-in src into an observer loop", () => {
+    const { box, image } = picture({ src: "/missing.jpg" }, true);
+    let srcWrites = 0;
+    const baseSetAttribute = image.setAttribute.bind(image);
+
+    image.setAttribute = (name: string, value: string): void => {
+        baseSetAttribute(name, value);
+
+        if (name === "src") {
+            srcWrites++;
+            assert.ok(srcWrites <= 2, "stand-in rewrote src repeatedly under observer delivery");
+            changed(image, "src");
+        }
+    };
+
+    fail(image);
+    assert.equal(srcWrites, 1);
+    assert.ok(glyphOf(box)?.classList.contains("ui-icon-glyph--ne-person"));
+
+    box.setAttribute("data-ui-icon-fallback", "ms-face");
+    changed(box, "data-ui-icon-fallback");
+    assert.equal(srcWrites, 1);
+    assert.ok(glyphOf(box)?.classList.contains("ui-icon-glyph--ms-face"));
+});

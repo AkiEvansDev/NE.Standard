@@ -21,7 +21,8 @@ internal sealed class WebRenderMetadataBaseline
     public required FrozenDictionary<UIPropertyAddress, string> RenderedPropertyIds { get; init; }
     public required FrozenSet<UIPropertyAddress> ContentAddresses { get; init; }
     public required WebRenderBindingMetadata[] Bindings { get; init; }
-    public required FrozenSet<UIBindingId> BindingKeys { get; init; }
+    public required FrozenDictionary<UIBindingId, WebRenderBindingMetadata> BindingsById { get; init; }
+    public byte[]? TextPartFlags;
     public required WebRenderEventMetadata[] Events { get; init; }
     public required FrozenSet<(UIEventId Event, UIComponentId Component, string EventName)> EventKeys { get; init; }
     public required WebRenderInteractionMetadata[] Interactions { get; init; }

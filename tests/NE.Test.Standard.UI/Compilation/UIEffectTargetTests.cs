@@ -6,6 +6,7 @@ using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Compilation;
 using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Components.BuiltIns.Actions;
@@ -212,7 +213,7 @@ public sealed class UIEffectTargetTests
         );
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
 
-        UITestCommandResult insert = await page.Component("insert").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult insert = await page.Component("insert").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(insert.Succeeded);
         Assert.Equal([ClientEffectKinds.InsertText], insert.Effects.Select(static effect => effect.Kind));
@@ -228,7 +229,7 @@ public sealed class UIEffectTargetTests
         );
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
 
-        UITestCommandResult show = await page.Component("show").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult show = await page.Component("show").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(show.Succeeded);
         Assert.Equal([ClientEffectKinds.ShowImage], show.Effects.Select(static effect => effect.Kind));

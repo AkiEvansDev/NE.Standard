@@ -38,6 +38,7 @@ public sealed partial class WebDomConverterValueTests
         new("buttonSizeClass", typeof(UISize), value => WebClassNames.ButtonSize((UISize)value)),
         new("inputSizeClass", typeof(UISize), value => WebClassNames.InputSize((UISize)value)),
         new("buttonGroupSizeClass", typeof(UISize), value => WebClassNames.ButtonGroupSize((UISize)value)),
+        new("menuRailSizeClass", typeof(UISize), value => WebClassNames.MenuRailSize((UISize)value)),
         new("surfaceStyleClass", typeof(UISurfaceStyle), value => WebClassNames.SurfaceStyle((UISurfaceStyle)value)),
         new("orientationClass", typeof(UIOrientation), value => WebClassNames.Orientation((UIOrientation)value)),
         new("groupSeparatorClass", typeof(UIGroupSeparator), value => WebClassNames.GroupSeparator((UIGroupSeparator)value)),

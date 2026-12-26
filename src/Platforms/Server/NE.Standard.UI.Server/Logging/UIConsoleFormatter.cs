@@ -11,7 +11,7 @@ using NE.Standard.UI.Abstractions.Styling.Theme;
 using NE.Standard.UI.Application;
 using NE.Standard.UI.Logging;
 
-namespace NE.Standard.UI.Web.Logging;
+namespace NE.Standard.UI.Server.Logging;
 
 internal sealed class UIConsoleFormatter(IOptionsMonitor<SimpleConsoleFormatterOptions> formatterOptions, IServiceProvider services) : ConsoleFormatter(FormatterName)
 {

@@ -1,6 +1,4 @@
-using System.Collections.Generic;
 using NE.Standard.UI.Abstractions.Effects;
-using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.Foundation;
@@ -45,30 +43,6 @@ public abstract partial class SurfaceComponent<T>(string? id = null) : BorderedR
     /// </summary>
     [UIComponentProperty(IsBindable = false, DefaultValue = null)]
     public UILiveRegion? LiveRegion { get; set; }
-
-    /// <summary>
-    /// Registers a command to invoke when the surface is clicked; the surface is clickable unless its author set or bound <c>Clickable</c>.
-    /// </summary>
-    public T OnClick(string command)
-        => On(EventNames.Click, command);
-
-    /// <summary>
-    /// Registers a command with bound arguments to invoke when the surface is clicked.
-    /// </summary>
-    public T OnClick(string command, params KeyValuePair<string, UIActionArgument>[] arguments)
-        => On(EventNames.Click, command, arguments);
-
-    /// <summary>
-    /// Registers a command with literal arguments to invoke when the surface is clicked.
-    /// </summary>
-    public T OnClickLiteral(string command, params KeyValuePair<string, object?>[] arguments)
-        => OnLiteral(EventNames.Click, command, arguments);
-
-    /// <summary>
-    /// Runs the command on click with the key of the item the surface is drawn for — a row's card.
-    /// </summary>
-    public T OnClickWithItemKey(string command, string argumentName = "id")
-        => OnClick(command, UIAction.ArgCurrentItemKey(argumentName));
 
     /// <summary>
     /// Shows the picture the surface holds full size on a press, on the page alone (<see cref="ShowImageEffect"/>);

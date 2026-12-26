@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using DemoApp;
 using DemoApp.Controllers.Screens;
 using NE.Standard.UI.Abstractions.Effects;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Testing;
 using Xunit;
 
@@ -17,7 +18,7 @@ public sealed class CatalogueScreenTests
     {
         await using UITestApp app = UITestApp.Create<DemoAppStartup>();
         UITestPage catalogue = await app.OpenAsync("/screens/catalogue", cancellationToken: TestContext.Current.CancellationToken);
-        UITestComponent shelf = catalogue.ComponentBoundTo(nameof(CatalogueController.Offers));
+        UIClientComponent shelf = catalogue.ComponentBoundTo(nameof(CatalogueController.Offers));
         var initialCount = shelf.Rows.Count;
 
         _ = await catalogue.ComponentBoundTo(nameof(CatalogueController.Role)).SetValueAsync(CatalogueController.Db, TestContext.Current.CancellationToken);
@@ -42,7 +43,7 @@ public sealed class CatalogueScreenTests
         Assert.Empty(empty.ComponentBoundTo(nameof(CatalogueController.Offers)).Rows);
 
         UITestPage standard = await app.OpenAsync("/screens/catalogue?q=Standard&sort=price-asc", cancellationToken: TestContext.Current.CancellationToken);
-        UITestComponent shelf = standard.ComponentBoundTo(nameof(CatalogueController.Offers));
+        UIClientComponent shelf = standard.ComponentBoundTo(nameof(CatalogueController.Offers));
         decimal[] prices = [.. shelf.Rows.Select(static row => row.ItemAs<DemoOfferItem>().Price)];
 
         Assert.NotEmpty(prices);

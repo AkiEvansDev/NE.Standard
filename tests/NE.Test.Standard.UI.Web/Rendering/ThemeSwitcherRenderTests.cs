@@ -121,6 +121,6 @@ public sealed class ThemeSwitcherRenderTests
         public static string ViewKey => "test.theme-switcher.titled-field";
 
         protected override IVisualComponent CreateContent()
-            => new ThemeSwitcherComponent().AsField().SetTitle("Colours").SetFieldVariant(UIInputAppearance.Filled);
+            => new ThemeSwitcherComponent().AsField().SetTitle("Colours").SetAppearance(UIInputAppearance.Filled);
     }
 }

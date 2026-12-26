@@ -22,7 +22,7 @@ namespace NE.Standard.UI.Components.Foundation.Inputs;
 [UIComponentPropertyDefault(nameof(ITextBaseComponent.TitleType), nameof(DefaultTitleType))]
 [UIComponentPropertyDefault(nameof(ITextBaseComponent.BadgePlacement), nameof(DefaultBadgePlacement))]
 [UIComponentPropertyDefault(nameof(VerticalAlignment), nameof(DefaultVerticalAlignment))]
-public abstract partial class InputComponentBase<TComponent, TValue>(string? id = null) : RegionContainerComponentBase<TComponent>(id), IInputComponent, ITextBaseComponent, IAccessibleNameComponent, ICaptionRowComponent
+public abstract partial class InputComponentBase<TComponent, TValue>(string? id = null) : RegionContainerComponentBase<TComponent>(id), IInputComponent, ITextBaseComponent, IAccessibleNameComponent, ICaptionRowComponent, IHeaderActionComponent<TComponent>
     where TComponent : InputComponentBase<TComponent, TValue>, IUIComponentDefinition
 {
     private readonly List<UIValidationRule> _validations = [];

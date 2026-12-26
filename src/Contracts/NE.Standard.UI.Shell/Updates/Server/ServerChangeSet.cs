@@ -72,7 +72,7 @@ public sealed class ServerChangeSet
     /// </summary>
     public ServerChangeSet After(long watermark)
     {
-        if (Sequences is not { } sequences)
+        if (watermark <= 0 || Sequences is not { } sequences)
             return this;
 
         var dropped = 0;

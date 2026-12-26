@@ -143,6 +143,10 @@ public sealed class WebRenderContext
     public WebRenderContext WithParameters(IReadOnlyList<UIDynamicParameterScope> parameters)
         => Copy(Node, parameters, Html, IsPresentationCopy, IsTemplate, IsPopupMenu, IsInsideLink);
 
+    /// <summary>Renders into <paramref name="html"/> under <paramref name="parameters"/> in a single context copy.</summary>
+    public WebRenderContext WithParameters(IReadOnlyList<UIDynamicParameterScope> parameters, IHtmlElementBuilder html)
+        => Copy(Node, parameters, html, IsPresentationCopy, IsTemplate, IsPopupMenu, IsInsideLink);
+
     private const string FlyoutTypeKey = "standard.flyout";
     private const string TabsTypeKey = "standard.tabs";
     private const string TabCaptionPrefix = "tab-caption:";

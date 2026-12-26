@@ -198,11 +198,7 @@ internal sealed class WebViewRenderer : IWebViewRenderer
         var compactJson = WebMetadataCompactSerializer.SerializeToUtf8(staticMetadata);
         var compactHash = WebViewMetadataEndpoint.ComputeHash(compactJson);
         var compactHref = WebViewMetadataEndpoint.CreateHref(compactHash);
-        WebRenderMetadataBaseline baseline = staticMetadata.ToBaseline(
-            compactJson,
-            compactHash,
-            compactHref
-        );
+        WebRenderMetadataBaseline baseline = staticMetadata.ToBaseline(compactJson, compactHash, compactHref, resolution.View.Graph.All.Count);
 
         _ = WebViewMetadataEndpoint.Register(_application, baseline);
 

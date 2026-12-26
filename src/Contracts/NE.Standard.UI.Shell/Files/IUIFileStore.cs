@@ -64,15 +64,7 @@ public interface IUIFileStore
     /// <summary>
     /// Stages a streaming download producer so content is generated directly into the destination stream when fetched or delivered.
     /// </summary>
-    async Task<string> StageDownloadAsync(string sessionId, string fileName, string contentType, Func<Stream, CancellationToken, ValueTask> writeAsync, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(writeAsync);
-
-        using MemoryStream buffer = new();
-        await writeAsync(buffer, cancellationToken).ConfigureAwait(false);
-        buffer.Position = 0;
-        return await StageDownloadAsync(sessionId, fileName, contentType, buffer, cancellationToken).ConfigureAwait(false);
-    }
+    Task<string> StageDownloadAsync(string sessionId, string fileName, string contentType, Func<Stream, CancellationToken, ValueTask> writeAsync, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Takes a staged download, removing it so the token cannot be replayed. Null when the token is unknown to

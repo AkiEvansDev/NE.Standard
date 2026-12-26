@@ -12,6 +12,7 @@ using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
@@ -115,12 +116,12 @@ public sealed partial class UITestPageBatchTwoParityTests
         await using UITestApp app = CreateApp();
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
 
-        var bytes = CompiledViewWireSerializer.SerializeToUtf8Bytes(page.ClientPage.View);
+        var bytes = CompiledViewWireSerializer.SerializeToUtf8Bytes(page.View);
         var json = Encoding.UTF8.GetString(bytes);
         var mutated = json.Replace("\"$t\":\"BadgeItem\"", "\"$t\":\"UnloadedOptionalAddonItem\"", StringComparison.Ordinal);
 
         CompiledView restored = CompiledViewWireSerializer.Deserialize(Encoding.UTF8.GetBytes(mutated));
-        Assert.Equal(page.ClientPage.View.Graph.All.Count, restored.Graph.All.Count);
+        Assert.Equal(page.View.Graph.All.Count, restored.Graph.All.Count);
     }
 
     [Fact]
@@ -161,10 +162,10 @@ public sealed partial class UITestPageBatchTwoParityTests
 
         // 3. ContextMenu: hidden until accessed via .ContextMenu, suppressed when ShowContextMenu is false, closed after item press.
         Assert.False(page.Component("card-ctx").IsVisible);
-        UITestComponent openedMenu = page.Component("ctx-host").ContextMenu;
+        UIClientComponent openedMenu = page.Component("ctx-host").ContextMenu;
         Assert.True(openedMenu.IsVisible);
 
-        UITestCommandResult ctxClick = await openedMenu.Row("ping").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult ctxClick = await openedMenu.Row("ping").ClickAsync(TestContext.Current.CancellationToken);
         Assert.True(ctxClick.Succeeded);
         Assert.Equal(1, controller.Pings);
         Assert.False(page.Component("card-ctx").IsVisible);
@@ -194,11 +195,11 @@ public sealed partial class UITestPageBatchTwoParityTests
         await using UITestApp app = CreateApp();
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
 
-        UITestRow folderRow = page.Component("tree").Row("n1");
-        UITestRow fileRow = page.Component("tree").Row("n2");
+        UIClientRow folderRow = page.Component("tree").Row("n1");
+        UIClientRow fileRow = page.Component("tree").Row("n2");
 
-        UITestComponent? folderSlot = folderRow.Slot(TemplateNames.Node);
-        UITestComponent? fileSlot = fileRow.Slot(TemplateNames.Node);
+        UIClientComponent? folderSlot = folderRow.Slot(TemplateNames.Node);
+        UIClientComponent? fileSlot = fileRow.Slot(TemplateNames.Node);
 
         Assert.NotNull(folderSlot);
         Assert.NotNull(fileSlot);
@@ -221,14 +222,14 @@ public sealed partial class UITestPageBatchTwoParityTests
         Assert.Equal(UIFieldBoxAlignment.Small, page.Component("aligned-box").Get<UIFieldBoxAlignment>(IVisualComponent.AlignWithFieldBoxesProperty));
 
         IReadOnlyDictionary<string, object?> wireResponsive = new Dictionary<string, object?> { ["base"] = "Small", ["xl"] = "Medium" };
-        Assert.True(page.ClientPage.TryResolveResponsive(wireResponsive, out UIFieldBoxAlignment resolvedSmall));
+        Assert.True(page.TryResolveResponsive(wireResponsive, out UIFieldBoxAlignment resolvedSmall));
         Assert.Equal(UIFieldBoxAlignment.Small, resolvedSmall);
 
         // At phone width (480 px < Md), LeftSide is a closed overlay drawer until opened.
         Assert.False(page.IsDrawerOpen(UISide.Left));
         Assert.False(page.Component("drawer-label").IsVisible);
 
-        UITestCommandResult openByButton = await page.Component("open-left-drawer").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult openByButton = await page.Component("open-left-drawer").ClickAsync(TestContext.Current.CancellationToken);
         Assert.True(openByButton.Succeeded);
         Assert.True(page.IsDrawerOpen(UISide.Left));
         Assert.True(page.Component("drawer-label").IsVisible);
@@ -258,7 +259,7 @@ public sealed partial class UITestPageBatchTwoParityTests
         Assert.False(page.Component("notes-area").IsExpanded);
 
         // RequestLeaveAsync + ShowSystemNotificationEffect action & address navigation.
-        UITestCommandResult cleanLeave = await page.RequestLeaveAsync("/other", TestContext.Current.CancellationToken);
+        UIClientCommandResult cleanLeave = await page.RequestLeaveAsync("/other", TestContext.Current.CancellationToken);
         NavigateEffect navigated = Assert.IsType<NavigateEffect>(Assert.Single(cleanLeave.Effects));
         Assert.Equal("/other", navigated.Request.Route);
 
@@ -268,13 +269,13 @@ public sealed partial class UITestPageBatchTwoParityTests
 
         _ = await page.Component("notify-system").ClickAsync(TestContext.Current.CancellationToken);
         ShowSystemNotificationEffect awayToast = page.EffectsOf<ShowSystemNotificationEffect>()[^1];
-        UITestCommandResult guardedFollow = await page.PressNotificationActionAsync(awayToast, TestContext.Current.CancellationToken);
+        UIClientCommandResult guardedFollow = await page.PressNotificationActionAsync(awayToast, TestContext.Current.CancellationToken);
         ConfirmLeaveEffect confirm = Assert.IsType<ConfirmLeaveEffect>(Assert.Single(guardedFollow.Effects));
         Assert.Equal("/inbox", confirm.Target);
 
         _ = await page.Component("notify-here").ClickAsync(TestContext.Current.CancellationToken);
         ShowSystemNotificationEffect hereToast = page.EffectsOf<ShowSystemNotificationEffect>()[^1];
-        UITestCommandResult actionResult = await page.PressNotificationActionAsync(hereToast, TestContext.Current.CancellationToken);
+        UIClientCommandResult actionResult = await page.PressNotificationActionAsync(hereToast, TestContext.Current.CancellationToken);
         Assert.True(actionResult.Succeeded);
         Assert.Equal(1, controller.NotificationActionsRun);
     }

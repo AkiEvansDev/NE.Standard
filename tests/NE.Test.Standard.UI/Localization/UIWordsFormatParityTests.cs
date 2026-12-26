@@ -66,11 +66,10 @@ public sealed class UIWordsFormatParityTests
         DictionaryTranslationSource source = new(tables.ToDictionary(static table => table.Key, static table => (IReadOnlyDictionary<string, string>)table.Value, StringComparer.Ordinal));
         List<string>? prefixes = entry.TryGetProperty("prefixes", out JsonElement listed) ? listed.Deserialize<List<string>>(JsonOptions) : null;
         UITranslationRegistry registry = new(resolve.GetProperty("defaultLanguage").GetString()!, [source], keyPrefixes: prefixes);
-        ITranslator translator = registry;
         var language = entry.GetProperty("language").GetString()!;
         Dictionary<string, object?> arguments = ReadArguments(entry.GetProperty("args"));
 
-        var translated = translator.Translate(language, entry.GetProperty("key").GetString()!, IsMarkup(entry) ? UIWords.EscapeMarkup(arguments, text => translator.Translate(language, text) ?? text) : arguments);
+        var translated = registry.Translate(language, entry.GetProperty("key").GetString()!, IsMarkup(entry) ? UIWords.EscapeMarkup(arguments, text => registry.Translate(language, text) ?? text) : arguments);
 
         Assert.Equal(entry.GetProperty("expected").GetString(), translated);
     }

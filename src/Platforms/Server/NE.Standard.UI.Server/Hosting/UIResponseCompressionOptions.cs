@@ -1,11 +1,11 @@
 using System.IO.Compression;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// Configures the response compression the framework installs in front of its own endpoints.
 /// </summary>
-public sealed class WebResponseCompressionOptions
+public sealed class UIResponseCompressionOptions
 {
     /// <summary>
     /// Gets or sets whether the framework installs the compression middleware.

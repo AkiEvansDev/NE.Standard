@@ -23,7 +23,7 @@ using NE.Standard.UI.Serialization;
 
 namespace NE.Standard.UI.Client;
 
-public sealed partial class UIClientPage
+public partial class UIClientPage
 {
     private static readonly ConcurrentDictionary<Type, MethodInfo?> CustomResponsiveResolvers = [];
     private static readonly ConcurrentDictionary<Type, Type?> ResponsiveTargetTypes = [];

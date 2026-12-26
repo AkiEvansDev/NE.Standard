@@ -22,6 +22,7 @@ public sealed class ImageComponentRenderer : WebComponentRendererBase
     private static readonly WebDomOperation[] LazyOperations = [WebDomOperation.ToggleAttribute("loading", condition: WebValueCondition.IsTrue, value: "lazy")];
     private static readonly WebDomOperation[] FitOperations = [WebDomOperation.Class(converter: WebDomConverters.ImageFitClass)];
     private static readonly WebDomOperation[] ShapeOperations = [WebDomOperation.Class(converter: WebDomConverters.ImageShapeClass)];
+    private static readonly WebDomOperation[] IconFallbackOperations = [WebDomOperation.Attribute(WebAttributes.IconFallback, converter: WebDomConverters.DrawnIcon)];
 
     public override string ComponentTypeKey => ImageComponent.ComponentTypeKey;
 
@@ -64,9 +65,11 @@ public sealed class ImageComponentRenderer : WebComponentRendererBase
         RenderTooltip(context, root);
 
         _ = ResolveRenderValue(context, ImageComponent.IconFallbackProperty, out string? iconFallback, out _);
-
-        if (IconValueRenderer.Draws(iconFallback))
-            _ = root.Attribute(WebAttributes.IconFallback, iconFallback);
+        _ = RenderProperty<string?>(context, root, ImageComponent.IconFallbackProperty, static (target, value) =>
+        {
+            if (IconValueRenderer.Draws(value))
+                _ = target.Attribute(WebAttributes.IconFallback, value);
+        }, IconFallbackOperations);
 
         _ = root.Element("img", picture => RenderPicture(context, picture));
 

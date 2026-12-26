@@ -126,40 +126,9 @@ public sealed class TextAreaComponent(string? id = null) : TextAreaComponent<Tex
 /// <summary>
 /// Configures how a <see cref="TextAreaComponent"/> presents itself when expanded into a full-height modal dialog.
 /// </summary>
-public sealed class UIExpandedTextAreaBuilder : IUIExpandedFieldBuilder<UIExpandedTextAreaBuilder>
+public sealed class UIExpandedTextAreaBuilder : UIExpandedFieldBuilderBase<UIExpandedTextAreaBuilder>
 {
-    private readonly IExpandableInputComponent _target;
-
-    internal UIExpandedTextAreaBuilder(IExpandableInputComponent target)
+    internal UIExpandedTextAreaBuilder(IExpandableInputComponent target) : base(target)
     {
-        _target = target;
-    }
-
-    /// <inheritdoc/>
-    public UIExpandedTextAreaBuilder SetShowButton(bool showButton = true)
-    {
-        _target.ShowExpandButton = showButton;
-        return this;
-    }
-
-    /// <inheritdoc/>
-    public UIExpandedTextAreaBuilder SetWidth(UILayoutLength width)
-    {
-        _target.ExpandedWidth = width;
-        return this;
-    }
-
-    /// <inheritdoc/>
-    public UIExpandedTextAreaBuilder SetWidth(UIResponsive<UILayoutLength> width)
-    {
-        _target.ExpandedWidth = width;
-        return this;
-    }
-
-    /// <inheritdoc/>
-    public UIExpandedTextAreaBuilder SetAppearance(UIInputAppearance appearance)
-    {
-        _target.ExpandedAppearance = appearance;
-        return this;
     }
 }

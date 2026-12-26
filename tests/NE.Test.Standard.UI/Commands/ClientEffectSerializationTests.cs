@@ -570,7 +570,8 @@ public sealed class ClientEffectSerializationTests
         Assert.Equal("neon", deserialized.Accent);
     }
 
-    private sealed class DiscoveredCustomEffect(string accent) : ClientEffect
+    [UIClientEffect(EffectKind)]
+    internal sealed class DiscoveredCustomEffect(string accent) : ClientEffect
     {
         public const string EffectKind = "acme.discovered-effect";
 

@@ -8,6 +8,7 @@ using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
@@ -27,7 +28,7 @@ using Xunit;
 
 namespace NE.Test.Standard.UI.Testing;
 
-/// <summary>Pins <see cref="UITestPage"/> OnSubmit refusal handling, fixed-index and row-relative binding lookup, and <see cref="UITestRow.ChooseAsync"/>.</summary>
+/// <summary>Pins <see cref="UITestPage"/> OnSubmit refusal handling, fixed-index and row-relative binding lookup, and <see cref="UIClientRow.ChooseAsync"/>.</summary>
 public sealed class UITestPageRegressionTests
 {
     private const string Route = "/test-page-regressions";
@@ -38,29 +39,29 @@ public sealed class UITestPageRegressionTests
         await using UITestApp app = CreateApp();
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
         UITestPageRegressionController controller = page.Controller<UITestPageRegressionController>();
-        UITestComponent tier = page.Component("tier");
-        UITestComponent due = page.Component("due");
+        UIClientComponent tier = page.Component("tier");
+        UIClientComponent due = page.Component("due");
 
-        UITestCommandResult staged = await tier.SetValueAsync("gold", TestContext.Current.CancellationToken);
+        UIClientCommandResult staged = await tier.SetValueAsync("gold", TestContext.Current.CancellationToken);
         Assert.True(staged.Succeeded);
 
         controller.Tiers.RemoveAt(1);
 
-        UITestCommandResult gateSubmit = await page.Component("save-order").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult gateSubmit = await page.Component("save-order").ClickAsync(TestContext.Current.CancellationToken);
         Assert.False(gateSubmit.Succeeded);
         Assert.Equal(0, controller.SavedOrders);
         Assert.Equal("free", controller.SelectedTier);
         Assert.Equal("free", tier.Value);
 
-        UITestCommandResult badDate = await due.SetValueAsync("31.02.2026", TestContext.Current.CancellationToken);
+        UIClientCommandResult badDate = await due.SetValueAsync("31.02.2026", TestContext.Current.CancellationToken);
         Assert.True(badDate.Succeeded);
 
-        UITestCommandResult validationSubmit = await page.Component("save-order").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult validationSubmit = await page.Component("save-order").ClickAsync(TestContext.Current.CancellationToken);
         Assert.False(validationSubmit.Succeeded);
         Assert.Equal(0, controller.SavedOrders);
         Assert.NotNull(due.ValidationMessage);
 
-        UITestCommandResult reset = await page.Component("reset-order").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult reset = await page.Component("reset-order").ClickAsync(TestContext.Current.CancellationToken);
         Assert.True(reset.Succeeded);
         Assert.Null(due.ValidationMessage);
     }
@@ -71,16 +72,16 @@ public sealed class UITestPageRegressionTests
         await using UITestApp app = CreateApp();
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
 
-        UITestRow listRow = page.Component("scoped-rows").Row("r1");
+        UIClientRow listRow = page.Component("scoped-rows").Row("r1");
         Assert.Equal("row-title", listRow.ComponentBoundTo(nameof(UITestTaggedRowItem.Title)).Id);
         Assert.Equal("fixed-zero", listRow.ComponentBoundTo<UITestTaggedRowItem>(static x => x.Tags[0].Title).Id);
         Assert.Equal("fixed-one", listRow.ComponentBoundTo<UITestTaggedRowItem>(static x => x.Tags[1].Title).Id);
 
-        UITestComponent settings = page.Component("settings");
+        UIClientComponent settings = page.Component("settings");
         Assert.Equal("text-editor", settings.Row("host").ComponentBoundTo(nameof(KeyValueActionItem.EditValue)).Id);
         Assert.Equal("num-editor", settings.Row("port").ComponentBoundTo(nameof(KeyValueActionItem.EditValue)).Id);
 
-        UITestComponent menu = page.Component("menu");
+        UIClientComponent menu = page.Component("menu");
         Assert.True(menu.Row("run").Root.IsEnabled);
         Assert.False(menu.Row("section").Root.IsEnabled);
         Assert.False(menu.Row("divider").Root.IsEnabled);
@@ -93,23 +94,23 @@ public sealed class UITestPageRegressionTests
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
         UITestPageRegressionController controller = page.Controller<UITestPageRegressionController>();
 
-        UITestCommandResult singleChoice = await page.Component("single-select").Row("b").ChooseAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult singleChoice = await page.Component("single-select").Row("b").ChooseAsync(TestContext.Current.CancellationToken);
         Assert.True(singleChoice.Succeeded);
         Assert.Equal("b", controller.SingleChoice);
 
-        UITestCommandResult multiChoice = await page.Component("multi-select").Row("b").ChooseAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult multiChoice = await page.Component("multi-select").Row("b").ChooseAsync(TestContext.Current.CancellationToken);
         Assert.True(multiChoice.Succeeded);
         Assert.Equal(["a", "b"], controller.MultiChoice);
 
-        UITestCommandResult untoggledMultiChoice = await page.Component("multi-select").Row("a").ChooseAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult untoggledMultiChoice = await page.Component("multi-select").Row("a").ChooseAsync(TestContext.Current.CancellationToken);
         Assert.True(untoggledMultiChoice.Succeeded);
         Assert.Equal(["b"], controller.MultiChoice);
 
-        UITestCommandResult manyListChoice = await page.Component("many-selectable-rows").Row("open").ChooseAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult manyListChoice = await page.Component("many-selectable-rows").Row("open").ChooseAsync(TestContext.Current.CancellationToken);
         Assert.True(manyListChoice.Succeeded);
         Assert.Equal(["open"], controller.ChosenRows);
 
-        UITestCommandResult untoggledManyListChoice = await page.Component("many-selectable-rows").Row("open").ChooseAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult untoggledManyListChoice = await page.Component("many-selectable-rows").Row("open").ChooseAsync(TestContext.Current.CancellationToken);
         Assert.True(untoggledManyListChoice.Succeeded);
         Assert.Empty(controller.ChosenRows);
 
@@ -117,15 +118,15 @@ public sealed class UITestPageRegressionTests
         Assert.Empty(controller.ClickedRows);
         Assert.Equal("open", controller.ChosenRow);
 
-        UITestRow staleRow = page.Component("selectable-rows").Row("stale");
+        UIClientRow staleRow = page.Component("selectable-rows").Row("stale");
         _ = controller.SelectableRows.Remove("stale");
 
-        UITestCommandResult refusedChoice = await staleRow.ChooseAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult refusedChoice = await staleRow.ChooseAsync(TestContext.Current.CancellationToken);
         Assert.False(refusedChoice.Succeeded);
         Assert.Empty(controller.ClickedRows);
         Assert.Equal("open", controller.ChosenRow);
 
-        UITestCommandResult clickOnlyChoice = await page.Component("click-only-rows").Row("locked").ChooseAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult clickOnlyChoice = await page.Component("click-only-rows").Row("locked").ChooseAsync(TestContext.Current.CancellationToken);
         Assert.True(clickOnlyChoice.Succeeded);
         Assert.Equal(["locked"], controller.ClickedRows);
     }
@@ -136,12 +137,12 @@ public sealed class UITestPageRegressionTests
         await using UITestApp app = CreateApp();
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
         UITestPageRegressionController controller = page.Controller<UITestPageRegressionController>();
-        UITestComponent band = page.Component("band");
+        UIClientComponent band = page.Component("band");
 
         _ = await band.SetValueAsync(30m, TestContext.Current.CancellationToken);
         _ = await band.SetAsync(IPeriodInputComponent.EndValueProperty, 40m, TestContext.Current.CancellationToken);
 
-        UITestCommandResult saved = await page.Component("save-band").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult saved = await page.Component("save-band").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(saved.Succeeded);
         Assert.Equal((30m, 40m), (controller.BandStart, controller.BandEnd));

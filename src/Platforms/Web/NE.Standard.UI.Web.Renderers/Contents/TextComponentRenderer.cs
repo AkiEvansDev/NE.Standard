@@ -1,5 +1,6 @@
 using System;
-using NE.Standard.UI.Abstractions.Binding.Addresses;
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Compiled.Models;
@@ -22,20 +23,7 @@ namespace NE.Standard.UI.Web.Renderers.Contents;
 
 public class TextComponentRenderer : TextContentRendererBase
 {
-    private static readonly WebDomOperation[] RenamableOperations =
-    [
-        WebDomOperation.ToggleAttribute(WebAttributes.TextRenamable, condition: WebValueCondition.IsTrue),
-        WebDomOperation.ToggleAttribute(WebAttributes.NoRowOpen, condition: WebValueCondition.IsTrue),
-        WebDomOperation.ToggleAttribute("tabindex", condition: WebValueCondition.IsTrue, value: "0")
-    ];
-
-    private static readonly WebDomOperation[] ContainedRenamableOperations =
-    [
-        WebDomOperation.ToggleAttribute(WebAttributes.TextRenamable, condition: WebValueCondition.IsTrue),
-        WebDomOperation.ToggleAttribute(WebAttributes.NoRowOpen, condition: WebValueCondition.IsTrue)
-    ];
-
-    private static readonly WebDomOperation[] RenamedTitleOperations = [WebDomOperation.Attribute(WebAttributes.TextRenamedTitle, converter: WebDomConverters.NonBlankText)];
+    private static readonly ConditionalWeakTable<CompiledView, ConcurrentDictionary<UIComponentId, bool>> InteractiveAncestorCache = [];
 
     public override string ComponentTypeKey => TextComponent.ComponentTypeKey;
 
@@ -79,38 +67,20 @@ public class TextComponentRenderer : TextContentRendererBase
         var contained = InsideFocusableControl || InsideInteractiveAncestor(context);
         var ownerTypeKey = contained && !InsideFocusableControl ? $"{ComponentTypeKey}.contained" : ComponentTypeKey;
 
-        _ = RenderProperty<bool?>(context, root, ownerTypeKey, TextComponent.RenamableProperty, (element, renamable) =>
-        {
-            if (renamable == true)
-            {
-                _ = element
-                    .Attribute(WebAttributes.TextRenamable, string.Empty)
-                    .Attribute(WebAttributes.NoRowOpen, string.Empty);
-
-                if (!contained)
-                    _ = element.Attribute("tabindex", "0");
-            }
-        }, contained ? ContainedRenamableOperations : RenamableOperations);
-
-        _ = ResolveRenderValue(context, IRenamableComponent.RenamedTitleProperty, out string? renamedTitle, out CompiledUIBinding? binding);
-
-        if (!string.IsNullOrWhiteSpace(renamedTitle)
-            || binding is not null
-            || context.Metadata.IsExposed(new UIPropertyAddress(context.Node.ComponentId, IRenamableComponent.RenamedTitleProperty)))
-        {
-            _ = root.Attribute(WebAttributes.ValueKind, WebValueKinds.TextTitle);
-            _ = RenderProperty<string?>(context, root, IRenamableComponent.RenamedTitleProperty, static (element, value) =>
-            {
-                if (!string.IsNullOrWhiteSpace(value))
-                    _ = element.Attribute(WebAttributes.TextRenamedTitle, value);
-            }, RenamedTitleOperations);
-        }
+        RenderHeaderRename(context, root, focusable: !contained, ownerTypeKey);
     }
 
     private static bool InsideInteractiveAncestor(WebRenderContext context)
     {
         CompiledView view = context.ViewResolution.View;
-        UIComponentNode current = context.Node;
+        ConcurrentDictionary<UIComponentId, bool> cache = InteractiveAncestorCache.GetValue(view, static _ => new ConcurrentDictionary<UIComponentId, bool>());
+
+        return cache.GetOrAdd(context.Node.ComponentId, static (componentId, compiledView) => ComputeInsideInteractiveAncestor(compiledView, componentId), view);
+    }
+
+    private static bool ComputeInsideInteractiveAncestor(CompiledView view, UIComponentId componentId)
+    {
+        UIComponentNode current = view.Graph.GetRequired(componentId);
 
         while (current.ParentId is UIComponentId parentId && view.Graph.TryGet(parentId, out UIComponentNode? parent))
         {

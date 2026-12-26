@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
+using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
 using NE.Standard.UI.Compiled.Models;
@@ -110,6 +111,30 @@ public sealed partial class UISettlesValueRuntimeTests
         Assert.False(acceptedTabOne.Refused);
         Assert.Equal(2, controller.Saves);
         Assert.Equal(new DateTime(2026, 12, 20), controller.SavedAtRun);
+    }
+
+    [Fact]
+    public async Task SharedRuntimeSnapshotForAnotherTabPreservesRefusedWriteForPendingSettlesValueCommand()
+    {
+        using UITestHost testHost = CreateHost();
+
+        RuntimeResolution tabOne = await UITestHostFactory.AttachRuntimeAsync(testHost.Host, Route, "tab-1");
+        RuntimeResolution tabTwo = await UITestHostFactory.AttachRuntimeAsync(testHost.Host, Route, "tab-2");
+        SettlesValueController controller = Assert.IsType<SettlesValueController>(tabOne.Runtime!.Controller);
+        CompiledUIBinding binding = Assert.Single(tabOne.CompiledView.Bindings.All);
+        CompiledUIEvent changeEvent = UITestHostFactory.GetEvent(tabOne.CompiledView, nameof(SettlesValueController.OnDateChanged));
+        UIBindingId[] bindingIds = [binding.Id];
+
+        _ = await testHost.Host.ProcessChangeSetAsync(tabOne.Handle, ChangeSet(binding.Address, "not-a-date"), TestContext.Current.CancellationToken);
+
+        // Concurrent SSR or attach snapshot on the shared runtime must not wipe tab 1's refused write record.
+        _ = await tabTwo.Runtime!.BuildInitialChangeSetAsync(bindingIds, TestContext.Current.CancellationToken);
+        _ = await tabTwo.Runtime!.BuildAttachChangesAsync("tab-3", bindingIds, since: null, TestContext.Current.CancellationToken);
+
+        UICommandExecutionResult refusedTabOne = await testHost.Host.ProcessEventAsync(tabOne.Handle, new UICommandRequest { EventId = changeEvent.Id, SettlesValue = true }, TestContext.Current.CancellationToken);
+
+        Assert.True(refusedTabOne.Refused);
+        Assert.Equal(0, controller.Runs);
     }
 
     private static UITestHost CreateHost()

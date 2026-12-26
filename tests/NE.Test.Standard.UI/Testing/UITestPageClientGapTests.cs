@@ -12,6 +12,7 @@ using NE.Standard.UI.Abstractions.Navigation;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
@@ -50,9 +51,9 @@ public sealed class UITestPageClientGapTests
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
         UITestClientGapController controller = page.Controller<UITestClientGapController>();
-        UITestComponent amount = page.Component("amount");
+        UIClientComponent amount = page.Component("amount");
 
-        UITestCommandResult refused = await amount.SetValueAsync(50m, TestContext.Current.CancellationToken);
+        UIClientCommandResult refused = await amount.SetValueAsync(50m, TestContext.Current.CancellationToken);
 
         Assert.False(refused.Sent);
         Assert.Equal(50m, amount.Value);
@@ -118,7 +119,7 @@ public sealed class UITestPageClientGapTests
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
         UITestClientGapController controller = page.Controller<UITestClientGapController>();
-        UITestComponent composer = page.Component("composer");
+        UIClientComponent composer = page.Component("composer");
 
         _ = await page.Component("insert-hello").ClickAsync(TestContext.Current.CancellationToken);
         Assert.Equal("Hello ", composer.Value);
@@ -134,14 +135,14 @@ public sealed class UITestPageClientGapTests
         _ = await page.Component("insert-overflow").ClickAsync(TestContext.Current.CancellationToken);
         Assert.Equal("Hello @akik42", composer.Value);
 
-        UITestComponent summary = page.Component("summary");
-        UITestComponent codeA = page.Component("code-a");
-        UITestComponent codeB = page.Component("code-b");
+        UIClientComponent summary = page.Component("summary");
+        UIClientComponent codeA = page.Component("code-a");
+        UIClientComponent codeB = page.Component("code-b");
 
         Assert.Null(summary.Title);
         _ = await codeA.SetValueAsync("", TestContext.Current.CancellationToken);
         _ = await codeB.SetValueAsync("", TestContext.Current.CancellationToken);
-        UITestCommandResult submit = await page.Component("submit-codes").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult submit = await page.Component("submit-codes").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.False(submit.Sent);
         Assert.Null(codeA.ValidationMessage);
@@ -153,7 +154,7 @@ public sealed class UITestPageClientGapTests
         Assert.Equal("Code B is required.", summary.Title);
 
         _ = await codeB.SetValueAsync("B2", TestContext.Current.CancellationToken);
-        UITestCommandResult accepted = await page.Component("submit-codes").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult accepted = await page.Component("submit-codes").ClickAsync(TestContext.Current.CancellationToken);
         Assert.True(accepted.Succeeded);
         Assert.Null(summary.Title);
     }
@@ -164,36 +165,36 @@ public sealed class UITestPageClientGapTests
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
         UITestClientGapController controller = page.Controller<UITestClientGapController>();
-        UITestComponent heading = page.Component("heading");
+        UIClientComponent heading = page.Component("heading");
 
-        UITestCommandResult renamedHeading = await heading.RenameAsync("  Fresh Heading  ", TestContext.Current.CancellationToken);
+        UIClientCommandResult renamedHeading = await heading.RenameAsync("  Fresh Heading  ", TestContext.Current.CancellationToken);
         Assert.True(renamedHeading.Succeeded);
         Assert.Equal("Fresh Heading", heading.Title);
         Assert.Equal("Fresh Heading", controller.Heading);
         Assert.Equal(1, controller.HeadingRenames);
 
         controller.CanRenameHeading = false;
-        UITestCommandResult refusedHeading = await heading.RenameAsync("forbidden", TestContext.Current.CancellationToken);
+        UIClientCommandResult refusedHeading = await heading.RenameAsync("forbidden", TestContext.Current.CancellationToken);
         Assert.False(refusedHeading.Succeeded);
         Assert.Equal("Fresh Heading", heading.Title);
         Assert.Equal("Fresh Heading", controller.Heading);
         Assert.Equal(1, controller.HeadingRenames);
 
-        UITestRow tabRow = page.Component("tabs").Row("t1");
-        UITestCommandResult renamedTab = await tabRow.RenameAsync("Main Tab", TestContext.Current.CancellationToken);
+        UIClientRow tabRow = page.Component("tabs").Row("t1");
+        UIClientCommandResult renamedTab = await tabRow.RenameAsync("Main Tab", TestContext.Current.CancellationToken);
         Assert.True(renamedTab.Succeeded);
         Assert.Equal("t1:Main Tab", controller.LastTabRename);
 
-        UITestRow treeRow = page.Component("tree").Row("n1");
-        UITestCommandResult renamedNode = await treeRow.RenameAsync("Docs Folder", TestContext.Current.CancellationToken);
+        UIClientRow treeRow = page.Component("tree").Row("n1");
+        UIClientCommandResult renamedNode = await treeRow.RenameAsync("Docs Folder", TestContext.Current.CancellationToken);
         Assert.True(renamedNode.Succeeded);
         Assert.Equal("n1:Docs Folder", controller.LastTreeRename);
 
-        UITestRow lockedRow = page.Component("locked-tree").Row("n1");
+        UIClientRow lockedRow = page.Component("locked-tree").Row("n1");
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => lockedRow.RenameAsync("Blocked", TestContext.Current.CancellationToken));
 
         _ = await page.Component("open-locked-rename").ClickAsync(TestContext.Current.CancellationToken);
-        UITestCommandResult unlockedRename = await lockedRow.RenameAsync("Unlocked Once", TestContext.Current.CancellationToken);
+        UIClientCommandResult unlockedRename = await lockedRow.RenameAsync("Unlocked Once", TestContext.Current.CancellationToken);
         Assert.True(unlockedRename.Succeeded);
         Assert.Equal("n1:Unlocked Once", controller.LastLockedTreeRename);
 
@@ -205,7 +206,7 @@ public sealed class UITestPageClientGapTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent list = page.Component("records");
+        UIClientComponent list = page.Component("records");
 
         _ = await page.Component("switch-ru").ClickAsync(TestContext.Current.CancellationToken);
         Assert.Equal("ru", page.Language);

@@ -19,7 +19,7 @@ using NE.Standard.UI.Shell.Commands;
 
 namespace NE.Standard.UI.Client;
 
-public sealed partial class UIClientPage
+public partial class UIClientPage
 {
     /// <summary>
     /// The event's command — behind its form's submit rules, which refuse it while a field is in error, and its held values — or, with
@@ -76,10 +76,29 @@ public sealed partial class UIClientPage
                     return UIClientCommandResult.Refused($"The form '{formId}' has a field in error.");
                 }
 
-                if (!await SubmitHeldValuesAsync(formId, cancellationToken).ConfigureAwait(false))
+                if (!await SubmitHeldValuesAsync(formId, source: null, cancellationToken).ConfigureAwait(false))
                 {
                     NotifyIfChanged();
                     return UIClientCommandResult.Refused($"The server refused a value submitted in form '{formId}'.");
+                }
+            }
+            else if (compiled.SubmitsForm)
+            {
+                bool valid;
+
+                lock (_sync)
+                    valid = RunComponentSubmitValidationNoLock(source);
+
+                if (!valid)
+                {
+                    NotifyIfChanged();
+                    return UIClientCommandResult.Refused($"The component '{View.Graph.GetRequired(componentId).AuthoringId}' has a validation error.");
+                }
+
+                if (!await SubmitHeldValuesAsync(formId: null, source, cancellationToken).ConfigureAwait(false))
+                {
+                    NotifyIfChanged();
+                    return UIClientCommandResult.Refused($"The server refused a value submitted by '{View.Graph.GetRequired(componentId).AuthoringId}'.");
                 }
             }
 
@@ -360,10 +379,10 @@ public sealed partial class UIClientPage
     /// <summary>The form an event submits: a submit button's on its click, or the field's own where its event submits it (a code field's save).</summary>
     private string? SubmittedForm(CompiledUIEvent compiled, UIComponentId componentId, object?[] rowKeys, string eventName)
     {
-        if (eventName == EventNames.Click && Read(componentId, rowKeys, ButtonComponent.SubmitFormIdProperty) is string { Length: > 0 } button)
+        if (eventName == EventNames.Click && Read(componentId, rowKeys, ButtonComponent.SubmitFormIdProperty) is string button && !string.IsNullOrWhiteSpace(button))
             return button;
 
-        return compiled.SubmitsForm && Read(componentId, rowKeys, IInputComponent.FormIdProperty) is string { Length: > 0 } field ? field : null;
+        return compiled.SubmitsForm && Read(componentId, rowKeys, IInputComponent.FormIdProperty) is string field && !string.IsNullOrWhiteSpace(field) ? field : null;
     }
 
     /// <summary>Evaluates every field of the form up front — top-level fields and materialized row fields alike — so all its failures show; only an error refuses the submit.</summary>
@@ -378,14 +397,7 @@ public sealed partial class UIClientPage
                 if (!IsInFormNoLock(field, formId))
                     continue;
 
-                if (!IsShownNoLock(field.Id, field.DynamicParameters) || !IsEnabledNoLock(field.Id, field.DynamicParameters))
-                    continue;
-
-                FieldNoLock(field).Touched = true;
-                _ = _changedValidations.Add(field);
-                EvaluateRulesNoLock(field, UIValidationTrigger.Submit, property: null);
-
-                if (HasErrorNoLock(field))
+                if (!RunComponentSubmitValidationNoLock(field))
                     valid = false;
             }
         }
@@ -435,6 +447,18 @@ public sealed partial class UIClientPage
     private bool IsInFormNoLock(UIComponentAddress component, string formId)
         => string.Equals(ReadNoLock(component.Id, component.DynamicParameters, IInputComponent.FormIdProperty) as string, formId, StringComparison.Ordinal);
 
+    private bool RunComponentSubmitValidationNoLock(UIComponentAddress field)
+    {
+        if (!IsShownNoLock(field.Id, field.DynamicParameters) || !IsEnabledNoLock(field.Id, field.DynamicParameters))
+            return true;
+
+        FieldNoLock(field).Touched = true;
+        _ = _changedValidations.Add(field);
+        EvaluateRulesNoLock(field, UIValidationTrigger.Submit, property: null);
+
+        return !HasErrorNoLock(field);
+    }
+
     // A controller's bound message gates no submit: its author judged the value and will judge it again.
     private bool HasErrorNoLock(UIComponentAddress component)
     {
@@ -452,8 +476,8 @@ public sealed partial class UIClientPage
         return false;
     }
 
-    /// <summary>Sends what a form's fields held back for its submit; answers whether the server accepted every submitted value.</summary>
-    private async Task<bool> SubmitHeldValuesAsync(string formId, CancellationToken cancellationToken)
+    /// <summary>Sends what a form's fields (or a self-submitting component without <c>FormId</c>) held back for its submit; answers whether the server accepted every submitted value.</summary>
+    private async Task<bool> SubmitHeldValuesAsync(string? formId, UIComponentAddress? source, CancellationToken cancellationToken)
     {
         List<UIClientWrite> writes = [];
         List<(bool HadServerValue, object? ServerValue)> savedOriginals = [];
@@ -462,7 +486,11 @@ public sealed partial class UIClientPage
         {
             foreach (KeyValuePair<UIPropertyAddress, object?> held in _held)
             {
-                if (IsInFormNoLock(held.Key.Component, formId))
+                var matches = formId is not null
+                    ? IsInFormNoLock(held.Key.Component, formId)
+                    : source is UIComponentAddress self && held.Key.Component.Equals(self);
+
+                if (matches)
                     writes.Add(new UIClientWrite(held.Key, held.Value));
             }
 

@@ -20,7 +20,7 @@ public sealed partial class OrdersController : UIControllerBase
 - `[RecursiveMember]` on a `partial` property generates change notifications and path segments.
 - **`[UIQueryParameter]` / `[UIQueryParameter("q")]`**: attach to a `[RecursiveMember] public partial` property (`string`, `string[]`, `IReadOnlyList<string>`, `bool`, numbers, enums, `Guid`, `TimeSpan`, `DateOnly`, `TimeOnly`, `DateTime`, `DateTimeOffset`, or `Nullable<T>`) to bind it two-way to a non-`Identity` URL query parameter. Hydrates before `OnNavigatedAsync` (on open and same-route Back/Forward) and merges writes into the URL while omitting the post-`OnInitializeAsync` default value.
 - Nested `RecursiveObservable` properties form dotted paths (`Filter.Status`).
-- **Collections**: always `RecursiveCollection<T>` with `[RecursiveMember(false)]` and `{ get; } = []`. Never replace the collection instance; mutate in place (`Add`, `Remove(key)`, `Move(key, index)`, `TryGet(key, out item)`, `Clear`).
+- **Collections**: always `RecursiveCollection<T>` with `[RecursiveMember(false)]` and `{ get; } = []`. Never replace the collection instance; mutate in place (`Add`, `AddRange`, `Remove(key)`, `Move(key, index)`, `TryGet(key, out item)`, `ReplaceAll(items)`, `Sync(desired, update?)`, `Sync(desired, keySelector, create, update)`, `Clear`).
 - **Collection items**: inherit `RecursiveObservable, IBindableItem`. `Id` must be `[RecursiveMember(false)]` and init-only (`public string Id { get; init; }`). Never change an item's `Id`.
 
 ## Commands and Arguments
@@ -53,7 +53,7 @@ public sealed partial class OrdersController : UIControllerBase
   - `UIBindingScope.Root` (default for almost all properties).
   - `UIBindingScope.Relative` (required inside item templates for row properties, except row-owned properties like `CanSelect`/`CanDrag`/`CanRemove`/`CanRename`/`CanShowContextMenu`, tree node `ParentId`/`HasChildren`/`IsFolder`/`Expanded`/`DropTarget`, tab `Order`/`Pinned`, and `IRenamableComponent.RenamedTitle`, which default to `Relative`).
   - `UIBindingScope.Parent` (steps out one `BindContext` or item template level).
-- Modes: `OneWay`, `TwoWay` (default for input `Value`), `OneWayToSource`, `OnSubmit` (buffered in browser until form submit).
+- Modes: `OneWay`, `TwoWay` (default for input `Value`), `OneWayToSource`, `OnSubmit` (buffered in browser until form submit, or until the component's own `OnSave` event on self-submitting editors such as `CodeInputComponent` and `Graph` canvases even without `FormId`).
 - Inline rename (`.Editable()`, `.SetRenamable(true)` / `.BindRenamable(...)`, `OnRename*`, `OnItemRename*`, `UITabMenuEntries.Rename`, or `RenameItemEffect`) always requires a writable (`TwoWay`, `OneWayToSource`, or `OnSubmit`) `.BindRenamedTitle(...)` on the renamed component or item host, or view compilation fails.
 
 ## Validation and Forms
@@ -65,7 +65,7 @@ public sealed partial class OrdersController : UIControllerBase
   - `.ValidationInto(targetComponentOrId)` routes validation display to another component.
   - `.BindValidation(c => c.FieldValidation)` pushes server-side `UIValidationMessage` state.
 - **Forms**:
-  - Give inputs `.SetFormId("edit")` (or use `UIDialogs.Form("edit", ...)` which sets the form ID automatically).
-  - Submit with `ButtonComponent.OnSubmit("edit", nameof(Controller.Save))` or `OnSubmitShowingLoading("edit", nameof(Controller.Save))`.
+  - Give inputs `.SetFormId("edit")` (or use `UIDialogs.Form("edit", ...)` which sets the form ID automatically); self-submitting editors (`CodeInputComponent`, `NodesComponent`, `LayeredGraphComponent`, `ProductionGraphComponent`) bound `UIBindingMode.OnSubmit` with `.OnSave(...)` may omit `FormId` when standalone.
+  - Submit with `ButtonComponent.OnSubmit("edit", nameof(Controller.Save))` or `OnSubmitShowingLoading("edit", nameof(Controller.Save))` (or the editor's own `OnSave`).
   - Discard buffered `OnSubmit` edits with `new DiscardFormEffect("edit")`.
   - Every `formId` referenced by inputs must have a submitting button or event in the view, or compilation fails.

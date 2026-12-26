@@ -1,6 +1,5 @@
 using System;
 using System.Linq.Expressions;
-using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.BuiltIns.Templates;
@@ -39,37 +38,11 @@ public abstract partial class ItemsViewComponent<T> : GroupedItemsComponentBase<
     private static readonly UIResponsive<UIItemsLayoutType> DefaultLayoutType = UIItemsLayoutType.Stack;
 
     /// <summary>
-    /// Keeps only the rows in view in the document, for a collection the client holds whole.
-    /// </summary>
-    public T Virtualized()
-    {
-        HostMode = ItemsHostModes.Virtualize(HostMode);
-        return Self;
-    }
-
-    /// <summary>
-    /// Binds the view's items to a windowed source on the controller.
-    /// </summary>
-    /// <remarks>The path names the source; the compiler appends the property holding its realized window.</remarks>
-    public T BindSource(string path, UIBindingScope scope = UIBindingScope.Root)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
-        HostMode = ItemsHostModes.Window(HostMode);
-
-        return BindItems(path, scope);
-    }
-
-    /// <summary>
     /// Binds the view's items to a windowed source on the controller.
     /// </summary>
     /// <remarks>The path names the source; the compiler appends the property holding its realized window.</remarks>
     public T BindSource<TSource>(Expression<Func<TSource, object?>> path, UIBindingScope scope = UIBindingScope.Root)
-    {
-        HostMode = ItemsHostModes.Window(HostMode);
-
-        return BindItems(RecursivePath.FromExpression(path), scope);
-    }
+        => ItemsHostComponentExtensions.BindSource(Self, path, scope);
 
     /// <summary>
     /// Writes a click registration on the item template, now and on every one set later.

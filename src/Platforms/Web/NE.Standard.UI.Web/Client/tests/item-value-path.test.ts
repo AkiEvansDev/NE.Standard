@@ -1,4 +1,4 @@
-// `readItemValuePath` walks the same template grammar `tryResolveItemTemplateValue` resolves against, but only to collect the
+// `readItemValuePath` walks the same template grammar `evaluateCompiledBindingTemplate` resolves against, but only to collect the
 // property names a patch travels through — this is its own corpus coverage, over the shared binding-template corpus.
 
 import { readFileSync } from "node:fs";

@@ -69,7 +69,7 @@ public abstract partial class ProgressComponent<T>(string? id = null) : VisualCo
     /// </summary>
     [Translatable]
     [UIComponentProperty(DefaultValue = null)]
-    public UIPhrase? ValueUnit { get; set; }
+    public UIPhrase? Unit { get; set; }
 
     /// <summary>
     /// Sets the current progress value, validating it falls within the current range.

@@ -16,7 +16,6 @@ using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
 using NE.Standard.UI.Web.Renderers.Foundation;
-using NE.Standard.UI.Web.Renderers.Items;
 
 namespace NE.Standard.UI.Web.Renderers.Navigation;
 
@@ -37,8 +36,8 @@ public sealed class MenuComponentRenderer : ItemsCollectionRendererBase
     /// </summary>
     public const string MenuSurfaceOperationKind = "menu-surface";
 
-    // Read only while it is a rail, render-time only: its tiers fitted on the client as an orientation's are.
-    private static readonly TierClassFamily<UISize> RailSizeFamily = new(WebAttributes.TierSize, WebClassNames.MenuRailSize);
+    // Read only while it is a rail: its tiers fitted on the client as an orientation's are, and updated live when bound.
+    private static readonly TierClassFamily<UISize> RailSizeFamily = new(WebAttributes.TierSize, WebDomConverters.MenuRailSizeClass, WebDomConverters.MenuRailSizeTierClasses, WebClassNames.MenuRailSize);
     private static readonly WebDomOperation[] SurfaceOperations = [SurfaceStyleRenderer.SurfaceClassOperation, WebDomOperation.Custom(MenuSurfaceOperationKind)];
 
     public override string ComponentTypeKey => MenuComponent.ComponentTypeKey;
@@ -75,11 +74,7 @@ public sealed class MenuComponentRenderer : ItemsCollectionRendererBase
             _ = root.Attribute(WebAttributes.MenuRailTiers, railTiers);
 
         if (everRail)
-        {
-            // Render-time only, as the rail is: its measures are the stylesheet's, picked by the class, read only while it is a rail.
-            _ = ResolveRenderValue(context, MenuComponent.SizeProperty, out UIResponsive<UISize>? size, out _);
-            TierClassRenderer.Write(root, size ?? UISize.Medium, RailSizeFamily);
-        }
+            TierClassRenderer.Render(context, root, MenuComponent.SizeProperty, RailSizeFamily);
 
         _ = ResolveRenderValue(context, MenuComponent.ShowSearchProperty, out bool? search, out _);
 

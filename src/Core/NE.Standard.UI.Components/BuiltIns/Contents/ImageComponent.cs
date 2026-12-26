@@ -1,6 +1,4 @@
-using System.Collections.Generic;
 using NE.Standard.UI.Abstractions.Effects;
-using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.Foundation;
@@ -43,7 +41,7 @@ public abstract partial class ImageComponent<T>(string? id = null) : VisualCompo
     /// <see cref="FallbackSource"/> too; unset, <c>UIGlyphs.Person</c> on a round one (<see cref="Shape"/> Circle) and
     /// <c>UIGlyphs.Image</c> on any other.
     /// </summary>
-    [UIComponentProperty(IsBindable = false, DefaultValue = null)]
+    [UIComponentProperty(DefaultValue = null)]
     public string? IconFallback { get; set; }
 
     /// <summary>
@@ -85,30 +83,6 @@ public abstract partial class ImageComponent<T>(string? id = null) : VisualCompo
     /// </summary>
     [UIComponentProperty(DefaultValue = true)]
     public bool? Lazy { get; set; }
-
-    /// <summary>
-    /// Registers a command to invoke when the image is pressed; the image is pressable unless its author set or bound <c>Clickable</c>.
-    /// </summary>
-    public T OnClick(string command)
-        => On(EventNames.Click, command);
-
-    /// <summary>
-    /// Registers a command with bound arguments to invoke when the image is pressed.
-    /// </summary>
-    public T OnClick(string command, params KeyValuePair<string, UIActionArgument>[] arguments)
-        => On(EventNames.Click, command, arguments);
-
-    /// <summary>
-    /// Registers a command with literal arguments to invoke when the image is pressed.
-    /// </summary>
-    public T OnClickLiteral(string command, params KeyValuePair<string, object?>[] arguments)
-        => OnLiteral(EventNames.Click, command, arguments);
-
-    /// <summary>
-    /// Runs the command on press with the key of the item the image is drawn for — a row's avatar or thumbnail.
-    /// </summary>
-    public T OnClickWithItemKey(string command, string argumentName = "id")
-        => OnClick(command, UIAction.ArgCurrentItemKey(argumentName));
 
     /// <summary>
     /// Shows the image full size on a press, on the page alone (<see cref="ShowImageEffect"/>); <paramref name="amongRows"/> shows it

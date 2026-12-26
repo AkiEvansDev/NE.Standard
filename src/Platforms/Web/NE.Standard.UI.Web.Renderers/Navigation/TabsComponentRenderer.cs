@@ -19,6 +19,8 @@ public sealed class TabsComponentRenderer : WebComponentRendererBase
     internal const string TabPart = "tab";
     internal const string PanelPart = "panel";
 
+    private static readonly WebDomOperation[] StripNameOperations = [WebDomOperation.Attribute("aria-label", target: $".{WebClassNames.TabsStrip}", converter: WebDomConverters.NonBlankText)];
+
     public override string ComponentTypeKey => TabsComponent.ComponentTypeKey;
 
     protected override string ClassName => WebClassNames.Tabs;
@@ -28,6 +30,7 @@ public sealed class TabsComponentRenderer : WebComponentRendererBase
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(root);
 
+        RenderTooltip(context, root);
         SelectionStyleRenderer.RenderSelectionStyle(context, root);
 
         List<string> keys = ResolveTabKeys(context);
@@ -150,6 +153,8 @@ public sealed class TabsComponentRenderer : WebComponentRendererBase
         {
             _ = strip.Class(WebClassNames.TabsStrip);
             _ = strip.Attribute("role", "tablist");
+
+            RenderAccessibleName(context, strip, StripNameOperations);
 
             foreach (var key in keys)
                 RenderRegion(context, strip, TabRegionNames.Caption(key));

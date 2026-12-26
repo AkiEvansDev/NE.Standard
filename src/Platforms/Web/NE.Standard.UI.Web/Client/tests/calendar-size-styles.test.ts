@@ -39,10 +39,12 @@ test("the calendar's own rule leaves the width to the cap, not to an authored Ma
     assert.doesNotMatch(declarations(".ui-calendar") ?? "", /max-width/);
 });
 
-test("the calendar's navigation buttons are at least as wide as a row is tall, and the popup footer sits centred below its divider", () => {
+test("the calendar's navigation buttons are at least as wide as a row is tall, and the popup footer pins Today/Now apart from Clear and Done", () => {
     assert.match(declarations(".ui-temporal-input__nav") ?? "", /min-width: 1\.75rem;/);
     assert.match(declarations(".ui-temporal-input__nav") ?? "", /min-height: 1\.75rem;/);
     assert.match(declarations(".ui-temporal-input__popup") ?? "", /padding: 0\.5rem;/);
     assert.match(declarations(".ui-temporal-input__popup") ?? "", /gap: 0\.5rem;/);
+    assert.match(declarations(".ui-temporal-input__popup-footer") ?? "", /justify-content: flex-end;/);
     assert.match(declarations(".ui-temporal-input__popup-footer") ?? "", /padding-top: 0\.5rem;/);
+    assert.match(declarations('.ui-temporal-input__popup-footer > .ui-temporal-input__nav[data-ui-temporal-nav="now"]') ?? "", /margin-inline-end: auto;/);
 });

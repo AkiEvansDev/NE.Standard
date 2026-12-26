@@ -13,7 +13,7 @@ using NE.Standard.UI.Primitives.Binding;
 
 namespace NE.Standard.UI.Client;
 
-public sealed partial class UIClientPage
+public partial class UIClientPage
 {
     private const string TabCaptionRegionPrefix = "tab-caption:";
 

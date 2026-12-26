@@ -261,25 +261,25 @@ public abstract partial class VisualComponentBase<TComponent>(string? id = null)
     /// <summary>
     /// Binds the component context to a recursive source path.
     /// </summary>
-    public virtual TComponent BindContext(string path, UIBindingScope scope = UIBindingScope.Root)
+    public virtual TComponent BindContext(string path, UIBindingScope scope = UIBindingScope.Root, bool optional = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        return BindContext(RecursivePath.Parse(path), scope);
+        return BindContext(RecursivePath.Parse(path), scope, optional);
     }
 
     /// <summary>
     /// Binds the component context to a typed path expression.
     /// </summary>
-    public TComponent BindContext<TSource>(Expression<Func<TSource, object?>> path, UIBindingScope scope = UIBindingScope.Root)
-        => BindContext(RecursivePath.FromExpression(path), scope);
+    public TComponent BindContext<TSource>(Expression<Func<TSource, object?>> path, UIBindingScope scope = UIBindingScope.Root, bool optional = false)
+        => BindContext(RecursivePath.FromExpression(path), scope, optional);
 
     /// <summary>
     /// Binds the component context to a recursive source path.
     /// </summary>
-    public virtual TComponent BindContext(RecursivePath path, UIBindingScope scope = UIBindingScope.Root)
+    public virtual TComponent BindContext(RecursivePath path, UIBindingScope scope = UIBindingScope.Root, bool optional = false)
     {
         ArgumentNullException.ThrowIfNull(path);
-        Context = UIBinding.Context(path, scope);
+        Context = UIBinding.Context(path, scope, optional: optional);
         return Self;
     }
 
@@ -305,6 +305,18 @@ public abstract partial class VisualComponentBase<TComponent>(string? id = null)
     [SuppressMessage("Usage", "CA1033:Interface methods should be callable by child types", Justification = "Bind(UIProperty, …) of the same shape is public; this is its face for a wrapper holding an IVisualComponent.")]
     IVisualComponent IPropertyBindingComponent.BindProperty(UIProperty property, string path, UIBindingScope scope, UIBindingMode? mode, bool optional)
         => Bind(property, path, scope, mode, optional);
+
+    [SuppressMessage("Usage", "CA1033:Interface methods should be callable by child types", Justification = "Bind(UIProperty, …) of the same shape is public; this is its face for a wrapper holding an IVisualComponent.")]
+    IVisualComponent IPropertyBindingComponent.BindProperty(UIProperty property, RecursivePath path, UIBindingScope scope, UIBindingMode? mode, bool optional)
+        => Bind(property, path, scope, mode, optional);
+
+    [SuppressMessage("Usage", "CA1033:Interface methods should be callable by child types", Justification = "AsContent(UIProperty) is public; this is its face for a wrapper holding an IVisualComponent.")]
+    IVisualComponent IPropertyBindingComponent.MarkAsContent(UIProperty property)
+        => AsContent(property);
+
+    [SuppressMessage("Usage", "CA1033:Interface methods should be callable by child types", Justification = "RemoveNonOptionalBinding(UIProperty) is protected internal; this is its face for a contract extension.")]
+    void IPropertyBindingComponent.ClearNonOptionalBinding(UIProperty property)
+        => RemoveNonOptionalBinding(property);
 
     /// <summary>
     /// Binds a component property to a recursive source path, in the property's own default mode unless one is named; an
@@ -610,7 +622,7 @@ public abstract partial class VisualComponentBase<TComponent>(string? id = null)
     }
 
     /// <summary>Removes any non-optional authored property binding targeting <paramref name="target"/>.</summary>
-    protected void RemoveNonOptionalBinding(UIProperty target)
+    protected internal void RemoveNonOptionalBinding(UIProperty target)
     {
         if (!_bindingIndexes.TryGetValue(target, out var index) || _bindings[index].Optional)
             return;

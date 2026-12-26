@@ -2,6 +2,7 @@ using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Compiled.Items;
@@ -14,7 +15,7 @@ public sealed partial class WebRenderMetadata
 {
     private sealed class MutableState
     {
-        public readonly HashSet<UIBindingId> BindingKeys = [];
+        public readonly Dictionary<UIBindingId, WebRenderBindingMetadata> BindingsById = [];
         public readonly HashSet<(UIEventId Event, UIComponentId Component, string EventName)> EventKeys = [];
         public readonly HashSet<CompiledUIValidationRule> ValidationRules = [];
         public readonly HashSet<string> UsedPropertyDefinitionIds = [];
@@ -90,6 +91,67 @@ public sealed partial class WebRenderMetadata
     internal bool UsesBaseline
         => _mutable is null && _baseline is not null;
 
+    /// <summary>Whether this metadata instance has a baseline whose exposed property set has not diverged.</summary>
+    public bool HasBaseline
+        => _baseline is not null && (_mutable is null || _mutable.ExposedPropertyNames.Count == _baseline.ExposedPropertyNames.Count);
+
+    /// <summary>Whether <paramref name="address"/> is already registered in the immutable render metadata baseline.</summary>
+    public bool HasBaselineRenderedProperty(UIPropertyAddress address)
+        => _baseline is not null && _baseline.RenderedPropertyIds.ContainsKey(address);
+
+    /// <summary>Attempts to read cached view-invariant text body flags for <paramref name="componentId"/> from the baseline.</summary>
+    public bool TryGetBaselineTextParts(int componentId, out byte flags)
+    {
+        if (HasBaseline && componentId > 0)
+        {
+            var table = Volatile.Read(ref _baseline!.TextPartFlags);
+
+            if (table is not null && (uint)componentId < (uint)table.Length)
+            {
+                flags = Volatile.Read(ref table[componentId]);
+                return flags != 0;
+            }
+        }
+
+        flags = 0;
+        return false;
+    }
+
+    /// <summary>Stores view-invariant text body flags for <paramref name="componentId"/> on the baseline.</summary>
+    public void SetBaselineTextParts(int componentId, int maxComponentId, byte flags)
+    {
+        if (!HasBaseline || componentId <= 0)
+            return;
+
+        WebRenderMetadataBaseline baseline = _baseline!;
+        var table = Volatile.Read(ref baseline.TextPartFlags);
+
+        if (table is not null && (uint)componentId < (uint)table.Length)
+        {
+            Volatile.Write(ref table[componentId], flags);
+            return;
+        }
+
+        lock (baseline)
+        {
+            table = Volatile.Read(ref baseline.TextPartFlags);
+
+            if (table is null || table.Length <= componentId)
+            {
+                var length = Math.Max(Math.Max(maxComponentId, componentId) + 1, table is null ? 0 : table.Length * 2);
+                var grown = new byte[length];
+
+                if (table is not null)
+                    Array.Copy(table, grown, table.Length);
+
+                Volatile.Write(ref baseline.TextPartFlags, grown);
+                table = grown;
+            }
+
+            Volatile.Write(ref table[componentId], flags);
+        }
+    }
+
     internal WebRenderMetadataBaseline? Baseline
         => _mutable is null ? _baseline : null;
 
@@ -120,6 +182,10 @@ public sealed partial class WebRenderMetadata
 
     internal bool HasDeltaPropertyDefinitions
         => _delta?.AddedUsedPropertyIds is { Count: > 0 };
+
+    /// <summary>Every property definition registered during render, whether bound on this instance or static.</summary>
+    public IReadOnlyList<WebRenderPropertyDefinitionMetadata> RegisteredPropertyDefinitions
+        => _mutable is not null ? _mutable.PropertyDefinitions : _baseline!.AllPropertyDefinitions;
 
     public IReadOnlyList<WebRenderPropertyDefinitionMetadata> PropertyDefinitions
     {
@@ -285,10 +351,7 @@ public sealed partial class WebRenderMetadata
             _mutable.ExposedProperties[i].Validate();
     }
 
-    internal WebRenderMetadataBaseline ToBaseline(
-        ReadOnlyMemory<byte> metadataJson = default,
-        string? metadataHash = null,
-        string? metadataHref = null)
+    internal WebRenderMetadataBaseline ToBaseline(ReadOnlyMemory<byte> metadataJson = default, string? metadataHash = null, string? metadataHref = null, int componentCount = 0)
     {
         if (_mutable is null && _delta is not null)
             _ = EnsureMutable();
@@ -379,7 +442,7 @@ public sealed partial class WebRenderMetadata
             RenderedPropertyIds = state.RenderedPropertyIds.ToFrozenDictionary(),
             ContentAddresses = state.ContentAddresses.ToFrozenSet(),
             Bindings = [.. state.Bindings],
-            BindingKeys = state.BindingKeys.ToFrozenSet(),
+            BindingsById = state.BindingsById.ToFrozenDictionary(),
             Events = [.. state.Events],
             EventKeys = state.EventKeys.ToFrozenSet(),
             Interactions = [.. state.Interactions.Select(CloneInteraction)],
@@ -406,6 +469,7 @@ public sealed partial class WebRenderMetadata
             RowlessWords = rowlessWords.ToFrozenDictionary(),
             SingleKeyWords = singleKeyWords.ToFrozenDictionary(),
             WordKeys = state.WordKeys.ToFrozenSet(),
+            TextPartFlags = componentCount > 0 ? new byte[componentCount + 1] : null,
             CompileWarnings = CompileWarnings,
             ComponentTypes = ComponentTypes
         };
@@ -434,7 +498,9 @@ public sealed partial class WebRenderMetadata
 
         state.ContentAddresses.UnionWith(baseline.ContentAddresses);
         state.Bindings.AddRange(baseline.Bindings);
-        state.BindingKeys.UnionWith(baseline.BindingKeys);
+
+        foreach (KeyValuePair<UIBindingId, WebRenderBindingMetadata> pair in baseline.BindingsById)
+            state.BindingsById.Add(pair.Key, pair.Value);
         state.Events.AddRange(baseline.Events);
         state.EventKeys.UnionWith(baseline.EventKeys);
 

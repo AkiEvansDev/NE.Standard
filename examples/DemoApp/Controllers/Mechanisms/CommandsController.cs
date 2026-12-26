@@ -577,7 +577,7 @@ internal sealed partial class CommandsController() : DemoController
         var content = Encoding.UTF8.GetBytes("stage,seconds\nallocate,0.8\ninstall,0.8\ncheck,0.8\nfirewall,0.8\n");
 
         _ = await Context.Downloads
-            .DownloadAsync(Context.Handle, "provisioning-report.csv", "text/csv", content, cancellationToken)
+            .DownloadAsync("provisioning-report.csv", "text/csv", content, cancellationToken)
             .ConfigureAwait(false);
     }
 

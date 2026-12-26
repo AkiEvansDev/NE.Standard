@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
@@ -16,6 +15,7 @@ using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Compiled.Resolution;
 using NE.Standard.UI.Primitives.Binding;
 using NE.Standard.UI.Primitives.Localization;
+using NE.Standard.UI.Scheduling;
 using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Shell.Controllers;
 using NE.Standard.UI.Shell.Localization;
@@ -80,7 +80,7 @@ internal sealed partial class UIRuntime
         Exception? failure = null;
         var canceled = false;
         var immediateAnswer = _application.Persistence.FlushSchedulerInterval != Timeout.InfiniteTimeSpan;
-        DrainSends? sends = null;
+        UIUpdateDispatcher.InlineDispatch answerDispatch = default;
         ServerChangeSet inlineUpdates = ServerChangeSet.Empty;
 
         try
@@ -98,8 +98,7 @@ internal sealed partial class UIRuntime
                 {
                     if (HasPendingUpdatesForNoLock(invoker.Instance.Id))
                     {
-                        sends = new DrainSends();
-                        inlineUpdates = AnswerPendingUpdatesNoLock(invoker.Instance.Id, sends);
+                        inlineUpdates = AnswerPendingUpdatesNoLock(invoker.Instance.Id, out answerDispatch);
                     }
                     else if (!HasOtherAttachedInstance(invoker.Instance.Id))
                     {
@@ -131,23 +130,39 @@ internal sealed partial class UIRuntime
 
         if (canceled)
         {
+            if (answerDispatch.HasWork)
+                _ = _dispatcher.CompleteInlineAsync(this, answerDispatch, CancellationToken.None);
+
             return TryLeaveSynchronously(1)
                 ? Task.FromCanceled<ServerChangeSet>(cancellationToken)
                 : CancelAfterDisposeAsync(cancellationToken);
         }
 
         if (failure is not null || turn.Failures is not null || turn.SourceWrites is not null || turn.StaleWindows is not null)
+        {
+            if (answerDispatch.HasWork)
+                _ = _dispatcher.CompleteInlineAsync(this, answerDispatch, CancellationToken.None);
+
             return FinishChangeSetFromUISlowAsync(invoker, changeSet, turn, failure, cancellationToken);
+        }
 
-        if (sends?.Sent is not null || !inlineUpdates.IsEmpty)
-            return FinishSyncChangeSetAnswerAsync(turn.Refusals, inlineUpdates, sends, cancellationToken);
+        if (answerDispatch.HasWork)
+        {
+            Task sendTask = _dispatcher.CompleteInlineAsync(this, answerDispatch, cancellationToken);
 
-        ServerChangeSet answer = turn.Refusals is null ? ServerChangeSet.Empty : new ServerChangeSet { Updates = [.. turn.Refusals] };
+            if (!sendTask.IsCompletedSuccessfully)
+                return FinishSyncChangeSetAnswerAsync(turn.Refusals, inlineUpdates, sendTask);
+        }
+
+        if (!inlineUpdates.IsEmpty)
+            inlineUpdates = UIChangeDelivery.MergeRuns(inlineUpdates);
+
+        ServerChangeSet answer = MergeChangeSetRefusals(turn.Refusals, inlineUpdates);
 
         if (!TryLeaveSynchronously(1))
             return AnswerAfterDisposeAsync(answer);
 
-        return turn.Refusals is null ? EmptyChangeSetTask : Task.FromResult(answer);
+        return answer.IsEmpty ? EmptyChangeSetTask : Task.FromResult(answer);
     }
 
     private bool HasPendingUpdatesForNoLock(string instanceId)
@@ -164,12 +179,11 @@ internal sealed partial class UIRuntime
     private static bool IsExcludedForInstance(ServerUIUpdate update, string instanceId)
         => update is ServerValueUIUpdate { ExceptInstanceId: { } excepted } && string.Equals(excepted, instanceId, StringComparison.Ordinal);
 
-    private async Task<ServerChangeSet> FinishSyncChangeSetAnswerAsync(List<ServerUIUpdate>? refusals, ServerChangeSet inlineUpdates, DrainSends? sends, CancellationToken cancellationToken)
+    private async Task<ServerChangeSet> FinishSyncChangeSetAnswerAsync(List<ServerUIUpdate>? refusals, ServerChangeSet inlineUpdates, Task sendTask)
     {
         try
         {
-            if (sends?.Sent is { } sent)
-                await sent.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await sendTask.ConfigureAwait(false);
 
             return MergeChangeSetRefusals(refusals, UIChangeDelivery.MergeRuns(inlineUpdates));
         }
@@ -371,13 +385,9 @@ internal sealed partial class UIRuntime
 
         for (var i = 0; i < changeSet.Updates.Length; i++)
         {
-            ClientUIUpdate update = changeSet.Updates[i];
+            ClientValueUIUpdate sent = changeSet.Updates[i];
 
-            ArgumentNullException.ThrowIfNull(update);
-
-            // A value is the only update a client sends.
-            if (update is not ClientValueUIUpdate sent)
-                throw new UnreachableException();
+            ArgumentNullException.ThrowIfNull(sent);
 
             if (sent.Address.Component.DynamicParameters.Length > 0
                 && !RecursiveValueCoercion.IsWithinLimits(sent.Address.Component.DynamicParameters, maxElements, maxDepth))

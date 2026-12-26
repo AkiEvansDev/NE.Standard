@@ -48,10 +48,7 @@ public sealed class UIApplicationBuilder
     private string? _signInRoute;
     private string? _forbiddenRoute;
 
-    /// <summary>
-    /// Gets the route registry builder.
-    /// </summary>
-    public UIRouteRegistryBuilder Routes { get; } = new();
+    internal UIRouteRegistryBuilder Routes { get; } = new();
 
     /// <summary>
     /// Gets whether a not-found view has been configured.
@@ -395,8 +392,16 @@ public sealed class UIApplicationBuilder
     public UIApplicationBuilder NotFoundView<TView, TController>(string route = "/not-found")
         where TView : IUIView, IUIViewDefinition
         where TController : IUIController, IUIContextController
+        => NotFoundView<TView, TController>(route, factory: null);
+
+    /// <summary>
+    /// Registers a controller-backed not-found view using a service-provider-based view factory.
+    /// </summary>
+    public UIApplicationBuilder NotFoundView<TView, TController>(string route, Func<IServiceProvider, TView>? factory)
+        where TView : IUIView, IUIViewDefinition
+        where TController : IUIController, IUIContextController
     {
-        _ = Routes.Route<TView, TController>(route, configure: cfg => cfg.AllowAnonymous());
+        _ = Routes.Route<TView, TController>(route, factory, configure: cfg => cfg.AllowAnonymous());
         _errorHandling.NotFoundRoute = UIRoutePath.Normalize(route);
 
         return this;
@@ -427,8 +432,16 @@ public sealed class UIApplicationBuilder
     public UIApplicationBuilder ErrorView<TView, TController>(string route = "/error")
         where TView : IUIView, IUIViewDefinition
         where TController : IUIController, IUIContextController
+        => ErrorView<TView, TController>(route, factory: null);
+
+    /// <summary>
+    /// Registers a controller-backed error view using a service-provider-based view factory.
+    /// </summary>
+    public UIApplicationBuilder ErrorView<TView, TController>(string route, Func<IServiceProvider, TView>? factory)
+        where TView : IUIView, IUIViewDefinition
+        where TController : IUIController, IUIContextController
     {
-        _ = Routes.Route<TView, TController>(route, configure: cfg => cfg.AllowAnonymous());
+        _ = Routes.Route<TView, TController>(route, factory, configure: cfg => cfg.AllowAnonymous());
         _errorHandling.ErrorRoute = UIRoutePath.Normalize(route);
 
         return this;
@@ -439,8 +452,15 @@ public sealed class UIApplicationBuilder
     /// </summary>
     public UIApplicationBuilder SignInView<TView>(string route = "/sign-in")
         where TView : IUIView, IUIViewDefinition
+        => SignInView<TView>(route, factory: null);
+
+    /// <summary>
+    /// Registers a sign-in view using a service-provider-based view factory.
+    /// </summary>
+    public UIApplicationBuilder SignInView<TView>(string route, Func<IServiceProvider, TView>? factory)
+        where TView : IUIView, IUIViewDefinition
     {
-        _ = Routes.Route<TView>(route, configure: cfg => cfg.AllowAnonymous());
+        _ = Routes.Route(route, factory, configure: cfg => cfg.AllowAnonymous());
 
         return SetSignInRoute(route);
     }
@@ -451,8 +471,16 @@ public sealed class UIApplicationBuilder
     public UIApplicationBuilder SignInView<TView, TController>(string route = "/sign-in")
         where TView : IUIView, IUIViewDefinition
         where TController : IUIController, IUIContextController
+        => SignInView<TView, TController>(route, factory: null);
+
+    /// <summary>
+    /// Registers a controller-backed sign-in view using a service-provider-based view factory.
+    /// </summary>
+    public UIApplicationBuilder SignInView<TView, TController>(string route, Func<IServiceProvider, TView>? factory)
+        where TView : IUIView, IUIViewDefinition
+        where TController : IUIController, IUIContextController
     {
-        _ = Routes.Route<TView, TController>(route, configure: cfg => cfg.AllowAnonymous());
+        _ = Routes.Route<TView, TController>(route, factory, configure: cfg => cfg.AllowAnonymous());
 
         return SetSignInRoute(route);
     }
@@ -474,8 +502,15 @@ public sealed class UIApplicationBuilder
     /// </summary>
     public UIApplicationBuilder ForbiddenView<TView>(string route = "/forbidden")
         where TView : IUIView, IUIViewDefinition
+        => ForbiddenView<TView>(route, factory: null);
+
+    /// <summary>
+    /// Registers a forbidden view using a service-provider-based view factory.
+    /// </summary>
+    public UIApplicationBuilder ForbiddenView<TView>(string route, Func<IServiceProvider, TView>? factory)
+        where TView : IUIView, IUIViewDefinition
     {
-        _ = Routes.Route<TView>(route, configure: cfg => cfg.AllowAnonymous());
+        _ = Routes.Route(route, factory, configure: cfg => cfg.AllowAnonymous());
 
         return SetForbiddenRoute(route);
     }
@@ -486,8 +521,16 @@ public sealed class UIApplicationBuilder
     public UIApplicationBuilder ForbiddenView<TView, TController>(string route = "/forbidden")
         where TView : IUIView, IUIViewDefinition
         where TController : IUIController, IUIContextController
+        => ForbiddenView<TView, TController>(route, factory: null);
+
+    /// <summary>
+    /// Registers a controller-backed forbidden view using a service-provider-based view factory.
+    /// </summary>
+    public UIApplicationBuilder ForbiddenView<TView, TController>(string route, Func<IServiceProvider, TView>? factory)
+        where TView : IUIView, IUIViewDefinition
+        where TController : IUIController, IUIContextController
     {
-        _ = Routes.Route<TView, TController>(route, configure: cfg => cfg.AllowAnonymous());
+        _ = Routes.Route<TView, TController>(route, factory, configure: cfg => cfg.AllowAnonymous());
 
         return SetForbiddenRoute(route);
     }

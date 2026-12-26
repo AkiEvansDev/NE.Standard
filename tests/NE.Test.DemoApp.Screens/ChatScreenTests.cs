@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using DemoApp;
 using DemoApp.Controllers.Screens;
 using NE.Standard.UI.Abstractions.Effects;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Testing;
 using Xunit;
 
@@ -19,17 +20,17 @@ public sealed class ChatScreenTests
     {
         await using UITestApp app = UITestApp.Create<DemoAppStartup>();
         UITestPage chat = await app.OpenAsync("/screens/chat", cancellationToken: TestContext.Current.CancellationToken);
-        UITestComponent conversation = chat.Component(ChatController.ConversationId);
-        UITestRow last = conversation.Rows[^1];
+        UIClientComponent conversation = chat.Component(ChatController.ConversationId);
+        UIClientRow last = conversation.Rows[^1];
 
-        UITestCommandResult delete = await last.ContextMenu.Row("delete").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult delete = await last.ContextMenu.Row("delete").ClickAsync(TestContext.Current.CancellationToken);
         ShowNotificationEffect toast = Assert.Single(delete.Effects.OfType<ShowNotificationEffect>());
 
         Assert.DoesNotContain(conversation.Rows, row => row.Key == last.Key);
         Assert.Equal("Message deleted.", chat.Words(toast.Message));
         Assert.Equal("Undo", chat.Words(toast.Action?.Title));
 
-        UITestCommandResult undo = await chat.PressNotificationActionAsync(toast, TestContext.Current.CancellationToken);
+        UIClientCommandResult undo = await chat.PressNotificationActionAsync(toast, TestContext.Current.CancellationToken);
 
         Assert.True(undo.Succeeded);
         Assert.Equal(last.Key, conversation.Rows[^1].Key);
@@ -40,9 +41,9 @@ public sealed class ChatScreenTests
     {
         await using UITestApp app = UITestApp.Create<DemoAppStartup>();
         UITestPage chat = await app.OpenAsync("/screens/chat", session => session.InLanguage("ru"), TestContext.Current.CancellationToken);
-        UITestRow last = chat.Component(ChatController.ConversationId).Rows[^1];
+        UIClientRow last = chat.Component(ChatController.ConversationId).Rows[^1];
 
-        UITestCommandResult delete = await last.ContextMenu.Row("delete").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult delete = await last.ContextMenu.Row("delete").ClickAsync(TestContext.Current.CancellationToken);
         ShowNotificationEffect toast = Assert.Single(delete.Effects.OfType<ShowNotificationEffect>());
 
         Assert.Equal("Вернуть", chat.Words(toast.Action?.Title));
@@ -53,9 +54,9 @@ public sealed class ChatScreenTests
     {
         await using UITestApp app = UITestApp.Create<DemoAppStartup>();
         UITestPage chat = await app.OpenAsync("/screens/chat", session => session.InLanguage("ru"), TestContext.Current.CancellationToken);
-        UITestRow last = chat.Component(ChatController.ConversationId).Rows[^1];
+        UIClientRow last = chat.Component(ChatController.ConversationId).Rows[^1];
 
-        UITestCommandResult copy = await last.ContextMenu.Row(DemoChatMessage.CopyAction).ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult copy = await last.ContextMenu.Row(DemoChatMessage.CopyAction).ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.False(copy.Sent);
         CopyToClipboardEffect copied = Assert.IsType<CopyToClipboardEffect>(Assert.Single(copy.Effects));
@@ -68,7 +69,7 @@ public sealed class ChatScreenTests
         await using UITestApp app = UITestApp.Create<DemoAppStartup>();
         UITestPage chat = await app.OpenAsync("/screens/chat", cancellationToken: TestContext.Current.CancellationToken);
 
-        UITestCommandResult reply = await chat.ComponentNamed("Quick replies").Menu.Row("on-it").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult reply = await chat.ComponentNamed("Quick replies").Menu.Row("on-it").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.False(reply.Sent);
         Assert.Equal(ClientEffectKinds.InsertText, Assert.Single(reply.Effects).Kind);
@@ -79,8 +80,8 @@ public sealed class ChatScreenTests
     {
         await using UITestApp app = UITestApp.Create<DemoAppStartup>();
         UITestPage chat = await app.OpenAsync("/screens/chat", cancellationToken: TestContext.Current.CancellationToken);
-        UITestComponent conversation = chat.Component(ChatController.ConversationId);
-        UITestRow last = conversation.Rows[^1];
+        UIClientComponent conversation = chat.Component(ChatController.ConversationId);
+        UIClientRow last = conversation.Rows[^1];
         var countBefore = conversation.Rows.Count;
 
         _ = await last.ContextMenu.Row("edit").ClickAsync(TestContext.Current.CancellationToken);
@@ -104,7 +105,7 @@ public sealed class ChatScreenTests
         _ = await chat.ComponentNamed("Add a folder").ClickAsync(TestContext.Current.CancellationToken);
         _ = await chat.Component("chat-rail").Row("folder-1").ClickAsync(TestContext.Current.CancellationToken);
 
-        UITestComponent list = chat.ComponentBoundTo(nameof(ChatController.Chats));
+        UIClientComponent list = chat.ComponentBoundTo(nameof(ChatController.Chats));
         Assert.NotEmpty(list.Rows);
         Assert.All(list.Rows, static row => Assert.Equal("Ops", row.ItemAs<DemoChatItem>().Folder));
     }

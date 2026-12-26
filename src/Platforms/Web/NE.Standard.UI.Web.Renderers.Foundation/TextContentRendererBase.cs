@@ -6,13 +6,16 @@ using System.Text;
 using System.Text.Json;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Binding.Properties;
+using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.BuiltIns;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Compiled.Models;
+using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Primitives.Interaction;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Primitives.Text;
 using NE.Standard.UI.Shell.Localization;
@@ -176,7 +179,9 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
         if (options.IncludeTextLayout)
             RenderTextLayout(context, root, container, options.AlignsRoot, options.PropertyOwnerTypeKey);
 
-        if (options.AlwaysRenderIcon || ShouldRenderTextIcon(context))
+        ResolveTextParts(context, options, out var renderIcon, out var renderBadge, out var renderDescription);
+
+        if (renderIcon)
             _ = container.Element("span", icon => RenderIcon(context, root, icon, options.PartsShownOperation));
 
         _ = container.Element("span", body =>
@@ -197,14 +202,103 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
 
                 options.Trailing?.Invoke(header);
 
-                if (ShouldRenderTextBadge(context, options))
+                if (renderBadge)
                     _ = header.Element("span", badge => RenderTextBadge(context, root, container, badge, options));
             });
 
-            if (options.IncludeTextLayout && ShouldRenderTextDescription(context))
+            if (renderDescription)
                 _ = body.Element("span", description => RenderDescription(context, root, container, description, options.PartsShownOperation));
         });
     }
+
+    private const byte TextPartsComputedFlag = 1;
+    private const byte TextPartsPerRowFlag = 2;
+    private const byte TextPartsIconFlag = 4;
+    private const byte TextPartsBadgeCoreFlag = 8;
+    private const byte TextPartsBadgePlacementFlag = 16;
+    private const byte TextPartsDescriptionFlag = 32;
+
+    private static void ResolveTextParts(WebRenderContext context, WebTextBodyOptions options, out bool renderIcon, out bool renderBadge, out bool renderDescription)
+    {
+        if (context.IsTemplate)
+        {
+            renderIcon = true;
+            renderBadge = true;
+            renderDescription = options.IncludeTextLayout;
+            return;
+        }
+
+        if (!context.IsPresentationCopy && context.Metadata.HasBaseline)
+        {
+            var componentId = context.Node.ComponentId.Value;
+
+            if (!context.Metadata.TryGetBaselineTextParts(componentId, out var flags))
+                flags = CacheBaselineTextParts(context, options.IncludeTextLayout);
+
+            if ((flags & TextPartsPerRowFlag) == 0)
+            {
+                renderIcon = options.AlwaysRenderIcon || (flags & TextPartsIconFlag) != 0;
+                renderBadge = options.FieldHelpBadge
+                    || !string.IsNullOrWhiteSpace(options.FallbackBadgeTitle)
+                    || (flags & TextPartsBadgeCoreFlag) != 0
+                    || (options.DefaultBadgePlacement is not null && (flags & TextPartsBadgePlacementFlag) != 0);
+                renderDescription = options.IncludeTextLayout && (flags & TextPartsDescriptionFlag) != 0;
+                return;
+            }
+        }
+
+        renderIcon = options.AlwaysRenderIcon || ShouldRenderTextIcon(context);
+        renderBadge = ShouldRenderTextBadge(context, options);
+        renderDescription = options.IncludeTextLayout && ShouldRenderTextDescription(context);
+    }
+
+    private static byte CacheBaselineTextParts(WebRenderContext context, bool includeTextLayout)
+    {
+        CompiledView view = context.ViewResolution.View;
+        UIComponentId componentId = context.Node.ComponentId;
+        byte flags;
+
+        if (HasStaticItemBoundTextPart(context, view, componentId, includeTextLayout))
+        {
+            flags = TextPartsComputedFlag | TextPartsPerRowFlag;
+        }
+        else
+        {
+            flags = TextPartsComputedFlag;
+
+            if (ShouldRenderTextIcon(context))
+                flags |= TextPartsIconFlag;
+
+            if (ShouldRenderTextBadgeCore(context))
+                flags |= TextPartsBadgeCoreFlag;
+
+            if (HasDynamicProperty(context, ITextBaseComponent.BadgePlacementProperty))
+                flags |= TextPartsBadgePlacementFlag;
+
+            if (ShouldRenderTextDescription(context))
+                flags |= TextPartsDescriptionFlag;
+        }
+
+        context.Metadata.SetBaselineTextParts(componentId.Value, view.Graph.All.Count, flags);
+        return flags;
+    }
+
+    private static bool HasStaticItemBoundTextPart(WebRenderContext context, CompiledView view, UIComponentId componentId, bool includeTextLayout)
+        => IsStaticComponentItemBinding(context, view, componentId, ITextBaseComponent.IconProperty)
+            || IsStaticComponentItemBinding(context, view, componentId, ITextBaseComponent.IconFallbackProperty)
+            || IsStaticComponentItemBinding(context, view, componentId, ITextBaseComponent.IconShapeProperty)
+            || IsStaticComponentItemBinding(context, view, componentId, ITextBaseComponent.BadgeTitleProperty)
+            || IsStaticComponentItemBinding(context, view, componentId, ITextBaseComponent.BadgeIconProperty)
+            || IsStaticComponentItemBinding(context, view, componentId, ITextBaseComponent.BadgeTooltipProperty)
+            || IsStaticComponentItemBinding(context, view, componentId, ITextBaseComponent.BadgeColorProperty)
+            || IsStaticComponentItemBinding(context, view, componentId, ITextBaseComponent.BadgeFillProperty)
+            || IsStaticComponentItemBinding(context, view, componentId, ITextBaseComponent.BadgeVariantProperty)
+            || (includeTextLayout && IsStaticComponentItemBinding(context, view, componentId, ITextComponent.DescriptionProperty));
+
+    private static bool IsStaticComponentItemBinding(WebRenderContext context, CompiledView view, UIComponentId componentId, UIProperty property)
+        => view.State.TryGetValue(componentId, property, out CompiledUIPropertyValue? stateValue)
+            && stateValue is { IsBind: true, BindingId: UIBindingId bindingId }
+            && !NeedsClientItemBinding(context, view.Bindings.GetRequired(bindingId));
 
     private static bool ShouldRenderTextIcon(WebRenderContext context)
         => HasLiveOrStaticProperty(context, ITextBaseComponent.IconProperty)
@@ -217,7 +311,11 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
     private static bool ShouldRenderTextBadge(WebRenderContext context, WebTextBodyOptions options)
         => options.FieldHelpBadge
             || !string.IsNullOrWhiteSpace(options.FallbackBadgeTitle)
-            || HasLiveOrStaticProperty(context, ITextBaseComponent.BadgeTitleProperty, emptyStringCounts: true)
+            || ShouldRenderTextBadgeCore(context)
+            || (options.DefaultBadgePlacement is not null && HasDynamicProperty(context, ITextBaseComponent.BadgePlacementProperty));
+
+    private static bool ShouldRenderTextBadgeCore(WebRenderContext context)
+        => HasLiveOrStaticProperty(context, ITextBaseComponent.BadgeTitleProperty, emptyStringCounts: true)
             || HasLiveOrStaticProperty(context, ITextBaseComponent.BadgeIconProperty)
             || HasLiveOrStaticProperty(context, ITextBaseComponent.BadgeTooltipProperty)
             || HasLiveOrStaticProperty(context, ITextBaseComponent.BadgeColorProperty)
@@ -226,8 +324,7 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
             || HasDynamicProperty(context, ITextBaseComponent.BadgeIconColorProperty)
             || HasDynamicProperty(context, ITextBaseComponent.BadgeIconSizeProperty)
             || HasDynamicProperty(context, ITextBaseComponent.BadgeTitleTypeProperty)
-            || HasDynamicProperty(context, ITextBaseComponent.BadgeTooltipPlacementProperty)
-            || (options.DefaultBadgePlacement is not null && HasDynamicProperty(context, ITextBaseComponent.BadgePlacementProperty));
+            || HasDynamicProperty(context, ITextBaseComponent.BadgeTooltipPlacementProperty);
 
     private static bool ShouldRenderTextDescription(WebRenderContext context)
         => HasLiveOrStaticProperty(context, ITextComponent.DescriptionProperty)
@@ -482,22 +579,59 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
             || context.Metadata.IsExposed(new UIPropertyAddress(context.Node.ComponentId, IRenamableItemsComponent.RenamableProperty));
     }
 
-    private static void RenderInputRenameTrigger(WebRenderContext context, IHtmlElementBuilder parent)
+    private static readonly WebDomOperation[] FocusableHeaderRenamableOperations =
+    [
+        WebDomOperation.ToggleAttribute(WebAttributes.TextRenamable, condition: WebValueCondition.IsTrue),
+        WebDomOperation.ToggleAttribute(WebAttributes.NoRowOpen, condition: WebValueCondition.IsTrue),
+        WebDomOperation.ToggleAttribute("tabindex", condition: WebValueCondition.IsTrue, value: "0")
+    ];
+
+    private static readonly WebDomOperation[] HeaderRenamableOperations =
+    [
+        WebDomOperation.ToggleAttribute(WebAttributes.TextRenamable, condition: WebValueCondition.IsTrue),
+        WebDomOperation.ToggleAttribute(WebAttributes.NoRowOpen, condition: WebValueCondition.IsTrue)
+    ];
+
+    private static readonly WebDomOperation[] HeaderRenamedTitleOperations = [WebDomOperation.Attribute(WebAttributes.TextRenamedTitle, converter: WebDomConverters.NonBlankText)];
+
+    /// <summary>
+    /// Writes inline rename attributes and <see cref="IRenamableComponent.RenamedTitle"/> bindings onto <paramref name="header"/>.
+    /// </summary>
+    public static void RenderHeaderRename(WebRenderContext context, IHtmlElementBuilder header, bool focusable = false, string? propertyOwnerTypeKey = null)
     {
-        _ = parent.Element("button", button =>
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(header);
+
+        _ = RenderProperty<bool?>(context, header, propertyOwnerTypeKey ?? context.Node.TypeKey, IRenamableItemsComponent.RenamableProperty, (element, renamable) =>
         {
-            _ = button.Class($"{InputClassPrefix}__rename");
-            _ = button.Class(WebClassNames.Button);
-            _ = button.Class(WebClassNames.ButtonVariant(UIButtonVariant.Ghost));
-            _ = button.Class(WebClassNames.ButtonSize(UISize.Small));
-            _ = button.Attribute("type", "button");
-            _ = button.Attribute(WebAttributes.TextIcon);
-            _ = button.Attribute(WebAttributes.EventBoundary);
-            _ = button.Attribute(WebAttributes.TextRenameTrigger);
-            WebWords.Write(context, button, "aria-label", UIStrings.ActionRename);
-            WebWords.Write(context, button, WebAttributes.Tooltip, UIStrings.ActionRename);
-        });
+            if (renamable == true)
+            {
+                _ = element
+                    .Attribute(WebAttributes.TextRenamable, string.Empty)
+                    .Attribute(WebAttributes.NoRowOpen, string.Empty);
+
+                if (focusable)
+                    _ = element.Attribute("tabindex", "0");
+            }
+        }, focusable ? FocusableHeaderRenamableOperations : HeaderRenamableOperations);
+
+        _ = ResolveRenderValue(context, IRenamableComponent.RenamedTitleProperty, out string? renamedTitle, out CompiledUIBinding? binding);
+
+        if (!string.IsNullOrWhiteSpace(renamedTitle)
+            || binding is not null
+            || context.Metadata.IsExposed(new UIPropertyAddress(context.Node.ComponentId, IRenamableComponent.RenamedTitleProperty)))
+        {
+            _ = header.Attribute(WebAttributes.ValueKind, WebValueKinds.TextTitle);
+            _ = RenderProperty<string?>(context, header, IRenamableComponent.RenamedTitleProperty, static (element, value) =>
+            {
+                if (!string.IsNullOrWhiteSpace(value))
+                    _ = element.Attribute(WebAttributes.TextRenamedTitle, value);
+            }, HeaderRenamedTitleOperations);
+        }
     }
+
+    private static void RenderInputRenameTrigger(WebRenderContext context, IHtmlElementBuilder parent)
+        => ButtonRendererBase.RenderGhostIconButton(context, parent, UIStrings.ActionRename, $"{InputClassPrefix}__rename", configure: static button => _ = button.Attribute(WebAttributes.EventBoundary).Attribute(WebAttributes.TextRenameTrigger));
 
     /// <summary>
     /// Writes the modal expansion metadata of an <see cref="IExpandableInputComponent"/> onto <paramref name="root"/> and returns the
@@ -523,7 +657,7 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
         }
 
         if (expandedAttributes is { Count: > 0 })
-            _ = root.Attribute(WebAttributes.FieldExpandAttrs, JsonSerializer.Serialize(expandedAttributes, WebWireJson.Options));
+            _ = root.Attribute(WebAttributes.FieldExpandAttrs, JsonSerializer.Serialize(expandedAttributes, UIWireJson.Options));
 
         if (ReadRenderValue<bool?>(context, IExpandableInputComponent.ShowExpandButtonProperty, true) == false)
             return null;
@@ -559,21 +693,7 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
     }
 
     private static void RenderExpandButton(WebRenderContext context, IHtmlElementBuilder parent)
-    {
-        _ = parent.Element("button", button =>
-        {
-            _ = button.Class($"{InputClassPrefix}__expand");
-            _ = button.Class(WebClassNames.Button);
-            _ = button.Class(WebClassNames.ButtonVariant(UIButtonVariant.Ghost));
-            _ = button.Class(WebClassNames.ButtonSize(UISize.Small));
-            _ = button.Attribute("type", "button");
-            _ = button.Attribute(WebAttributes.TextIcon);
-            _ = button.Attribute(WebAttributes.EventBoundary);
-            _ = button.Attribute(WebAttributes.FieldExpand);
-            WebWords.Write(context, button, "aria-label", UIStrings.InputExpand);
-            WebWords.Write(context, button, WebAttributes.Tooltip, UIStrings.InputExpand);
-        });
-    }
+        => ButtonRendererBase.RenderGhostIconButton(context, parent, UIStrings.InputExpand, $"{InputClassPrefix}__expand", configure: static button => _ = button.Attribute(WebAttributes.EventBoundary).Attribute(WebAttributes.FieldExpand));
 
     /// <summary>
     /// Returns the caption-row copy button action for an <see cref="ICopyableInputComponent"/> when <see cref="ICopyableInputComponent.Copyable"/> is on, or <see langword="null"/>.
@@ -597,18 +717,21 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(parent);
 
+        if (ghostButton)
+        {
+            ButtonRendererBase.RenderGhostIconButton(context, parent, UIStrings.ActionCopy, className, configure: button =>
+            {
+                _ = button.Attribute(WebAttributes.EventBoundary).Attribute(WebAttributes.FieldCopy);
+
+                if (silent)
+                    _ = button.Attribute(WebAttributes.FieldCopySilent);
+            });
+            return;
+        }
+
         _ = parent.Element("button", button =>
         {
             _ = button.Class(className);
-
-            if (ghostButton)
-            {
-                _ = button.Class(WebClassNames.Button);
-                _ = button.Class(WebClassNames.ButtonVariant(UIButtonVariant.Ghost));
-                _ = button.Class(WebClassNames.ButtonSize(UISize.Small));
-                _ = button.Attribute(WebAttributes.TextIcon);
-            }
-
             _ = button.Attribute("type", "button");
             _ = button.Attribute(WebAttributes.EventBoundary);
             _ = button.Attribute(WebAttributes.FieldCopy);
@@ -682,21 +805,28 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
         => RenderFieldLabel(context, field, required: true);
 
     private static void RenderFieldLabel(WebRenderContext context, IHtmlElementBuilder field, bool required)
+        => RenderFieldLabelCore(context, field, required, fallbackKey: null);
+
+    private static void RenderFieldLabelCore(WebRenderContext context, IHtmlElementBuilder field, bool required, string? fallbackKey)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(field);
 
         // Words the control does not show outrank its caption, then and on every push of it, so the caption's mark is left off.
         WebRenderValueKind named = ResolveRenderValue(context, IAccessibleNameComponent.AccessibleNameProperty, out string? name, out _);
+        var hasAccessibleName = !string.IsNullOrWhiteSpace(name);
 
-        if (named != WebRenderValueKind.Binding && string.IsNullOrWhiteSpace(name))
-        {
+        if (named != WebRenderValueKind.Binding && !hasAccessibleName)
             _ = field.Attribute(LabelledAttribute);
 
+        if (!hasAccessibleName)
+        {
             _ = ResolveRenderValue(context, ITextBaseComponent.TitleProperty, out string? title, out _);
 
             if (!string.IsNullOrWhiteSpace(title))
                 _ = field.Attribute("aria-label", title);
+            else if (!string.IsNullOrWhiteSpace(fallbackKey))
+                WebWords.Write(context, field, "aria-label", fallbackKey);
         }
 
         RenderAccessibleName(context, field);
@@ -734,12 +864,7 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
     /// "Choose colour", a picture's "Choose picture" — which names it while the field has neither a caption nor an <c>AccessibleName</c>.
     /// </summary>
     public static void RenderFieldLabel(WebRenderContext context, IHtmlElementBuilder field, string fallbackKey)
-    {
-        RenderFieldLabel(context, field);
-
-        if (!IsFieldNamed(context))
-            WebWords.Write(context, field, "aria-label", fallbackKey);
-    }
+        => RenderFieldLabelCore(context, field, required: true, fallbackKey);
 
     /// <summary>
     /// <see cref="RenderFieldLabel(WebRenderContext, IHtmlElementBuilder)"/> on a group of controls answering one caption (<c>role="group"</c>:
@@ -753,7 +878,12 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        return HasWords(context, IAccessibleNameComponent.AccessibleNameProperty) || HasWords(context, ITextBaseComponent.TitleProperty);
+        _ = ResolveRenderValue(context, IAccessibleNameComponent.AccessibleNameProperty, out string? name, out _);
+        if (!string.IsNullOrWhiteSpace(name))
+            return true;
+
+        _ = ResolveRenderValue(context, ITextBaseComponent.TitleProperty, out string? title, out _);
+        return !string.IsNullOrWhiteSpace(title);
     }
 
     /// <summary>
@@ -829,7 +959,7 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
 
     /// <summary>
     /// The field surface's appearance alone, read from <paramref name="appearanceProperty"/>: also for a field-shaped control that is no
-    /// input (a page switcher's <c>FieldVariant</c>), whose size and focus edge are not an input's.
+    /// input (a page switcher's <c>Appearance</c>).
     /// </summary>
     public static void RenderFieldAppearance(WebRenderContext context, IHtmlElementBuilder root, UIProperty appearanceProperty)
     {
@@ -850,6 +980,15 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
         ArgumentNullException.ThrowIfNull(root);
 
         TierClassRenderer.Render(context, root, ISizedInputComponent.SizeProperty, InputSizeFamily);
+    }
+
+    /// <summary>How much room a field-shaped non-input control takes, registered under <paramref name="propertyOwnerTypeKey"/>.</summary>
+    public static void RenderFieldSize(WebRenderContext context, IHtmlElementBuilder root, string propertyOwnerTypeKey, UIProperty sizeProperty)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(root);
+
+        TierClassRenderer.Render(context, root, propertyOwnerTypeKey, sizeProperty, InputSizeFamily);
     }
 
     /// <summary>A glyph beside the text inside the field; icon name only, the field decides size and colour.</summary>

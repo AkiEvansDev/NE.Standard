@@ -192,6 +192,11 @@ public sealed class UIClientComponent
     public Task<UIClientCommandResult> RenameAsync(string title, CancellationToken cancellationToken = default)
         => Page.RenameComponentAsync(Node.ComponentId, _rowKeys, title, cancellationToken);
 
+    /// <summary>Saves the component's document or draft through its form-submitting save event, passing <paramref name="reason"/> where the event takes one.</summary>
+    /// <exception cref="InvalidOperationException">The component declares no form-submitting save command, or is not shown, disabled, loading, or read-only.</exception>
+    public Task<UIClientCommandResult> SaveAsync(string? reason = null, CancellationToken cancellationToken = default)
+        => Page.SaveComponentAsync(Node.ComponentId, _rowKeys, reason, cancellationToken);
+
     /// <summary>Presses the component: its click command — refused while its form has a field in error — or the interactions it drives.</summary>
     /// <exception cref="InvalidOperationException">The component is not shown, or is disabled or loading.</exception>
     public Task<UIClientCommandResult> ClickAsync(CancellationToken cancellationToken = default)

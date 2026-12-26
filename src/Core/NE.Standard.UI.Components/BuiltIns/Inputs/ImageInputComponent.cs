@@ -8,11 +8,11 @@ using NE.Standard.UI.Primitives.Styling;
 
 namespace NE.Standard.UI.Components.BuiltIns.Inputs;
 
-/// <summary>A picture the viewer replaces by choosing a file, shown as an avatar, a drop area, or a file-input row.</summary>
+/// <summary>A picture the viewer replaces by choosing a file, shown as an avatar, a drop area, a file-input row, or a multi-picture shelf.</summary>
 /// <remarks>
 /// <c>Value</c> holds the picture's URL; the chosen file uploads at once, its handle landing in <c>SelectionId</c>, with a
 /// local preview shown until the controller replies — under <see cref="Crop"/>, once the reader has framed it. Nothing removes the picture on its own — offer a button that clears
-/// <c>Value</c>. With <see cref="Multiple"/>, the control becomes a shelf of pictures whose handles arrive in <c>SelectionIds</c>, and
+/// <c>Value</c>. With <see cref="UIImageInputVariant.Tiles"/> or <see cref="UIImageInputVariant.Shelf"/>, the control becomes a shelf of pictures whose handles arrive in <c>SelectionIds</c>, and
 /// <c>Value</c>, <c>Caption</c> and <c>SelectionId</c> go unused; for a shelf of arbitrary files, use <see cref="FileInputComponent{T}"/>
 /// with <see cref="UIFileInputVariant.Tiles"/> or <see cref="UIFileInputVariant.Shelf"/>.
 /// <c>SelectionId</c> set null or empty clears a single picture: its preview, name and handle go, and the control shows
@@ -31,20 +31,11 @@ public abstract partial class ImageInputComponent<T>(string? id = null) : InputC
     private const string DefaultAccept = "image/*";
 
     /// <summary>
-    /// Gets or sets which of the three looks the control is drawn as.
+    /// Gets or sets which look the control is drawn as.
     /// </summary>
     /// <remarks>Render-time only: the variant is how the control is built.</remarks>
     [UIComponentProperty(IsBindable = false, DefaultValue = UIImageInputVariant.Picture)]
     public UIImageInputVariant? Variant { get; set; }
-
-    /// <summary>
-    /// Gets or sets whether several pictures are taken at once, each shown as a square the viewer can remove.
-    /// </summary>
-    /// <remarks>
-    /// Render-time only, unlike a file input's row: a shelf is a different build from a picture. Read together with <see cref="UIImageInputVariant.Picture"/>.
-    /// </remarks>
-    [UIComponentProperty(IsBindable = false, DefaultValue = false)]
-    public bool? Multiple { get; set; }
 
     /// <summary>
     /// Gets or sets how the picture fills its box.
@@ -94,7 +85,7 @@ public abstract partial class ImageInputComponent<T>(string? id = null) : InputC
     /// <c>TitlePlacement</c> asks.
     /// </summary>
     public override UISize? CaptionRowBox(UIResponsiveTier tier)
-        => InputCaptionRow.Box(this, tier, honoursInside: Variant == UIImageInputVariant.Inline && Multiple != true);
+        => InputCaptionRow.Box(this, tier, honoursInside: Variant == UIImageInputVariant.Inline);
 
     /// <inheritdoc/>
     public void ValidateConfiguration()
@@ -102,8 +93,8 @@ public abstract partial class ImageInputComponent<T>(string? id = null) : InputC
         if (CropSize is int cropSize)
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cropSize);
 
-        if (Multiple == true && Crop is not (null or UIImageCrop.None))
-            throw new InvalidOperationException("Crop frames a single picture; a shelf, or an image input with Multiple, takes its pictures as they are.");
+        if (Variant is UIImageInputVariant.Tiles or UIImageInputVariant.Shelf && Crop is not (null or UIImageCrop.None))
+            throw new InvalidOperationException("Crop frames a single picture; a tile or shelf image input takes its pictures as they are.");
     }
 }
 

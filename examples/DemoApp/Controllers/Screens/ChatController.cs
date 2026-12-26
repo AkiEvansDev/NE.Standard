@@ -909,7 +909,7 @@ internal sealed partial class ChatController : UIControllerBase
             if (string.IsNullOrWhiteSpace(selectionId))
                 continue;
 
-            UIUploadSelection selection = await Context.Uploads.GetSelectionAsync(Context.Handle, selectionId, cancellationToken).ConfigureAwait(false);
+            UIUploadSelection selection = await Context.Uploads.GetSelectionAsync(selectionId, cancellationToken).ConfigureAwait(false);
             files += selection.Files.Length;
         }
 

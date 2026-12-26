@@ -9,6 +9,7 @@ using NE.Standard.UI.Abstractions.Navigation;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Compilation;
 using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Compiled.Views;
@@ -83,15 +84,15 @@ public sealed class UIRowEffectTests
             application => application.Route<UITestRowEffectView, UITestRowEffectController>(Route)
         );
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
-        UITestRow message = page.Component("messages").Row("m1");
+        UIClientRow message = page.Component("messages").Row("m1");
 
-        UITestCommandResult copy = await message.ContextMenu.Row("copy").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult copy = await message.ContextMenu.Row("copy").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.False(copy.Sent);
         Assert.Equal([ClientEffectKinds.CopyToClipboard, ClientEffectKinds.ShowNotification], copy.Effects.Select(static effect => effect.Kind));
         Assert.Empty(page.Controller<UITestRowEffectController>().Acted);
 
-        UITestCommandResult delete = await message.ContextMenu.Row("delete").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult delete = await message.ContextMenu.Row("delete").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(delete.Succeeded, delete.Error);
         Assert.Equal(["delete:m1"], page.Controller<UITestRowEffectController>().Acted);
@@ -105,10 +106,10 @@ public sealed class UIRowEffectTests
             application => application.Route<UITestRowEffectSplitView, UITestRowEffectController>(Route)
         );
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
-        UITestComponent menu = page.Component("split").Menu;
+        UIClientComponent menu = page.Component("split").Menu;
 
-        UITestCommandResult copy = await menu.Row("copy").ClickAsync(TestContext.Current.CancellationToken);
-        UITestCommandResult delete = await menu.Row("delete").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult copy = await menu.Row("copy").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult delete = await menu.Row("delete").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.False(copy.Sent);
         Assert.Equal(ClientEffectKinds.CopyToClipboard, Assert.Single(copy.Effects).Kind);
@@ -125,10 +126,10 @@ public sealed class UIRowEffectTests
         );
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
 
-        Assert.True(page.ClientPage.Component("selective").Row("copy").Root.HasEvent(EventNames.Click));
-        Assert.False(page.ClientPage.Component("selective").Row("quiet").Root.HasEvent(EventNames.Click));
+        Assert.True(page.Component("selective").Row("copy").Root.HasEvent(EventNames.Click));
+        Assert.False(page.Component("selective").Row("quiet").Root.HasEvent(EventNames.Click));
 
-        UITestCommandResult chosen = await page.Component("choosable").Row("one").ChooseAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult chosen = await page.Component("choosable").Row("one").ChooseAsync(TestContext.Current.CancellationToken);
 
         Assert.True(chosen.Succeeded, chosen.Error);
         Assert.Equal("one", page.Controller<UITestRowEffectController>().Chosen);

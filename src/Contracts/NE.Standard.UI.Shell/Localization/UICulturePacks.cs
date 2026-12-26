@@ -1,28 +1,25 @@
-#pragma warning disable IDE0130 // Kept in NE.Standard.UI.Web.Abstractions.Theming for 2.x [TypeForwardedTo] binary compatibility.
-
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using NE.Standard.UI.Primitives.Styling;
-using NE.Standard.UI.Shell.Localization;
 
-namespace NE.Standard.UI.Web.Abstractions.Theming;
+namespace NE.Standard.UI.Shell.Localization;
 
 /// <summary>
 /// Locale-dependent number-formatting text (separators, group sizes, currency/percent symbols) resolved once from a
 /// <see cref="CultureInfo"/> and sent to the client as <c>data-ui-number-culture</c>. .NET stays the single source of the values.
 /// </summary>
-public sealed record WebNumberCulturePack(string DecimalSeparator, string GroupSeparator, IReadOnlyList<int> GroupSizes, string NegativeSign, int NegativePattern, int DecimalDigits, string CurrencySymbol, string CurrencyDecimalSeparator, string CurrencyGroupSeparator, IReadOnlyList<int> CurrencyGroupSizes, int CurrencyDecimalDigits, int CurrencyPositivePattern, int CurrencyNegativePattern, string PercentSymbol, string PercentDecimalSeparator, string PercentGroupSeparator, IReadOnlyList<int> PercentGroupSizes, int PercentDecimalDigits, int PercentPositivePattern, int PercentNegativePattern)
+public sealed record UINumberCulturePack(string DecimalSeparator, string GroupSeparator, IReadOnlyList<int> GroupSizes, string NegativeSign, int NegativePattern, int DecimalDigits, string CurrencySymbol, string CurrencyDecimalSeparator, string CurrencyGroupSeparator, IReadOnlyList<int> CurrencyGroupSizes, int CurrencyDecimalDigits, int CurrencyPositivePattern, int CurrencyNegativePattern, string PercentSymbol, string PercentDecimalSeparator, string PercentGroupSeparator, IReadOnlyList<int> PercentGroupSizes, int PercentDecimalDigits, int PercentPositivePattern, int PercentNegativePattern)
 {
     /// <summary>Builds the number culture pack for <paramref name="culture"/>.</summary>
-    public static WebNumberCulturePack FromCulture(CultureInfo culture)
+    public static UINumberCulturePack FromCulture(CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(culture);
 
         NumberFormatInfo info = culture.NumberFormat;
 
-        return new WebNumberCulturePack(
+        return new UINumberCulturePack(
             info.NumberDecimalSeparator,
             info.NumberGroupSeparator,
             [.. info.NumberGroupSizes],
@@ -76,20 +73,20 @@ public sealed record WebNumberCulturePack(string DecimalSeparator, string GroupS
 /// The locale-dependent text a formatted temporal value needs, resolved once from a <see cref="CultureInfo"/> and handed to the client alongside the value.
 /// </summary>
 /// <remarks>Text only: .NET stays the single source for month and day names, the client only assembles them.</remarks>
-public sealed record WebTemporalCulturePack(IReadOnlyList<string> MonthNames, IReadOnlyList<string> MonthGenitiveNames, IReadOnlyList<string> AbbreviatedMonthNames, IReadOnlyList<string> DayNames, IReadOnlyList<string> AbbreviatedDayNames, string AmDesignator, string PmDesignator)
+public sealed record UITemporalCulturePack(IReadOnlyList<string> MonthNames, IReadOnlyList<string> MonthGenitiveNames, IReadOnlyList<string> AbbreviatedMonthNames, IReadOnlyList<string> DayNames, IReadOnlyList<string> AbbreviatedDayNames, string AmDesignator, string PmDesignator)
 {
     /// <summary>
     /// Builds the pack for <paramref name="culture"/>; month arrays are trimmed to twelve, since .NET returns
     /// thirteen for a leap-month calendar and the client indexes by month number.
     /// </summary>
     /// <remarks>Both month forms are carried because an inflected language needs each in a different pattern.</remarks>
-    public static WebTemporalCulturePack FromCulture(CultureInfo culture)
+    public static UITemporalCulturePack FromCulture(CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(culture);
 
         DateTimeFormatInfo format = culture.DateTimeFormat;
 
-        return new WebTemporalCulturePack(
+        return new UITemporalCulturePack(
             [.. format.MonthNames[..12]],
             [.. format.MonthGenitiveNames[..12]],
             [.. format.AbbreviatedMonthNames[..12]],
@@ -108,16 +105,16 @@ public sealed record WebTemporalCulturePack(IReadOnlyList<string> MonthNames, IR
 /// literal is written without its quotes, the shared formatter having none; and a pattern the subset cannot hold falls back to the
 /// canonical form.
 /// </remarks>
-public sealed record WebTemporalPatterns(string Date, string ShortTime, string LongTime)
+public sealed record UITemporalPatterns(string Date, string ShortTime, string LongTime)
 {
     /// <summary>
     /// The wire's own forms: the framework's default where the culture is not followed, the invariant culture's, and the fallback for
     /// any pattern the subset cannot hold.
     /// </summary>
-    public static WebTemporalPatterns Canonical { get; } = new("yyyy-MM-dd", "HH:mm", "HH:mm:ss");
+    public static UITemporalPatterns Canonical { get; } = new("yyyy-MM-dd", "HH:mm", "HH:mm:ss");
 
     /// <summary>The patterns of <paramref name="culture"/>; the invariant culture's are the wire's own.</summary>
-    public static WebTemporalPatterns FromCulture(CultureInfo culture)
+    public static UITemporalPatterns FromCulture(CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(culture);
 
@@ -126,7 +123,7 @@ public sealed record WebTemporalPatterns(string Date, string ShortTime, string L
 
         DateTimeFormatInfo format = culture.DateTimeFormat;
 
-        return new WebTemporalPatterns(
+        return new UITemporalPatterns(
             Normalize(format.ShortDatePattern, Canonical.Date, isTime: false),
             Normalize(format.ShortTimePattern, Canonical.ShortTime, isTime: true),
             Normalize(format.LongTimePattern, Canonical.LongTime, isTime: true)
@@ -136,11 +133,11 @@ public sealed record WebTemporalPatterns(string Date, string ShortTime, string L
     /// <summary>
     /// What a field in <paramref name="culture"/> shows with no pattern of its own, under the application's options.
     /// </summary>
-    public static WebTemporalPatterns Resolve(CultureInfo culture, UITemporalOptions? options, bool ownCulture)
+    public static UITemporalPatterns Resolve(CultureInfo culture, UITemporalOptions? options, bool ownCulture)
     {
         ArgumentNullException.ThrowIfNull(culture);
 
-        WebTemporalPatterns patterns = ownCulture || options?.FollowCulture == true ? FromCulture(culture) : Canonical;
+        UITemporalPatterns patterns = ownCulture || options?.FollowCulture == true ? FromCulture(culture) : Canonical;
 
         if (options is null)
             return patterns;
@@ -148,12 +145,12 @@ public sealed record WebTemporalPatterns(string Date, string ShortTime, string L
         var date = options.DateFormat ?? patterns.Date;
 
         if (options.TimeFormat is string time)
-            return new WebTemporalPatterns(date, time, WithSeconds(time));
+            return new UITemporalPatterns(date, time, WithSeconds(time));
 
         return options.HourCycle switch
         {
-            UIHourCycle.TwentyFourHour => new WebTemporalPatterns(date, TwentyFourHour(patterns.ShortTime, Canonical.ShortTime), TwentyFourHour(patterns.LongTime, Canonical.LongTime)),
-            UIHourCycle.TwelveHour => new WebTemporalPatterns(date, TwelveHour(patterns.ShortTime), TwelveHour(patterns.LongTime)),
+            UIHourCycle.TwentyFourHour => new UITemporalPatterns(date, TwentyFourHour(patterns.ShortTime, Canonical.ShortTime), TwentyFourHour(patterns.LongTime, Canonical.LongTime)),
+            UIHourCycle.TwelveHour => new UITemporalPatterns(date, TwelveHour(patterns.ShortTime), TwelveHour(patterns.LongTime)),
             _ => patterns with { Date = date }
         };
     }

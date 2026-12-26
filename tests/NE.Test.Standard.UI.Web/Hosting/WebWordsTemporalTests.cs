@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NE.Standard.UI.Abstractions.Styling.Theme;
 using NE.Standard.UI.Application;
 using NE.Standard.UI.Primitives.Styling;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Assets;
 using NE.Standard.UI.Web.Hosting;

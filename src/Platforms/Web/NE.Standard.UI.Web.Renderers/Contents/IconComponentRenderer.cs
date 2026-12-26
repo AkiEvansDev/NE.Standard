@@ -1,5 +1,6 @@
 using System;
 using NE.Standard.UI.Components.BuiltIns.Contents;
+using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
@@ -9,6 +10,7 @@ namespace NE.Standard.UI.Web.Renderers.Contents;
 
 public sealed class IconComponentRenderer : WebComponentRendererBase
 {
+    private static readonly TierClassFamily<UISize> SizeFamily = new(WebAttributes.TierSize, WebDomConverters.IconSizeClass, WebDomConverters.IconSizeTierClasses, WebClassNames.IconSize);
     private static readonly WebIconShapeSite IconShapeSite = new(IconComponent.IconProperty, IconComponent.ShapeProperty, IconComponent.IconFallbackProperty, WebAttributes.Icon);
     private static readonly WebDomOperation[] IconOperations = [.. IconValueRenderer.Operations, WebDomOperation.ToggleAttribute(WebAttributes.Icon, condition: WebValueCondition.DrawsIcon), IconShapeSite.StandInOperation];
 
@@ -25,7 +27,8 @@ public sealed class IconComponentRenderer : WebComponentRendererBase
 
         RenderTooltip(context, root);
 
-        IconValueRenderer.RenderIconAppearance(context, root, IconComponent.SizeProperty, IconComponent.ColorProperty);
+        TierClassRenderer.Render(context, root, IconComponent.SizeProperty, SizeFamily);
+        ThemeColorRenderer.RenderThemeColor(context, root, IconComponent.ColorProperty);
         IconValueRenderer.RenderIconShape(context, root, root, IconShapeSite);
 
         _ = RenderProperty<string?>(context, root, IconComponent.IconProperty, (target, value) =>

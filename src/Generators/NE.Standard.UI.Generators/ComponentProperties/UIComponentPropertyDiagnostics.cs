@@ -103,6 +103,15 @@ internal static class UIComponentPropertyDiagnostics
         isEnabledByDefault: true
     );
 
+    public static readonly DiagnosticDescriptor PropertyCannotBeIndexer = new(
+        id: "NEUI012",
+        title: "Component property cannot be indexer",
+        messageFormat: "Property '{0}' cannot be indexer to generate UI property members",
+        category: "NE.Standard.UI",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true
+    );
+
     public static readonly DiagnosticDescriptor BlockContractNotAnInterface = new(
         id: "NEUI013",
         title: "Property block contract must be an interface",
@@ -152,15 +161,6 @@ internal static class UIComponentPropertyDiagnostics
         id: "NEUI018",
         title: "Component constructor assigns a UI component property",
         messageFormat: "Constructor of '{0}' assigns component property '{1}'; declare the default with [UIComponentProperty] or [UIComponentPropertyDefault] so SetDefaults can override it",
-        category: "NE.Standard.UI",
-        defaultSeverity: DiagnosticSeverity.Error,
-        isEnabledByDefault: true
-    );
-
-    public static readonly DiagnosticDescriptor PropertyCannotBeIndexer = new(
-        id: "NEUI012",
-        title: "Component property cannot be indexer",
-        messageFormat: "Property '{0}' cannot be indexer to generate UI property members",
         category: "NE.Standard.UI",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true

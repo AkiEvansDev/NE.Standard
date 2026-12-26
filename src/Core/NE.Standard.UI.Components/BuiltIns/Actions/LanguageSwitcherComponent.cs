@@ -21,8 +21,9 @@ namespace NE.Standard.UI.Components.BuiltIns.Actions;
 [UIComponentPropertyBlock(typeof(ISurfaceComponent))]
 [UIComponentPropertyBlock(typeof(IBorderedComponent))]
 [UIComponentPropertyBlock(typeof(ITooltipComponent))]
+[UIComponentPropertyBlock(typeof(IAccessibleNameComponent))]
 [UIComponentPropertyBlock(typeof(ISwitcherComponent))]
-public abstract partial class LanguageSwitcherComponent<T>(string? id = null) : VisualComponentBase<T>(id), ISurfaceComponent, IBorderedComponent, ITooltipComponent, ISwitcherComponent
+public abstract partial class LanguageSwitcherComponent<T>(string? id = null) : VisualComponentBase<T>(id), ISurfaceComponent, IBorderedComponent, ITooltipComponent, IAccessibleNameComponent, ISwitcherComponent
     where T : LanguageSwitcherComponent<T>, IUIComponentDefinition
 {
     private static readonly UIResponsive<UIAlignment> DefaultAlignment = UIAlignment.Center;
@@ -58,8 +59,8 @@ public abstract partial class LanguageSwitcherComponent<T>(string? id = null) : 
         return SetVariant(UISwitcherVariant.Field);
     }
 
-    /// <summary>A field's caption row over the medium box; the button draws none.</summary>
-    public UISize? CaptionRowBox(UIResponsiveTier tier) => Variant == UISwitcherVariant.Field ? UISize.Medium : null;
+    /// <summary>A field's caption row over its box; the button draws none.</summary>
+    public UISize? CaptionRowBox(UIResponsiveTier tier) => Variant == UISwitcherVariant.Field ? Size?.Resolve(tier) ?? UISize.Medium : null;
 }
 
 /// <summary>

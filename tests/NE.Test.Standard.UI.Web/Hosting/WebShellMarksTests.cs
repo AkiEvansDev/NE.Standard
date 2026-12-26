@@ -86,6 +86,93 @@ public sealed partial class WebShellMarksTests
     }
 
     [Fact]
+    public void StreamingMarkerFlagsCoverOtherIconPacksCustomClassesNestedFragmentsAndRawHtml()
+    {
+        WebAssetDescriptor materialFont = new()
+        {
+            Key = "ui-icons-material.woff2",
+            Kind = UIWebAssetKind.Font,
+            SourceKind = UIWebAssetSourceKind.Content,
+            Source = "ui-icons-material.woff2",
+            Content = string.Empty,
+            PublicPath = "/_ne/fonts/ui-icons-material.woff2",
+            Version = "1",
+            PreloadMarker = "ui-icon-glyph--ms-"
+        };
+        WebAssetDescriptor customFont = new()
+        {
+            Key = "custom-pack.woff2",
+            Kind = UIWebAssetKind.Font,
+            SourceKind = UIWebAssetSourceKind.Content,
+            Source = "custom-pack.woff2",
+            Content = string.Empty,
+            PublicPath = "/_ne/fonts/custom-pack.woff2",
+            Version = "1",
+            PreloadMarker = "custom-pack-"
+        };
+        WebAssetDescriptor substringGlyphFont = new()
+        {
+            Key = "fa-pack.woff2",
+            Kind = UIWebAssetKind.Font,
+            SourceKind = UIWebAssetSourceKind.Content,
+            Source = "fa-pack.woff2",
+            Content = string.Empty,
+            PublicPath = "/_ne/fonts/fa-pack.woff2",
+            Version = "1",
+            PreloadMarker = "--fa-"
+        };
+
+        // Multi-token class with a ui-* prefix first and a custom non-ui-* marker second.
+        HtmlContentBuilder multiClass = new();
+        _ = multiClass.Element("span", static span => _ = span.Class("ui-icon custom-pack-star"));
+
+        var renderedMulti = WebShellRenderer.Render(new WebShellContext
+        {
+            ThemeMode = null,
+            Theme = UIThemeDefaults.Default,
+            Assets = [materialFont, customFont, substringGlyphFont],
+            Content = multiClass
+        });
+
+        Assert.DoesNotContain("ui-icons-material.woff2", renderedMulti, StringComparison.Ordinal);
+        Assert.DoesNotContain("fa-pack.woff2", renderedMulti, StringComparison.Ordinal);
+        Assert.Contains("rel=\"preload\" href=\"/_ne/fonts/custom-pack.woff2?v=1\"", renderedMulti, StringComparison.Ordinal);
+
+        // Non-ui-* substring marker matched inside a ui-icon-glyph--* class.
+        HtmlContentBuilder substringGlyph = new();
+        _ = substringGlyph.Element("span", static span => _ = span.Class("ui-icon ui-icon-glyph--fa-star"));
+
+        var renderedSubstringGlyph = WebShellRenderer.Render(new WebShellContext
+        {
+            ThemeMode = null,
+            Theme = UIThemeDefaults.Default,
+            Assets = [materialFont, customFont, substringGlyphFont],
+            Content = substringGlyph
+        });
+
+        Assert.DoesNotContain("ui-icons-material.woff2", renderedSubstringGlyph, StringComparison.Ordinal);
+        Assert.DoesNotContain("custom-pack.woff2", renderedSubstringGlyph, StringComparison.Ordinal);
+        Assert.Contains("rel=\"preload\" href=\"/_ne/fonts/fa-pack.woff2?v=1\"", renderedSubstringGlyph, StringComparison.Ordinal);
+
+        // Nested HtmlContentBuilder and Raw HTML fallback.
+        HtmlContentBuilder inner = new();
+        _ = inner.Element("div", static div => _ = div.Raw("<i class=\"ui-icon-glyph--ms-bolt\"></i>"));
+        HtmlContentBuilder outer = new();
+        _ = outer.Content(inner);
+
+        var renderedRaw = WebShellRenderer.Render(new WebShellContext
+        {
+            ThemeMode = null,
+            Theme = UIThemeDefaults.Default,
+            Assets = [materialFont, customFont],
+            Content = outer
+        });
+
+        Assert.Contains("rel=\"preload\" href=\"/_ne/fonts/ui-icons-material.woff2?v=1\"", renderedRaw, StringComparison.Ordinal);
+        Assert.DoesNotContain("custom-pack.woff2", renderedRaw, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheViewsFactsAreOnTheRoot()
     {
         var root = OpeningTag(WebShellRenderer.Render(new WebShellContext { ThemeMode = null, Theme = UIThemeDefaults.Default, Assets = [StandardWebAssetDescriptors.Css], BottomBar = true, ContentFills = true }), "<form");

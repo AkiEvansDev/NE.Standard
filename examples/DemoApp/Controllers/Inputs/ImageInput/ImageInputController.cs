@@ -117,7 +117,7 @@ internal sealed partial class ImageInputController() : DemoStandardController
             return;
 
         UIUploadSelection selection = await Context.Uploads
-            .GetSelectionAsync(Context.Handle, selectionId, cancellationToken)
+            .GetSelectionAsync(selectionId, cancellationToken)
             .ConfigureAwait(false);
 
         if (selection.Files.Length == 0)
@@ -130,7 +130,7 @@ internal sealed partial class ImageInputController() : DemoStandardController
         }
 
         UIUploadedFile file = await Context.Uploads
-            .OpenAsync(Context.Handle, selection.Files[0].FileId, cancellationToken: cancellationToken)
+            .OpenAsync(selection.Files[0].FileId, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
         await using (file.ConfigureAwait(false))

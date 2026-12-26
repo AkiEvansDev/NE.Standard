@@ -20,7 +20,9 @@ namespace NE.Standard.UI.Components.BuiltIns.Layouts;
 /// stars re-weight; a neighboring fixed or content track is written in pixels, and a double-click restores the authored layout — an
 /// unbound <see cref="Position"/> included.
 /// </remarks>
-public abstract partial class GridSplitterComponent<T>(string? id = null) : VisualComponentBase<T>(id), IGridSplitterComponent, IOrientationComponent, IClientWriteCheckComponent, IConfigurationValidatedComponent
+[UIComponentPropertyBlock(typeof(ITooltipComponent))]
+[UIComponentPropertyBlock(typeof(IAccessibleNameComponent))]
+public abstract partial class GridSplitterComponent<T>(string? id = null) : VisualComponentBase<T>(id), IGridSplitterComponent, IOrientationComponent, ITooltipComponent, IAccessibleNameComponent, IClientWriteCheckComponent, IConfigurationValidatedComponent
     where T : GridSplitterComponent<T>, IUIComponentDefinition
 {
     private static readonly UIResponsive<UIOrientation> DefaultOrientation = UIOrientation.Vertical;

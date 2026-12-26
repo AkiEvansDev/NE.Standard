@@ -71,6 +71,9 @@ internal sealed partial class UIRuntime : IUIRuntime, IUIRuntimeConnectionUpdate
     // The hosts sent their whole list while one round of changes is turned into updates. The list is read once the round's changes
     // are all made, so a later change of the same round to one of them is in it already and, sent as well, would be applied twice.
     private readonly HashSet<UIComponentAddress> _wholeLists = [];
+    // Hosts pre-marked in a bulk round (> CrowdedHostUpdates) to be sent whole at their chronological collection change, skipping
+    // earlier per-row value writes and withdrawals that the whole list send will supersede.
+    private readonly HashSet<UIComponentAddress> _premarkedWholeLists = [];
     // Each update numbered as it is queued, so a client instance is sent only what came after its attach snapshot.
     private readonly List<PendingUpdate> _pendingUpdates = [];
     private long _updateSequence;

@@ -234,7 +234,7 @@ public sealed partial class DesktopWebHost : IAsyncDisposable, IDisposable
                 return;
             }
 
-            _ = await _webApplication.MapStandardUIWebAsync(cancellationToken).ConfigureAwait(false);
+            _ = _webApplication.MapStandardUIWeb();
             await _webApplication.StartAsync(cancellationToken).ConfigureAwait(false);
 
             IServer server = _webApplication.Services.GetRequiredService<IServer>();

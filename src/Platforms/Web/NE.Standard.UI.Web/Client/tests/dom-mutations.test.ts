@@ -34,7 +34,8 @@ installFakeDom({
     }
 });
 
-const { collectComponents, flushRootMutations, observeComponents, observeMutations } = await import("../src/interactions/dom-mutations.ts");
+const { collectComponents, flushRootMutations, happenedInside, observeComponents, observeMutations } = await import("../src/interactions/dom-mutations.ts");
+const { componentStates } = await import("../src/interactions/interactive-state.ts");
 const { MetadataIndex } = await import("../src/metadata/metadata-index.ts");
 const { TimestampEngine } = await import("../src/interactions/timestamp-engine.ts");
 
@@ -235,4 +236,110 @@ test("flushRootMutations drains pending records synchronously, and allowsCoreEng
     assert.equal(coreOnly.allowsCoreEngine(["standard.button"]), true);
     assert.equal(withAddon.allowsCoreEngine(["standard.select"]), true);
     assert.equal(unmanifested.allowsCoreEngine(["standard.select"]), true);
+});
+
+test("happenedInside ignores content churn inside a tab page while letting nested .ui-tabs and .ui-tabs-view mounts through", () => {
+    const tabPage = FakeElement.of("ui-tabs__page", { "data-ui-tab-page": "" });
+    const outerTabs = FakeElement.of("ui-tabs").append(tabPage);
+    const tabsViewPage = FakeElement.of("ui-tabs-view__page");
+    const outerTabsView = FakeElement.of("ui-tabs-view").append(tabsViewPage);
+
+    fakeDocument.body.replaceChildren(outerTabs, outerTabsView);
+
+    // Ordinary table/text childList churn inside `[data-ui-tab-page]` or `.ui-tabs-view__page` stays inside the page (`true` -> filtered out).
+    const plainCell = FakeElement.of("ui-table__cell");
+    tabPage.append(plainCell);
+    assert.equal(happenedInside(added(tabPage, plainCell), "[data-ui-tab-page]", ".ui-tabs"), true);
+
+    const plainBadge = FakeElement.of("ui-badge");
+    tabsViewPage.append(plainBadge);
+    assert.equal(happenedInside(added(tabsViewPage, plainBadge), ".ui-tabs-view__page", ".ui-tabs-view"), true);
+
+    // Mounting a wrapper containing a nested `.ui-tabs` inside `[data-ui-tab-page]` or `.ui-tabs-view` inside `.ui-tabs-view__page` is NOT filtered out (`false`).
+    const wrappedInnerTabs = FakeElement.of("ui-card").append(FakeElement.of("ui-tabs"));
+    tabPage.append(wrappedInnerTabs);
+    assert.equal(happenedInside(added(tabPage, wrappedInnerTabs), "[data-ui-tab-page]", ".ui-tabs"), false);
+
+    const directInnerTabsView = FakeElement.of("ui-tabs-view");
+    tabsViewPage.append(directInnerTabsView);
+    assert.equal(happenedInside(added(tabsViewPage, directInnerTabsView), ".ui-tabs-view__page", ".ui-tabs-view"), false);
+});
+
+test("observeComponents ownAttributes and ignoreInside filter internal churn while delivering root attribute changes and nested mounts", () => {
+    const root = FakeElement.of("page");
+    const chart = FakeElement.of("ui-chart", { "data-ui-chart-model": "v1" });
+    const svg = FakeElement.of("ui-chart__svg");
+    chart.append(svg);
+    root.append(chart);
+    fakeDocument.body.replaceChildren(root);
+    observers.length = 0;
+
+    const seen: FakeElement[][] = [];
+    const observer = observeComponents(real<ParentNode>(root), ".ui-chart", {
+        childList: true,
+        addedOnly: true,
+        attributeFilter: ["data-ui-chart-model"],
+        ownAttributes: true,
+        ignoreInside: true
+    }, components => seen.push([...components] as unknown as FakeElement[]));
+
+    // Internal childList and descendant attribute churn inside .ui-chart are ignored.
+    const bar = FakeElement.of("ui-chart__bar");
+    svg.append(bar);
+    observers.forEach(deliver => deliver([added(svg, bar), real<MutationRecord>({ type: "attributes", target: real(svg), attributeName: "data-ui-chart-model" })]));
+    assert.equal(seen.length, 0);
+
+    // Root attribute mutation on .ui-chart itself is delivered.
+    observers.forEach(deliver => deliver([real<MutationRecord>({ type: "attributes", target: real(chart), attributeName: "data-ui-chart-model" })]));
+    assert.equal(seen.length, 1);
+    assert.deepEqual(seen[0], [chart]);
+
+    // Mounting a nested .ui-chart inside an existing .ui-chart is still delivered.
+    const nested = FakeElement.of("ui-chart");
+    svg.append(nested);
+    observers.forEach(deliver => deliver([added(svg, nested)]));
+    assert.equal(seen.length, 2);
+    assert.equal(seen[1].includes(nested), true);
+
+    observer?.disconnect();
+});
+
+test("componentStates.observeInert and observeReadOnly filter sibling and descendant churn while delivering root and ancestor transitions", () => {
+    const root = FakeElement.of("page");
+    const editor = FakeElement.of("ui-code-input");
+    const button = FakeElement.of("ui-button");
+    editor.append(button);
+    const card = FakeElement.of("ui-card").append(editor);
+    const sibling = FakeElement.of("ui-card");
+    root.append(card, sibling);
+    fakeDocument.body.replaceChildren(root);
+    observers.length = 0;
+
+    const inertSeen: FakeElement[][] = [];
+    const readOnlySeen: FakeElement[][] = [];
+    const stopInert = componentStates.observeInert(real<ParentNode>(root), ".ui-code-input", items => inertSeen.push([...items] as unknown as FakeElement[]));
+    const stopReadOnly = componentStates.observeReadOnly(real<ParentNode>(root), ".ui-code-input", items => readOnlySeen.push([...items] as unknown as FakeElement[]));
+
+    // Sibling and inner child class mutations are ignored by both observers.
+    observers.forEach(deliver => deliver([
+        real<MutationRecord>({ type: "attributes", target: real(sibling), attributeName: "inert" }),
+        real<MutationRecord>({ type: "attributes", target: real(button), attributeName: "class" })
+    ]));
+    assert.equal(inertSeen.length, 0);
+    assert.equal(readOnlySeen.length, 0);
+
+    // Ancestor inert transition reaches observeInert without triggering observeReadOnly.
+    observers.forEach(deliver => deliver([real<MutationRecord>({ type: "attributes", target: real(card), attributeName: "inert" })]));
+    assert.equal(inertSeen.length, 1);
+    assert.deepEqual(inertSeen[0], [editor]);
+    assert.equal(readOnlySeen.length, 0);
+
+    // Root class transition reaches both observeInert and observeReadOnly.
+    observers.forEach(deliver => deliver([real<MutationRecord>({ type: "attributes", target: real(editor), attributeName: "class" })]));
+    assert.equal(inertSeen.length, 2);
+    assert.equal(readOnlySeen.length, 1);
+    assert.deepEqual(readOnlySeen[0], [editor]);
+
+    stopInert();
+    stopReadOnly();
 });

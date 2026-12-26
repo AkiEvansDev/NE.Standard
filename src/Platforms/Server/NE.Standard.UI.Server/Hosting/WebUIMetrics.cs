@@ -4,7 +4,7 @@ using System.Diagnostics.Metrics;
 using Microsoft.Extensions.DependencyInjection;
 using NE.Standard.UI.Application;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// The web platform's instruments, on the framework's meter (<see cref="UIDiagnostics.Name"/>) beside the host's own.

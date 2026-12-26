@@ -27,6 +27,7 @@
     "inputSizeClass": {"Small": "ui-input--small", "Medium": "ui-input--medium", "Large": "ui-input--large"},
     "itemsViewLayoutClass": {"Stack": "ui-items-view--stack", "Wrap": "ui-items-view--wrap", "Accordion": "ui-items-view--accordion"},
     "loadingStyleAttribute": {"Ring": "ring", "Dots": "dots"},
+    "menuRailSizeClass": {"Small": "ui-menu--small", "Medium": "ui-menu--medium", "Large": "ui-menu--large"},
     "orientationClass": {"Horizontal": "ui-orientation--horizontal", "Vertical": "ui-orientation--vertical"},
     "overflowCss": {"Hidden": "clip", "Show": "visible"},
     "popupPlacementAttribute": {"BottomStart": "bottom-start", "Bottom": "bottom", "BottomEnd": "bottom-end", "TopStart": "top-start", "Top": "top", "TopEnd": "top-end", "LeftStart": "left-start", "Left": "left", "LeftEnd": "left-end", "RightStart": "right-start", "Right": "right", "RightEnd": "right-end"},

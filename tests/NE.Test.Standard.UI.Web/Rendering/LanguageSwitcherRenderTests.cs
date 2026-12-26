@@ -33,6 +33,15 @@ public sealed class LanguageSwitcherRenderTests
     }
 
     [Fact]
+    public async Task ABlankBoundAccessibleNameKeepsTheLanguageSwitchersFallbackAriaLabel()
+    {
+        var switcher = RenderedView.From(await RenderAsync<BoundBlankNameLanguageSwitcherView, Russian>(), "ui-language-switcher");
+        var trigger = RenderedView.TagWith(switcher, "ui-language-switcher__trigger");
+
+        Assert.Contains("aria-label=\"", trigger, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task APageInALanguageTheSwitcherDoesNotOfferShowsItAsALabelOnly()
     {
         var switcher = RenderedView.From(await RenderAsync<TwoLanguagesView, Russian>(), "ui-language-switcher");
@@ -212,5 +221,13 @@ public sealed class LanguageSwitcherRenderTests
 
         protected override IVisualComponent CreateContent()
             => new StackPanelComponent().AddChild(new ColorInputComponent());
+    }
+
+    private sealed class BoundBlankNameLanguageSwitcherView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.switcher.bound-blank-name";
+
+        protected override IVisualComponent CreateContent()
+            => new LanguageSwitcherComponent().SetLanguages(["en", "ru"]).BindAccessibleName(nameof(RenderedViewController.Text));
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Threading;
 using NE.Standard.UI.Abstractions.Binding;
 
 namespace NE.Standard.UI.Abstractions.Recursive;
@@ -12,12 +13,23 @@ public abstract class RecursiveObservable
 {
     private sealed class PropertyForwarder
     {
+        private const int MaxCachedForwards = 8;
+        private const int SeenWindowSize = 4;
+
+        private sealed record CachedForward(RecursiveChange Input, RecursiveChange Forwarded);
+
         private readonly RecursiveObservable _owner;
+        private readonly RecursivePath _ownPath;
+        private readonly Lock _cacheSync = new();
+        private readonly RecursiveChange?[] _recentInputs = new RecursiveChange?[SeenWindowSize];
+        private int _recentCursor;
+        private CachedForward[]? _cached;
 
         public PropertyForwarder(RecursiveObservable owner, PathSegment segment)
         {
             _owner = owner;
             Segment = segment;
+            _ownPath = new RecursivePath([segment], ownsArray: true);
             Notify = Forward;
         }
 
@@ -28,13 +40,74 @@ public abstract class RecursiveObservable
         public PathSegment Segment { get; }
 
         private void Forward(RecursiveChange change)
-            => _owner.Notify(change.Prepend(Segment));
+        {
+            CachedForward[]? cached = Volatile.Read(ref _cached);
+
+            if (cached is not null)
+            {
+                for (var i = 0; i < cached.Length; i++)
+                {
+                    if (ReferenceEquals(cached[i].Input, change))
+                    {
+                        _owner.Notify(cached[i].Forwarded);
+                        return;
+                    }
+                }
+            }
+
+            RecursiveChange forwarded = change.PrependProperty(Segment, _ownPath);
+
+            if (change.Kind == Primitives.Recursive.RecursiveChangeKind.Set && !change.HasItemIds && !change.HasOldItemIds && change.Items.Length == 0)
+                RememberIfRepeated(change, forwarded);
+
+            _owner.Notify(forwarded);
+        }
+
+        private void RememberIfRepeated(RecursiveChange change, RecursiveChange forwarded)
+        {
+            lock (_cacheSync)
+            {
+                CachedForward[]? current = _cached;
+
+                if (current is not null)
+                {
+                    for (var i = 0; i < current.Length; i++)
+                    {
+                        if (ReferenceEquals(current[i].Input, change))
+                            return;
+                    }
+
+                    if (current.Length >= MaxCachedForwards)
+                        return;
+                }
+
+                for (var i = 0; i < SeenWindowSize; i++)
+                {
+                    if (ReferenceEquals(_recentInputs[i], change))
+                    {
+                        _ = forwarded.Path;
+                        var length = current?.Length ?? 0;
+                        CachedForward[] next = new CachedForward[length + 1];
+
+                        if (current is not null)
+                            Array.Copy(current, next, length);
+
+                        next[length] = new CachedForward(change, forwarded);
+                        Volatile.Write(ref _cached, next);
+                        return;
+                    }
+                }
+
+                _recentInputs[_recentCursor] = change;
+                _recentCursor = (_recentCursor + 1) & (SeenWindowSize - 1);
+            }
+        }
     }
 
     // How far up a refusal names the places it compares; an owner chain is a tree, so this only keeps a broken one from hanging it.
     private const int MaxDescribedSteps = 32;
 
-    private readonly Dictionary<PathSegment, PropertyForwarder> _propertyForwarders = [];
+    private Dictionary<PathSegment, PropertyForwarder>? _propertyForwarders;
     private Action<RecursiveChange>? _notifier;
 
     // Strong on purpose: the notifier this node is handed already holds its owner, so a weak reference would only cost a handle.
@@ -255,15 +328,17 @@ public abstract class RecursiveObservable
 
     private PropertyForwarder GetOrCreatePropertyForwarder(PathSegment segment)
     {
+        Dictionary<PathSegment, PropertyForwarder> forwarders = LazyInitializer.EnsureInitialized(ref _propertyForwarders, static () => []);
+
         // Locked: background commands and client writes can touch this dictionary from different threads; unsynchronized, it can
         // corrupt into a lookup that never returns.
-        lock (_propertyForwarders)
+        lock (forwarders)
         {
-            if (_propertyForwarders.TryGetValue(segment, out PropertyForwarder? forwarder))
+            if (forwarders.TryGetValue(segment, out PropertyForwarder? forwarder))
                 return forwarder;
 
             forwarder = new PropertyForwarder(this, segment);
-            _propertyForwarders.Add(segment, forwarder);
+            forwarders.Add(segment, forwarder);
 
             return forwarder;
         }

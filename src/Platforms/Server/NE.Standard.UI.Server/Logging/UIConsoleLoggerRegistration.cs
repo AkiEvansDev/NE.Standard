@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging.Console;
 using Microsoft.Extensions.Options;
 using NE.Standard.UI.Application;
 
-namespace NE.Standard.UI.Web.Logging;
+namespace NE.Standard.UI.Server.Logging;
 
 internal static class UIConsoleLoggerRegistration
 {

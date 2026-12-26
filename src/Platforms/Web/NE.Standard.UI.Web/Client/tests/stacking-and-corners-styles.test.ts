@@ -4,19 +4,25 @@
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import less from "less";
+import { addOnEntries } from "./add-on-stylesheets.ts";
 
 const styles = resolve(dirname(fileURLToPath(import.meta.url)), "../src/styles");
-const sources = ["core", "components", "mixins"].flatMap(folder => readdirSync(join(styles, folder)).filter(name => name.endsWith(".less")).map(name => `${folder}/${name}`));
+const addOnDirectories = [...new Set(addOnEntries.map(entry => dirname(entry)))];
+const addOnSources = addOnDirectories.flatMap(folder => readdirSync(folder).filter(name => name.endsWith(".less")).map(name => ({ label: relative(resolve(styles, "../../../../../../"), join(folder, name)).replaceAll("\\", "/"), path: join(folder, name) })));
+const sources = [
+    ...["core", "components", "mixins"].flatMap(folder => readdirSync(join(styles, folder)).filter(name => name.endsWith(".less")).map(name => ({ label: `${folder}/${name}`, path: join(styles, folder, name) }))),
+    ...addOnSources
+];
 const read = (source: string): string => readFileSync(join(styles, source), "utf8");
 
 test("every layer above the page takes its step from the ladder, never a number of its own", () => {
     const numbered = sources
-        .filter(source => source !== "core/tokens.less")
-        .flatMap(source => [...read(source).matchAll(/z-index: \d{2,}|\.ui-popup-surface\(\d+\)/g)].map(match => `${source}: ${match[0]}`));
+        .filter(source => source.label !== "core/tokens.less")
+        .flatMap(source => [...readFileSync(source.path, "utf8").matchAll(/z-index: \d{2,}|\.ui-popup-surface\(\d+\)/g)].map(match => `${source.label}: ${match[0]}`));
 
     assert.deepEqual(numbered, []);
     assert.match(read("core/tokens.less"), /@ui-z-band: 30;[\s\S]*@ui-z-list: 40;[\s\S]*@ui-z-drawer: 50;[\s\S]*@ui-z-tooltip: 60;[\s\S]*@ui-z-dialog: 100;[\s\S]*@ui-z-notification: 200;/);
@@ -43,8 +49,8 @@ test("rounded corners follow @ui-corner-shape, nested 2px channels step to @ui-n
     assert.match(read("core/tokens.less"), /@ui-corner-shape: squircle;[\s\S]*@ui-nested-corner-shape: ~"superellipse\(1\.5\)";/);
 
     const directCornerShape = sources
-        .filter(source => source !== "core/tokens.less")
-        .flatMap(source => [...read(source).matchAll(/corner-shape:\s*(?:squircle|~"superellipse|superellipse)/g)].map(match => `${source}: ${match[0]}`));
+        .filter(source => source.label !== "core/tokens.less")
+        .flatMap(source => [...readFileSync(source.path, "utf8").matchAll(/corner-shape:\s*(?:squircle|~"superellipse|superellipse)/g)].map(match => `${source.label}: ${match[0]}`));
 
     assert.deepEqual(directCornerShape, []);
 

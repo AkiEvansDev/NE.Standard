@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Net.Http.Headers;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// What the framework's own endpoints that take a body from the browser check before they read it.

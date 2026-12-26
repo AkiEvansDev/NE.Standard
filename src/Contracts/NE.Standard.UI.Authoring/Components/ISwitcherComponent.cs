@@ -10,7 +10,7 @@ namespace NE.Standard.UI.Authoring.Components;
 /// A control that switches one of the page's settings in place — the theme, the language: a button for a page's head or a field for a
 /// settings form, the button's look, the field's caption and skin, and the size of its glyphs.
 /// </summary>
-public interface ISwitcherComponent : ICaptionRowComponent
+public interface ISwitcherComponent : ICaptionRowComponent, IAccessibleNameComponent
 {
     /// <summary>
     /// Gets the registered property key for <see cref="ButtonVariant"/>.
@@ -41,9 +41,9 @@ public interface ISwitcherComponent : ICaptionRowComponent
     static UIProperty TitleProperty { get; } = new(nameof(Title));
 
     /// <summary>
-    /// Gets the registered property key for <see cref="FieldVariant"/>.
+    /// Gets the registered property key for <see cref="Appearance"/>.
     /// </summary>
-    static UIProperty FieldVariantProperty { get; } = new(nameof(FieldVariant));
+    static UIProperty AppearanceProperty { get; } = new(nameof(Appearance));
 
     /// <summary>
     /// Gets whether it is a button for a page's head or a field for a settings form; decided once at render.
@@ -87,5 +87,5 @@ public interface ISwitcherComponent : ICaptionRowComponent
     /// <see cref="ButtonVariant"/> instead.
     /// </summary>
     [UIComponentProperty(DefaultValue = UIInputAppearance.Filled)]
-    UIInputAppearance? FieldVariant { get; }
+    UIInputAppearance? Appearance { get; }
 }

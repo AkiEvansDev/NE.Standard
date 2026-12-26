@@ -5,6 +5,7 @@ using NE.Colors;
 using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Abstractions.Styling.Theme;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
 using NE.Standard.UI.Web.Hosting;
@@ -151,7 +152,7 @@ public sealed class WebThemeColorsTests
     [Fact]
     public void ColoursTravelAsTheirTextAndReadBack()
     {
-        JsonSerializerOptions options = WebWireJson.CreateOptions();
+        JsonSerializerOptions options = UIWireJson.CreateOptions();
         UIThemeColors colors = new() { LightPrimary = PaleYellow, DarkAccent = new ColorVariant(ColorName.Flare, ColorAdjustment.Tint, 2) };
 
         using JsonDocument effect = JsonDocument.Parse(JsonSerializer.Serialize<ClientEffect>(new SetThemeColorsEffect(colors), options));
@@ -170,7 +171,7 @@ public sealed class WebThemeColorsTests
     [Fact]
     public void ColoursWithAMemberTheyDoNotHaveOrAColourThatIsNoTextAreRefused()
     {
-        JsonSerializerOptions options = WebWireJson.CreateOptions();
+        JsonSerializerOptions options = UIWireJson.CreateOptions();
 
         _ = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<UIThemeColors>("""{"lightPrimary":"#F0DC78FF","brand":"#000000FF"}""", options));
         _ = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<UIThemeColors>("""{"brand":{"nested":[1,2]}}""", options));

@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.BuiltIns.Models;
@@ -30,12 +31,12 @@ public sealed class UITestPageTabsActionsTests
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
         UITestTabsActionsController controller = page.Controller<UITestTabsActionsController>();
 
-        UITestComponent tabs = page.Component("statistics-tabs");
-        UITestComponent scopeSwitch = page.Component("scope-switch");
-        UITestComponent detailSwitch = page.Component("detail-switch");
-        UITestComponent tokensSummary = page.Component("tokens-summary");
-        UITestComponent tokensBreakdown = page.Component("tokens-breakdown");
-        UITestComponent timingSummary = page.Component("timing-summary");
+        UIClientComponent tabs = page.Component("statistics-tabs");
+        UIClientComponent scopeSwitch = page.Component("scope-switch");
+        UIClientComponent detailSwitch = page.Component("detail-switch");
+        UIClientComponent tokensSummary = page.Component("tokens-summary");
+        UIClientComponent tokensBreakdown = page.Component("tokens-breakdown");
+        UIClientComponent timingSummary = page.Component("timing-summary");
 
         Assert.True(scopeSwitch.IsVisible);
         Assert.True(detailSwitch.IsVisible);
@@ -45,13 +46,13 @@ public sealed class UITestPageTabsActionsTests
         Assert.False(tokensBreakdown.IsVisible);
         Assert.False(timingSummary.IsVisible);
 
-        UITestCommandResult switchedDetail = await detailSwitch.Row("detailed").ChooseAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult switchedDetail = await detailSwitch.Row("detailed").ChooseAsync(TestContext.Current.CancellationToken);
         Assert.True(switchedDetail.Succeeded);
         Assert.Equal("detailed", controller.DetailMode);
         Assert.Equal("detailed", detailSwitch.Get<string>(ISelectedKeyComponent.SelectedKeyProperty));
         Assert.True(tokensBreakdown.IsVisible);
 
-        UITestCommandResult toTiming = await tabs.ComponentNamed("Speed and time").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult toTiming = await tabs.ComponentNamed("Speed and time").ClickAsync(TestContext.Current.CancellationToken);
         Assert.True(toTiming.Succeeded);
         Assert.Equal("timing", tabs.Get<string>(ISelectedKeyComponent.SelectedKeyProperty));
         Assert.True(scopeSwitch.IsVisible);
@@ -65,11 +66,11 @@ public sealed class UITestPageTabsActionsTests
         );
         Assert.Contains("not shown", hiddenSwitch.Message, StringComparison.Ordinal);
 
-        UITestCommandResult switchedScope = await scopeSwitch.Row("turn").ChooseAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult switchedScope = await scopeSwitch.Row("turn").ChooseAsync(TestContext.Current.CancellationToken);
         Assert.True(switchedScope.Succeeded);
         Assert.Equal("turn", scopeSwitch.Get<string>(ISelectedKeyComponent.SelectedKeyProperty));
 
-        UITestCommandResult backToTokens = await tabs.SetAsync(ISelectedKeyComponent.SelectedKeyProperty, "tokens", TestContext.Current.CancellationToken);
+        UIClientCommandResult backToTokens = await tabs.SetAsync(ISelectedKeyComponent.SelectedKeyProperty, "tokens", TestContext.Current.CancellationToken);
         Assert.True(backToTokens.Succeeded);
         Assert.True(detailSwitch.IsVisible);
         Assert.Equal("detailed", detailSwitch.Get<string>(ISelectedKeyComponent.SelectedKeyProperty));

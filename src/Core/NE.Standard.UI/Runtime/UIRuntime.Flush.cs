@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using NE.Standard.UI.Abstractions.Identity;
+using NE.Standard.UI.Scheduling;
 using NE.Standard.UI.Shell.Updates.Server;
 
 namespace NE.Standard.UI.Runtime;
@@ -41,17 +42,8 @@ internal sealed partial class UIRuntime
     }
 
     /// <inheritdoc />
-    public async Task<ServerChangeSet> FlushAndSendAsync(CancellationToken cancellationToken)
-    {
-        DrainSends sends = new();
-        ServerChangeSet changes = await FlushAsync(DrainTarget.DispatchedAwaited(sends), cancellationToken).ConfigureAwait(false);
-
-        // Outside the hold: the send waits its turn behind whatever an earlier flush queued.
-        if (sends.Sent is { } sent)
-            await sent.WaitAsync(cancellationToken).ConfigureAwait(false);
-
-        return changes;
-    }
+    public Task<ServerChangeSet> FlushAndSendAsync(CancellationToken cancellationToken)
+        => FlushAsync(DrainTarget.DispatchedAwaited, cancellationToken);
 
     /// <summary>
     /// The one drain, which flush, invoke and every answer go through: a turn that takes what is pending — an optional action under
@@ -69,6 +61,7 @@ internal sealed partial class UIRuntime
     {
         ServerChangeSet changes;
         List<UIComponentId>? staleWindows;
+        UIUpdateDispatcher.InlineDispatch flushDispatch;
 
         ThrowIfInsideAction("A flush or a push of effects");
 
@@ -81,12 +74,15 @@ internal sealed partial class UIRuntime
             DrainControllerChangesNoLock();
 
             staleWindows = DrainDirtyItemWindowsNoLock();
-            changes = TakePendingUpdatesNoLock(target);
+            changes = TakePendingUpdatesNoLock(target, out flushDispatch);
         }
         finally
         {
             _ = _stateLock.Release();
         }
+
+        if (flushDispatch.HasWork)
+            await _dispatcher.CompleteInlineAsync(this, flushDispatch, cancellationToken).ConfigureAwait(false);
 
         return (changes, staleWindows);
     }
@@ -134,14 +130,99 @@ internal sealed partial class UIRuntime
     /// before it and ahead of every set drained after, and the answer goes once that copy is sent, so the answer's effects act on the
     /// page its changes made. The copy comes back only where the dispatcher took none.
     /// </summary>
-    private async Task<ServerChangeSet> AnswerAsync(string instanceId, CancellationToken cancellationToken)
+    private Task<ServerChangeSet> AnswerAsync(string instanceId, CancellationToken cancellationToken)
     {
-        DrainSends sends = new();
-        ServerChangeSet changes = await DrainAsync(action: null, DrainTarget.Answer(instanceId, sends), cancellationToken).ConfigureAwait(false);
+        ThrowIfInsideAction("A flush or a push of effects");
 
-        if (sends.Sent is { } sent)
-            await sent.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (cancellationToken.IsCancellationRequested || !_stateLock.Wait(0, CancellationToken.None))
+            return AnswerSlowAsync(instanceId, cancellationToken);
 
+        ServerChangeSet changes;
+        List<UIComponentId>? staleWindows;
+        UIUpdateDispatcher.InlineDispatch dispatch;
+
+        try
+        {
+            DrainControllerChangesNoLock();
+            staleWindows = DrainDirtyItemWindowsNoLock();
+            changes = AnswerPendingUpdatesNoLock(instanceId, out dispatch);
+        }
+        finally
+        {
+            _ = _stateLock.Release();
+        }
+
+        if (staleWindows is not null)
+            return FinishAnswerWithReloadsAsync(instanceId, changes, dispatch, staleWindows, cancellationToken);
+
+        if (dispatch.HasWork)
+        {
+            Task sendTask = _dispatcher.CompleteInlineAsync(this, dispatch, cancellationToken);
+
+            if (!sendTask.IsCompletedSuccessfully)
+                return FinishAnswerSendAsync(sendTask, changes);
+        }
+
+        return changes.IsEmpty ? EmptyChangeSetTask : Task.FromResult(UIChangeDelivery.MergeRuns(changes));
+    }
+
+    private async Task<ServerChangeSet> AnswerSlowAsync(string instanceId, CancellationToken cancellationToken)
+    {
+        ServerChangeSet changes;
+        List<UIComponentId>? staleWindows;
+        UIUpdateDispatcher.InlineDispatch dispatch;
+
+        await _stateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            DrainControllerChangesNoLock();
+            staleWindows = DrainDirtyItemWindowsNoLock();
+            changes = AnswerPendingUpdatesNoLock(instanceId, out dispatch);
+        }
+        finally
+        {
+            _ = _stateLock.Release();
+        }
+
+        if (staleWindows is not null)
+            return await FinishAnswerWithReloadsAsync(instanceId, changes, dispatch, staleWindows, cancellationToken).ConfigureAwait(false);
+
+        if (dispatch.HasWork)
+            await _dispatcher.CompleteInlineAsync(this, dispatch, cancellationToken).ConfigureAwait(false);
+
+        return UIChangeDelivery.MergeRuns(changes);
+    }
+
+    private async Task<ServerChangeSet> FinishAnswerWithReloadsAsync(string instanceId, ServerChangeSet changes, UIUpdateDispatcher.InlineDispatch dispatch, List<UIComponentId> staleWindows, CancellationToken cancellationToken)
+    {
+        if (dispatch.HasWork)
+            await _dispatcher.CompleteInlineAsync(this, dispatch, cancellationToken).ConfigureAwait(false);
+
+        await ReloadItemWindowsAsync(staleWindows, AttachedHandle(instanceId), cancellationToken).ConfigureAwait(false);
+
+        ServerChangeSet reloaded;
+        UIUpdateDispatcher.InlineDispatch reloadedDispatch;
+
+        await _stateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            DrainControllerChangesNoLock();
+            reloaded = AnswerPendingUpdatesNoLock(instanceId, out reloadedDispatch);
+        }
+        finally
+        {
+            _ = _stateLock.Release();
+        }
+
+        if (reloadedDispatch.HasWork)
+            await _dispatcher.CompleteInlineAsync(this, reloadedDispatch, cancellationToken).ConfigureAwait(false);
+
+        return UIChangeDelivery.MergeRuns(changes.Append(reloaded));
+    }
+
+    private static async Task<ServerChangeSet> FinishAnswerSendAsync(Task sendTask, ServerChangeSet changes)
+    {
+        await sendTask.ConfigureAwait(false);
         return UIChangeDelivery.MergeRuns(changes);
     }
 }

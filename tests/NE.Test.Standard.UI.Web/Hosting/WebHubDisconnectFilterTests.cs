@@ -22,8 +22,8 @@ using NE.Standard.UI.Authoring.Views;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Controllers;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Startup;
-using NE.Standard.UI.Web.Hosting;
 using NE.Standard.UI.Web.Renderers.DI;
 using NE.Standard.UI.Web.Startup;
 using Xunit;
@@ -211,7 +211,7 @@ public sealed class WebHubDisconnectFilterTests : IAsyncDisposable
             services: services =>
             {
                 if (simulatedLatency is TimeSpan latency)
-                    _ = services.Configure<WebHubOptions>(options => options.SimulatedLatency = latency);
+                    _ = services.Configure<UIHubOptions>(options => options.SimulatedLatency = latency);
             }
         );
 

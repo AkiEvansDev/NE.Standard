@@ -9,7 +9,7 @@ using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Shell.Runtime;
 using NE.Standard.UI.Shell.Updates.Server;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// Everything a freshly rendered page must be told: every bound value, plus one synthetic insert per bound collection. Applying

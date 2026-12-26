@@ -106,7 +106,7 @@ public sealed partial class FileDropTargetRenderTests
         protected override IVisualComponent CreateContent()
             => new StackPanelComponent()
                 .AddChild(new FileInputComponent("files").SetVariant(UIFileInputVariant.Tiles))
-                .AddChild(new ImageInputComponent("pictures").SetMultiple(true));
+                .AddChild(new ImageInputComponent("pictures").SetVariant(UIImageInputVariant.Tiles));
     }
 
     internal sealed class MisspelledView : UIViewBase, IUIViewDefinition

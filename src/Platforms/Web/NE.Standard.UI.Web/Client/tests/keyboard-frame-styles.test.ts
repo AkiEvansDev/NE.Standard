@@ -16,7 +16,7 @@ function rules(selector: string): string {
     let found = "";
 
     for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-        if (match[1].split(",").some(part => part.trim() === selector))
+        if (match[1].split(/,(?![^(]*\))/).some(part => part.trim() === selector))
             found += match[2];
     }
 
@@ -107,8 +107,8 @@ test("a tab's caption and a panel's pin answer keyboard focus with the same wash
 });
 
 test("a file or image picker's trigger and add tile answer keyboard focus with the same ink or wash as pointer hover and no ring", () => {
-    const filePickFocus = rules(".ui-file-input__pick:focus-visible:not([data-ui-pointer-focus]):not([aria-disabled='true'])");
-    const filePickWithin = rules(".ui-file-input:not(.ui-disabled):not(.ui-readonly):not([data-ui-select-locked]) > .ui-file-input__row[data-ui-focus-within='keyboard'] > .ui-file-input__pick:not([aria-disabled='true'])");
+    const filePickFocus = rules(".ui-file-input__pick:not(:disabled, [aria-disabled='true']):focus-visible:not([data-ui-pointer-focus])");
+    const filePickWithin = rules(".ui-file-input:not(.ui-disabled):not(.ui-readonly):not([data-ui-select-locked]) > .ui-file-input__row[data-ui-focus-within='keyboard'] > .ui-file-input__pick:not(:disabled, [aria-disabled='true'])");
     const filePickFrame = rules(".ui-file-input__pick:focus-visible:not([data-ui-pointer-focus])");
     const imagePickFocus = rules(".ui-image-input:not(.ui-disabled):not(.ui-readonly):not([data-ui-select-locked]) > .ui-image-input__surface:not(.ui-loading):focus-visible:not([data-ui-pointer-focus]) > .ui-image-input__pick");
     const imageAddHover = rules(".ui-image-input:not(.ui-disabled):not(.ui-readonly):not([data-ui-select-locked]) .ui-image-input__add:hover");

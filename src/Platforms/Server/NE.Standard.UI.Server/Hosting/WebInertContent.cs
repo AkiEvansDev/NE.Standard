@@ -2,7 +2,7 @@ using System;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Net.Http.Headers;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// What keeps a file the framework serves — the application's content, a staged download — inert when a browser opens it

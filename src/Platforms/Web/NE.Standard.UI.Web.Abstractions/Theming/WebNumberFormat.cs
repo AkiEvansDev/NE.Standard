@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using NE.Standard.UI.Primitives.Text;
+using NE.Standard.UI.Shell.Localization;
 
 namespace NE.Standard.UI.Web.Abstractions.Theming;
 
@@ -17,10 +18,10 @@ public static class WebNumberFormat
     public const string Kinds = "NFCPD";
 
     // Keyed by the pack itself, not a field on it: a `with` copy (a money column's symbol) would carry its original's info along.
-    private static readonly ConditionalWeakTable<WebNumberCulturePack, NumberFormatInfo> Infos = [];
+    private static readonly ConditionalWeakTable<UINumberCulturePack, NumberFormatInfo> Infos = [];
 
     /// <summary>Formats <paramref name="value"/>; a null or empty format is the value as it is, with the culture's separator and sign.</summary>
-    public static string Format(decimal value, string? format, WebNumberCulturePack culture)
+    public static string Format(decimal value, string? format, UINumberCulturePack culture)
     {
         ArgumentNullException.ThrowIfNull(culture);
 
@@ -40,7 +41,7 @@ public static class WebNumberFormat
     /// its binary 0.28499…), so a value past a decimal's range, a logarithmic axis's, writes as the page writes it. A NaN or an
     /// infinity is nothing, as the page shows the null the wire carries it as.
     /// </summary>
-    public static string Format(double value, string? format, WebNumberCulturePack culture)
+    public static string Format(double value, string? format, UINumberCulturePack culture)
     {
         ArgumentNullException.ThrowIfNull(culture);
 
@@ -77,7 +78,7 @@ public static class WebNumberFormat
     }
 
     /// <summary>The pack's <see cref="NumberFormatInfo"/>, built once per pack rather than once per value: a grid formats one per cell.</summary>
-    private static NumberFormatInfo InfoOf(WebNumberCulturePack culture)
+    private static NumberFormatInfo InfoOf(UINumberCulturePack culture)
         => Infos.GetValue(culture, static pack => pack.ToNumberFormatInfo());
 
     /// <summary>
@@ -95,7 +96,7 @@ public static class WebNumberFormat
     }
 
     /// <summary>A number's shortest digits as they are — no grouping, never an exponent — in the culture's separator and sign.</summary>
-    private static string Plain(double value, WebNumberCulturePack culture)
+    private static string Plain(double value, UINumberCulturePack culture)
     {
         UIScriptNumber.ShortestDigits(Math.Abs(value), out var digits, out var point);
 

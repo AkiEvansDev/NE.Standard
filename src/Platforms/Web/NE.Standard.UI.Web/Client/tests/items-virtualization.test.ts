@@ -363,6 +363,47 @@ test("a virtualized host re-observes on reconnect and recomputes spacers when a 
 
         assert.notEqual(layoutOf(host).at(-1), initialBottom);
 
+        // A wrapping `.ui-items-view--wrap` row wrapper is `display: contents`, so ResizeObserver observes its tile child (`firstElementChild`).
+        const wrapHost = FakeElement.of("ui-items-view__host", { "data-ui-items-host": "", "data-ui-host-mode": "virtualized" });
+        const wrapRoot = FakeElement.of("ui-items-view ui-items-view--wrap", { "data-ui-id": "18" }).append(wrapHost);
+        wrapHost.rect = { left: 0, top: 0, width: 300, height: 160 };
+        page.append(wrapRoot);
+
+        const wrapEngine = new ItemsVirtualizationEngine(real<ItemsVirtualizationEngineOptions>({
+            root: page,
+            metadata: { getItemValues: () => items, getItemsTemplateMetadata: () => undefined, getItemsFilterSortMetadata: () => undefined },
+            templates: { getGroupTemplate: () => undefined, getEmptyTemplate: () => undefined },
+            renderer: {
+                getAncestorStack: () => [],
+                renderItem: (_componentId: number, _item: unknown, key: string) => {
+                    const tile = FakeElement.of("ui-card", { "data-ui-id": "19" });
+                    tile.rect = { left: 0, top: 0, width: 140, height: 50 };
+                    const row = FakeElement.of("ui-items-view__item", { "data-ui-key": key }).append(tile);
+                    row.rect = { left: 0, top: 0, width: 0, height: 0 };
+                    return row;
+                }
+            },
+            state: {},
+            dom: { invalidate: () => undefined }
+        }));
+
+        wrapEngine.sync(real<Element>(wrapHost));
+
+        const firstWrapRow = wrapHost.children.find(child => child.getAttribute("data-ui-key") === "k0")!;
+        const firstWrapTile = firstWrapRow.children[0];
+        const initialWrapBottom = layoutOf(wrapHost).at(-1);
+
+        assert.equal(observed.has(firstWrapRow), false);
+        assert.equal(observed.has(firstWrapTile), true);
+
+        firstWrapTile.rect = { left: 0, top: 0, width: 140, height: 120 };
+        for (const callback of callbacks)
+            callback([{ target: firstWrapTile }]);
+        for (const frame of frames.splice(0))
+            frame();
+
+        assert.notEqual(layoutOf(wrapHost).at(-1), initialWrapBottom);
+
         // Detach `wrapper`, notify ResizeObserver while detached (unobserving `host`), then reconnect and sync: `host` is observed again.
         wrapper.remove();
         for (const callback of callbacks)
@@ -376,5 +417,212 @@ test("a virtualized host re-observes on reconnect and recomputes spacers when a 
     finally {
         (globalThis as Record<string, unknown>).ResizeObserver = originalResizeObserver;
         window.requestAnimationFrame = originalRaf;
+    }
+});
+
+test("remounting a previously expanded row re-measures its fresh height and table column or font changes invalidate off-screen cached heights", () => {
+    const mutationCallbacks: ((records: { readonly target: unknown }[]) => void)[] = [];
+    const fontListeners = new Map<string, Set<() => void>>();
+    const originalMutationObserver = (globalThis as Record<string, unknown>).MutationObserver;
+    const originalFonts = (fakeDocument as unknown as Record<string, unknown>).fonts;
+
+    (globalThis as Record<string, unknown>).MutationObserver = class {
+        private readonly callback: (records: { readonly target: unknown }[]) => void;
+
+        public constructor(callback: (records: { readonly target: unknown }[]) => void) {
+            this.callback = callback;
+        }
+
+        public observe(): void {
+            mutationCallbacks.push(this.callback);
+        }
+
+        public disconnect(): void {
+        }
+    };
+    (fakeDocument as unknown as Record<string, unknown>).fonts = {
+        addEventListener: (type: string, listener: () => void) => {
+            let set = fontListeners.get(type);
+            if (set === undefined) {
+                set = new Set();
+                fontListeners.set(type, set);
+            }
+            set.add(listener);
+        },
+        removeEventListener: (type: string, listener: () => void) => {
+            fontListeners.get(type)?.delete(listener);
+        }
+    };
+
+    try {
+        let rowHeight = 40;
+        let expandedFirstMount = true;
+        const items = Array.from({ length: 40 }, (_, index) => ({ key: `k${index}`, item: { Id: `k${index}` } }));
+        const host = FakeElement.of("ui-table__host ui-items-view--stack ui-orientation--vertical", {
+            "data-ui-items-host": "",
+            "data-ui-host-mode": "virtualized"
+        });
+        const table = FakeElement.of("ui-table", { "data-ui-id": "27" }).append(FakeElement.of("ui-table__scroll").append(host));
+        const page = FakeElement.of("page").append(table);
+
+        host.rect = { left: 0, top: 0, width: 600, height: 160 };
+        fakeDocument.body.replaceChildren(page);
+
+        const engine = new ItemsVirtualizationEngine(real<ItemsVirtualizationEngineOptions>({
+            root: real<ParentNode>(fakeDocument),
+            metadata: { getItemValues: () => items, getItemsTemplateMetadata: () => undefined, getItemsFilterSortMetadata: () => undefined },
+            templates: { getGroupTemplate: () => undefined, getEmptyTemplate: () => undefined },
+            renderer: {
+                getAncestorStack: () => [],
+                renderItem: (_componentId: number, _item: unknown, key: string) => {
+                    const row = FakeElement.of("ui-table__row", { "data-ui-key": key });
+                    const height = key === "k0" && expandedFirstMount ? 200 : rowHeight;
+                    row.rect = { left: 0, top: 0, width: 600, height };
+                    return row;
+                }
+            },
+            state: {},
+            dom: { invalidate: () => undefined }
+        }));
+
+        engine.sync(real<Element>(host));
+
+        // Scroll far down so `k0` unmounts while holding its 200px cached height, then remount `k0` at normal 40px height.
+        expandedFirstMount = false;
+        scrollTo(host, engine, 1000);
+        assert.equal(host.children.some(child => child.getAttribute("data-ui-key") === "k0"), false);
+
+        scrollTo(host, engine, 0);
+        // All 40 rows are now 40px (`40 * 40 = 1600px`); rows 0..9 (10 rows = 400px) drawn, bottom spacer must be `30 * 40 = 1200px` (not polluted by stale 200px `k0`).
+        assert.equal(layoutOf(host).at(-1), "bottom 1200px");
+
+        // Narrowing a table column wraps text to 80px without changing `host.rect.width` (still 600px): table style mutation clears off-screen 40px cached heights.
+        rowHeight = 80;
+        for (const child of host.children) {
+            if (child.hasAttribute("data-ui-key"))
+                child.rect = { left: 0, top: 0, width: 600, height: 80 };
+        }
+        (table.style as unknown as CSSStyleDeclaration).setProperty("--ui-table-sized-columns", "120px 1fr");
+        for (const callback of mutationCallbacks)
+            callback([{ target: table }]);
+
+        // Rows 0..7 (8 rows = 640px) drawn at 80px, remaining 32 off-screen rows re-estimated at 80px -> `32 * 80 = 2560px`!
+        assert.equal(layoutOf(host).at(-1), "bottom 2560px");
+
+        // Webfont `loadingdone` settles metrics to 50px without changing `host.rect.width`: cached heights invalidate and re-measure.
+        rowHeight = 50;
+        for (const child of host.children) {
+            if (child.hasAttribute("data-ui-key"))
+                child.rect = { left: 0, top: 0, width: 600, height: 50 };
+        }
+        for (const listener of fontListeners.get("loadingdone") ?? [])
+            listener();
+
+        // Rows 0..9 (10 rows = 500px) drawn at 50px, remaining 30 rows at 50px -> `30 * 50 = 1500px`.
+        assert.equal(layoutOf(host).at(-1), "bottom 1500px");
+
+        engine.dispose();
+        assert.equal(fontListeners.get("loadingdone")?.size ?? 0, 0);
+    }
+    finally {
+        (globalThis as Record<string, unknown>).MutationObserver = originalMutationObserver;
+        (fakeDocument as unknown as Record<string, unknown>).fonts = originalFonts;
+    }
+});
+
+test("detaching a virtualized table host unobserves its mounted rows and headers on ResizeObserver and disconnects tableTracks", () => {
+    const originalResizeObserver = (globalThis as Record<string, unknown>).ResizeObserver;
+    const originalMutationObserver = (globalThis as Record<string, unknown>).MutationObserver;
+    const observed = new Set<unknown>();
+    let tableMutationsConnected = 0;
+
+    (globalThis as Record<string, unknown>).ResizeObserver = class {
+        public observe(target: unknown): void {
+            observed.add(target);
+        }
+
+        public unobserve(target: unknown): void {
+            observed.delete(target);
+        }
+
+        public disconnect(): void {
+            observed.clear();
+        }
+    };
+
+    (globalThis as Record<string, unknown>).MutationObserver = class {
+        public observe(): void {
+            tableMutationsConnected++;
+        }
+
+        public disconnect(): void {
+            tableMutationsConnected = 0;
+        }
+    };
+
+    try {
+        const items = [
+            { key: "k0", item: { Group: "A" } },
+            { key: "k1", item: { Group: "B" } }
+        ];
+        const table = FakeElement.of("ui-table", { "data-ui-id": "4" });
+        const host = FakeElement.of("ui-table__host", { "data-ui-items-host": "", "data-ui-host-mode": "virtualized" });
+        const scroll = FakeElement.of("ui-table__scroll").append(host);
+
+        host.rect = { left: 0, top: 0, width: 500, height: 300 };
+        scroll.rect = { left: 0, top: 0, width: 500, height: 300 };
+        table.append(scroll);
+        fakeDocument.body.replaceChildren(table);
+
+        const engine = new ItemsVirtualizationEngine(real<ItemsVirtualizationEngineOptions>({
+            root: real<ParentNode>(fakeDocument),
+            metadata: {
+                getItemValues: () => items,
+                getItemsTemplateMetadata: () => undefined,
+                getItemsFilterSortMetadata: () => undefined
+            },
+            templates: {
+                getGroupTemplate: () => FakeElement.of("", {}, "template"),
+                getEmptyTemplate: () => undefined
+            },
+            renderer: {
+                getAncestorStack: () => [],
+                renderFromTemplate: () => {
+                    const header = FakeElement.of("ui-items-group");
+                    header.rect = { left: 0, top: 0, width: 500, height: 28 };
+                    return header;
+                },
+                renderItem: (_componentId: number, _item: unknown, key: string) => {
+                    const row = FakeElement.of("ui-table__row", { "data-ui-key": key });
+                    row.rect = { left: 0, top: 0, width: 500, height: 36 };
+                    return row;
+                }
+            },
+            state: {},
+            dom: { invalidate: () => undefined }
+        }));
+
+        engine.sync(real<Element>(host));
+        // 1 host + 2 rows + 2 group headers = 5 observed ResizeObserver targets, 1 table MutationObserver.
+        assert.equal(observed.size, 5);
+        assert.equal(tableMutationsConnected, 1);
+
+        // Detaching the table and sweeping hosts releases the host, every mounted row, every group header, and tableTracks.
+        table.remove();
+        assert.deepEqual(engine.hosts(), []);
+        assert.equal(observed.size, 0);
+        assert.equal(tableMutationsConnected, 0);
+
+        // Re-attaching and syncing re-observes the host, its rows, and its headers.
+        fakeDocument.body.append(table);
+        engine.sync(real<Element>(host));
+        assert.equal(observed.size, 5);
+        assert.equal(tableMutationsConnected, 1);
+
+        engine.dispose();
+    }
+    finally {
+        (globalThis as Record<string, unknown>).ResizeObserver = originalResizeObserver;
+        (globalThis as Record<string, unknown>).MutationObserver = originalMutationObserver;
     }
 });

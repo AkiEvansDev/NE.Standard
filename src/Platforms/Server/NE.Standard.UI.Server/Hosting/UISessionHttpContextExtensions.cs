@@ -11,13 +11,13 @@ using NE.Standard.UI.Sessions;
 using NE.Standard.UI.Shell.Security;
 using NE.Standard.UI.Shell.Sessions;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// The session an HTTP request presents, for an application's own endpoints — the same cookie and the same idle
 /// check the framework's file endpoints apply — and its end, for a host's own sign-out.
 /// </summary>
-public static class WebSessionHttpContextExtensions
+public static class UISessionHttpContextExtensions
 {
     /// <summary>
     /// Reads the stored session behind the request's cookie, or <see langword="null"/> when it presents none the

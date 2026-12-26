@@ -16,6 +16,8 @@ namespace NE.Standard.UI.Runtime;
 /// </summary>
 internal static class UIChangeDelivery
 {
+    private static CancellationTokenSource? _pooledSyncSendTokenSource;
+
     /// <summary>
     /// Sends every instance its share, all at once, each given up past <paramref name="timeout"/>; a send that fails or is given up
     /// stops no other, asks the runtime for a full resync — the instance it missed is otherwise stale for good — and is thrown once the
@@ -76,6 +78,92 @@ internal static class UIChangeDelivery
             return;
 
         // A resync that failed is not asked for again: it would fail the same way, and the pump would spin on it.
+        if (!IsFullResync(changes) && !runtime.IsStopped)
+            RequestFullResync(runtime);
+
+        failure.Throw();
+    }
+
+    /// <summary>Sends one caller's share without allocating recipient lists or timer token sources when the send completes synchronously.</summary>
+    public static Task SendSingleAsync(IUIUpdateSink sink, IUIRuntime runtime, UIHandle handle, string instanceId, IReadOnlyCollection<string> recipientIds, ServerChangeSet changes, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+            return Task.FromCanceled(cancellationToken);
+
+        ServerChangeSet own = runtime.ChangesFor(instanceId, changes);
+
+        if (own.IsEmpty)
+            return Task.CompletedTask;
+
+        ServerChangeSet merged = MergeRuns(own);
+
+        if (timeout == Timeout.InfiniteTimeSpan)
+        {
+            Task untimedSend = StartSend(sink, handle, recipientIds, merged, cancellationToken);
+
+            return untimedSend.IsCompletedSuccessfully
+                ? (cancellationToken.IsCancellationRequested ? Task.FromCanceled(cancellationToken) : Task.CompletedTask)
+                : FinishSendSingleAsync(untimedSend, runtime, changes, timedSource: null, timeout, cancellationToken);
+        }
+
+        CancellationTokenSource timedSource = Interlocked.Exchange(ref _pooledSyncSendTokenSource, null) ?? new CancellationTokenSource();
+
+        if (cancellationToken.IsCancellationRequested)
+        {
+            RecycleOrDisposeTimedSource(timedSource);
+            return Task.FromCanceled(cancellationToken);
+        }
+
+        Task send = StartSend(sink, handle, recipientIds, merged, timedSource.Token);
+
+        if (send.IsCompletedSuccessfully)
+        {
+            var canceled = cancellationToken.IsCancellationRequested;
+            RecycleOrDisposeTimedSource(timedSource);
+
+            return canceled ? Task.FromCanceled(cancellationToken) : Task.CompletedTask;
+        }
+
+        return FinishSendSingleAsync(send, runtime, changes, timedSource, timeout, cancellationToken);
+    }
+
+    private static void RecycleOrDisposeTimedSource(CancellationTokenSource timedSource)
+    {
+        if (timedSource.TryReset() && Interlocked.CompareExchange(ref _pooledSyncSendTokenSource, timedSource, null) is null)
+            return;
+
+        timedSource.Dispose();
+    }
+
+    private static async Task FinishSendSingleAsync(Task send, IUIRuntime runtime, ServerChangeSet changes, CancellationTokenSource? timedSource, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        ExceptionDispatchInfo? failure;
+
+        try
+        {
+            if (timedSource is not null && !send.IsCompleted)
+            {
+                timedSource.CancelAfter(timeout);
+
+                using CancellationTokenRegistration registration = cancellationToken.CanBeCanceled
+                    ? cancellationToken.UnsafeRegister(static state => ((CancellationTokenSource)state!).Cancel(), timedSource)
+                    : default;
+
+                failure = await TryAwaitAsync(send, failure: null, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                failure = await TryAwaitAsync(send, failure: null, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            timedSource?.Dispose();
+        }
+
+        if (failure is null)
+            return;
+
         if (!IsFullResync(changes) && !runtime.IsStopped)
             RequestFullResync(runtime);
 

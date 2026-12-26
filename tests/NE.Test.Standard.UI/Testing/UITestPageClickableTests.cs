@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Controllers;
 using NE.Standard.UI.Primitives.Annotations;
@@ -26,7 +27,7 @@ public sealed class UITestPageClickableTests
         await using UITestApp app = CreateApp();
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
 
-        UITestCommandResult press = await page.Component("card").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult press = await page.Component("card").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(press.Succeeded);
         Assert.Equal(1, page.Controller<UITestClickableController>().Opened);

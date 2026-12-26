@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { onNotCarried, readItemPropertyPath, tryReadItemProperty, tryResolveItemTemplateValue } from "../src/items/binding-template-evaluator.ts";
+import { compileBindingTemplate, evaluateCompiledBindingTemplate, onNotCarried, readItemPropertyPath, tryReadItemProperty } from "../src/items/binding-template-evaluator.ts";
 import { ItemProjections } from "../src/items/item-projections.ts";
 
 const Host = 33;
@@ -79,10 +79,9 @@ test("a binding of a nested row reads its outer row's list on the way and report
         projections.mark(Host, [{ item: message }]);
 
         // `Chats[].History[].Text`: `History` is read off the chat and dropped as the walk starts again at the message.
-        const resolved = tryResolveItemTemplateValue(
+        const resolved = evaluateCompiledBindingTemplate(
             [{ scopeComponentId: 1, item: chat }, { scopeComponentId: 2, item: message }],
-            "Chats[].History[].Text",
-            [{ kind: "Dynamic", componentId: 1 }, { kind: "Dynamic", componentId: 2 }]
+            compileBindingTemplate("Chats[].History[].Text", [{ kind: "Dynamic", componentId: 1 }, { kind: "Dynamic", componentId: 2 }])
         );
 
         assert.deepEqual(resolved, { ok: true, value: "Hi", scope: message });

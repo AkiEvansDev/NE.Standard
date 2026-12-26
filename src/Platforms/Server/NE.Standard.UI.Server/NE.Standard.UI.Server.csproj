@@ -2,7 +2,6 @@
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
-    <RootNamespace>NE.Standard.UI.Web</RootNamespace>
   </PropertyGroup>
 
   <PropertyGroup>

@@ -25,13 +25,5 @@ public interface IUIDownloadStager
     /// <summary>
     /// Stages a streaming producer for the page <paramref name="handle"/> names without pre-buffering its output into memory.
     /// </summary>
-    async Task<ClientEffect?> StageAsync(UIHandle handle, string fileName, string contentType, Func<Stream, CancellationToken, ValueTask> writeAsync, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(writeAsync);
-
-        using MemoryStream buffer = new();
-        await writeAsync(buffer, cancellationToken).ConfigureAwait(false);
-        buffer.Position = 0;
-        return await StageAsync(handle, fileName, contentType, buffer, cancellationToken).ConfigureAwait(false);
-    }
+    Task<ClientEffect?> StageAsync(UIHandle handle, string fileName, string contentType, Func<Stream, CancellationToken, ValueTask> writeAsync, CancellationToken cancellationToken = default);
 }

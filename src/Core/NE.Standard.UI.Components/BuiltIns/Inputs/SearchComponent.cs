@@ -21,7 +21,8 @@ namespace NE.Standard.UI.Components.BuiltIns.Inputs;
 /// typing replaces it and the list always answers what the field says. After a pick the list closes and the keyboard is back on the field.
 /// </remarks>
 [UIComponentPropertyBlock(typeof(IDebounceInputComponent))]
-public abstract partial class SearchComponent<T, TItem>(string? id = null) : SelectComponent<T, TItem>(id), IDebounceInputComponent, ICaretFieldComponent
+[UIComponentPropertyBlock(typeof(IFreeTextOptionsComponent))]
+public abstract partial class SearchComponent<T, TItem>(string? id = null) : SelectComponent<T, TItem>(id), IDebounceInputComponent, IFreeTextOptionsComponent, ICaretFieldComponent
     where T : SearchComponent<T, TItem>, IUIComponentDefinition
     where TItem : class, IOptionModel
 {
@@ -49,12 +50,6 @@ public abstract partial class SearchComponent<T, TItem>(string? id = null) : Sel
     /// </summary>
     [UIComponentProperty(DefaultValue = true)]
     public bool? AutoSearch { get; set; }
-
-    /// <summary>
-    /// Gets or sets whether the reader may commit text of their own, in addition to choosing from the options.
-    /// </summary>
-    [UIComponentProperty(IsBindable = false, DefaultValue = false, GenerateSetter = false)]
-    public bool? AllowFreeText { get; set; }
 
     /// <summary>
     /// Sets the minimum number of characters required before a search is triggered.

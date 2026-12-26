@@ -509,7 +509,9 @@ public class UIRuntimeStoreRetentionTests
         public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task StartAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task<ServerChangeSet> BuildAttachChangesAsync(string instanceId, IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default) => Task.FromResult(ServerChangeSet.Empty);
+        public Task<ServerChangeSet> BuildAttachChangesAsync(string instanceId, IReadOnlyCollection<UIBindingId> bindingIds, long? since = null, CancellationToken cancellationToken = default) => Task.FromResult(ServerChangeSet.Empty);
+        public Task<UIRenderSnapshot> BuildRenderSnapshotAsync(string pageId, IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default) => Task.FromResult(new UIRenderSnapshot { Changes = ServerChangeSet.Empty });
+        public Task<ServerChangeSet> BuildConsistentSnapshotAsync(IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default) => Task.FromResult(ServerChangeSet.Empty);
         public ServerChangeSet ChangesFor(string instanceId, ServerChangeSet changes) => changes.For(instanceId);
         public Task<ServerChangeSet> BuildInitialChangeSetAsync(IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default) => Task.FromResult(ServerChangeSet.Empty);
         public Task<IReadOnlyList<ServerCollectionChangeUIUpdate>> BuildInitialCollectionChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<ServerCollectionChangeUIUpdate>>([]);

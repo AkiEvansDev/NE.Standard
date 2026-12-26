@@ -10,7 +10,7 @@ using Microsoft.Net.Http.Headers;
 using NE.Standard.UI.Shell.Files;
 using NE.Standard.UI.Shell.Sessions;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// The GET behind <see cref="IUIContentAddressResolver"/>: the session from the cookie, the content from the
@@ -57,7 +57,7 @@ internal static class WebContentEndpoint
         // Private: the answer depended on who asked, so no shared cache may hand it to the next person.
         http.Response.Headers.CacheControl = content.Immutable ? "private, max-age=31536000, immutable" : "private, no-cache";
 
-        var contentType = WebInertContent.Apply(http.Response, content.ContentType, http.RequestServices.GetRequiredService<IOptions<WebEndpointOptions>>().Value.InlinePassiveContent);
+        var contentType = WebInertContent.Apply(http.Response, content.ContentType, http.RequestServices.GetRequiredService<IOptions<UIServerEndpointOptions>>().Value.InlinePassiveContent);
 
         return Results.Stream(content.Content, contentType, content.FileName, content.LastModified, ParseEntityTag(content.ETag), enableRangeProcessing: true);
     }

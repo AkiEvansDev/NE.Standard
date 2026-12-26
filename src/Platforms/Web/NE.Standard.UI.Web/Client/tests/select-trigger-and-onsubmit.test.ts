@@ -3,7 +3,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FakeElement, FakeEvent, FakeInput, FakeKeyboardEvent, fakeDocument, installFakeDom, real } from "./fake-dom.ts";
+import type { MetadataIndex, UICommandRequest } from "../src/metadata/metadata-index.ts";
+import { FakeElement, FakeEvent, FakeInput, FakeKeyboardEvent, FakeTextArea, fakeDocument, installFakeDom, real } from "./fake-dom.ts";
 
 const mutationListeners: ((records: MutationRecord[]) => void)[] = [];
 const timers = new Map<number, () => void>();
@@ -46,12 +47,15 @@ installFakeDom({
 });
 
 const { DomRegistry } = await import("../src/addressing/dom-registry.ts");
+const { EventPipeline } = await import("../src/events/event-pipeline.ts");
+const { EventCatalog } = await import("../src/extensions/events.ts");
 const { ValueReaderRegistry } = await import("../src/extensions/value-readers.ts");
 const { CommitGate } = await import("../src/interactions/commit-gate.ts");
 const { DebouncedCommitEngine } = await import("../src/interactions/debounced-commit-engine.ts");
 const { FieldKeysEngine } = await import("../src/interactions/field-keys-engine.ts");
 const { resetSearchField } = await import("../src/interactions/select-dom.ts");
 const { SelectInteractionEngine } = await import("../src/interactions/select-interaction-engine.ts");
+const { ValidationEngine } = await import("../src/interactions/validation-engine.ts");
 const { createItemRows } = await import("../src/items/item-rows.ts");
 const { ValueChangeDispatcher } = await import("../src/transport/value-change-dispatcher.ts");
 const { ValueBindingEngine } = await import("../src/updates/value-binding-engine.ts");
@@ -211,7 +215,8 @@ test("ValueBindingEngine resolves form-id from the component root, buffers Radio
     assert.equal(engine.isHeld(real<Element>(radioGroup)), true);
 
     const pressed = engine.pressForm("profile");
-    await engine.submitFormAsync("profile", pressed.values);
+    engine.queueFormSubmit("profile", pressed.values);
+    await engine.whenSent();
     pressed.close();
 
     assert.deepEqual(sent, [
@@ -219,7 +224,7 @@ test("ValueBindingEngine resolves form-id from the component root, buffers Radio
         { componentId: 20, value: "pro" },
         { componentId: 30, value: "doc-v2" }
     ]);
-    assert.equal(engine.isPackageHeld(real<Element>(packageEditor)), false, "submitFormAsync clears packageHeld");
+    assert.equal(engine.isPackageHeld(real<Element>(packageEditor)), false, "queueFormSubmit clears packageHeld");
 
     // Re-hold packageEditor and radioGroup, then releaseForm: both release cleanly.
     engine.hold(real<Element>(packageEditor));
@@ -307,4 +312,244 @@ test("rows.renderVariant invalidates DomRegistry for the row so newly mounted va
     row.append(variant);
 
     assert.equal(dom.findComponent(99, ["r1"]), variant);
+});
+
+test("self-submitting component without data-ui-form-id buffers OnSubmit edits, validates Submit rules, and pipelines value ahead of save command", async () => {
+    const wireOrder: string[] = [];
+    const sentValues: { componentId: number; value: unknown }[] = [];
+    const sentCommands: UICommandRequest[] = [];
+
+    const textarea = new FakeTextArea();
+    textarea.value = "seed";
+    textarea.setAttribute("data-ui-bind-value", "71");
+    const editor = FakeElement.of("ui-code-input", { "data-ui-id": "70" }).append(textarea);
+    const page = FakeElement.of("page").append(editor);
+    fakeDocument.body.replaceChildren(page);
+
+    const submitRules = [{ trigger: "Submit", operator: "Required", severity: "Error", message: "Required" }];
+    const dom = new DomRegistry(real<ParentNode>(page));
+    const metadata = real<MetadataIndex>({
+        getBindingById: (id: number) => id === 71 ? { componentId: 70, propertyId: "c.val", mode: "OnSubmit" } : undefined,
+        getBindingByComponentAndPropertyId: () => ({ componentId: 70, propertyId: "c.val", mode: "OnSubmit" }),
+        getPropertyDefinition: (propertyId: string) => ({ propertyId, propertyName: "Value" }),
+        getEvent: (componentId: number, name: string) => componentId === 70 && name === "code-save" ? { eventId: 700, showsPending: false } : undefined,
+        hasServerEvent: (name: string) => name === "code-save",
+        hasServerEventForComponent: (name: string, componentId: number) => name === "code-save" && componentId === 70,
+        getValidationsForComponent: (componentId: number) => componentId === 70 ? submitRules : [],
+        getValidationsAgainst: () => [],
+        getValidationTarget: () => undefined
+    });
+    const readers = new ValueReaderRegistry();
+    const binding = new ValueBindingEngine({
+        root: real<ParentNode>(page),
+        metadata,
+        dom,
+        dispatcher: new ValueChangeDispatcher(real({
+            processChangeSetAsync: (request: { updates: { componentId: number; value?: unknown }[] }, before?: () => void) => {
+                for (const update of request.updates) {
+                    wireOrder.push(`value:${String(update.value)}`);
+                    sentValues.push({ componentId: update.componentId, value: update.value });
+                }
+                before?.();
+                return Promise.resolve();
+            },
+            whenAttached: () => Promise.resolve()
+        })),
+        valueReaders: readers,
+        recordSent: () => undefined
+    });
+    const validation = new ValidationEngine({
+        root: real<ParentNode>(page),
+        metadata,
+        dom,
+        propertyPatchEngine: real({ applyPropertyValue: () => undefined, addValueChangeHandler: () => undefined }),
+        updateProcessor: real({ addValidationHandler: () => undefined }),
+        valueReaders: readers
+    });
+    const catalog = new EventCatalog();
+    new EventPipeline({
+        root: real<ParentNode>(page),
+        metadata,
+        dom,
+        dispatcher: real({
+            isPending: () => false,
+            dispatchAsync: (request: UICommandRequest) => {
+                wireOrder.push(`cmd:${request.eventId}`);
+                sentCommands.push(request);
+                return Promise.resolve({ command: { success: true, effects: [] } });
+            }
+        }),
+        interactionEngine: real({
+            hasEvent: () => false,
+            hasEventForComponent: () => false,
+            takesRowEvent: () => false,
+            applyEvent: () => undefined
+        }),
+        eventCatalog: catalog,
+        effects: real({ applyAll: () => undefined }),
+        validationEngine: validation,
+        valueBinding: binding,
+        events: [{
+            name: "code-save",
+            ownTarget: true,
+            settlesValue: true,
+            submitsForm: true,
+            dynamicParameters: () => ["shortcut"]
+        }]
+    });
+
+    // 1. First keystroke holds the field immediately without FormId, and change buffers without sending.
+    textarea.value = "";
+    textarea.dispatchEvent(new FakeEvent("input"));
+    assert.equal(binding.isHeld(real<Element>(textarea)), true);
+    textarea.dispatchEvent(new FakeEvent("change"));
+    assert.deepEqual(sentValues, []);
+
+    // 2. Raising code-save while Submit validation fails refuses both value send and save command.
+    textarea.dispatchEvent(new FakeEvent("code-save"));
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(sentValues.length, 0);
+    assert.equal(sentCommands.length, 0);
+    assert.equal(validation.hasComponentError(70, real<Element>(editor)), true);
+
+    // 3. Valid edit buffers until code-save, then flushes ahead of the save command and releases the hold.
+    textarea.value = "export const ok = 1;";
+    textarea.dispatchEvent(new FakeEvent("input"));
+    textarea.dispatchEvent(new FakeEvent("change"));
+    assert.equal(sentValues.length, 0);
+
+    textarea.dispatchEvent(new FakeEvent("code-save"));
+    await new Promise(resolve => setTimeout(resolve, 10));
+
+    assert.deepEqual(wireOrder, ["value:export const ok = 1;", "cmd:700"]);
+    assert.deepEqual(sentValues, [{ componentId: 70, value: "export const ok = 1;" }]);
+    assert.equal(sentCommands.length, 1);
+    assert.deepEqual(sentCommands[0]?.dynamicParameters, ["shortcut"]);
+    assert.deepEqual(sentCommands[0]?.settledComponents, [{ id: 70 }]);
+    assert.equal(binding.isHeld(real<Element>(textarea)), false);
+});
+
+test("self-submitting component without data-ui-form-id ignores outer/child form ids and handles sequential or typed-over pushes during in-flight save", async () => {
+    const sentValues: { componentId: number; value: unknown }[] = [];
+    const sentCommands: UICommandRequest[] = [];
+    let resolveSaveCommand: (() => void) | null = null;
+
+    const textarea = new FakeTextArea();
+    textarea.value = "abc";
+    textarea.setAttribute("data-ui-bind-value", "71");
+
+    const childInput = new FakeInput("text");
+    childInput.value = "child-draft";
+    childInput.setAttribute("data-ui-bind-value", "81");
+    childInput.setAttribute("data-ui-form-id", "child-form");
+    const childComponent = FakeElement.of("ui-text-input", { "data-ui-id": "80" }).append(childInput);
+
+    const editor = FakeElement.of("ui-code-input", { "data-ui-id": "70" }).append(textarea, childComponent);
+    const outerWrapper = FakeElement.of("ui-container", { "data-ui-id": "60", "data-ui-form-id": "outer-form" }).append(editor);
+    const page = FakeElement.of("page").append(outerWrapper);
+    fakeDocument.body.replaceChildren(page);
+
+    const dom = new DomRegistry(real<ParentNode>(page));
+    const metadata = real<MetadataIndex>({
+        getBindingById: (id: number) => id === 71
+            ? { componentId: 70, propertyId: "c.val", mode: "OnSubmit" }
+            : id === 81
+                ? { componentId: 80, propertyId: "child.val", mode: "OnSubmit" }
+                : undefined,
+        getBindingByComponentAndPropertyId: (componentId: number) => componentId === 70
+            ? { componentId: 70, propertyId: "c.val", mode: "OnSubmit" }
+            : { componentId: 80, propertyId: "child.val", mode: "OnSubmit" },
+        getPropertyDefinition: (propertyId: string) => ({ propertyId, propertyName: "Value" }),
+        getEvent: (componentId: number, name: string) => componentId === 70 && name === "code-save" ? { eventId: 700, showsPending: false } : undefined,
+        hasServerEvent: (name: string) => name === "code-save",
+        hasServerEventForComponent: (name: string, componentId: number) => name === "code-save" && componentId === 70,
+        getValidationsForComponent: () => [],
+        getValidationsAgainst: () => [],
+        getValidationTarget: () => undefined
+    });
+    const readers = new ValueReaderRegistry();
+    const binding = new ValueBindingEngine({
+        root: real<ParentNode>(page),
+        metadata,
+        dom,
+        dispatcher: new ValueChangeDispatcher(real({
+            processChangeSetAsync: (request: { updates: { componentId: number; value?: unknown }[] }, before?: () => void) => {
+                for (const update of request.updates)
+                    sentValues.push({ componentId: update.componentId, value: update.value });
+                before?.();
+                return Promise.resolve();
+            },
+            whenAttached: () => Promise.resolve()
+        })),
+        valueReaders: readers,
+        recordSent: () => undefined
+    });
+    const catalog = new EventCatalog();
+    new EventPipeline({
+        root: real<ParentNode>(page),
+        metadata,
+        dom,
+        dispatcher: real({
+            isPending: () => false,
+            dispatchAsync: (request: UICommandRequest) => {
+                sentCommands.push(request);
+                return new Promise(resolve => {
+                    resolveSaveCommand = () => resolve({ command: { success: true, effects: [] } });
+                });
+            }
+        }),
+        interactionEngine: real({
+            hasEvent: () => false,
+            hasEventForComponent: () => false,
+            takesRowEvent: () => false,
+            applyEvent: () => undefined
+        }),
+        eventCatalog: catalog,
+        effects: real({ applyAll: () => undefined }),
+        valueBinding: binding,
+        events: [{
+            name: "code-save",
+            ownTarget: true,
+            settlesValue: true,
+            submitsForm: true
+        }]
+    });
+
+    // Both standalone editor and nested child form field hold buffered OnSubmit edits.
+    childInput.dispatchEvent(new FakeEvent("input"));
+    childInput.dispatchEvent(new FakeEvent("change"));
+    textarea.value = "draft-1";
+    textarea.dispatchEvent(new FakeEvent("input"));
+    textarea.dispatchEvent(new FakeEvent("change"));
+
+    // 1. Saving editor flushes ONLY editor (70), ignoring outer-form and child-form (80).
+    textarea.dispatchEvent(new FakeEvent("code-save"));
+    await new Promise(resolve => setTimeout(resolve, 10));
+
+    assert.deepEqual(sentValues, [{ componentId: 70, value: "draft-1" }]);
+    assert.equal(binding.isHeld(real<Element>(childInput)), true);
+    assert.notEqual(resolveSaveCommand, null);
+
+    // 2. Two consecutive server pushes while code-save is still in flight both land without spurious re-buffering.
+    assert.equal(binding.holdsPush(real<Element>(textarea), "step-1"), false);
+    textarea.value = "step-1";
+    binding.notePushed(real<Element>(textarea));
+
+    assert.equal(binding.holdsPush(real<Element>(textarea), "step-2"), false);
+    textarea.value = "step-2";
+    binding.notePushed(real<Element>(textarea));
+    assert.equal(binding.isHeld(real<Element>(textarea)), false);
+
+    // 3. Typing additional suffix while code-save is still in flight lays a third push under the suffix and buffers the result.
+    textarea.focus();
+    textarea.value = "step-2 + tail";
+    textarea.dispatchEvent(new FakeEvent("input"));
+    assert.equal(binding.holdsPush(real<Element>(textarea), "FINAL"), true);
+    assert.equal(textarea.value, "FINAL + tail");
+    assert.equal(binding.isHeld(real<Element>(textarea)), true);
+
+    resolveSaveCommand!();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(sentCommands.length, 1);
+    assert.equal(sentValues.length, 1);
 });

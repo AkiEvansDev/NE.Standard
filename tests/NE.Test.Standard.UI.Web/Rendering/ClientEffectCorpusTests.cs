@@ -11,10 +11,10 @@ using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Navigation;
 using NE.Standard.UI.Abstractions.Styling.Theme;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Shell.Transport;
-using NE.Standard.UI.Web.Abstractions.Rendering;
 using Xunit;
 
 namespace NE.Test.Standard.UI.Web.Rendering;
@@ -79,7 +79,7 @@ public sealed class ClientEffectCorpusTests
     }
 
     private static JsonObject Serialize(ClientEffect effect)
-        => JsonSerializer.SerializeToNode(effect, WebWireJson.Options)!.AsObject();
+        => JsonSerializer.SerializeToNode(effect, UIWireJson.Options)!.AsObject();
 
     // Resolved as the runtime resolves an effect before it is sent: a target to its address, an action to its offer.
     private static IEnumerable<(string Name, ClientEffect Effect)> Cases()

@@ -10,7 +10,6 @@ using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
 using NE.Standard.UI.Web.Renderers.Foundation;
-using NE.Standard.UI.Web.Renderers.Items;
 
 namespace NE.Standard.UI.Web.Renderers.Navigation;
 
@@ -30,7 +29,8 @@ public sealed class BreadcrumbsComponentRenderer : ItemsCollectionRendererBase
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(root);
 
-        WebWords.Write(context, root, "aria-label", UIStrings.BreadcrumbsName);
+        RenderTooltip(context, root);
+        RenderAccessibleName(context, root, UIStrings.BreadcrumbsName);
 
         // An author's own separator is a CSS string on a pseudo-element; with none set the stylesheet draws its chevron.
         _ = ResolveRenderValue(context, BreadcrumbsComponent.SeparatorProperty, out string? separator, out _);

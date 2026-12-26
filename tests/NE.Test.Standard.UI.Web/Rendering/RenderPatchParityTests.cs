@@ -26,6 +26,7 @@ using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Items;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.BuiltIns.Navigation;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Shell.Hosting;
 using NE.Standard.UI.Web.Abstractions.Rendering;
@@ -42,7 +43,7 @@ namespace NE.Test.Standard.UI.Web.Rendering;
 public sealed partial class RenderPatchParityTests
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly JsonSerializerOptions WireJsonOptions = WebWireJson.CreateOptions();
+    private static readonly JsonSerializerOptions WireJsonOptions = UIWireJson.CreateOptions();
     private static readonly Lazy<CachedCorpus> Corpus = new(ReadCorpus);
     private static readonly Lazy<Task<CachedResolution>> Resolution = new(CreateResolutionAsync);
 
@@ -540,6 +541,7 @@ public sealed partial class RenderPatchParityTests
                 .AddChild(new TextComponent("patch-badge-fill").SetTitle("Inbox").SetBadgeTitle("3").Bind(ITextBaseComponent.BadgeFillProperty, Path))
                 .AddChild(new ContainerComponent("patch-border-color").Bind(IBorderedComponent.BorderColorProperty, Path))
                 .AddChild(new ContainerComponent("patch-border-thickness").Bind(IBorderedComponent.BorderThicknessProperty, Path))
+                .AddChild(new BadgeComponent("patch-badge-icon-size").SetIcon("ne-star").Bind(BadgeComponent.IconSizeProperty, Path))
                 .AddChild(new IconComponent("patch-icon-size").SetIcon("ne-star").Bind(IconComponent.SizeProperty, Path))
                 .AddChild(new TextComponent("patch-glyph-size").SetTitle("Star").SetIcon("ne-star").Bind(ITextBaseComponent.IconSizeProperty, Path))
                 .AddChild(new IconComponent("patch-icon-shape").Bind(IconComponent.ShapeProperty, Path))
@@ -625,6 +627,7 @@ public sealed partial class RenderPatchParityTests
                 .AddChild(new ImageComponent("patch-image-fit").Bind(ImageComponent.FitProperty, Path))
                 .AddChild(new ImageComponent("patch-aspect-ratio").Bind(ImageComponent.AspectRatioProperty, Path))
                 .AddChild(new ImageComponent("patch-image-shape").Bind(ImageComponent.ShapeProperty, Path))
+                .AddChild(new ImageComponent("patch-image-icon-fallback").Bind(ImageComponent.IconFallbackProperty, Path))
                 .AddChild(new ImageComponent("patch-image-src").Bind(ImageComponent.SourceProperty, Path))
                 .AddChild(new ImageComponent("patch-image-fallback-src"))
                 .AddChild(new ImageComponent("patch-image-alt").Bind(ImageComponent.AltTextProperty, Path))
@@ -635,7 +638,7 @@ public sealed partial class RenderPatchParityTests
                 .AddChild(new ProgressComponent("patch-progress-min").Bind(ProgressComponent.MinProperty, Path))
                 .AddChild(new ProgressComponent("patch-progress-max").Bind(ProgressComponent.MaxProperty, Path))
                 .AddChild(new ProgressComponent("patch-progress-title").Bind(ProgressComponent.TitleProperty, Path))
-                .AddChild(new ProgressComponent("patch-progress-unit").Bind(ProgressComponent.ValueUnitProperty, Path))
+                .AddChild(new ProgressComponent("patch-progress-unit").Bind(ProgressComponent.UnitProperty, Path))
                 .AddChild(new SpinnerComponent("patch-spinner-title").Bind(SpinnerComponent.TitleProperty, Path))
                 .AddChild(new CheckboxComponent("patch-checkbox-value").SetTitle("Agree").Bind(IInputComponent.ValueProperty, Path))
                 .AddChild(new ColorInputComponent("patch-color-variant").SetTitle("Color").Bind(ColorInputComponent.VariantProperty, Path))
@@ -647,7 +650,7 @@ public sealed partial class RenderPatchParityTests
                 .AddChild(new ImageInputComponent("patch-image-input-icon").SetTitle("Avatar").Bind(IFilePickerInputComponent.PlaceholderIconProperty, Path))
                 .AddChild(new ImageInputComponent("patch-image-input-placeholder").SetTitle("Avatar").Bind(IPlaceholderInputComponent.PlaceholderProperty, Path))
                 .AddChild(new ImageInputComponent("patch-image-input-value").SetTitle("Avatar").Bind(IInputComponent.ValueProperty, Path))
-                .AddChild(new ImageInputComponent("patch-image-input-selections").SetTitle("Photos").SetMultiple(true).Bind(IFilePickerInputComponent.SelectionIdsProperty, Path))
+                .AddChild(new ImageInputComponent("patch-image-input-selections").SetTitle("Photos").SetVariant(UIImageInputVariant.Tiles).Bind(IFilePickerInputComponent.SelectionIdsProperty, Path))
                 .AddChild(new MultiSelectComponent("patch-multi-checkboxes-readonly").SetTitle("Tags").SetVariant(UIMultiSelectVariant.Checkboxes).Bind(IInputComponent.IsReadOnlyProperty, Path))
                 .AddChild(new MultiSelectComponent("patch-multi-value").SetTitle("Tags").Bind(IInputComponent.ValueProperty, Path))
                 .AddChild(new NumberInputComponent("patch-number-format").SetTitle("Price").Bind(IFormattedInputComponent.DisplayFormatProperty, Path))

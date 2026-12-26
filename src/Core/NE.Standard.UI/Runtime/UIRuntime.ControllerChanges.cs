@@ -128,6 +128,7 @@ internal sealed partial class UIRuntime
 
         // Always sent, not only the first time: a row drawn again later in the round withdraws what was queued under it.
         _ = _wholeLists.Add(component);
+        _ = _premarkedWholeLists.Remove(component);
 
         // Every row is drawn anew: a refusal one showed is gone with it.
         ForgetRejectionsInRowsNoLock(binding.Address.Component.Id, dynamicParameters, rowKey: null);
@@ -390,75 +391,606 @@ internal sealed partial class UIRuntime
             return;
         }
 
-        RecursiveChange[] changes = CompactControllerChangesNoLock();
-
         _wholeLists.Clear();
+        _premarkedWholeLists.Clear();
 
-        for (var i = 0; i < changes.Length; i++)
-            AppendControllerChangeNoLock(changes[i]);
+        try
+        {
+            RecursiveChange[] changes = CompactControllerChangesNoLock();
 
-        _wholeLists.Clear();
+            for (var i = 0; i < changes.Length; i++)
+                AppendControllerChangeNoLock(changes[i]);
+        }
+        finally
+        {
+            _wholeLists.Clear();
+            _premarkedWholeLists.Clear();
+        }
+
         MarkHeldValuesNoLock();
     }
 
     // The paths of the Sets and Resets a compaction has kept so far, from the newest; empty between compactions.
     private readonly HashSet<PathPrefix> _coveringPaths = [with(PathPrefixComparer.Instance)];
+    private readonly Dictionary<PathPrefix, BulkCollectionStats> _bulkCollections = [with(PathPrefixComparer.Instance)];
+    private readonly Dictionary<PathPrefix, int> _collapsedWholePrefixes = [with(PathPrefixComparer.Instance)];
+    private Dictionary<(UIComponentId HostId, PathPrefix Prefix), int>? _multiHostRowUpdates;
+    private HashSet<(UIComponentId HostId, PathPrefix RowPrefix)>? _bulkReplacedRows;
 
     /// <summary>
     /// The round's changes without the ones a later <c>Set</c> or <c>Reset</c> supersedes — of the same path, or of one above it — in
-    /// their order.
+    /// their order. Past <see cref="CrowdedHostUpdates"/>, pre-marks crowded and reset bound hosts into <c>_premarkedWholeLists</c> and
+    /// drops superseded per-row writes and intermediate removals without reordering non-crowded partial batches.
     /// </summary>
-    /// <remarks>
-    /// Walked from the newest, each change asking the covering paths kept so far by each of its own prefixes: linear in the changes,
-    /// where dropping the covered ones as each Set arrived compared every change with every change kept.
-    /// </remarks>
     private RecursiveChange[] CompactControllerChangesNoLock()
     {
-        if (_changeBuffer.Count <= 1)
+        var count = _changeBuffer.Count;
+
+        if (count <= 1)
             return [.. _changeBuffer];
 
-        RecursiveChange[] kept = new RecursiveChange[_changeBuffer.Count];
+        var bulk = count > CrowdedHostUpdates;
+        RecursiveChange[] kept = new RecursiveChange[count];
         var first = kept.Length;
+        var coversRoot = false;
+        var coveringLengthMask = 0UL;
+        var hasLongCoveringPath = false;
+        RecursivePath? lastScalarSetPath = null;
+        PathSegment? earlyCollapsedTopSegment = null;
 
         try
         {
-            for (var i = _changeBuffer.Count - 1; i >= 0; i--)
+            for (var i = count - 1; i >= 0; i--)
             {
                 RecursiveChange change = _changeBuffer[i];
 
                 ArgumentNullException.ThrowIfNull(change);
 
-                if (IsCoveredNoLock(change.Path))
+                if (coversRoot)
                     continue;
 
-                kept[--first] = change;
+                if (earlyCollapsedTopSegment is PathSegment collapsedTop && change.IsTopCollectionOrRowChange(collapsedTop))
+                    continue;
+
+                RecursivePath path = change.Path;
+
+                if (lastScalarSetPath is not null && SameScalarPath(lastScalarSetPath, path))
+                    continue;
+
+                if (IsCoveredNoLock(path, coveringLengthMask, hasLongCoveringPath))
+                    continue;
+
+                var slot = --first;
+                kept[slot] = change;
 
                 // A change a later one covers needs no entry: what it would cover, the later one covers too.
                 if (change.Kind is RecursiveChangeKind.Set or RecursiveChangeKind.Reset)
-                    _ = _coveringPaths.Add(new PathPrefix(change.Path, change.Path.Count));
+                {
+                    var pathLength = path.Count;
+
+                    if (pathLength == 0)
+                    {
+                        coversRoot = true;
+                    }
+                    else
+                    {
+                        if (change.Kind == RecursiveChangeKind.Set && pathLength <= 2 && IsPurePropertyPath(path))
+                            lastScalarSetPath = path;
+
+                        _ = _coveringPaths.Add(new PathPrefix(path, pathLength));
+
+                        if (pathLength < 64)
+                            coveringLengthMask |= 1UL << pathLength;
+                        else
+                            hasLongCoveringPath = true;
+                    }
+                }
+
+                if (bulk)
+                    RecordBulkActivityNoLock(change, slot, ref earlyCollapsedTopSegment);
             }
+
+            if (bulk && _bulkCollections.Count > 0)
+                first = CollapseBulkCollectionsNoLock(kept, first);
         }
         finally
         {
             _coveringPaths.Clear();
+            _bulkCollections.Clear();
+            _collapsedWholePrefixes.Clear();
+            _multiHostRowUpdates?.Clear();
+            _bulkReplacedRows?.Clear();
         }
 
         return first == 0 ? kept : kept[first..];
     }
 
+    private static bool IsPurePropertyPath(RecursivePath path)
+    {
+        for (var i = 0; i < path.Count; i++)
+        {
+            if (path[i].Kind != PathSegmentKind.Property)
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool SameScalarPath(RecursivePath left, RecursivePath right)
+    {
+        if (ReferenceEquals(left, right))
+            return true;
+
+        if (left.Count != right.Count)
+            return false;
+
+        for (var i = 0; i < left.Count; i++)
+        {
+            if (!left[i].Equals(right[i]))
+                return false;
+        }
+
+        return true;
+    }
+
     /// <summary>Whether a kept Set or Reset stands at the path or above it.</summary>
-    private bool IsCoveredNoLock(RecursivePath path)
+    private bool IsCoveredNoLock(RecursivePath path, ulong coveringLengthMask, bool hasLongCoveringPath)
     {
         if (_coveringPaths.Count == 0)
             return false;
 
-        for (var length = 0; length <= path.Count; length++)
+        var pathCount = path.Count;
+
+        if (pathCount < 64)
         {
-            if (_coveringPaths.Contains(new PathPrefix(path, length)))
+            var relevantMask = pathCount == 63 ? ~1UL : ((1UL << (pathCount + 1)) - 1UL) & ~1UL;
+
+            if ((coveringLengthMask & relevantMask) == 0)
+                return false;
+
+            for (var length = pathCount; length >= 1; length--)
+            {
+                if ((coveringLengthMask & (1UL << length)) != 0 && _coveringPaths.Contains(new PathPrefix(path, length)))
+                    return true;
+            }
+
+            return false;
+        }
+
+        if (!hasLongCoveringPath && coveringLengthMask == 0)
+            return false;
+
+        for (var length = pathCount; length >= 1; length--)
+        {
+            if ((length >= 64 ? hasLongCoveringPath : (coveringLengthMask & (1UL << length)) != 0)
+                && _coveringPaths.Contains(new PathPrefix(path, length)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void RecordBulkActivityNoLock(RecursiveChange change, int keptSlot, ref PathSegment? earlyCollapsedTopSegment)
+    {
+        RecursivePath path = change.Path;
+
+        if (change.Kind != RecursiveChangeKind.Set)
+        {
+            PathPrefix prefix = new(path, path.Count);
+
+            if (!_bulkCollections.TryGetValue(prefix, out BulkCollectionStats stats))
+                stats = new BulkCollectionStats { CollectionPath = path, NewestCollectionKeptSlot = keptSlot };
+            else
+                stats.CollectionPath ??= path;
+
+            if (stats.NewestCollectionKeptSlot < 0)
+                stats.NewestCollectionKeptSlot = keptSlot;
+
+            // Only collection ops chronologically ahead of a later Remove/Replace stood in the queue when WithdrawRowsNoLock ran.
+            if (stats.HasRemoval)
+                stats.PreRemovalCollectionChanges++;
+
+            if (change.Kind == RecursiveChangeKind.Reset)
+                stats.HasReset = true;
+            else if (change.Kind is RecursiveChangeKind.Remove or RecursiveChangeKind.Replace)
+                stats.HasRemoval = true;
+
+            _bulkCollections[prefix] = stats;
+
+            if (earlyCollapsedTopSegment is null
+                && path.Count == 1
+                && (stats.HasReset || (stats.HasRemoval && stats.PreRemovalCollectionChanges > CrowdedHostUpdates))
+                && CanEarlyCollapseTopCollectionNoLock(path, stats.HasReset, stats.PreRemovalCollectionChanges))
+            {
+                earlyCollapsedTopSegment = path[0];
+            }
+
+            return;
+        }
+
+        // Row property Set: credit only collections that already saw a chronologically later Remove/Replace (and have not already Reset).
+        if (path.Count < 3 || _bulkCollections.Count == 0)
+            return;
+
+        var peekedBindings = false;
+        IReadOnlyList<CompiledUIBinding> exactBindings = [];
+        IReadOnlyList<CompiledUIBinding> descendantBindings = [];
+
+        for (var seg = path.Count - 2; seg >= 1; seg--)
+        {
+            if (path[seg].Kind is not (PathSegmentKind.Key or PathSegmentKind.Index))
+                continue;
+
+            PathPrefix prefix = new(path, seg);
+
+            if (!_bulkCollections.TryGetValue(prefix, out BulkCollectionStats stats) || !stats.HasRemoval || stats.HasReset)
+                continue;
+
+            RecursivePath collectionPath = stats.CollectionPath ?? path.Take(seg);
+
+            if (!View.Bindings.TryPeekControllerCollections(collectionPath, out IReadOnlyList<CompiledUIBinding> hosts) || hosts.Count == 0)
+                continue;
+
+            if (!peekedBindings)
+            {
+                peekedBindings = true;
+                _ = View.Bindings.TryPeekControllerProperties(path, out exactBindings);
+                _ = View.Bindings.TryPeekControllerDescendantProperties(path, out descendantBindings);
+            }
+
+            if (hosts.Count == 1)
+            {
+                var pushed = CountHostRowUpdatesNoLock(hosts[0].Address.Component.Id, path, seg, exactBindings, descendantBindings);
+
+                if (pushed > 0)
+                {
+                    stats.PreRemovalRowUpdates += pushed;
+                    _bulkCollections[prefix] = stats;
+                }
+
+                continue;
+            }
+
+            for (var h = 0; h < hosts.Count; h++)
+            {
+                UIComponentId hostId = hosts[h].Address.Component.Id;
+                var pushed = CountHostRowUpdatesNoLock(hostId, path, seg, exactBindings, descendantBindings);
+
+                if (pushed <= 0)
+                    continue;
+
+                Dictionary<(UIComponentId HostId, PathPrefix Prefix), int> perHost = _multiHostRowUpdates ??= [with(MultiHostRowKeyComparer.Instance)];
+                (UIComponentId HostId, PathPrefix Prefix) key = (hostId, prefix);
+                _ = perHost.TryGetValue(key, out var existing);
+                perHost[key] = existing + pushed;
+            }
+        }
+    }
+
+    private bool CanEarlyCollapseTopCollectionNoLock(RecursivePath collectionPath, bool hasReset, int preRemovalCollectionChanges)
+    {
+        if (HasWindowRuleUnderRowsNoLock(collectionPath)
+            || !View.Bindings.TryGetControllerCollections(collectionPath, out IReadOnlyList<CompiledUIBinding> collectionBindings, out var materializedParameters))
+        {
+            return false;
+        }
+
+        var addressed = 0;
+        int? rowCount = null;
+
+        for (var i = 0; i < collectionBindings.Count; i++)
+        {
+            if (!TryAddressPush(collectionBindings[i], materializedParameters, out _))
+                continue;
+
+            addressed++;
+
+            if (!hasReset)
+            {
+                rowCount ??= CountRows(collectionPath);
+
+                if (preRemovalCollectionChanges <= rowCount.Value)
+                    return false;
+            }
+        }
+
+        return addressed > 0
+            && addressed == collectionBindings.Count
+            && !HasRowBindingsOutsideWholeHostsNoLock(collectionPath, collectionBindings);
+    }
+
+    private bool HasWindowRuleUnderRowsNoLock(RecursivePath collectionPath)
+    {
+        List<WindowedRuleHost> hosts = GetWindowedRuleHostsNoLock();
+
+        if (hosts.Count == 0)
+            return false;
+
+        for (var i = 0; i < hosts.Count; i++)
+        {
+            WindowedRuleHost host = hosts[i];
+
+            if (host.ItemsViewPath is { } itemsViewPath && IsRowDescendantPath(collectionPath, itemsViewPath))
+                return true;
+
+            for (var j = 0; j < host.RulePaths.Length; j++)
+            {
+                if (IsRowDescendantPath(collectionPath, host.RulePaths[j]))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsRowDescendantPath(RecursivePath collectionPath, RecursivePath candidate)
+        => candidate.Count > collectionPath.Count
+            && candidate[collectionPath.Count].Kind is PathSegmentKind.Key or PathSegmentKind.Index
+            && IsSameOrDescendantPath(collectionPath, candidate);
+
+    private static bool IsSameOrDescendantPath(RecursivePath ancestor, RecursivePath candidate)
+    {
+        if (candidate.Count < ancestor.Count)
+            return false;
+
+        for (var i = 0; i < ancestor.Count; i++)
+        {
+            if (!ancestor[i].Equals(candidate[i]))
+                return false;
+        }
+
+        return true;
+    }
+
+    private bool HasRowBindingsOutsideWholeHostsNoLock(RecursivePath collectionPath, IReadOnlyList<CompiledUIBinding> wholeHosts)
+    {
+        if (View.Bindings.TryPeekControllerDescendantProperties(collectionPath, out IReadOnlyList<CompiledUIBinding> properties))
+        {
+            for (var i = 0; i < properties.Count; i++)
+            {
+                CompiledUIBinding binding = properties[i];
+
+                if (binding.Mode != Primitives.Binding.UIBindingMode.OneWayToSource && !IsRowBindingInsideWholeHosts(collectionPath.Count, binding, wholeHosts))
+                    return true;
+            }
+        }
+
+        if (View.Bindings.TryPeekControllerDescendantCollections(collectionPath, out IReadOnlyList<CompiledUIBinding> collections))
+        {
+            for (var i = 0; i < collections.Count; i++)
+            {
+                if (!IsRowBindingInsideWholeHosts(collectionPath.Count, collections[i], wholeHosts))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsRowBindingInsideWholeHosts(int collectionSegmentCount, CompiledUIBinding binding, IReadOnlyList<CompiledUIBinding> wholeHosts)
+    {
+        RecursivePathTemplate parsed = View.Templates.GetRequired(binding.TemplateId).Parsed;
+
+        if (parsed.Parts.Length <= collectionSegmentCount || !parsed.Parts[collectionSegmentCount].IsParameter)
+            return true;
+
+        var targetSlot = 0;
+
+        for (var i = 0; i < collectionSegmentCount; i++)
+        {
+            if (parsed.Parts[i].IsParameter)
+                targetSlot++;
+        }
+
+        CompiledUIBindingParameter? rowParameter = null;
+        var currentSlot = 0;
+
+        for (var i = 0; i < binding.Parameters.Length; i++)
+        {
+            CompiledUIBindingParameter parameter = binding.Parameters[i];
+
+            if (parameter.Kind == CompiledUIBindingParameterKind.Scope)
+                continue;
+
+            if (currentSlot == targetSlot)
+            {
+                rowParameter = parameter;
+                break;
+            }
+
+            currentSlot++;
+        }
+
+        if (rowParameter is not { Kind: CompiledUIBindingParameterKind.Dynamic, ComponentId: { IsEmpty: false } scopeRootId }
+            || !View.Graph.TryGet(scopeRootId, out UIComponentNode? scopeRoot)
+            || scopeRoot.ParentId is not UIComponentId rowHostId)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < wholeHosts.Count; i++)
+        {
+            UIComponentId hostId = wholeHosts[i].Address.Component.Id;
+
+            if (hostId.Equals(rowHostId) && IsComponentInside(binding.Address.Component.Id, hostId))
                 return true;
         }
 
         return false;
+    }
+
+    private int CountHostRowUpdatesNoLock(UIComponentId hostId, RecursivePath path, int rowSegmentIndex, IReadOnlyList<CompiledUIBinding> exactBindings, IReadOnlyList<CompiledUIBinding> descendantBindings)
+    {
+        if (TriggersUnboundItemReplaceForHostNoLock(hostId, path, rowSegmentIndex))
+        {
+            HashSet<(UIComponentId HostId, PathPrefix RowPrefix)> replacedRows = _bulkReplacedRows ??= [with(MultiHostRowKeyComparer.Instance)];
+            return replacedRows.Add((hostId, new PathPrefix(path, rowSegmentIndex + 1))) ? 1 : 0;
+        }
+
+        return CountPushableBindingsInsideHost(hostId, exactBindings) + CountPushableBindingsInsideHost(hostId, descendantBindings);
+    }
+
+    private bool TriggersUnboundItemReplaceForHostNoLock(UIComponentId hostId, RecursivePath path, int rowSegmentIndex)
+    {
+        if (path[^1].Kind != PathSegmentKind.Property)
+            return false;
+
+        var own = rowSegmentIndex == path.Count - 2;
+
+        return IsTemplateKeyProperty(hostId, path, rowSegmentIndex + 1)
+            || (own && IsGroupProperty(hostId, path[^1].Property))
+            || TakesItemValues(hostId)
+            || (ReadsByRule(hostId, path, rowSegmentIndex + 1) && !IsBoundInRows(hostId, path));
+    }
+
+    private int CountPushableBindingsInsideHost(UIComponentId hostId, IReadOnlyList<CompiledUIBinding> bindings)
+    {
+        var count = 0;
+
+        for (var i = 0; i < bindings.Count; i++)
+        {
+            CompiledUIBinding binding = bindings[i];
+
+            if (binding.Mode != Primitives.Binding.UIBindingMode.OneWayToSource && IsComponentInside(binding.Address.Component.Id, hostId))
+                count++;
+        }
+
+        return count;
+    }
+
+    private int CollapseBulkCollectionsNoLock(RecursiveChange[] kept, int first)
+    {
+        var collapsedLengthMask = 0UL;
+        var hasLongCollapsedPrefix = false;
+
+        foreach (KeyValuePair<PathPrefix, BulkCollectionStats> entry in _bulkCollections)
+        {
+            BulkCollectionStats stats = entry.Value;
+
+            if (!stats.HasReset && !stats.HasRemoval)
+                continue;
+
+            RecursivePath collectionPath = stats.CollectionPath ?? entry.Key.Path.Take(entry.Key.Length);
+
+            if (!View.Bindings.TryGetControllerCollections(collectionPath, out IReadOnlyList<CompiledUIBinding> collectionBindings, out var materializedParameters))
+                continue;
+
+            var addressed = 0;
+            var markedWhole = 0;
+            int? rowCount = null;
+
+            for (var i = 0; i < collectionBindings.Count; i++)
+            {
+                CompiledUIBinding binding = collectionBindings[i];
+
+                if (!TryAddressPush(binding, materializedParameters, out var dynamicParameters))
+                    continue;
+
+                addressed++;
+                UIComponentId hostId = binding.Address.Component.Id;
+                var goesWhole = stats.HasReset;
+
+                if (!goesWhole)
+                {
+                    var prior = _pendingUpdateCount > 0 && _hostUpdateCounts.TryGetValue(hostId, out var h) && h > 0
+                        ? (dynamicParameters.Length == 0 ? h : CountHostUpdatesNoLock(hostId, dynamicParameters))
+                        : 0;
+                    var hostRowUpdates = collectionBindings.Count == 1
+                        ? stats.PreRemovalRowUpdates
+                        : (_multiHostRowUpdates is not null && _multiHostRowUpdates.TryGetValue((hostId, entry.Key), out var perHostCount) ? perHostCount : 0);
+                    var total = prior + stats.PreRemovalCollectionChanges + hostRowUpdates;
+                    rowCount ??= CountRows(collectionPath);
+                    goesWhole = total > CrowdedHostUpdates && total > rowCount.Value;
+                }
+
+                if (goesWhole)
+                {
+                    _ = _premarkedWholeLists.Add(new UIComponentAddress(hostId, dynamicParameters));
+                    markedWhole++;
+                }
+            }
+
+            if (addressed > 0
+                && markedWhole == addressed
+                && stats.NewestCollectionKeptSlot >= first
+                && !HasWindowRuleUnderRowsNoLock(collectionPath)
+                && !HasRowBindingsOutsideWholeHostsNoLock(collectionPath, collectionBindings))
+            {
+                _collapsedWholePrefixes[entry.Key] = stats.NewestCollectionKeptSlot;
+
+                if (entry.Key.Length < 64)
+                    collapsedLengthMask |= 1UL << entry.Key.Length;
+                else
+                    hasLongCollapsedPrefix = true;
+            }
+        }
+
+        if (_collapsedWholePrefixes.Count == 0)
+            return first;
+
+        var write = kept.Length;
+
+        for (var read = kept.Length - 1; read >= first; read--)
+        {
+            RecursiveChange change = kept[read];
+            RecursivePath path = change.Path;
+
+            if (change.Kind != RecursiveChangeKind.Set
+                && _collapsedWholePrefixes.TryGetValue(new PathPrefix(path, path.Count), out var newestSlot)
+                && read != newestSlot)
+            {
+                continue;
+            }
+
+            if (IsUnderCollapsedWholeRowNoLock(path, collapsedLengthMask, hasLongCollapsedPrefix))
+                continue;
+
+            kept[--write] = change;
+        }
+
+        return write;
+    }
+
+    private bool IsUnderCollapsedWholeRowNoLock(RecursivePath path, ulong collapsedLengthMask, bool hasLongCollapsedPrefix)
+    {
+        var pathCount = path.Count;
+
+        if (pathCount < 2)
+            return false;
+
+        for (var len = 1; len < pathCount; len++)
+        {
+            if (path[len].Kind is not (PathSegmentKind.Key or PathSegmentKind.Index))
+                continue;
+
+            var lengthPresent = len < 64 ? (collapsedLengthMask & (1UL << len)) != 0 : hasLongCollapsedPrefix;
+
+            if (lengthPresent && _collapsedWholePrefixes.ContainsKey(new PathPrefix(path, len)))
+                return true;
+        }
+
+        return false;
+    }
+
+    private void DiscardControllerChangesNoLock()
+    {
+        _changeBuffer.Clear();
+
+        _ = Controller.DrainChanges(_changeBuffer);
+
+        _changeBuffer.Clear();
+    }
+
+    private struct BulkCollectionStats
+    {
+        public RecursivePath? CollectionPath;
+        public int PreRemovalCollectionChanges;
+        public int PreRemovalRowUpdates;
+        public int NewestCollectionKeptSlot;
+        public bool HasReset;
+        public bool HasRemoval;
     }
 
     /// <summary>The first <see cref="Length"/> segments of a path, compared without building the shorter path.</summary>
@@ -493,26 +1025,14 @@ internal sealed partial class UIRuntime
         }
     }
 
-    private static bool IsSameOrDescendantPath(RecursivePath ancestor, RecursivePath candidate)
+    private sealed class MultiHostRowKeyComparer : IEqualityComparer<(UIComponentId HostId, PathPrefix Prefix)>
     {
-        if (candidate.Count < ancestor.Count)
-            return false;
+        public static readonly MultiHostRowKeyComparer Instance = new();
 
-        for (var i = 0; i < ancestor.Count; i++)
-        {
-            if (!ancestor[i].Equals(candidate[i]))
-                return false;
-        }
+        public bool Equals((UIComponentId HostId, PathPrefix Prefix) x, (UIComponentId HostId, PathPrefix Prefix) y)
+            => x.HostId.Equals(y.HostId) && PathPrefixComparer.Instance.Equals(x.Prefix, y.Prefix);
 
-        return true;
-    }
-
-    private void DiscardControllerChangesNoLock()
-    {
-        _changeBuffer.Clear();
-
-        _ = Controller.DrainChanges(_changeBuffer);
-
-        _changeBuffer.Clear();
+        public int GetHashCode((UIComponentId HostId, PathPrefix Prefix) obj)
+            => HashCode.Combine(obj.HostId, PathPrefixComparer.Instance.GetHashCode(obj.Prefix));
     }
 }

@@ -68,46 +68,22 @@ public interface IUIRuntime : IUIRuntimeAccess, IAsyncDisposable, IDisposable
     /// </summary>
     Task StopAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Builds what an attaching client instance starts from: the given bindings' values and every bound collection.</summary>
-    /// <remarks>
-    /// From then on the instance is handed only what is queued after it (<see cref="ChangesFor"/>); before it, it is sent nothing.
-    /// </remarks>
-    Task<ServerChangeSet> BuildAttachChangesAsync(string instanceId, IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default);
-
     /// <summary>
-    /// Builds what an attaching client instance starts from, as <see cref="BuildAttachChangesAsync(string, IReadOnlyCollection{UIBindingId}, CancellationToken)"/>
-    /// does — but for the page whose render this runtime answered (<see cref="BuildRenderSnapshotAsync"/>), presenting the sequence
-    /// that render stood at, only what moved past it.
+    /// Builds what an attaching client instance starts from: the given bindings' values and every bound collection — or, when
+    /// <paramref name="since"/> names the render sequence this runtime answered (<see cref="BuildRenderSnapshotAsync"/>), only what moved past it.
     /// </summary>
-    /// <remarks>
-    /// The page already holds the rest. Any other attach — another page, a second one of the same page, a reconnect, a runtime that
-    /// fell too far behind its render — is sent the whole snapshot.
-    /// </remarks>
-    Task<ServerChangeSet> BuildAttachChangesAsync(string instanceId, IReadOnlyCollection<UIBindingId> bindingIds, long? since, CancellationToken cancellationToken = default)
-        => BuildAttachChangesAsync(instanceId, bindingIds, cancellationToken);
+    Task<ServerChangeSet> BuildAttachChangesAsync(string instanceId, IReadOnlyCollection<UIBindingId> bindingIds, long? since = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Builds what the render of the page with <paramref name="pageId"/> is painted with: the given bindings' values and every bound
     /// collection, read in one hold, and the sequence they stand at, which that page's attach presents.
     /// </summary>
-    async Task<UIRenderSnapshot> BuildRenderSnapshotAsync(string pageId, IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default)
-    {
-        ServerChangeSet values = await BuildInitialChangeSetAsync(bindingIds, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<ServerCollectionChangeUIUpdate> collections = await BuildInitialCollectionChangesAsync(cancellationToken).ConfigureAwait(false);
-
-        return new UIRenderSnapshot { Changes = new ServerChangeSet { Updates = [.. values.Updates, .. collections] } };
-    }
+    Task<UIRenderSnapshot> BuildRenderSnapshotAsync(string pageId, IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Builds a consistent snapshot of the given bindings' values and every bound collection in one hold without arming a render page.
     /// </summary>
-    async Task<ServerChangeSet> BuildConsistentSnapshotAsync(IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default)
-    {
-        ServerChangeSet values = await BuildInitialChangeSetAsync(bindingIds, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<ServerCollectionChangeUIUpdate> collections = await BuildInitialCollectionChangesAsync(cancellationToken).ConfigureAwait(false);
-
-        return new ServerChangeSet { Updates = [.. values.Updates, .. collections] };
-    }
+    Task<ServerChangeSet> BuildConsistentSnapshotAsync(IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// A change set as one attached client instance receives it: without what its attach snapshot already holds, without the values

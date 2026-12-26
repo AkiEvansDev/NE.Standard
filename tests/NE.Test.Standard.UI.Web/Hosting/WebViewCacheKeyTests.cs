@@ -48,7 +48,7 @@ public sealed class WebViewCacheKeyTests : IAsyncDisposable
 
     private async Task<(string BodyA, string BodyB)> RunAsync(CancellationToken cancellationToken)
     {
-        _ = await _app.MapStandardUIWebAsync(cancellationToken).ConfigureAwait(false);
+        _ = _app.MapStandardUIWeb();
         await _app.StartAsync(cancellationToken).ConfigureAwait(false);
 
         IUserSessionStore sessions = _app.Services.GetRequiredService<IUserSessionStore>();

@@ -8,6 +8,7 @@ using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
@@ -53,7 +54,7 @@ public sealed class UITestPageEffectsTests
 
         _ = await page.Component("open").ClickAsync(TestContext.Current.CancellationToken);
 
-        UITestCommandResult dismissed = await page.DismissDialogAsync(UITestEffectsView.DialogKey, TestContext.Current.CancellationToken);
+        UIClientCommandResult dismissed = await page.DismissDialogAsync(UITestEffectsView.DialogKey, TestContext.Current.CancellationToken);
 
         Assert.True(dismissed.Sent);
         Assert.False(page.IsDialogOpen(UITestEffectsView.DialogKey));
@@ -66,7 +67,7 @@ public sealed class UITestPageEffectsTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent draft = page.Component("draft");
+        UIClientComponent draft = page.Component("draft");
 
         _ = await page.Component("open").ClickAsync(TestContext.Current.CancellationToken);
         _ = await draft.SetValueAsync("typed", TestContext.Current.CancellationToken);
@@ -80,7 +81,7 @@ public sealed class UITestPageEffectsTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent draft = page.Component("draft");
+        UIClientComponent draft = page.Component("draft");
 
         _ = await page.Component("open").ClickAsync(TestContext.Current.CancellationToken);
         _ = await draft.SetValueAsync("typed", TestContext.Current.CancellationToken);
@@ -139,7 +140,7 @@ public sealed class UITestPageEffectsTests
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
 
-        UITestCommandResult result = await page.Component("targeted").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult result = await page.Component("targeted").ClickAsync(TestContext.Current.CancellationToken);
 
         FocusEffect focus = Assert.Single(page.EffectsOf<FocusEffect>());
         ScrollToEffect scrollTo = Assert.Single(page.EffectsOf<ScrollToEffect>());

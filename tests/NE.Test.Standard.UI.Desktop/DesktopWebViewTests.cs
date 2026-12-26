@@ -32,12 +32,12 @@ using NE.Standard.UI.Controllers;
 using NE.Standard.UI.Desktop.Hosting;
 using NE.Standard.UI.Desktop.Startup;
 using NE.Standard.UI.Primitives.Annotations;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Shell.Files;
 using NE.Standard.UI.Startup;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.CodeInput;
-using NE.Standard.UI.Web.Hosting;
 using NE.Standard.UI.Web.Icons.Material;
 using NE.Standard.UI.Web.Renderers.DI;
 using NE.Standard.UI.Web.Rendering;
@@ -545,7 +545,7 @@ public sealed partial class DesktopWebViewTests
             await using (DesktopBuiltHost defaultHost = DesktopStartupBuilder.Build<DemoDesktopTestStartup, DemoAppStartup>())
             {
                 _ = Assert.IsType<InMemoryWebViewRenderCache>(defaultHost.Services.GetRequiredService<IWebViewRenderCache>());
-                Assert.False(defaultHost.Services.GetRequiredService<IOptions<WebResponseCompressionOptions>>().Value.Enabled);
+                Assert.False(defaultHost.Services.GetRequiredService<IOptions<UIResponseCompressionOptions>>().Value.Enabled);
 
                 UIFileOptions defaultFiles = defaultHost.Services.GetRequiredService<UIApplication>().Files;
                 Assert.Equal(4L * 1024 * 1024 * 1024, defaultFiles.MaxFileSize);
@@ -809,6 +809,61 @@ public sealed partial class DesktopWebViewTests
             DesktopToastNotifier.UnregisterAndClearHistory(appUserModelId);
             using RegistryKey? cleanedKey = Registry.CurrentUser.OpenSubKey(@"Software\Classes\AppUserModelId\" + appUserModelId);
             Assert.Null(cleanedKey);
+            DeleteTempDirectory(tempRoot);
+        }
+    }
+
+    [Fact]
+    public async Task DesktopWindowClosesCleanlyWhenWebViewDisposedOrDispatcherShutsDownDuringConfirmClose()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"ne-desktop-close-{Guid.NewGuid():N}");
+        var userDataDir = Path.Combine(tempRoot, "userdata");
+
+        try
+        {
+            await using DesktopBuiltHost host = DesktopStartupBuilder.Build<SystemNotificationDesktopStartup, SystemNotificationAppStartup>(
+                configureOptions: options =>
+                {
+                    options.UserDataFolder = userDataDir;
+                    options.WindowTitle = "NE.Standard Shutdown Close Test";
+                }
+            );
+
+            await RunOnStaDispatcherAsync(async () =>
+            {
+                DesktopWindow disposedFirstWindow = host.CreateWindow();
+                disposedFirstWindow.ConfigureBackgroundMode();
+                var firstClosed = false;
+                disposedFirstWindow.Closed += (_, _) => firstClosed = true;
+                disposedFirstWindow.Show();
+
+                DesktopShellControl firstShell = disposedFirstWindow.ShellControl;
+                await firstShell.OpenInitialPageAsync();
+                _ = await firstShell.ExecuteScriptAsync("[...document.querySelectorAll('button')].find(b => b.textContent === 'Mark Dirty')?.click()");
+                await WaitUntilAsync(firstShell, "window.__neStandardUIRuntime?.hasUnsavedCloseWork?.() === true");
+
+                // Simulate WPF HwndHost tearing down WebView2 before Window.Closed -> DesktopShellControl.Dispose() detaches COM handlers.
+                firstShell.WebView.Dispose();
+                disposedFirstWindow.Close();
+
+                Assert.True(firstClosed);
+                Assert.True(firstShell.IsDisposed);
+
+                // Also start an asynchronous unsaved-work close right as the STA Dispatcher shuts down (the exact race from parallel test teardown).
+                DesktopWindow shuttingDownWindow = host.CreateWindow();
+                shuttingDownWindow.ConfigureBackgroundMode();
+                shuttingDownWindow.Show();
+
+                DesktopShellControl secondShell = shuttingDownWindow.ShellControl;
+                await secondShell.OpenInitialPageAsync();
+                _ = await secondShell.ExecuteScriptAsync("[...document.querySelectorAll('button')].find(b => b.textContent === 'Mark Dirty')?.click()");
+                await WaitUntilAsync(secondShell, "window.__neStandardUIRuntime?.hasUnsavedCloseWork?.() === true");
+
+                shuttingDownWindow.Close();
+            });
+        }
+        finally
+        {
             DeleteTempDirectory(tempRoot);
         }
     }

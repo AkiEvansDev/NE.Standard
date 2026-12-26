@@ -86,9 +86,33 @@ public abstract partial class SplitButtonComponent<T> : ButtonComponent<T>, IReg
     }
 
     /// <summary>
+    /// Adds entries to the menu.
+    /// </summary>
+    public T AddItems(params MenuItem[] items)
+        => AddItems((IEnumerable<MenuItem>)items);
+
+    /// <summary>
+    /// Adds entries to the menu.
+    /// </summary>
+    public T AddItems(IEnumerable<MenuItem> items)
+    {
+        _ = Menu.AddItems(items);
+        return Self;
+    }
+
+    /// <summary>
     /// Binds the menu's entries to a collection of <see cref="MenuItem"/> on the controller.
     /// </summary>
     public T BindItems(string path, UIBindingScope scope = UIBindingScope.Root)
+    {
+        _ = Menu.BindItems(path, scope);
+        return Self;
+    }
+
+    /// <summary>
+    /// Binds the menu's entries to a collection of <see cref="MenuItem"/> on the controller.
+    /// </summary>
+    public T BindItems(RecursivePath path, UIBindingScope scope = UIBindingScope.Root)
     {
         _ = Menu.BindItems(path, scope);
         return Self;

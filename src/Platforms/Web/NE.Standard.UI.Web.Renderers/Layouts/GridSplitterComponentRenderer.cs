@@ -32,11 +32,12 @@ public sealed class GridSplitterComponentRenderer : WebComponentRendererBase
         UIResponsive<UIOrientation> responsiveOrientation = orientation ?? UIOrientation.Vertical;
         UIOrientation resolved = responsiveOrientation.Base;
 
+        RenderTooltip(context, root);
         OrientationStyleRenderer.WriteOrientation(root, responsiveOrientation);
         _ = root.Attribute("role", "separator");
         _ = root.Attribute("tabindex", "0");
         _ = root.Attribute("aria-orientation", resolved == UIOrientation.Vertical ? "vertical" : "horizontal");
-        WebWords.Write(context, root, "aria-label", UIStrings.SplitterName);
+        RenderAccessibleName(context, root, UIStrings.SplitterName);
 
         _ = RenderProperty<double?>(context, root, GridSplitterComponent.StepProperty, static (target, value) =>
         {

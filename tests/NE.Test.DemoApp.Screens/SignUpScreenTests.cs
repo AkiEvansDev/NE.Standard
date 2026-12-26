@@ -1,6 +1,7 @@
 using System.Threading.Tasks;
 using DemoApp;
 using DemoApp.Controllers.Screens;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Testing;
 using Xunit;
@@ -15,10 +16,10 @@ public sealed class SignUpScreenTests
     {
         await using UITestApp app = UITestApp.Create<DemoAppStartup>();
         UITestPage page = await app.OpenAsync("/screens/sign-up", cancellationToken: TestContext.Current.CancellationToken);
-        UITestComponent email = page.ComponentBoundTo(nameof(SignUpController.Email));
+        UIClientComponent email = page.ComponentBoundTo(nameof(SignUpController.Email));
 
         _ = await email.SetValueAsync("not-an-email", TestContext.Current.CancellationToken);
-        UITestCommandResult submit = await page.ComponentNamed("Create account").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult submit = await page.ComponentNamed("Create account").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("That does not look like an email address.", email.ValidationMessage);
         Assert.False(submit.Sent);
@@ -30,7 +31,7 @@ public sealed class SignUpScreenTests
     {
         await using UITestApp app = UITestApp.Create<DemoAppStartup>();
         UITestPage page = await app.OpenAsync("/screens/sign-up", cancellationToken: TestContext.Current.CancellationToken);
-        UITestComponent company = page.ComponentBoundTo(nameof(SignUpController.CompanyName));
+        UIClientComponent company = page.ComponentBoundTo(nameof(SignUpController.CompanyName));
 
         Assert.False(company.IsVisible);
 
@@ -46,7 +47,7 @@ public sealed class SignUpScreenTests
         UITestPage page = await app.OpenAsync("/screens/sign-up", cancellationToken: TestContext.Current.CancellationToken);
 
         await FillAsync(page, "robin@orvane.example");
-        UITestCommandResult submit = await page.ComponentNamed("Create account").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult submit = await page.ComponentNamed("Create account").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(submit.Succeeded);
         Assert.False(page.ComponentBoundTo(nameof(SignUpController.Email)).IsVisible);
@@ -61,7 +62,7 @@ public sealed class SignUpScreenTests
         UITestPage page = await app.OpenAsync("/screens/sign-up", cancellationToken: TestContext.Current.CancellationToken);
 
         await FillAsync(page, "ops@bramble.example");
-        UITestCommandResult submit = await page.ComponentNamed("Create account").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult submit = await page.ComponentNamed("Create account").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("There is already an account with that address. Sign in instead?", page.ComponentBoundTo(nameof(SignUpController.Email)).ValidationMessage);
         Assert.True(submit.Sent);
@@ -74,11 +75,11 @@ public sealed class SignUpScreenTests
     {
         await using UITestApp app = UITestApp.Create<DemoAppStartup>();
         UITestPage page = await app.OpenAsync("/screens/sign-up", cancellationToken: TestContext.Current.CancellationToken);
-        UITestComponent again = page.ComponentBoundTo(nameof(SignUpController.PasswordAgain));
+        UIClientComponent again = page.ComponentBoundTo(nameof(SignUpController.PasswordAgain));
 
         await FillAsync(page, "robin@orvane.example");
         _ = await page.ComponentBoundTo(nameof(SignUpController.Password)).SetValueAsync("another horse battery", TestContext.Current.CancellationToken);
-        UITestCommandResult submit = await page.ComponentNamed("Create account").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult submit = await page.ComponentNamed("Create account").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("The two passwords differ.", again.ValidationMessage);
         Assert.False(submit.Sent);

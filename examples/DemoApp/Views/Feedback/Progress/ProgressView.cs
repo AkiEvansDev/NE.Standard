@@ -31,7 +31,7 @@ internal sealed class ProgressView : DemoComponentView, IUIViewDefinition
             .BindVariant<ProgressController>(static x => x.ProgressGroup.Variant)
             .BindColor<ProgressController>(static x => x.ProgressGroup.Color)
             .BindShowValue<ProgressController>(static x => x.ProgressGroup.ShowValue)
-            .BindValueUnit<ProgressController>(static x => x.ProgressGroup.ValueUnit)
+            .BindUnit<ProgressController>(static x => x.ProgressGroup.Unit)
             .SetPlacement(1, 1, 24, 1)
         ));
 

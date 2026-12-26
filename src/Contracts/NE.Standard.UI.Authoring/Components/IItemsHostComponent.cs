@@ -24,7 +24,7 @@ public interface IItemsHostComponent : IItemsComponent
     /// Gets how the host holds its rows. Set by <c>Virtualized()</c> or by binding a source, never directly.
     /// </summary>
     [UIComponentProperty(DefaultValue = UIItemsHostMode.Plain, GenerateSetter = false, IsBindable = false)]
-    UIItemsHostMode? HostMode { get; }
+    UIItemsHostMode? HostMode { get; set; }
 
     /// <summary>
     /// Gets how many items one window holds.

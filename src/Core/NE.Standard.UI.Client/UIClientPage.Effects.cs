@@ -23,7 +23,7 @@ using NE.Standard.UI.Shell.Updates.Server;
 
 namespace NE.Standard.UI.Client;
 
-public sealed partial class UIClientPage
+public partial class UIClientPage
 {
     /// <summary>Takes the attached transport and applies the snapshot a connecting page starts from: every binding's value and every list.</summary>
     public async Task StartAsync(CancellationToken cancellationToken = default)

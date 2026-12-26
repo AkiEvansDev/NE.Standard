@@ -88,7 +88,7 @@ test("a small field's chip cross takes its press inside its chip, clear of the n
 });
 
 test("a toast's close needs no layer: a small button is a target already", () => {
-    const small = /@ui-button-height-sm: ([\d.]+)rem;/.exec(tokens);
+    const small = /@ui-control-height-sm: ([\d.]+)rem;/.exec(tokens);
 
     assert.ok(small !== null);
     assert.ok(Number(small[1]) * 16 >= 24);

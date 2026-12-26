@@ -230,3 +230,199 @@ test("an end-anchored cursor feed standing at its end does not pull scrollTop ba
         globalThis.ResizeObserver = savedResize;
     }
 });
+
+test("a windowed host starting hidden or empty keeps unrevealed until it has both non-zero viewport size and items", () => {
+    let resizeCallback = null as (() => void) | null;
+    const savedResize = globalThis.ResizeObserver;
+
+    globalThis.ResizeObserver = class {
+        public constructor(callback: () => void) {
+            resizeCallback = callback;
+        }
+
+        public observe(): void {
+        }
+
+        public unobserve(): void {
+        }
+
+        public disconnect(): void {
+        }
+    } as unknown as typeof ResizeObserver;
+
+    try {
+        const host = FakeElement.of("ui-items-view__host", {
+            "data-ui-items-host": "",
+            "data-ui-host-mode": "windowed",
+            "data-ui-scroll-anchor": "End",
+            "data-ui-window-total": "0"
+        });
+        // Starts collapsed (`400 x 0`) and empty (`total = 0`): must keep `unrevealed = true`.
+        host.rect = { left: 0, top: 0, width: 400, height: 0 };
+        Object.assign(host, { scrollHeight: 0 });
+
+        const component = FakeElement.of("ui-items-view", { "data-ui-id": "51" }).append(host);
+        fakeDocument.body.replaceChildren(component);
+
+        const asked: string[] = [];
+        const engine = new ItemsWindowEngine({
+            root: real<ParentNode>(fakeDocument.body),
+            requestWindow: async request => {
+                asked.push(request.anchor);
+            }
+        });
+
+        engine.start();
+        assert.deepEqual(asked, []);
+
+        // Viewport opens to `400 x 300` while still empty: `unrevealed` stays armed until items arrive.
+        host.rect = { left: 0, top: 0, width: 400, height: 300 };
+        resizeCallback?.();
+        assert.deepEqual(asked, []);
+
+        // Server pushes initial end-anchored items at offset 0 (no `more-after`, `scrollHeight = 1200`): `sync` reveals end (`scrollTop = 1200`) instead of leaving `scrollTop = 0`.
+        for (let i = 0; i < 4; i++) {
+            const row = FakeElement.of("ui-items-view__item", { "data-ui-key": `e-${i}` });
+            row.rect = { left: 0, top: i * 30, width: 400, height: 30 };
+            host.append(row);
+        }
+        host.setAttribute("data-ui-window-offset", "0");
+        host.setAttribute("data-ui-window-total", "4");
+        Object.assign(host, { scrollHeight: 1200 });
+
+        engine.sync([real<Element>(host)]);
+        assert.equal(host.scrollTop, 1200);
+        engine.dispose();
+    }
+    finally {
+        globalThis.ResizeObserver = savedResize;
+    }
+});
+
+test("programmatic ScrollToItem during a pending window read invalidates stale syncedScroll, and spacer shrink clamps preScroll.top", async () => {
+    const { revealItem, letGoOfRow } = await import("../src/addressing/item-reveal.ts");
+    const { component, host } = windowed("61");
+    let releaseRead: (() => void) | null = null;
+
+    host.rect = { left: 0, top: 0, width: 400, height: 100 };
+    Object.assign(host, { scrollHeight: 3000 });
+    fakeDocument.body.replaceChildren(component);
+
+    const engine = new ItemsWindowEngine({
+        root: real<ParentNode>(fakeDocument.body),
+        requestWindow: () => new Promise<void>(resolve => {
+            releaseRead = resolve;
+        })
+    });
+
+    engine.start();
+
+    // Begin an Offset read while window stands at offset 10 (`k0..k1`).
+    const pending = engine.requestOffsetAsync(real<Element>(host), 10);
+
+    // Server change set arrives during `pending`, capturing `syncedScroll` at the old scrollTop.
+    host.scrollTop = 300;
+    engine.noteShownRows();
+    engine.sync([real<Element>(host)]);
+
+    // Before `requestWindow` finishes, `ScrollToItem` (`revealItem`) moves `scrollTop` far away (outside offset 10..12) and then releases its hold.
+    const row1 = host.children.find(child => child.getAttribute("data-ui-key") === "61-1")!;
+    row1.rect = { left: 0, top: 1500, width: 400, height: 30 };
+    assert.equal(revealItem(real<Element>(host), "61-1", "Start", "auto"), true);
+    letGoOfRow(real<Element>(host));
+    assert.equal(host.scrollTop, 1800);
+
+    // When `requestWindow` resolves, `finally` must NOT reuse the stale `syncedScroll.top = 300` (which overlapped offset 10..12); reading live `1800` realigns back to `300`.
+    host.setAttribute("data-ui-window-more-after", "true");
+    const finish = releaseRead as (() => void) | null;
+    finish?.();
+    await pending;
+    assert.equal(host.scrollTop, 300);
+
+    // Now shrink the collection from 100 rows down to 2 rows (`offset = 0, total = 2`) with unmatching keys (`shownIndex < 0`) while `scrollTop` was `2400`:
+    // `layout()` clamps post-spacer scroll to the new `[0, maxScrollTop]` range so `realign` sees the clamped top (`0`) overlaps `0..2`.
+    host.scrollTop = 2400;
+    Object.assign(host, { scrollHeight: 3000 });
+    const fresh0 = FakeElement.of("ui-items-view__item", { "data-ui-key": "fresh-0" });
+    const fresh1 = FakeElement.of("ui-items-view__item", { "data-ui-key": "fresh-1" });
+    fresh0.rect = { left: 0, top: 0, width: 400, height: 30 };
+    fresh1.rect = { left: 0, top: 30, width: 400, height: 30 };
+    host.replaceChildren(fresh0, fresh1);
+    host.setAttribute("data-ui-window-offset", "0");
+    host.setAttribute("data-ui-window-total", "2");
+    host.removeAttribute("data-ui-window-more-after");
+    // Simulate TopSpacer (`300px`) + BottomSpacer (`2640px`) present before shrink so `postContentHeight = 3000 - 300 = 2700` or shrink from 2940 spacers:
+    const topSpacer = FakeElement.of("", { "data-ui-window-spacer": "top" });
+    topSpacer.style.height = "300px";
+    const bottomSpacer = FakeElement.of("", { "data-ui-window-spacer": "bottom" });
+    bottomSpacer.style.height = "2640px";
+    host.append(topSpacer, bottomSpacer);
+
+    // Track whether `realign` had to call `revealWindow`: at `offset = 0` non-end-anchored `windowTop` is `null`; with `offset = 1, total = 3` a stale `2400` would jump to `30`, whereas clamped `0` (`firstVisible = 0 <= 3, lastVisible = 4 >= 1`) leaves scroll untouched!
+    host.setAttribute("data-ui-window-offset", "1");
+    host.setAttribute("data-ui-window-total", "3");
+    host.setAttribute("data-ui-window-more-after", "true");
+    engine.sync([real<Element>(host)]);
+    // Clamped `postContentHeight = 3000 + (30 - 300) + (0 - 2640) = 90 <= height (100)` -> `appliedScrollTop = 0`, which overlaps `offset = 1..3`, so `revealWindow` does NOT overwrite `host.scrollTop` with `30`!
+    assert.equal(host.scrollTop, 2400);
+
+    engine.dispose();
+});
+
+test("an ancestor-scrolled table window preserves negative host-relative scrollTop while its header remains in view", () => {
+    const savedComputedStyle = globalThis.getComputedStyle;
+    const scroller = FakeElement.of("ui-table__scroll");
+    const header = FakeElement.of("ui-table__header");
+    const host = FakeElement.of("ui-table__host", {
+        "data-ui-items-host": "",
+        "data-ui-host-viewport": "parent",
+        "data-ui-host-mode": "windowed",
+        "data-ui-window-offset": "2",
+        "data-ui-window-total": "20"
+    });
+    const row0 = FakeElement.of("ui-table__row", { "data-ui-key": "r2" });
+    const row1 = FakeElement.of("ui-table__row", { "data-ui-key": "r3" });
+
+    // 40px sticky header above `host`; `scroller.scrollTop = 10` means `host`-relative `scroll.top = -30` (`minHostScrollTop = -40`).
+    scroller.rect = { left: 0, top: 0, width: 400, height: 200 };
+    Object.assign(scroller, { scrollHeight: 840, scrollTop: 10 });
+    header.rect = { left: 0, top: -10, width: 400, height: 40 };
+    host.rect = { left: 0, top: 30, width: 400, height: 600 };
+    Object.assign(host, { scrollHeight: 600 });
+    row0.rect = { left: 0, top: 90, width: 400, height: 30 };
+    row1.rect = { left: 0, top: 120, width: 400, height: 30 };
+
+    const topSpacer = FakeElement.of("", { "data-ui-window-spacer": "top" });
+    topSpacer.style.height = "60px";
+    host.append(topSpacer, row0, row1);
+    scroller.append(header, host);
+
+    const table = FakeElement.of("ui-table ui-scroll-x--auto", { "data-ui-id": "77" }).append(scroller);
+    fakeDocument.body.replaceChildren(table);
+
+    Object.assign(globalThis, {
+        getComputedStyle: (el: FakeElement) => ({
+            overflowY: el === scroller ? "auto" : "visible",
+            rowGap: "0px",
+            getPropertyValue: () => ""
+        })
+    });
+
+    try {
+        const engine = new ItemsWindowEngine({ root: real<ParentNode>(fakeDocument.body), requestWindow: async () => undefined });
+
+        engine.sync([real<Element>(host)]);
+        assert.equal(scroller.scrollTop, 10);
+
+        engine.noteShownRows();
+        // Shrink window offset from 2 (`60px` TopSpacer) to 1 (`30px` TopSpacer -> `moved = -30`, clamped to `minHostScrollTop = -40`, so `scroller.scrollTop` goes to `0`, NOT `+40`!).
+        host.setAttribute("data-ui-window-offset", "1");
+        engine.sync([real<Element>(host)]);
+
+        assert.equal(scroller.scrollTop, 0);
+        engine.dispose();
+    }
+    finally {
+        Object.assign(globalThis, { getComputedStyle: savedComputedStyle });
+    }
+});

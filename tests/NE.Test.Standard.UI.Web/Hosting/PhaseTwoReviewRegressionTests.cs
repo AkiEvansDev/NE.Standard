@@ -31,10 +31,10 @@ using NE.Standard.UI.Files;
 using NE.Standard.UI.Primitives.Annotations;
 using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Server.Startup;
+using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Shell.Updates.Server;
 using NE.Standard.UI.Startup;
 using NE.Standard.UI.Web.Abstractions.Rendering;
-using NE.Standard.UI.Web.Abstractions.Theming;
 using NE.Standard.UI.Web.Hosting;
 using NE.Standard.UI.Web.Rendering;
 using NE.Standard.UI.Web.Startup;
@@ -46,30 +46,28 @@ namespace NE.Test.Standard.UI.Web.Hosting;
 public sealed partial class PhaseTwoReviewRegressionTests
 {
     [Fact]
-    public void ServerAssemblyHasNoWebDependencyAndWebForwardsMovedPublicTypes()
+    public void ServerAndWebOwnTheirNamespacesWithNoTypeForwarders()
     {
         Assembly serverAssembly = typeof(UIServerStartupBuilder).Assembly;
         var referencedNames = serverAssembly.GetReferencedAssemblies().Select(static name => name.Name ?? string.Empty).ToArray();
 
         Assert.DoesNotContain(referencedNames, static name => name.StartsWith("NE.Standard.UI.Web", StringComparison.Ordinal));
+        Assert.All(
+            serverAssembly.GetExportedTypes(),
+            static exported => Assert.StartsWith("NE.Standard.UI.Server.", exported.Namespace ?? string.Empty, StringComparison.Ordinal));
 
-        HashSet<Type> webForwarded = [.. typeof(WebStartupBuilder).Assembly.GetForwardedTypes()];
+        Assembly webAssembly = typeof(WebStartupBuilder).Assembly;
+        Assert.Empty(webAssembly.GetForwardedTypes());
+        Assert.Equal(webAssembly, typeof(WebEndpointOptions).Assembly);
+        Assert.Equal(webAssembly, typeof(WebManifestOptions).Assembly);
+        Assert.Equal(webAssembly, typeof(WebManifestDisplay).Assembly);
+        Assert.Equal(webAssembly, typeof(WebManifestIcon).Assembly);
+        Assert.Equal(webAssembly, typeof(WebServiceWorkerMode).Assembly);
 
-        Assert.Contains(typeof(WebEndpointOptions), webForwarded);
-        Assert.Contains(typeof(WebHubOptions), webForwarded);
-        Assert.Contains(typeof(WebManifestDisplay), webForwarded);
-        Assert.Contains(typeof(WebManifestIcon), webForwarded);
-        Assert.Contains(typeof(WebManifestOptions), webForwarded);
-        Assert.Contains(typeof(WebResponseCompressionOptions), webForwarded);
-        Assert.Contains(typeof(WebServiceWorkerMode), webForwarded);
-        Assert.Contains(typeof(WebSessionHttpContextExtensions), webForwarded);
-        Assert.Contains(typeof(WebValueOptions), webForwarded);
-
-        HashSet<Type> webAbstractionsForwarded = [.. typeof(WebRenderMetadata).Assembly.GetForwardedTypes()];
-
-        Assert.Contains(typeof(WebNumberCulturePack), webAbstractionsForwarded);
-        Assert.Contains(typeof(WebTemporalCulturePack), webAbstractionsForwarded);
-        Assert.Contains(typeof(WebTemporalPatterns), webAbstractionsForwarded);
+        Assert.Empty(typeof(WebRenderMetadata).Assembly.GetForwardedTypes());
+        Assert.Equal("NE.Standard.UI.Shell.Localization", typeof(UINumberCulturePack).Namespace);
+        Assert.Equal("NE.Standard.UI.Shell.Localization", typeof(UITemporalCulturePack).Namespace);
+        Assert.Equal("NE.Standard.UI.Shell.Localization", typeof(UITemporalPatterns).Namespace);
     }
 
     [Fact]
@@ -97,7 +95,7 @@ public sealed partial class PhaseTwoReviewRegressionTests
         WebHubProtocol.Configure(hubProtocol);
         hubProtocol.PayloadSerializerOptions.Converters.Add(converter);
 
-        WebValueStagingStore store = new(Options.Create(new WebValueOptions()), Options.Create(hubProtocol), TimeProvider.System);
+        WebValueStagingStore store = new(Options.Create(new UIValueOptions()), Options.Create(hubProtocol), TimeProvider.System);
         WebOutgoingValues outgoing = new(store, Options.Create(hubProtocol));
 
         CountingItem item = new("row-1", "Alpha");
@@ -298,7 +296,7 @@ public sealed partial class PhaseTwoReviewRegressionTests
 
         WebApplication app = builder.Build();
         _ = app.UseRouting();
-        _ = await app.MapStandardUIServerAsync(cancellationToken).ConfigureAwait(false);
+        _ = app.MapStandardUIServer();
         await app.StartAsync(cancellationToken).ConfigureAwait(false);
 
         if (sessionSecret is not null)
@@ -402,7 +400,7 @@ public sealed partial class PhaseTwoReviewRegressionTests
     private sealed class ChunkedValueServerStartup : UIServerStartupBase<WindowUIStartup>
     {
         protected override void ConfigureServices(IServiceCollection services)
-            => _ = services.Configure<WebValueOptions>(static options =>
+            => _ = services.Configure<UIValueOptions>(static options =>
             {
                 options.MaxValueSize = 80_000;
                 options.MaxStagedBytesPerSession = UIAllowanceCharge.EntryBytes + 80_000;

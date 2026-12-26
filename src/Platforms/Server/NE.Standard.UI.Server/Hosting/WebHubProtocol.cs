@@ -9,7 +9,7 @@ using NE.Standard.UI.Shell.Security;
 using NE.Standard.UI.Shell.Transport;
 using NE.Standard.UI.Shell.Updates.Server;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// The hub's JSON: the wire conventions, an <c>object</c>-typed value read back within the application's element and depth bounds,

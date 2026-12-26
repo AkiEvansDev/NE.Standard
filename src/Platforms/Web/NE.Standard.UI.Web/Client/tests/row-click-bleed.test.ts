@@ -216,8 +216,8 @@ test("clicking directly on .ui-items-view__item padding dispatches the row's cli
         eventCatalog: catalog,
         effects: real<EffectRegistry>({ applyAll: () => undefined }),
         events: [{ name: "click" }],
-        validationEngine: real<ValidationEngine>({ runSubmitValidation: () => true, focusFirstInvalid: () => false, isRefused: () => false }),
-        valueBinding: real<ValueBindingEngine>({ whenSent: () => Promise.resolve(), whenSettled: () => Promise.resolve(), pressForm: () => null, conflictedField: () => null })
+        validationEngine: real<ValidationEngine>({ runSubmitValidation: () => true, hasFormError: () => false, focusFirstInvalid: () => false, isRefused: () => false }),
+        valueBinding: real<ValueBindingEngine>({ whenSent: () => Promise.resolve(), whenSettled: () => Promise.resolve(), isSendDropped: () => false, pressForm: () => null, conflictedField: () => null })
     });
 
     const raiseClick = async (target: FakeElement): Promise<void> => {
@@ -273,8 +273,8 @@ test("mouseenter, mouseleave and focus on .ui-items-view__item do not duplicate 
         eventCatalog: catalog,
         effects: real<EffectRegistry>({ applyAll: () => undefined }),
         events: [{ name: "mouse-enter" }, { name: "mouse-leave" }, { name: "focus" }],
-        validationEngine: real<ValidationEngine>({ runSubmitValidation: () => true, focusFirstInvalid: () => false, isRefused: () => false }),
-        valueBinding: real<ValueBindingEngine>({ whenSent: () => Promise.resolve(), whenSettled: () => Promise.resolve(), pressForm: () => null, conflictedField: () => null })
+        validationEngine: real<ValidationEngine>({ runSubmitValidation: () => true, hasFormError: () => false, focusFirstInvalid: () => false, isRefused: () => false }),
+        valueBinding: real<ValueBindingEngine>({ whenSent: () => Promise.resolve(), whenSettled: () => Promise.resolve(), isSendDropped: () => false, pressForm: () => null, conflictedField: () => null })
     });
 
     const raiseBoundary = async (type: string, target: FakeElement, relatedTarget: FakeElement): Promise<void> => {

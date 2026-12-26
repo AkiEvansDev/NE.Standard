@@ -21,6 +21,7 @@ public sealed class RecursiveChange
             _path = path;
             Next = next;
             Count = path.Count;
+            TotalCount = path.Count + (next?.TotalCount ?? 0);
         }
 
         public PrefixNode(PathSegment segment, PrefixNode? next)
@@ -28,10 +29,15 @@ public sealed class RecursiveChange
             _segment = segment;
             Next = next;
             Count = 1;
+            TotalCount = 1 + (next?.TotalCount ?? 0);
         }
 
         public PrefixNode? Next { get; }
         public int Count { get; }
+        public int TotalCount { get; }
+
+        public PathSegment SegmentAt(int index)
+            => _path is not null ? _path[index] : _segment;
 
         public void CopyTo(PathSegment[] destination, int index)
         {
@@ -298,6 +304,36 @@ public sealed class RecursiveChange
     /// </summary>
     public RecursiveChange Prepend(PathSegment segment)
         => new(Kind, _localPath, new PrefixNode(segment, _prefix), Index, Count, OldIndex, _itemIds, _oldItemIds, Trimmed, Items);
+
+    internal RecursiveChange PrependProperty(PathSegment segment, RecursivePath singleSegmentPath)
+        => _prefix is null && _localPath.Count == 0
+            ? new RecursiveChange(Kind, singleSegmentPath, prefix: null, Index, Count, OldIndex, _itemIds, _oldItemIds, Trimmed, Items)
+            : Prepend(segment);
+
+    internal bool IsTopCollectionOrRowChange(PathSegment collectionSegment)
+    {
+        var totalCount = (_prefix?.TotalCount ?? 0) + _localPath.Count;
+
+        if (totalCount == 0 || !FirstSegment.Equals(collectionSegment))
+            return false;
+
+        if (totalCount == 1)
+            return Kind != RecursiveChangeKind.Set;
+
+        return SecondSegment.Kind is PathSegmentKind.Key or PathSegmentKind.Index;
+    }
+
+    private PathSegment FirstSegment
+        => _prefix is not null ? _prefix.SegmentAt(0) : _localPath[0];
+
+    private PathSegment SecondSegment
+        => _prefix is null
+            ? _localPath[1]
+            : _prefix.Count >= 2
+                ? _prefix.SegmentAt(1)
+                : _prefix.Next is { } next
+                    ? next.SegmentAt(0)
+                    : _localPath[0];
 
     private RecursivePath MaterializePath()
     {

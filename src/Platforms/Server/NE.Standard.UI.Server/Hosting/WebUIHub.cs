@@ -29,7 +29,7 @@ using NE.Standard.UI.Shell.Transport;
 using NE.Standard.UI.Shell.Updates.Client;
 using NE.Standard.UI.Shell.Updates.Server;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 internal sealed partial class WebUIHub : Hub
 {
@@ -733,7 +733,7 @@ internal sealed partial class WebUIHub : Hub
                 throw new InvalidOperationException("A staged value is taken once; the change set names it twice.");
         }
 
-        ClientUIUpdate[] updates = new ClientUIUpdate[addresses.Length];
+        ClientValueUIUpdate[] updates = new ClientValueUIUpdate[addresses.Length];
 
         for (var i = 0; i < updates.Length; i++)
             updates[i] = CreateClientValueUpdate(handle, request.Updates[i], addresses[i]);

@@ -6,8 +6,8 @@ using System.IO;
 using System.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Web.Abstractions.Assets;
-using NE.Standard.UI.Web.Hosting;
 
 namespace NE.Standard.UI.Web.Assets;
 
@@ -18,7 +18,7 @@ namespace NE.Standard.UI.Web.Assets;
 /// request that finds an asset not yet built. Keyed by the asset's version, so a file that changes on disk is compressed again. A
 /// font is left out — woff2 is already compressed — and so is any asset the compression would not make smaller.
 /// </remarks>
-internal sealed partial class WebAssetCompression(IOptions<WebResponseCompressionOptions> options, ILogger<WebAssetCompression> logger)
+internal sealed partial class WebAssetCompression(IOptions<UIResponseCompressionOptions> options, ILogger<WebAssetCompression> logger)
 {
     private static partial class Log
     {

@@ -92,6 +92,12 @@ public abstract partial class TabItemComponent<T> : RegionContainerComponentBase
     /// <summary>
     /// Registers a command invoked when this tab's close is pressed; the controller removes the tab or leaves it.
     /// </summary>
+    public T OnRemove(string command)
+        => On(EventNames.Remove, command);
+
+    /// <summary>
+    /// Registers a command invoked when this tab's close is pressed; the controller removes the tab or leaves it.
+    /// </summary>
     public T OnRemove(string command, params KeyValuePair<string, UIActionArgument>[] arguments)
         => On(EventNames.Remove, command, arguments);
 
@@ -100,6 +106,30 @@ public abstract partial class TabItemComponent<T> : RegionContainerComponentBase
     /// </summary>
     public T OnRemoveLiteral(string command, params KeyValuePair<string, object?>[] arguments)
         => OnLiteral(EventNames.Remove, command, arguments);
+
+    /// <summary>
+    /// Registers a command invoked when this tab's close is pressed, passing the enclosing row's item.
+    /// </summary>
+    public T OnRemoveWithItem(string command, string argumentName = "item")
+        => OnRemove(command, UIAction.ArgCurrentItem(argumentName));
+
+    /// <summary>
+    /// Registers a command invoked when this tab's close is pressed, passing the enclosing row's key.
+    /// </summary>
+    public T OnRemoveWithItemKey(string command, string argumentName = "id")
+        => OnRemove(command, UIAction.ArgCurrentItemKey(argumentName));
+
+    /// <summary>
+    /// Registers a command invoked when this tab's close is pressed, passing an argument derived from <paramref name="argumentKind"/>.
+    /// </summary>
+    public T OnRemoveWith(string command, string argumentName, Primitives.Interaction.UIActionArgumentKind argumentKind)
+        => OnRemove(command, UIAction.ArgCurrent(argumentKind, argumentName));
+
+    /// <summary>
+    /// Registers a command invoked when this tab's caption is renamed in place.
+    /// </summary>
+    public T OnRename(string command)
+        => On(EventNames.Rename, command);
 
     /// <summary>
     /// Registers a command invoked when this tab's caption is renamed in place.
@@ -113,14 +143,38 @@ public abstract partial class TabItemComponent<T> : RegionContainerComponentBase
     public T OnRenameLiteral(string command, params KeyValuePair<string, object?>[] arguments)
         => OnLiteral(EventNames.Rename, command, arguments);
 
+    /// <summary>
+    /// Registers a command invoked when this tab's caption is renamed in place, passing the enclosing row's item.
+    /// </summary>
+    public T OnRenameWithItem(string command, string argumentName = "item")
+        => OnRename(command, UIAction.ArgCurrentItem(argumentName));
+
+    /// <summary>
+    /// Registers a command invoked when this tab's caption is renamed in place, passing the enclosing row's key.
+    /// </summary>
+    public T OnRenameWithItemKey(string command, string argumentName = "id")
+        => OnRename(command, UIAction.ArgCurrentItemKey(argumentName));
+
+    /// <summary>
+    /// Registers a command invoked when this tab's caption is renamed in place, passing an argument derived from <paramref name="argumentKind"/>.
+    /// </summary>
+    public T OnRenameWith(string command, string argumentName, Primitives.Interaction.UIActionArgumentKind argumentKind)
+        => OnRename(command, UIAction.ArgCurrent(argumentKind, argumentName));
+
     ITabItemComponent ITabItemComponent.SetPage(IVisualComponent page)
         => SetPage(page);
+
+    ITabItemComponent ITabItemComponent.OnRemove(string command)
+        => OnRemove(command);
 
     ITabItemComponent ITabItemComponent.OnRemove(string command, params KeyValuePair<string, UIActionArgument>[] arguments)
         => OnRemove(command, arguments);
 
     ITabItemComponent ITabItemComponent.OnRemoveLiteral(string command, params KeyValuePair<string, object?>[] arguments)
         => OnRemoveLiteral(command, arguments);
+
+    ITabItemComponent ITabItemComponent.OnRename(string command)
+        => OnRename(command);
 
     ITabItemComponent ITabItemComponent.OnRename(string command, params KeyValuePair<string, UIActionArgument>[] arguments)
         => OnRename(command, arguments);

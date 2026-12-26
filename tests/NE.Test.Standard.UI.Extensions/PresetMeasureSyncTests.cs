@@ -81,8 +81,8 @@ public sealed partial class PresetMeasureSyncTests
         // ui-button.less: a small quiet icon's glyph box and size, the hang half their difference.
         var buttons = Styles("components", "ui-button.less");
 
-        Assert.Contains("--ui-glyph-box: @ui-button-height-sm;\n        --ui-glyph-size: @ui-glyph-md;", buttons.Replace("\r\n", "\n", System.StringComparison.Ordinal), System.StringComparison.Ordinal);
-        Assert.Equal((Token("ui-button-height-sm") - Token("ui-glyph-md")) / 2, UIText.Quote("Replying to Mira", "Can we move it?", closeCommand: "CancelReply").Padding!.Value.Base.Right);
+        Assert.Contains("--ui-glyph-box: @ui-control-height-sm;\n        --ui-glyph-size: @ui-glyph-md;", buttons.Replace("\r\n", "\n", System.StringComparison.Ordinal), System.StringComparison.Ordinal);
+        Assert.Equal((Token("ui-control-height-sm") - Token("ui-glyph-md")) / 2, UIText.Quote("Replying to Mira", "Can we move it?", closeCommand: "CancelReply").Padding!.Value.Base.Right);
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed partial class PresetMeasureSyncTests
 
         Assert.Equal(pixels, UIButtons.Toolbar(UIIconButtons.Undo(), UIIconButtons.Redo()).Spacing?.Base);
         Assert.Equal(pixels, UIDialogs.Header("edit", "Edit").Children.OfType<StackPanelComponent>().Single().Spacing?.Base);
-        Assert.Equal(UILayoutLength.Absolute(Token("ui-button-height-sm")), Assert.IsType<ContainerComponent>(UIPage.Header(UIHeaderSize.Strip, UIIconButtons.Back(), "Files", null, UIButtons.Ghost("New")).Children[1]).Children[0].MinHeight!.Value.Base);
+        Assert.Equal(UILayoutLength.Absolute(Token("ui-control-height-sm")), Assert.IsType<ContainerComponent>(UIPage.Header(UIHeaderSize.Strip, UIIconButtons.Back(), "Files", null, UIButtons.Ghost("New")).Children[1]).Children[0].MinHeight!.Value.Base);
         Assert.Equal(UILayoutLength.Absolute(Token("ui-control-height")), Assert.IsType<ContainerComponent>(UIPage.Header(UIHeaderSize.Pane, UIIconButtons.Back(), "Files", null, UIIconButtons.Search()).Children[1]).Children[0].MinHeight!.Value.Base);
     }
 

@@ -22,14 +22,14 @@ internal abstract partial class SwitcherButtonGroupContext : TooltipGroupContext
     public partial UIThemeColor? Background { get; set; }
 
     [RecursiveMember]
-    public partial UIInputAppearance? FieldVariant { get; set; }
+    public partial UIInputAppearance? Appearance { get; set; }
 
     /// <summary>The button's and field's rows, after the switcher's glyphs.</summary>
     protected void AddButtonOptions(string sampleTooltip)
     {
         AddOption(nameof(IconSize), CycleIconSize, () => IconSize);
         AddOption(nameof(ButtonVariant), CycleButtonVariant, () => ButtonVariant);
-        AddOption(nameof(FieldVariant), CycleFieldVariant, () => FieldVariant);
+        AddOption(nameof(Appearance), CycleAppearance, () => Appearance);
         AddOption(nameof(Size), CycleSize, () => Size);
         AddOption(nameof(Padding), CyclePadding, () => Padding);
         AddTooltipOptions(sampleTooltip);
@@ -42,8 +42,8 @@ internal abstract partial class SwitcherButtonGroupContext : TooltipGroupContext
     public void CycleButtonVariant()
         => SetLastChange(nameof(ButtonVariant), ButtonVariant = CycleEnum(ButtonVariant));
 
-    public void CycleFieldVariant()
-        => SetLastChange(nameof(FieldVariant), FieldVariant = CycleEnum(FieldVariant));
+    public void CycleAppearance()
+        => SetLastChange(nameof(Appearance), Appearance = CycleEnum(Appearance));
 
     // The box, where IconSize is the glyph inside it — the two rows read together.
     public void CycleSize()

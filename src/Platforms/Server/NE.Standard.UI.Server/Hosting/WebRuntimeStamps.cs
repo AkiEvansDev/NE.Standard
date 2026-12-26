@@ -2,7 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 using NE.Standard.UI.Shell.Runtime;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// Which runtime each attached page's handle belongs to, so what is pushed to a connection names the runtime that sent it: a page

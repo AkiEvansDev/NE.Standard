@@ -1,28 +1,13 @@
+using NE.Standard.UI.Server.Hosting;
+
 namespace NE.Standard.UI.Web.Hosting;
 
 /// <summary>
-/// Configures the framework's own endpoints: the ASP.NET authorization on the SignalR hub and the catch-all shell route, who may frame
-/// a page, and how the files it serves answer a browser that opens them directly.
+/// Configures the framework's web endpoints: ASP.NET authorization, passive content sandboxing, framing rules, shell icon,
+/// service worker, web app manifest, and optional client view descriptor endpoint.
 /// </summary>
-public sealed class WebEndpointOptions
+public sealed class WebEndpointOptions : UIServerEndpointOptions
 {
-    /// <summary>
-    /// Gets or sets whether the hub and the shell route require an authorized request.
-    /// </summary>
-    public bool RequireAuthorization { get; set; }
-
-    /// <summary>
-    /// Gets or sets the authorization policy name to require; the default policy when unset.
-    /// </summary>
-    public string? AuthorizationPolicy { get; set; }
-
-    /// <summary>
-    /// Gets or sets whether content and an upload served back that run nothing — a PDF, a raster picture, plain text, audio, video —
-    /// are shown in the page's own origin rather than sandboxed, so Chromium opens a PDF inline. Off by default. Whatever it says,
-    /// HTML, XML, SVG and an unparsed type go sandboxed and as an attachment, and a type a page could run as bytes to save.
-    /// </summary>
-    public bool InlinePassiveContent { get; set; }
-
     /// <summary>
     /// Gets or sets whether a page may be framed only by the sources <see cref="FrameAncestors"/> names. On by default, so a sibling
     /// site cannot frame a signed-in page and steer the reader's presses; off sends nothing, leaving framing to the host's own headers.
@@ -59,7 +44,7 @@ public sealed class WebEndpointOptions
 
     /// <summary>
     /// Gets or sets whether <c>GET /_ne/view</c> is mapped alongside browser rendering so non-HTML clients (<c>NE.Standard.UI.Client</c>)
-    /// can connect to this web host. Off by default on <c>MapStandardUIWebAsync</c>; always mapped on <c>MapStandardUIServerAsync</c>.
+    /// can connect to this web host. Off by default on <c>MapStandardUIWeb</c>; always mapped on <c>MapStandardUIServer</c>.
     /// </summary>
     public bool EnableClientViewEndpoint { get; set; }
 }

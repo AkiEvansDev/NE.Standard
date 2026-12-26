@@ -89,7 +89,7 @@ public sealed class DesktopHostOptions
             {
                 if (string.Equals(modeValue, "remote", StringComparison.OrdinalIgnoreCase))
                     Mode = DesktopHostMode.Remote;
-                else if (string.Equals(modeValue, "inprocess", StringComparison.OrdinalIgnoreCase) || string.Equals(modeValue, "local", StringComparison.OrdinalIgnoreCase))
+                else if (string.Equals(modeValue, "inprocess", StringComparison.OrdinalIgnoreCase))
                     Mode = DesktopHostMode.InProcess;
             }
             else if (TryReadSwitch(arg, args, ref i, "--route", out var routeValue) && !string.IsNullOrWhiteSpace(routeValue))

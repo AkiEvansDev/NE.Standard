@@ -399,9 +399,7 @@ public class UIUpdateDispatcherTests
         var large = new string('x', 600);
 
         sink.Close();
-        dispatcher.Enqueue(first, Values(("title", "sending")));
-        dispatcher.Enqueue(second, Values(("title", "sending")));
-        await sink.Held.WaitAsync(TestContext.Current.CancellationToken);
+        await HoldSendsAsync(dispatcher, sink, [first, second]);
 
         dispatcher.Enqueue(first, Values(("title", large)));
         dispatcher.Enqueue(second, Values(("title", large)));
@@ -429,7 +427,7 @@ public class UIUpdateDispatcherTests
         var large = new string('x', 600);
 
         sink.Close();
-        await HoldSendsAsync(dispatcher, runtimes);
+        await HoldSendsAsync(dispatcher, sink, runtimes);
 
         foreach (FakeRuntime runtime in runtimes)
             dispatcher.Enqueue(runtime, Values(("title", large)));
@@ -442,14 +440,12 @@ public class UIUpdateDispatcherTests
     }
 
     /// <summary>Puts one set of each runtime's on the wire, held at the closed gate, so the next set each queues is behind an empty queue.</summary>
-    private static async Task HoldSendsAsync(UIUpdateDispatcher dispatcher, FakeRuntime[] runtimes)
+    private static async Task HoldSendsAsync(UIUpdateDispatcher dispatcher, UIAnswerDeliveryTests.GatedSink sink, FakeRuntime[] runtimes)
     {
         foreach (FakeRuntime runtime in runtimes)
             dispatcher.Enqueue(runtime, Values(("title", "sending")));
 
-        for (var attempt = 0; attempt < 500 && dispatcher.PendingCount > 0; attempt++)
-            await Task.Delay(10, TestContext.Current.CancellationToken).ConfigureAwait(false);
-
+        await sink.WaitForHeldAsync(runtimes.Length, TestContext.Current.CancellationToken).ConfigureAwait(false);
         Assert.Equal(0, dispatcher.PendingCount);
     }
 
@@ -467,7 +463,7 @@ public class UIUpdateDispatcherTests
         for (var round = 0; round < 2; round++)
         {
             sink.Close();
-            await HoldSendsAsync(dispatcher, runtimes);
+            await HoldSendsAsync(dispatcher, sink, runtimes);
 
             foreach (FakeRuntime runtime in runtimes)
                 dispatcher.Enqueue(runtime, Values(("title", large + round)));
@@ -623,6 +619,416 @@ public class UIUpdateDispatcherTests
         sink.Open();
     }
 
+    [Fact]
+    public async Task IdleInlineAnswerDeliversThroughSinkMarksSentAndLeavesNoQueueEntry()
+    {
+        RecordingSink sink = new();
+        using UIUpdateDispatcher dispatcher = new(() => sink, NullLogger.Instance, maxQueued: 4);
+        using FakeRuntime runtime = new() { Attached = ["tab-1"] };
+        var marked = false;
+
+        Task? sent = dispatcher.EnqueueAnswer(runtime, "tab-1", Values(("title", "inline")), () => marked = true);
+
+        Assert.NotNull(sent);
+        await sent.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.True(marked);
+        _ = Assert.Single(sink.Sent);
+        Assert.Equal(0, dispatcher.QueueCount);
+    }
+
+    [Fact]
+    public async Task IdleInlineAnswerFailedSendRequestsResyncWithoutRunningMark()
+    {
+        FailingSink sink = new(failFor: "connection-1");
+        using UIUpdateDispatcher dispatcher = new(() => sink, NullLogger.Instance, maxQueued: 4);
+        using FakeRuntime runtime = new();
+        var marked = false;
+
+        Task? answer = dispatcher.EnqueueAnswer(runtime, "connection-1", Values(("title", "failed-inline")), () => marked = true);
+
+        Assert.NotNull(answer);
+        await answer.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.False(marked);
+        Assert.Equal(1, runtime.FullResyncRequests);
+        Assert.Equal(0, dispatcher.QueueCount);
+    }
+
+    [Fact]
+    public async Task IdleInlineAnswerCrossingTotalByteBoundResyncsWithoutRunningMarkOrLeavingQueueEntry()
+    {
+        UIAnswerDeliveryTests.GatedSink sink = new();
+        using UIUpdateDispatcher dispatcher = new(() => sink, NullLogger.Instance, maxQueued: 8, maxQueuedBytes: 10_000, sendTimeout: Timeout.InfiniteTimeSpan, maxTotalQueuedBytes: 500);
+        using FakeRuntime first = new();
+        using FakeRuntime second = new();
+        var marked = false;
+
+        sink.Close();
+        dispatcher.Enqueue(first, Values(("title", "sending")));
+        await sink.Held.WaitAsync(TestContext.Current.CancellationToken);
+        dispatcher.Enqueue(first, Values(("title", new string('x', 300))));
+
+        Task? answer = dispatcher.EnqueueAnswer(second, "connection-1", Values(("title", new string('y', 300))), () => marked = true);
+
+        Assert.NotNull(answer);
+        await answer.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.False(marked);
+        Assert.Equal(1, second.FullResyncRequests);
+        Assert.Equal(1, dispatcher.QueueCount);
+
+        sink.Open();
+    }
+
+    [Fact]
+    public async Task CallerCancellationRacingSimultaneousInlineSendCompletionRunsSentWatermarkAndDrainsQueuedFollowUp()
+    {
+        SimultaneousCompletionSink sink = new();
+        UIUpdateDispatcher dispatcher = new(() => sink, NullLogger.Instance, maxQueued: 4);
+        FakeRuntime runtime = new() { Attached = ["tab-1"] };
+        using CancellationTokenSource callerCancellation = new();
+        var marked = false;
+
+        try
+        {
+            var claimed = dispatcher.TryBeginAnswer(runtime, "tab-1", Values(("title", "first")), () => marked = true, out UIUpdateDispatcher.InlineDispatch dispatch);
+            Assert.True(claimed);
+
+            Task inlineTask = dispatcher.CompleteInlineAsync(runtime, dispatch, callerCancellation.Token);
+            await sink.FirstStarted.Task.WaitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            // Queue a follow-up flush while the inline answer holds Draining = true.
+            Task? followUp = dispatcher.EnqueueAwaited(runtime, Values(("title", "second")));
+            Assert.NotNull(followUp);
+
+            // Complete the first send synchronously from inside the caller token's cancellation callback so WaitAsync(race.Token)
+            // cancels at the exact instant sendTask.IsCompletedSuccessfully becomes true.
+            using (callerCancellation.Token.Register(sink.CompleteFirst))
+                await callerCancellation.CancelAsync().ConfigureAwait(true);
+
+            _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => inlineTask).ConfigureAwait(true);
+            await followUp.WaitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            Assert.True(marked);
+            Assert.Equal(2, sink.DeliveredCount);
+        }
+        finally
+        {
+            await runtime.DisposeAsync().ConfigureAwait(true);
+            dispatcher.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task PooledSyncSendTokenSourceScrubsCallbackRegistrationsBeforeReuse()
+    {
+        var leakedCallbackFires = 0;
+        LeakingRegistrationSink leakingSink = new(() => Interlocked.Increment(ref leakedCallbackFires));
+        using FakeRuntime runtime = new() { Attached = ["tab-1"] };
+
+        await UIChangeDelivery.SendSingleAsync(
+            leakingSink,
+            runtime,
+            runtime.Handle,
+            "tab-1",
+            ["tab-1"],
+            Values(("title", "sync")),
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken
+        );
+
+        StalledSink stalledSink = new(stallFor: "tab-1");
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => UIChangeDelivery.SendSingleAsync(
+            stalledSink,
+            runtime,
+            runtime.Handle,
+            "tab-1",
+            ["tab-1"],
+            Values(("title", "timed-out")),
+            TimeSpan.FromMilliseconds(40),
+            TestContext.Current.CancellationToken
+        ));
+
+        Assert.Equal(0, Volatile.Read(ref leakedCallbackFires));
+    }
+
+    [Fact]
+    public async Task ConcurrentInlineAnswersCancellationsFlushesAndDisposeNeverHangOrMarkAfterDispose()
+    {
+        for (var round = 0; round < 32; round++)
+        {
+            AsyncYieldingSink sink = new();
+            UIUpdateDispatcher dispatcher = new(() => sink, NullLogger.Instance, maxQueued: 16);
+            FakeRuntime runtime = new() { Attached = ["tab-1", "tab-2"] };
+            var disposedFlag = 0;
+            var marksAfterDispose = 0;
+
+            try
+            {
+                Task[] workers = new Task[6];
+
+                for (var w = 0; w < workers.Length; w++)
+                {
+                    var workerIndex = w;
+                    workers[w] = Task.Run(async () =>
+                    {
+                        for (var step = 0; step < 24; step++)
+                        {
+                            if ((workerIndex + step) % 3 == 0)
+                            {
+                                dispatcher.Enqueue(runtime, Values(("title", "bg")));
+                                continue;
+                            }
+
+                            using CancellationTokenSource cts = new();
+
+                            if (dispatcher.TryBeginAnswer(runtime, "tab-1", Values(("title", "ans")), () =>
+                            {
+                                if (Volatile.Read(ref disposedFlag) != 0)
+                                    _ = Interlocked.Increment(ref marksAfterDispose);
+                            }, out UIUpdateDispatcher.InlineDispatch dispatch))
+                            {
+                                Task send = dispatcher.CompleteInlineAsync(runtime, dispatch, cts.Token);
+
+                                if ((step & 1) == 0)
+                                    await cts.CancelAsync().ConfigureAwait(false);
+
+                                try
+                                {
+                                    await send.ConfigureAwait(false);
+                                }
+                                catch (OperationCanceledException)
+                                {
+                                }
+                            }
+                        }
+                    }, TestContext.Current.CancellationToken);
+                }
+
+                await Task.Delay(2, TestContext.Current.CancellationToken).ConfigureAwait(true);
+                dispatcher.Dispose();
+                Volatile.Write(ref disposedFlag, 1);
+
+                await Task.WhenAll(workers).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+                Assert.Equal(0, Volatile.Read(ref marksAfterDispose));
+            }
+            finally
+            {
+                dispatcher.Dispose();
+                await runtime.DisposeAsync().ConfigureAwait(true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task DisposeWaitsForInFlightInlineAndQueuedSentCallbacksAndSuppressesCallbacksAfterDisposeStarts()
+    {
+        // 1. Inline `Sent` callback already executing when two concurrent `Dispose()` calls arrive:
+        //    neither `Dispose()` call may return until `Sent` finishes.
+        RecordingSink inlineSink = new();
+        using UIUpdateDispatcher inlineDispatcher = new(() => inlineSink, NullLogger.Instance, maxQueued: 4);
+        using FakeRuntime inlineRuntime = new() { Attached = ["tab-1"] };
+        TaskCompletionSource inlineSentEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using ManualResetEventSlim allowInlineSentExit = new(false);
+        var inlineDisposeReturned = 0;
+        var observedDisposeDuringInlineSent = false;
+
+        Task inlineAnswer = Task.Run(() => inlineDispatcher.EnqueueAnswer(inlineRuntime, "tab-1", Values(("title", "inline")), () =>
+        {
+            inlineSentEntered.SetResult();
+            allowInlineSentExit.Wait(TestContext.Current.CancellationToken);
+            observedDisposeDuringInlineSent = Volatile.Read(ref inlineDisposeReturned) != 0;
+        }), TestContext.Current.CancellationToken);
+
+        await inlineSentEntered.Task.WaitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        Task firstDispose = Task.Run(() =>
+        {
+            inlineDispatcher.Dispose();
+            Volatile.Write(ref inlineDisposeReturned, 1);
+        }, TestContext.Current.CancellationToken);
+
+        Task secondDispose = Task.Run(() =>
+        {
+            inlineDispatcher.Dispose();
+            Volatile.Write(ref inlineDisposeReturned, 1);
+        }, TestContext.Current.CancellationToken);
+
+        await Task.Delay(30, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        Assert.False(firstDispose.IsCompleted);
+        Assert.False(secondDispose.IsCompleted);
+
+        allowInlineSentExit.Set();
+        await Task.WhenAll(inlineAnswer, firstDispose, secondDispose).WaitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        Assert.False(observedDisposeDuringInlineSent);
+
+        // 2. Background queued `DrainAsync` `Sent` callback already executing when `Dispose()` arrives:
+        //    `Dispose()` must wait until `Sent` finishes.
+        UIAnswerDeliveryTests.GatedSink queuedSink = new();
+        using UIUpdateDispatcher queuedDispatcher = new(() => queuedSink, NullLogger.Instance, maxQueued: 4);
+        using FakeRuntime queuedRuntime = new() { Attached = ["tab-1"] };
+        TaskCompletionSource queuedSentEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using ManualResetEventSlim allowQueuedSentExit = new(false);
+        var queuedDisposeReturned = 0;
+        var observedDisposeDuringQueuedSent = false;
+
+        queuedSink.Close();
+        queuedDispatcher.Enqueue(queuedRuntime, Values(("title", "holding")));
+        await queuedSink.WaitForHeldAsync(1, TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        Task? queuedAnswer = queuedDispatcher.EnqueueAnswer(queuedRuntime, "tab-1", Values(("title", "queued")), () =>
+        {
+            queuedSentEntered.SetResult();
+            allowQueuedSentExit.Wait(TestContext.Current.CancellationToken);
+            observedDisposeDuringQueuedSent = Volatile.Read(ref queuedDisposeReturned) != 0;
+        });
+        Assert.NotNull(queuedAnswer);
+
+        queuedSink.Open();
+        await queuedSentEntered.Task.WaitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        Task queuedDispose = Task.Run(() =>
+        {
+            queuedDispatcher.Dispose();
+            Volatile.Write(ref queuedDisposeReturned, 1);
+        }, TestContext.Current.CancellationToken);
+
+        await Task.Delay(30, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        Assert.False(queuedDispose.IsCompleted);
+
+        allowQueuedSentExit.Set();
+        await Task.WhenAll(queuedAnswer, queuedDispose).WaitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        Assert.False(observedDisposeDuringQueuedSent);
+
+        // 3. Once `Dispose()` starts (even while blocked waiting for Runtime 1's in-flight `Sent` callback), a second runtime's
+        //    completing send must suppress its `Sent` callback and any new `Enqueue*` calls must be rejected immediately.
+        SimultaneousCompletionSink secondRuntimeSink = new();
+        RecordingSink firstRuntimeSink = new();
+        var useSecondSink = 0;
+        using UIUpdateDispatcher multiDispatcher = new(() => Volatile.Read(ref useSecondSink) != 0 ? secondRuntimeSink : firstRuntimeSink, NullLogger.Instance, maxQueued: 4);
+        using FakeRuntime activeSentRuntime = new() { Attached = ["tab-1"] };
+        using FakeRuntime lateSendRuntime = new() { Attached = ["tab-2"] };
+        TaskCompletionSource activeSentEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using ManualResetEventSlim allowActiveSentExit = new(false);
+        var lateSentInvoked = 0;
+
+        Volatile.Write(ref useSecondSink, 1);
+        var lateClaimed = multiDispatcher.TryBeginAnswer(lateSendRuntime, "tab-2", Values(("title", "late")), () => Interlocked.Increment(ref lateSentInvoked), out UIUpdateDispatcher.InlineDispatch lateDispatch);
+        Assert.True(lateClaimed);
+        Task lateSendTask = multiDispatcher.CompleteInlineAsync(lateSendRuntime, lateDispatch, TestContext.Current.CancellationToken);
+        await secondRuntimeSink.FirstStarted.Task.WaitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        Volatile.Write(ref useSecondSink, 0);
+        Task activeSentTask = Task.Run(() => multiDispatcher.EnqueueAnswer(activeSentRuntime, "tab-1", Values(("title", "active")), () =>
+        {
+            activeSentEntered.SetResult();
+            allowActiveSentExit.Wait(TestContext.Current.CancellationToken);
+        }), TestContext.Current.CancellationToken);
+
+        await activeSentEntered.Task.WaitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        Task pendingDispose = Task.Run(multiDispatcher.Dispose, TestContext.Current.CancellationToken);
+        await Task.Delay(30, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        Assert.False(pendingDispose.IsCompleted);
+
+        // `Dispose()` has started and is parked on `_lifecycleSync`: completing `lateSendRuntime`'s wire send now must suppress `lateSentInvoked`,
+        // and new enqueue requests must be rejected immediately.
+        secondRuntimeSink.CompleteFirst();
+        await lateSendTask.WaitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        Assert.Equal(0, Volatile.Read(ref lateSentInvoked));
+        Assert.Null(multiDispatcher.EnqueueAwaited(lateSendRuntime, Values(("title", "rejected-flush"))));
+        Assert.Null(multiDispatcher.EnqueueAnswer(lateSendRuntime, "tab-2", Values(("title", "rejected-answer")), () => Interlocked.Increment(ref lateSentInvoked)));
+        Assert.Null(multiDispatcher.EnqueueResult(lateSendRuntime, lateSendRuntime.Handle, new UICommandExecutionResult { Command = UICommandResult.Ok(), Changes = ServerChangeSet.Empty }));
+
+        allowActiveSentExit.Set();
+        await Task.WhenAll(activeSentTask, pendingDispose).WaitAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+        Assert.Equal(0, Volatile.Read(ref lateSentInvoked));
+    }
+
+    [Fact]
+    public async Task OverflowRacingDisposedRuntimeReleasesAllQueuedWaitersWithoutThrowing()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        UIAnswerDeliveryTests.GatedSink sink = new();
+        using UIUpdateDispatcher dispatcher = new(() => sink, NullLogger.Instance, maxQueued: 2);
+        using FakeRuntime runtime = new() { Attached = ["tab-1"], ThrowObjectDisposedOnResync = true };
+
+        // Start an in-flight drain so subsequent sets queue behind it.
+        sink.Close();
+        dispatcher.Enqueue(runtime, Values(("title", "first")));
+        await sink.WaitForHeldAsync(1, ct).ConfigureAwait(true);
+
+        // Fill the 2-slot queue behind the active drain.
+        Task? waiterOne = dispatcher.EnqueueAnswer(runtime, "tab-1", Values(("title", "two")), sent: null);
+        Task? waiterTwo = dispatcher.EnqueueAwaited(runtime, Values(("other", "three")));
+        Assert.NotNull(waiterOne);
+        Assert.NotNull(waiterTwo);
+        Assert.False(waiterOne.IsCompleted);
+        Assert.False(waiterTwo.IsCompleted);
+
+        // Trigger overflow while `runtime.RequestFullResync()` throws ObjectDisposedException (simulating concurrent UIRuntime.Dispose()).
+        Task? overflowAnswer = dispatcher.EnqueueAnswer(runtime, "tab-1", Values(("title", "overflow")), sent: null);
+        Assert.NotNull(overflowAnswer);
+
+        await Task.WhenAll(waiterOne, waiterTwo, overflowAnswer).WaitAsync(ct).ConfigureAwait(true);
+
+        sink.Open();
+    }
+
+    private sealed class AsyncYieldingSink : IUIUpdateSink
+    {
+        public async Task SendChangesAsync(UIHandle handle, IReadOnlyCollection<string> instanceIds, ServerChangeSet changes, CancellationToken cancellationToken = default)
+        {
+            await Task.Yield();
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+
+        public Task SendCommandResultAsync(UIHandle handle, UICommandExecutionResult result, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+    }
+
+    private sealed class SimultaneousCompletionSink : IUIUpdateSink
+    {
+        private readonly TaskCompletionSource _firstSend = new();
+        private int _calls;
+        private int _deliveredCount;
+
+        public TaskCompletionSource FirstStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int DeliveredCount => Volatile.Read(ref _deliveredCount);
+
+        public void CompleteFirst()
+        {
+            _ = Interlocked.Increment(ref _deliveredCount);
+            _firstSend.SetResult();
+        }
+
+        public Task SendChangesAsync(UIHandle handle, IReadOnlyCollection<string> instanceIds, ServerChangeSet changes, CancellationToken cancellationToken = default)
+        {
+            if (Interlocked.Increment(ref _calls) == 1)
+            {
+                _ = FirstStarted.TrySetResult();
+                return _firstSend.Task;
+            }
+
+            _ = Interlocked.Increment(ref _deliveredCount);
+            return Task.CompletedTask;
+        }
+
+        public Task SendCommandResultAsync(UIHandle handle, UICommandExecutionResult result, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+    }
+
+    private sealed class LeakingRegistrationSink(Action onCanceled) : IUIUpdateSink
+    {
+        public Task SendChangesAsync(UIHandle handle, IReadOnlyCollection<string> instanceIds, ServerChangeSet changes, CancellationToken cancellationToken = default)
+        {
+            _ = cancellationToken.Register(onCanceled);
+            return Task.CompletedTask;
+        }
+
+        public Task SendCommandResultAsync(UIHandle handle, UICommandExecutionResult result, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+    }
+
     /// <summary>A set of text values, each at a component of its own named by its key.</summary>
     private static ServerChangeSet Values(params (string Key, string Value)[] values)
         => new()
@@ -750,7 +1156,13 @@ public class UIUpdateDispatcherTests
 
         public IReadOnlyList<ClientEffect> ResolveEffects(IReadOnlyList<ClientEffect> effects) => effects;
 
-        public void RequestFullResync() => Interlocked.Increment(ref _fullResyncRequests);
+        public bool ThrowObjectDisposedOnResync { get; init; }
+
+        public void RequestFullResync()
+        {
+            ObjectDisposedException.ThrowIf(ThrowObjectDisposedOnResync, this);
+            _ = Interlocked.Increment(ref _fullResyncRequests);
+        }
         public void Post(Func<CancellationToken, Task> action) => throw new NotSupportedException();
         public Task WhenPostedRanAsync() => Task.CompletedTask;
         public void Start(Func<CancellationToken, Task> action) => throw new NotSupportedException();
@@ -773,7 +1185,9 @@ public class UIUpdateDispatcherTests
         public Task InitializeAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task StartAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task<ServerChangeSet> BuildAttachChangesAsync(string instanceId, IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default) => Task.FromResult(ServerChangeSet.Empty);
+        public Task<ServerChangeSet> BuildAttachChangesAsync(string instanceId, IReadOnlyCollection<UIBindingId> bindingIds, long? since = null, CancellationToken cancellationToken = default) => Task.FromResult(ServerChangeSet.Empty);
+        public Task<UIRenderSnapshot> BuildRenderSnapshotAsync(string pageId, IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default) => Task.FromResult(new UIRenderSnapshot { Changes = ServerChangeSet.Empty });
+        public Task<ServerChangeSet> BuildConsistentSnapshotAsync(IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default) => Task.FromResult(ServerChangeSet.Empty);
         public bool CopiesChanges { get; init; }
 
         // A copy stands for an instance whose snapshot cut the set: it is sent its own share.

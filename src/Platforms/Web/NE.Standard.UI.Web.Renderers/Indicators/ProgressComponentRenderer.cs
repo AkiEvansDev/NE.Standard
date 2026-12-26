@@ -66,10 +66,10 @@ public sealed class ProgressComponentRenderer : WebComponentRendererBase
 
         RenderFlagAttribute(context, root, ProgressComponent.ShowValueProperty, ValueShownAttribute);
 
-        // The words name the bar as well as standing beside it, unless its AccessibleName does, now or once its binding delivers.
-        var named = HasWords(context, IAccessibleNameComponent.AccessibleNameProperty);
+        WebRenderValueKind accessibleNameKind = ResolveRenderValue(context, IAccessibleNameComponent.AccessibleNameProperty, out string? accessibleName, out _);
+        var hasAccessibleName = !string.IsNullOrWhiteSpace(accessibleName);
 
-        if (!named)
+        if (accessibleNameKind != WebRenderValueKind.Binding && !hasAccessibleName)
             _ = root.Attribute(TextContentRendererBase.LabelledAttribute);
 
         _ = root.Element("span", title =>
@@ -83,7 +83,7 @@ public sealed class ProgressComponentRenderer : WebComponentRendererBase
 
                 _ = target.Text(value);
 
-                if (!named)
+                if (!hasAccessibleName)
                     _ = root.Attribute("aria-label", value);
             }, TitleOperations);
         });
@@ -134,7 +134,7 @@ public sealed class ProgressComponentRenderer : WebComponentRendererBase
                 {
                     _ = unit.Class("ui-progress__unit");
 
-                    _ = RenderProperty<string?>(context, unit, ProgressComponent.ValueUnitProperty, static (target, value) =>
+                    _ = RenderProperty<string?>(context, unit, ProgressComponent.UnitProperty, static (target, value) =>
                     {
                         if (!string.IsNullOrWhiteSpace(value))
                             _ = target.Text(value);

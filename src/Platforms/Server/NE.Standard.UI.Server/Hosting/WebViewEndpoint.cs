@@ -21,7 +21,7 @@ using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Shell.Navigation;
 using NE.Standard.UI.Shell.Sessions;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// Serves the compiled view descriptor, initial hydration snapshot, session metadata and words table at <c>GET /_ne/view</c>
@@ -41,7 +41,7 @@ internal static partial class WebViewEndpoint
 
     private static readonly ConditionalWeakTable<CompiledView, CachedWireViews> WireViewCache = [];
 
-    public static void Map(IEndpointRouteBuilder endpoints, WebEndpointOptions options)
+    public static void Map(IEndpointRouteBuilder endpoints, UIServerEndpointOptions options)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         ArgumentNullException.ThrowIfNull(options);

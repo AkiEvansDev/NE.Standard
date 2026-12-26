@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using NE.Standard.UI.Application;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 
 namespace NE.Standard.UI.Web.Hosting;
@@ -107,7 +108,7 @@ internal static class WebViewMetadataEndpoint
             ? segment.Array
             : bytes.ToArray();
 
-    private static IResult Serve(string hash, HttpContext http, [FromServices] UIApplication application, [FromServices] IOptions<WebResponseCompressionOptions> compression)
+    private static IResult Serve(string hash, HttpContext http, [FromServices] UIApplication application, [FromServices] IOptions<UIResponseCompressionOptions> compression)
     {
         if (!IsValidHash(hash))
             return Results.NotFound();

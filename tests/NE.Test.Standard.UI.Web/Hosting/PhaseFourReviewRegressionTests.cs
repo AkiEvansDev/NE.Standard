@@ -61,7 +61,7 @@ public sealed partial class PhaseFourReviewRegressionTests
 
         try
         {
-            _ = await app.MapStandardUIServerAsync(ct);
+            _ = app.MapStandardUIServer();
             await app.StartAsync(ct);
 
             TestServer server = app.GetTestServer();
@@ -112,7 +112,7 @@ public sealed partial class PhaseFourReviewRegressionTests
 
         try
         {
-            _ = await app.MapStandardUIServerAsync(ct);
+            _ = app.MapStandardUIServer();
             await app.StartAsync(ct);
 
             TestServer server = app.GetTestServer();
@@ -162,7 +162,7 @@ public sealed partial class PhaseFourReviewRegressionTests
 
         try
         {
-            _ = await app.MapStandardUIServerAsync(ct);
+            _ = app.MapStandardUIServer();
             await app.StartAsync(ct);
 
             TestServer server = app.GetTestServer();
@@ -204,7 +204,7 @@ public sealed partial class PhaseFourReviewRegressionTests
 
         try
         {
-            _ = await app.MapStandardUIServerAsync(ct);
+            _ = app.MapStandardUIServer();
             await app.StartAsync(ct);
 
             TestServer server = app.GetTestServer();
@@ -269,7 +269,7 @@ public sealed partial class PhaseFourReviewRegressionTests
 
         try
         {
-            _ = await app.MapStandardUIServerAsync(ct);
+            _ = app.MapStandardUIServer();
             await app.StartAsync(ct);
 
             TestServer server = app.GetTestServer();
@@ -595,6 +595,9 @@ public sealed partial class PhaseFourReviewRegressionTests
 
             return TryTranslate(language, key, out var found) ? found : key;
         }
+
+        public string? Translate(string language, string? key, IReadOnlyDictionary<string, object?>? arguments)
+            => UIWords.Translate(this, language, key, arguments);
 
         public bool TryTranslate(string language, string key, [NotNullWhen(true)] out string? words)
         {

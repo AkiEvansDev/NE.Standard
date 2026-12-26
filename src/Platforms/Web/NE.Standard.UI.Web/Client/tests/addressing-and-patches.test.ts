@@ -22,7 +22,9 @@ const { ValidationEngine } = await import("../src/interactions/validation-engine
 const { MetadataIndex: RealMetadataIndex } = await import("../src/metadata/metadata-index.ts");
 const { clientStrings } = await import("../src/rendering/client-strings.ts");
 const { toResponsiveFixedColumns } = await import("../src/rendering/converter-values.ts");
-const { DefaultWordsOperationKind, writeDefaultWords } = await import("../src/updates/default-words.ts");
+const { markDeferredAssetsPending } = await import("../src/addressing/deferred-surface.ts");
+const { DefaultWordsOperationKind, FallbackNameOperationKind, writeDefaultWords, writeFallbackName } = await import("../src/updates/default-words.ts");
+const { DomOperationRegistry } = await import("../src/updates/dom-operation-registry.ts");
 const { ValueBindingEngine } = await import("../src/updates/value-binding-engine.ts");
 
 test("resolveWritableBinding refuses OneWay and default-mode bindings on data-ui-bind-value while accepting writable modes", () => {
@@ -164,6 +166,47 @@ test("writeDefaultWords restores translated fallback words on blank pushes and r
 
     writeDefaultWords(real(spinner), spinnerOp, "Working");
     assert.equal(spinner.hasAttribute("aria-label"), false);
+
+    const switcherTitle = FakeElement.of("ui-text__title", {}, "span");
+    clientStrings.write(real(switcherTitle), null, "ui.theme.field");
+    const switcherHeader = FakeElement.of("ui-input__header", {}, "span").append(switcherTitle);
+    const switcherTrigger = FakeElement.of("ui-select__trigger", {}, "button");
+    const switcherField = FakeElement.of("ui-switcher-field", {}, "span").append(switcherHeader, switcherTrigger);
+    const fallbackOp = { kind: FallbackNameOperationKind, value: "ui.theme.field" };
+
+    writeFallbackName(real(switcherField), real(switcherTrigger), fallbackOp, "Custom theme picker");
+    assert.equal(switcherTrigger.getAttribute("aria-label"), "Custom theme picker");
+
+    writeFallbackName(real(switcherField), real(switcherTrigger), fallbackOp, "");
+    assert.equal(switcherTrigger.getAttribute("aria-label"), "Тема");
+
+    // Unknown add-on DOM operations arriving while a deferred surface is still importing its module do not emit spurious warnings.
+    const deferredSurface = FakeElement.of("ui-dialog__surface");
+    const deferredChart = FakeElement.of("ui-chart");
+    deferredSurface.append(deferredChart);
+    markDeferredAssetsPending(real(deferredSurface), true);
+
+    const savedWarn = console.warn;
+    const warnings: unknown[][] = [];
+    console.warn = (...args: unknown[]) => warnings.push(args);
+
+    try {
+        const registry = new DomOperationRegistry();
+
+        registry.apply({
+            resolved: { component: real(deferredChart), targets: [real(deferredChart)], propertyDefinition: undefined } as never,
+            operation: { kind: "chart-canvas-name" },
+            target: real(deferredChart),
+            value: null,
+            convertedValue: null,
+            local: false
+        });
+        assert.equal(warnings.length, 0);
+    }
+    finally {
+        console.warn = savedWarn;
+        markDeferredAssetsPending(real(deferredSurface), false);
+    }
 });
 
 test("toResponsiveFixedColumns sums fixed and minimum track widths per tier and drops tiers identical to the one below", () => {
@@ -284,9 +327,14 @@ test("releaseAll and discardAll clear held drafts, and EventPipeline blocks subm
                 });
             },
             whenSettled: async () => undefined,
+            isSendDropped: () => false,
+            batch: <T>(work: () => T) => work(),
             pressForm: () => ({ values: new Map(), close: () => undefined }),
-            submitFormAsync: async () => undefined,
-            conflictedField: () => null
+            pressComponent: () => null,
+            queueFormSubmit: () => ({ components: [], addresses: [] }),
+            queueComponentSubmit: () => ({ components: [], addresses: [] }),
+            conflictedField: () => null,
+            conflictedInComponent: () => null
         }
     }));
 

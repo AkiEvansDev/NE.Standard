@@ -2,9 +2,9 @@ using System;
 using System.IO;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Web.Abstractions.Assets;
 using NE.Standard.UI.Web.Assets;
-using NE.Standard.UI.Web.Hosting;
 using Xunit;
 
 namespace NE.Test.Standard.UI.Web.Hosting;
@@ -22,7 +22,7 @@ public sealed class WebAssetCompressionTests : IDisposable
     [Fact]
     public void FailedBuildAnswersNothingAndIsTriedAgain()
     {
-        WebAssetCompression compression = new(Options.Create(new WebResponseCompressionOptions()), NullLogger<WebAssetCompression>.Instance);
+        WebAssetCompression compression = new(Options.Create(new UIResponseCompressionOptions()), NullLogger<WebAssetCompression>.Instance);
         WebAssetDescriptor asset = new()
         {
             Key = "test.script",

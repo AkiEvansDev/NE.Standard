@@ -53,6 +53,7 @@ public sealed class IconShapePropertyTests
         AssertUnsetAndBindable(typeof(ImageComponent), ImageComponent.ShapeProperty);
         AssertUnsetAndBindable(typeof(IconComponent), IconComponent.IconFallbackProperty);
         AssertUnsetAndBindable(typeof(BadgeComponent), BadgeComponent.IconFallbackProperty);
+        AssertUnsetAndBindable(typeof(ImageComponent), ImageComponent.IconFallbackProperty);
     }
 
     [Fact]

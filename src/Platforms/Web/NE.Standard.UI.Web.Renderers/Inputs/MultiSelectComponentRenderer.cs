@@ -10,14 +10,11 @@ using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Models;
 using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Primitives.Styling;
-using NE.Standard.UI.Primitives.Text;
 using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
-using NE.Standard.UI.Web.Renderers.Actions;
 using NE.Standard.UI.Web.Renderers.Foundation;
-using NE.Standard.UI.Web.Renderers.Items;
 
 namespace NE.Standard.UI.Web.Renderers.Inputs;
 
@@ -117,9 +114,6 @@ public sealed partial class MultiSelectComponentRenderer : ItemsCollectionRender
         TierClassRenderer.Render(context, root, ButtonPropertyOwnerTypeKey, ISizedInputComponent.SizeProperty, ButtonRendererBase.SizeFamily);
         RenderTooltip(context, root, TextContentRendererBase.TooltipNameOperation);
 
-        ResponsiveRenderer.ApplyResponsiveThickness(context, root, ISurfaceComponent.PaddingProperty, WebResponsiveCss.PaddingVariable);
-        SurfaceStyleRenderer.RenderBackground(context, root, ISurfaceComponent.BackgroundProperty);
-        SurfaceStyleRenderer.RenderBackgroundImage(context, root);
         BorderStyleRenderer.RenderBorderStyle(context, root);
         SelectComponentRenderer.RenderAdornmentState(context, root, ButtonPropertyOwnerTypeKey, UIPopupPlacement.BottomEnd, SelectComponentRenderer.ButtonPlacementOperations);
 
@@ -199,36 +193,14 @@ public sealed partial class MultiSelectComponentRenderer : ItemsCollectionRender
             TextContentRendererBase.RenderFieldValidationState(context, trigger);
             SelectComponentRenderer.RenderClearKey(context, trigger);
 
-            _ = trigger.Element("span", label =>
+            ButtonRendererBase.RenderButtonLabel(context, root, trigger, new WebTextBodyOptions
             {
-                _ = label.Class(WebClassNames.ButtonContent);
-                TextContentRendererBase.RenderTextBody(context, root, label, new WebTextBodyOptions
-                {
-                    DefaultBadgePlacement = UITextBadgePlacement.Trailing,
-                    FieldHelpBadge = true,
-                    TooltipNamesHost = true,
-                    PropertyOwnerTypeKey = ButtonPropertyOwnerTypeKey,
-                    FallbackBadgeTitle = chosenKeys.Count > 0 ? chosenKeys.Count.ToString(CultureInfo.InvariantCulture) : null
-                });
-            });
-
-            WebRenderValueKind titled = ResolveRenderValue(context, ITextBaseComponent.TitleProperty, out string? title, out _);
-            WebRenderValueKind named = ResolveRenderValue(context, IAccessibleNameComponent.AccessibleNameProperty, out string? name, out _);
-            var untitled = string.IsNullOrWhiteSpace(title);
-
-            if ((untitled || titled == WebRenderValueKind.Binding) && named != WebRenderValueKind.Binding && string.IsNullOrWhiteSpace(name))
-            {
-                _ = trigger.Attribute(TextContentRendererBase.TooltipNamedAttribute);
-
-                WebRenderValueKind tooltipKind = ResolveRenderValue(context, ITooltipComponent.TooltipProperty, out string? tooltip, out _, markup: true);
-
-                if (untitled && !string.IsNullOrWhiteSpace(tooltip))
-                    _ = trigger.Attribute("aria-label", UIInlineMarkup.ToPlainText(tooltip));
-                else if (untitled && tooltipKind != WebRenderValueKind.Binding)
-                    WebWords.Write(context, trigger, "aria-label", UIStrings.SplitButtonMore);
-            }
-
-            RenderAccessibleName(context, trigger);
+                DefaultBadgePlacement = UITextBadgePlacement.Trailing,
+                FieldHelpBadge = true,
+                TooltipNamesHost = true,
+                PropertyOwnerTypeKey = ButtonPropertyOwnerTypeKey,
+                FallbackBadgeTitle = chosenKeys.Count > 0 ? chosenKeys.Count.ToString(CultureInfo.InvariantCulture) : null
+            }, UIStrings.SplitButtonMore);
 
             SelectComponentRenderer.RenderChevron(trigger);
         });

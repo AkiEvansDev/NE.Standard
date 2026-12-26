@@ -8,6 +8,7 @@ using NE.Standard.UI.Authoring.Views;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Controllers;
 using NE.Standard.UI.Primitives.Annotations;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Shell.Hosting;
 using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Shell.Navigation;

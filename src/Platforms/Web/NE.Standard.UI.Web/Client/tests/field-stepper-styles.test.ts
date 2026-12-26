@@ -48,8 +48,8 @@ test("every field height halves into even arrows, whatever the border, so the gl
     const step = 0.25 * Rem;
     const glyph = pixels(tokens, "ui-glyph-xs");
 
-    // Small, a row's editor (a small button's height), medium and large.
-    for (const height of ["ui-control-height-sm", "ui-button-height-sm", "ui-control-height", "ui-control-height-lg"].map(token => pixels(tokens, token))) {
+    // Small, medium and large.
+    for (const height of ["ui-control-height-sm", "ui-control-height", "ui-control-height-lg"].map(token => pixels(tokens, token))) {
         for (const border of [0, 1, 2]) {
             const arrow = (height - 2 * border - 2 * (step - border)) / 2;
 

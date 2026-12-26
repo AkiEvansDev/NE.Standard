@@ -1,11 +1,8 @@
-using System.Collections.Generic;
-using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.Foundation;
 using NE.Standard.UI.Primitives.Annotations;
 using NE.Standard.UI.Primitives.Binding;
-using NE.Standard.UI.Primitives.Constants;
 
 namespace NE.Standard.UI.Components.BuiltIns.Templates;
 
@@ -14,7 +11,7 @@ namespace NE.Standard.UI.Components.BuiltIns.Templates;
 /// the item's abilities (<see cref="IItemAbilitiesComponent"/>).
 /// </summary>
 [UIComponentPropertyBlock(typeof(IItemAbilitiesComponent))]
-public abstract partial class DefaultRowTemplate<TTemplate> : ContainerComponent<TTemplate>, IItemAbilitiesComponent
+public abstract partial class DefaultRowTemplate<TTemplate> : ContainerComponent<TTemplate>, IItemAbilitiesComponent, IPressableComponent
     where TTemplate : DefaultRowTemplate<TTemplate>, IUIComponentDefinition
 {
     /// <summary>
@@ -30,24 +27,6 @@ public abstract partial class DefaultRowTemplate<TTemplate> : ContainerComponent
     {
         _ = this.BindItemAbilities();
     }
-
-    /// <summary>
-    /// Registers a command invoked when the row is clicked.
-    /// </summary>
-    public TTemplate OnClick(string command)
-        => On(EventNames.Click, command);
-
-    /// <summary>
-    /// Registers a command invoked when the row is clicked, with arguments.
-    /// </summary>
-    public TTemplate OnClick(string command, params KeyValuePair<string, UIActionArgument>[] arguments)
-        => On(EventNames.Click, command, arguments);
-
-    /// <summary>
-    /// Registers a command invoked when the row is clicked, with literal arguments.
-    /// </summary>
-    public TTemplate OnClickLiteral(string command, params KeyValuePair<string, object?>[] arguments)
-        => OnLiteral(EventNames.Click, command, arguments);
 }
 
 /// <summary>

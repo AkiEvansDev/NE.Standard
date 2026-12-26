@@ -474,13 +474,16 @@ function conflictedPage(field: FakeElement, markedAtPress: boolean): { readonly 
     const page = createPage([send], "another form", {
         valueBinding: real<InstanceType<typeof ValueBindingEngine>>({
             pressForm: () => ({ values: new Map(), close: () => undefined }),
-            submitFormAsync: async (formId: string) => {
+            batch: <T>(work: () => T) => work(),
+            queueFormSubmit: (formId: string) => {
                 submitted.push(formId);
+                return { components: [], addresses: [] };
             },
             whenSent: () => Promise.resolve(),
+            isSendDropped: () => false,
             conflictedField: () => markedAtPress || submitted.length > 0 ? real(field) : null
         }),
-        validationEngine: real<ValidationEngine>({ runSubmitValidation: () => true, focusFirstInvalid: () => false, focusField: (component: Element) => focused.push(component) > 0 })
+        validationEngine: real<ValidationEngine>({ runSubmitValidation: () => true, hasFormError: () => false, focusFirstInvalid: () => false, focusField: (component: Element) => focused.push(component) > 0, isRefused: () => false })
     });
 
     return { page, send, submitted, focused };

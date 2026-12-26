@@ -263,7 +263,7 @@ public abstract partial class WebComponentRendererBase
     }
 
     /// <summary>Whether <paramref name="property"/> gives words, now or once its binding delivers them.</summary>
-    protected static bool HasWords(WebRenderContext context, UIProperty property)
+    public static bool HasWords(WebRenderContext context, UIProperty property)
     {
         WebRenderValueKind kind = ResolveRenderValue(context, property, out string? words, out _);
 

@@ -2,7 +2,7 @@ using System;
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// Configures how many calls one page's connection may make to the hub: a token bucket per connection, refilled at
@@ -13,7 +13,7 @@ namespace NE.Standard.UI.Web.Hosting;
 /// A connection is one tab. A tab's own traffic is far below the defaults (a value goes when a field is left or a slider let go,
 /// one change set at a time); the limit is for a script looping on one socket, which a proxy counting connections never sees.
 /// </remarks>
-public sealed class WebHubOptions
+public sealed class UIHubOptions
 {
     /// <summary>
     /// The configuration key <see cref="SimulatedLatency"/> is read from, so a launch profile or the command line sets it: a time span

@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Shell.Files;
-using NE.Standard.UI.Web.Hosting;
 
 namespace NE.Standard.UI.Desktop.Hosting;
 
@@ -199,10 +200,16 @@ public sealed partial class DesktopShellControl
 
     private void PostBridgeObject<T>(T payload)
     {
-        if (_disposed || WebView.CoreWebView2 is not { } core)
+        if (TryGetLiveCoreWebView2() is not { } core)
             return;
 
-        core.PostWebMessageAsJson(JsonSerializer.Serialize(payload, BridgeJsonOptions));
+        try
+        {
+            core.PostWebMessageAsJson(JsonSerializer.Serialize(payload, BridgeJsonOptions));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException or ObjectDisposedException)
+        {
+        }
     }
 
     private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -521,7 +528,7 @@ public sealed partial class DesktopShellControl
         for (var i = 0; i < rawCookies.Count; i++)
             cookies.Add(new KeyValuePair<string, string>(rawCookies[i].Name, rawCookies[i].Value));
 
-        return await WebSessionHttpContextExtensions
+        return await UISessionHttpContextExtensions
             .ResolveAuthorizedSessionIdFromCookiesAsync(Host.Services, pageOrigin, cookies, cancellationToken)
             .ConfigureAwait(true);
     }

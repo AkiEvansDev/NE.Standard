@@ -23,6 +23,8 @@ internal sealed partial class UIRuntime
 {
     private static readonly ConditionalWeakTable<CompiledView, PrecomputedInitialBindings> InitialBindingsByView = [];
 
+    private bool _buildingInitialSnapshot;
+
     private sealed record PrecomputedInitialBindings(FrozenDictionary<UIBindingId, int> PathIndexByBinding, RecursivePath[] DistinctPaths);
     public async Task<ServerChangeSet> BuildInitialChangeSetAsync(IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default)
     {
@@ -62,11 +64,7 @@ internal sealed partial class UIRuntime
     }
 
     /// <inheritdoc />
-    public Task<ServerChangeSet> BuildAttachChangesAsync(string instanceId, IReadOnlyCollection<UIBindingId> bindingIds, CancellationToken cancellationToken = default)
-        => BuildAttachChangesAsync(instanceId, bindingIds, since: null, cancellationToken);
-
-    /// <inheritdoc />
-    public async Task<ServerChangeSet> BuildAttachChangesAsync(string instanceId, IReadOnlyCollection<UIBindingId> bindingIds, long? since, CancellationToken cancellationToken = default)
+    public async Task<ServerChangeSet> BuildAttachChangesAsync(string instanceId, IReadOnlyCollection<UIBindingId> bindingIds, long? since = null, CancellationToken cancellationToken = default)
     {
         ThrowIfDisposed();
         EnsureStarted();
@@ -108,12 +106,14 @@ internal sealed partial class UIRuntime
         List<PendingUpdate> pendingUpdates = [.. _pendingUpdates];
         var pendingFullResync = _pendingFullResync;
         var previousSuppress = _suppressDirtySignal;
+        var previousBuildingSnapshot = _buildingInitialSnapshot;
 
         // Set aside too: the snapshot walks the live change path, which would mark every window whose rules read a snapshot
         // path as stale, and reload it from the start after every render and attach though nothing changed.
         HashSet<UIComponentId>? dirtyItemWindows = _dirtyItemWindows;
         _dirtyItemWindows = null;
         _suppressDirtySignal = true;
+        _buildingInitialSnapshot = true;
 
         ClearPendingUpdatesNoLock();
 
@@ -157,6 +157,7 @@ internal sealed partial class UIRuntime
             _pendingFullResync = pendingFullResync;
             _dirtyItemWindows = dirtyItemWindows;
             _suppressDirtySignal = previousSuppress;
+            _buildingInitialSnapshot = previousBuildingSnapshot;
         }
     }
 

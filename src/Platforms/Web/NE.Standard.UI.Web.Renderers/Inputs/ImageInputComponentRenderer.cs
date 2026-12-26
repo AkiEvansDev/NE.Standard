@@ -14,8 +14,8 @@ using NE.Standard.UI.Web.Renderers.Foundation;
 
 namespace NE.Standard.UI.Web.Renderers.Inputs;
 
-/// <summary>A picture over a hidden native picker; under <c>Multiple</c>, the <c>Picture</c> variant draws a shelf of pictures instead.</summary>
-/// <remarks><c>Value</c> paints the picture and the upload rides back on its own hidden input, as <c>SelectionId</c> or, under <c>Multiple</c>, <c>SelectionIds</c> as a JSON list.</remarks>
+/// <summary>A picture over a hidden native picker; <see cref="UIImageInputVariant.Tiles"/> and <see cref="UIImageInputVariant.Shelf"/> draw a shelf of pictures instead.</summary>
+/// <remarks><c>Value</c> paints the picture and the upload rides back on its own hidden input, as <c>SelectionId</c> or, on a tile shelf, <c>SelectionIds</c> as a JSON list.</remarks>
 public sealed class ImageInputComponentRenderer : TextContentRendererBase
 {
     private const string RootClassName = WebClassNames.ImageInput;
@@ -60,39 +60,40 @@ public sealed class ImageInputComponentRenderer : TextContentRendererBase
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(root);
 
-        // Render-time only: the variant, and whether it is a shelf, are how the control is built.
+        // Render-time only: the variant is how the control is built.
         _ = ResolveRenderValue(context, ImageInputComponent.VariantProperty, out UIImageInputVariant? variant, out _);
-        _ = ResolveRenderValue(context, ImageInputComponent.MultipleProperty, out bool? multiple, out _);
+        UIImageInputVariant resolvedVariant = variant ?? UIImageInputVariant.Picture;
+        var shelf = resolvedVariant is UIImageInputVariant.Tiles or UIImageInputVariant.Shelf;
 
-        RenderCrop(context, root, shelf: multiple == true);
+        RenderCrop(context, root, shelf);
 
-        if (multiple == true)
+        if (shelf)
         {
-            RenderTileShelfComponent(context, root, withPick: true);
+            RenderTileShelfComponent(context, root, withPick: resolvedVariant == UIImageInputVariant.Tiles);
             return;
         }
 
         RenderTooltip(context, root);
 
-        _ = root.Class(WebClassNames.ImageInputVariant(variant ?? UIImageInputVariant.Picture));
+        _ = root.Class(WebClassNames.ImageInputVariant(resolvedVariant));
 
         RenderInputAppearance(context, root);
 
         // Only the inline row is a single-line field; Picture and Avatar keep the caption on top since it would crowd a drop
         // area or circle with no room for it.
-        RenderInputHeader(context, root, titleCanGoInside: variant == UIImageInputVariant.Inline);
+        RenderInputHeader(context, root, titleCanGoInside: resolvedVariant == UIImageInputVariant.Inline);
 
         NativeInputRendererBase.RenderMaxFileSize(context, root);
         NativeInputRendererBase.RenderDropTargetId(context, root);
 
-        (IHtmlElementBuilder surface, IHtmlElementBuilder picture) = RenderSurface(context, root, variant ?? UIImageInputVariant.Picture);
+        (IHtmlElementBuilder surface, IHtmlElementBuilder picture) = RenderSurface(context, root, resolvedVariant);
         RenderNative(context, root, surface, multiple: false);
         RenderValues(context, root, picture);
 
         RenderValidationMessage(context, root);
     }
 
-    /// <summary>Renders the tile shelf shared by an image input under <c>Multiple</c> and a file input's <c>Tiles</c> and <c>Shelf</c> variants.</summary>
+    /// <summary>Renders the tile shelf shared by image and file inputs under their <c>Tiles</c> and <c>Shelf</c> variants.</summary>
     internal void RenderTileShelfComponent(WebRenderContext context, IHtmlElementBuilder root, bool withPick, bool files = false)
     {
         RenderTooltip(context, root);
@@ -134,7 +135,7 @@ public sealed class ImageInputComponentRenderer : TextContentRendererBase
 
         // One dialog per picture: a crop asked of several at once would open a dialog per file, which no reader wants.
         if (shelf)
-            throw new InvalidOperationException("Crop frames a single picture; a shelf, or an image input with Multiple, takes its pictures as they are.");
+            throw new InvalidOperationException("Crop frames a single picture; a tile or shelf image input takes its pictures as they are.");
 
         _ = root.Attribute(WebAttributes.ImageCrop, frame);
 

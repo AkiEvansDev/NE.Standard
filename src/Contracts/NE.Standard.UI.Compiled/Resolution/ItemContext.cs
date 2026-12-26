@@ -15,7 +15,7 @@ namespace NE.Standard.UI.Compiled.Resolution;
 /// One item a template is resolved against, reading properties by name and stepping through <c>[]</c> slots from the scope
 /// stack; the client's <c>binding-template-evaluator.ts</c> does the same walk.
 /// </summary>
-public sealed class ItemContext(object? item)
+public readonly struct ItemContext(object? item) : IEquatable<ItemContext>
 {
     private readonly record struct CachedProperty(PropertyInfo Property, Func<object, object?> Getter);
 
@@ -398,4 +398,24 @@ public sealed class ItemContext(object? item)
     /// <summary>Of two properties of one name, the one the more derived type declares.</summary>
     private static PropertyInfo MoreDerived(PropertyInfo? current, PropertyInfo candidate)
         => current?.DeclaringType is { } declaring && candidate.DeclaringType is { } other && declaring.IsSubclassOf(other) ? current : candidate;
+
+    /// <inheritdoc />
+    public bool Equals(ItemContext other)
+        => Equals(Item, other.Item);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj)
+        => obj is ItemContext other && Equals(other);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+        => Item?.GetHashCode() ?? 0;
+
+    /// <summary>Determines whether two <see cref="ItemContext"/> values hold equal items.</summary>
+    public static bool operator ==(ItemContext left, ItemContext right)
+        => left.Equals(right);
+
+    /// <summary>Determines whether two <see cref="ItemContext"/> values hold unequal items.</summary>
+    public static bool operator !=(ItemContext left, ItemContext right)
+        => !left.Equals(right);
 }

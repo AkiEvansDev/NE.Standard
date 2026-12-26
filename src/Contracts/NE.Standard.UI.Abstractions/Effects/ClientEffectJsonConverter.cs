@@ -4,8 +4,10 @@ using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using NE.Standard.UI.Primitives.Json;
 
 namespace NE.Standard.UI.Abstractions.Effects;
@@ -67,9 +69,10 @@ internal sealed class RawClientEffectJsonConverter : JsonConverter<RawClientEffe
 public sealed class ClientEffectJsonConverter : UIRuntimeTypeJsonConverter<ClientEffect>
 {
     private static readonly string AbstractionsAssemblyName = typeof(ClientEffect).Assembly.GetName().Name!;
+    private static readonly Lock AssemblyDiscoveryLock = new();
     private static readonly ConcurrentDictionary<string, Type> RegisteredTypes = new(StringComparer.Ordinal);
-    private static readonly ConcurrentDictionary<Assembly, byte> ScannedAssemblies = new();
-    private static readonly ConcurrentDictionary<string, byte> InspectedReferenceRoots = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<Assembly, byte> InitializedAssemblies = new();
+    private static readonly HashSet<string> InspectedReferenceRoots = [with(StringComparer.Ordinal)];
 
     private static readonly FrozenDictionary<string, Type> BuiltInTypes = new Dictionary<string, Type>(StringComparer.Ordinal)
     {
@@ -140,51 +143,77 @@ public sealed class ClientEffectJsonConverter : UIRuntimeTypeJsonConverter<Clien
         if (BuiltInTypes.TryGetValue(kind, out effectType) || RegisteredTypes.TryGetValue(kind, out effectType))
             return true;
 
-        ScanLoadedAssemblies();
+        EnsureLoadedEffectInitializersRan();
         if (RegisteredTypes.TryGetValue(kind, out effectType))
             return true;
 
         LoadReferencedEffectAssemblies();
-        ScanLoadedAssemblies();
-
         return RegisteredTypes.TryGetValue(kind, out effectType);
     }
 
-    private static void ScanLoadedAssemblies()
+    private static void EnsureLoadedEffectInitializersRan()
     {
         foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            if (assembly.IsDynamic || !ScannedAssemblies.TryAdd(assembly, 0) || !ReferencesAbstractions(assembly))
+            if (assembly.IsDynamic || !InitializedAssemblies.TryAdd(assembly, 0) || !ReferencesAbstractions(assembly))
                 continue;
 
-            Type?[] types;
-
-            try
-            {
-                types = assembly.GetTypes();
-            }
-            catch (ReflectionTypeLoadException exception)
-            {
-                types = exception.Types;
-            }
-
-            foreach (Type? type in types)
-            {
-                if (type is null || type.IsAbstract || type == typeof(RawClientEffect) || !typeof(ClientEffect).IsAssignableFrom(type))
-                    continue;
-
-                FieldInfo? kindField = type.GetField("EffectKind", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-
-                if (kindField is { IsLiteral: true } && kindField.FieldType == typeof(string) && kindField.GetRawConstantValue() is string effectKind && !string.IsNullOrWhiteSpace(effectKind))
-                    _ = RegisteredTypes.TryAdd(effectKind, type);
-            }
+            RuntimeHelpers.RunModuleConstructor(assembly.ManifestModule.ModuleHandle);
         }
     }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Optional referenced effect assembly discovery must ignore unavailable assemblies.")]
+    private static void LoadReferencedEffectAssemblies()
+    {
+        lock (AssemblyDiscoveryLock)
+        {
+            Queue<Assembly> queue = new(AppDomain.CurrentDomain.GetAssemblies());
+            if (Assembly.GetEntryAssembly() is Assembly entry)
+                queue.Enqueue(entry);
+
+            while (queue.Count > 0)
+            {
+                Assembly current = queue.Dequeue();
+                if (current.IsDynamic)
+                    continue;
+
+                var currentName = current.GetName().Name;
+                if (currentName is not null && !InspectedReferenceRoots.Add(currentName))
+                    continue;
+
+                foreach (AssemblyName reference in current.GetReferencedAssemblies())
+                {
+                    if (reference.Name is not string refName || InspectedReferenceRoots.Contains(refName) || IsSystemAssemblyName(refName))
+                        continue;
+
+                    try
+                    {
+                        Assembly loaded = Assembly.Load(reference);
+                        queue.Enqueue(loaded);
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+        }
+
+        EnsureLoadedEffectInitializersRan();
+    }
+
+    private static bool IsSystemAssemblyName(string name)
+        => name.StartsWith("System", StringComparison.Ordinal)
+            || name.StartsWith("Microsoft", StringComparison.Ordinal)
+            || string.Equals(name, "netstandard", StringComparison.Ordinal)
+            || string.Equals(name, "mscorlib", StringComparison.Ordinal)
+            || string.Equals(name, "WindowsBase", StringComparison.Ordinal)
+            || string.Equals(name, "PresentationCore", StringComparison.Ordinal)
+            || string.Equals(name, "PresentationFramework", StringComparison.Ordinal);
 
     private static bool ReferencesAbstractions(Assembly assembly)
     {
         if (assembly == typeof(ClientEffect).Assembly)
-            return true;
+            return false;
 
         foreach (AssemblyName reference in assembly.GetReferencedAssemblies())
         {
@@ -193,37 +222,5 @@ public sealed class ClientEffectJsonConverter : UIRuntimeTypeJsonConverter<Clien
         }
 
         return false;
-    }
-
-    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Optional referenced add-on discovery must ignore unavailable assemblies.")]
-    private static void LoadReferencedEffectAssemblies()
-    {
-        Queue<Assembly> queue = new(AppDomain.CurrentDomain.GetAssemblies());
-        if (Assembly.GetEntryAssembly() is Assembly entry)
-            queue.Enqueue(entry);
-
-        while (queue.Count > 0)
-        {
-            Assembly current = queue.Dequeue();
-            if (current.IsDynamic || current.GetName().Name is not string currentName || !InspectedReferenceRoots.TryAdd(currentName, 0))
-                continue;
-
-            foreach (AssemblyName reference in current.GetReferencedAssemblies())
-            {
-                if (reference.Name is not string refName || InspectedReferenceRoots.ContainsKey(refName))
-                    continue;
-
-                if (!refName.StartsWith("NE.Standard.UI.", StringComparison.Ordinal) && !refName.StartsWith("NE.", StringComparison.Ordinal))
-                    continue;
-
-                try
-                {
-                    queue.Enqueue(Assembly.Load(reference));
-                }
-                catch
-                {
-                }
-            }
-        }
     }
 }

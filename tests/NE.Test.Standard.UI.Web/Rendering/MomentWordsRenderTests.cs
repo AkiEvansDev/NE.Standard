@@ -145,6 +145,18 @@ public sealed class MomentWordsRenderTests
 
         public string? Translate(string language, string? key)
             => key;
+
+        public bool TryTranslate(string language, string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? words)
+        {
+            words = null;
+            return false;
+        }
+
+        public string? Translate(string language, string? key, IReadOnlyDictionary<string, object?>? arguments)
+            => UIWords.Translate(this, language, key, arguments);
+
+        public UIWordTable ListWords(string language)
+            => UIWordTable.Unlisted;
     }
 
     private sealed class MomentUIStartup<TView> : UIStartupBase

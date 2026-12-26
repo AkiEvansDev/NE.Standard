@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using NE.Standard.UI.Application;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// The POST a page trades a sign-in's one-time token at (<see cref="WebSessionKeys"/>), answered with the new session's cookie.

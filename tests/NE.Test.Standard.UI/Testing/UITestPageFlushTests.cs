@@ -1,4 +1,5 @@
 using System.Threading.Tasks;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Shell.Runtime;
 using NE.Standard.UI.Testing;
 using NE.Test.Standard.UI.Hosting;
@@ -17,7 +18,7 @@ public sealed class UITestPageFlushTests
     {
         await using UITestApp app = UITestApp.Create<UITestStartup>();
         UITestPage page = await app.OpenAsync("/runtime-twin", cancellationToken: TestContext.Current.CancellationToken);
-        UITestComponent title = page.ComponentBoundTo(nameof(UITestController.Title));
+        UIClientComponent title = page.ComponentBoundTo(nameof(UITestController.Title));
 
         page.Controller<UITestController>().Title = "Pushed";
 

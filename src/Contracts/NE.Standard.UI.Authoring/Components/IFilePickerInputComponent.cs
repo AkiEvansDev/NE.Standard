@@ -41,9 +41,9 @@ public interface IFilePickerInputComponent : IInputComponent, IFileAcceptCompone
     string? SelectionId { get; }
 
     /// <summary>
-    /// Gets the ids of the uploaded files on a shelf (<c>UIFileInputVariant.Tiles</c>, <c>UIFileInputVariant.Shelf</c>, or an image
-    /// input with <c>Multiple</c>), one per file in the order chosen. Written by the client as files land and leave; set it empty to
-    /// clear the shelf.
+    /// Gets the ids of the uploaded files on a shelf (<c>UIFileInputVariant.Tiles</c>, <c>UIFileInputVariant.Shelf</c>,
+    /// <c>UIImageInputVariant.Tiles</c>, or <c>UIImageInputVariant.Shelf</c>), one per file in the order chosen. Written by the client as
+    /// files land and leave; set it empty to clear the shelf.
     /// </summary>
     [UIComponentProperty(
         DefaultValue = null,
@@ -59,9 +59,28 @@ public interface IFilePickerInputComponent : IInputComponent, IFileAcceptCompone
 
     /// <summary>
     /// Gets the id of another component whose dropped and pasted files go into this input — a chat's composer — by the input's own
-    /// <see cref="IFileAcceptComponent.Accept"/>, <see cref="IMaxFileSizeComponent.MaxFileSize"/> and <c>Multiple</c>.
+    /// <see cref="IFileAcceptComponent.Accept"/>, <see cref="IMaxFileSizeComponent.MaxFileSize"/>, and single- or multi-file mode.
     /// </summary>
     /// <remarks>Render-time only: the component is looked up in the same view as the page is drawn.</remarks>
     [UIComponentProperty(IsBindable = false, DefaultValue = null)]
-    string? DropTargetId { get; }
+    string? DropTargetId { get; set; }
+}
+
+/// <summary>
+/// Shared fluent extensions for <see cref="IFilePickerInputComponent"/> controls.
+/// </summary>
+public static class FilePickerInputComponentExtensions
+{
+    /// <summary>
+    /// Names <paramref name="dropTarget"/> as the component whose dropped and pasted files go into this input.
+    /// </summary>
+    public static T SetDropTarget<T>(this T component, IVisualComponent dropTarget)
+        where T : IFilePickerInputComponent
+    {
+        System.ArgumentNullException.ThrowIfNull(component);
+        System.ArgumentNullException.ThrowIfNull(dropTarget);
+
+        component.DropTargetId = dropTarget.Id;
+        return component;
+    }
 }

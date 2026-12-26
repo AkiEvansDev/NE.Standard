@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
 using NE.Standard.UI.Components.BuiltIns.Actions;
+using NE.Standard.UI.Components.BuiltIns.Indicators;
+using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Web.Renderers.Foundation;
@@ -42,6 +45,36 @@ public sealed class SwitcherChromeRenderTests
 
         Assert.Contains("border-color:", box, StringComparison.Ordinal);
         Assert.DoesNotContain("border-color:", root, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BlankBoundAccessibleNamePreservesFallbackAriaLabelsAtFirstPaint()
+    {
+        var html = await RenderedView.RenderAsync<BlankBoundAccessibleNameView>(
+            new NamedRenderValues(new Dictionary<string, object?> { [IAccessibleNameComponent.AccessibleNameProperty.Name] = null })
+        );
+
+        var themeFieldTrigger = RenderedView.TagWith(html[html.IndexOf("data-ui-name=\"theme-field\"", StringComparison.Ordinal)..], "ui-select__trigger");
+        var spinnerRoot = RenderedView.NamedTag(html, "spinner");
+        var progressRoot = RenderedView.NamedTag(html, "progress");
+        var colorSwatch = RenderedView.TagWith(html[html.IndexOf("data-ui-name=\"color\"", StringComparison.Ordinal)..], "ui-color-input__swatch");
+
+        Assert.Contains("aria-label=\"Theme\"", themeFieldTrigger, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Loading\"", spinnerRoot, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Uploading\"", progressRoot, StringComparison.Ordinal);
+        Assert.Contains("aria-label=\"Choose a colour\"", colorSwatch, StringComparison.Ordinal);
+    }
+
+    internal sealed class BlankBoundAccessibleNameView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.switcher-chrome.blank-accessible-name";
+
+        protected override IVisualComponent CreateContent()
+            => new StackPanelComponent()
+                .AddChild(new ThemeSwitcherComponent("theme-field").AsField().BindAccessibleName(nameof(RenderedViewController.Text)))
+                .AddChild(new SpinnerComponent("spinner").BindAccessibleName(nameof(RenderedViewController.Text)))
+                .AddChild(new ProgressComponent("progress").SetTitle("Uploading").BindAccessibleName(nameof(RenderedViewController.Text)))
+                .AddChild(new ColorInputComponent("color").SetVariant(UIColorInputVariant.Swatch).BindAccessibleName(nameof(RenderedViewController.Text)));
     }
 
     internal sealed class PictureView : UIViewBase, IUIViewDefinition

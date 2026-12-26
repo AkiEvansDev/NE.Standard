@@ -1,6 +1,4 @@
-using System.Collections.Generic;
 using NE.Standard.UI.Abstractions.Binding.Properties;
-using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Primitives.Styling;
 
@@ -9,7 +7,7 @@ namespace NE.Standard.UI.Authoring.Components;
 /// <summary>
 /// Represents a button-like visual component that can invoke UI commands.
 /// </summary>
-public interface IButtonComponent : ITextComponent
+public interface IButtonComponent : ITextComponent, IPressableComponent
 {
     /// <summary>
     /// Gets the registered property key for <see cref="Variant"/>.
@@ -43,17 +41,12 @@ public interface IButtonComponent : ITextComponent
     string? Shortcut { get; }
 
     /// <summary>
-    /// Adds a click handler that invokes the specified command.
+    /// Gets the registered property key for <see cref="SubmitFormId"/>.
     /// </summary>
-    IButtonComponent OnClick(string command);
+    static UIProperty SubmitFormIdProperty { get; } = new UIProperty(nameof(SubmitFormId));
 
     /// <summary>
-    /// Adds a click handler that invokes the specified command with UI action arguments.
+    /// Gets the id of the form this button submits before invoking its click command.
     /// </summary>
-    IButtonComponent OnClick(string command, params KeyValuePair<string, UIActionArgument>[] arguments);
-
-    /// <summary>
-    /// Adds a click handler that invokes the specified command with literal argument values.
-    /// </summary>
-    IButtonComponent OnClickLiteral(string command, params KeyValuePair<string, object?>[] arguments);
+    string? SubmitFormId { get; }
 }

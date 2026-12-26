@@ -14,7 +14,7 @@ namespace NE.Standard.UI.Components.BuiltIns.Layouts;
 /// Fill, edge and click come from the surface. No header region until one is asked for, or the card draws an empty band above its
 /// content.
 /// </remarks>
-public abstract partial class CardComponent<T>(string? id = null) : SurfaceComponent<T>(id)
+public abstract partial class CardComponent<T>(string? id = null) : SurfaceComponent<T>(id), IHeaderActionComponent<T>
     where T : CardComponent<T>, IUIComponentDefinition
 {
     /// <summary>

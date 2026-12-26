@@ -17,7 +17,7 @@ namespace NE.Standard.UI.Web.Abstractions.Theming;
 public static class WebTemporalFormat
 {
     /// <summary>Formats <paramref name="value"/>; a null or empty format returns the invariant round-trip form.</summary>
-    public static string Format(DateTime value, string? format, WebTemporalCulturePack culture)
+    public static string Format(DateTime value, string? format, UITemporalCulturePack culture)
     {
         ArgumentNullException.ThrowIfNull(culture);
 
@@ -48,7 +48,7 @@ public static class WebTemporalFormat
         return false;
     }
 
-    private static string Render(string token, DateTime value, WebTemporalCulturePack culture, bool genitiveMonth)
+    private static string Render(string token, DateTime value, UITemporalCulturePack culture, bool genitiveMonth)
     {
         var hour12 = value.Hour % 12 == 0 ? 12 : value.Hour % 12;
 
@@ -135,7 +135,7 @@ public static class WebTemporalFormat
             if (result.Length > 0)
                 _ = result.Append(' ');
 
-            _ = result.Append(day.ToString(WebTemporalPatterns.Canonical.Date, CultureInfo.InvariantCulture));
+            _ = result.Append(day.ToString(UITemporalPatterns.Canonical.Date, CultureInfo.InvariantCulture));
         }
 
         return result.ToString();

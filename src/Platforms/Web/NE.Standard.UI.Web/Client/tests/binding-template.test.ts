@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isContentItem, readsDrawnRow, tryResolveItemTemplateValue } from "../src/items/binding-template-evaluator.ts";
+import { compileBindingTemplate, evaluateCompiledBindingTemplate, isContentItem, readsDrawnRow } from "../src/items/binding-template-evaluator.ts";
 import { FakeElement, real } from "./fake-dom.ts";
 import type { WebRenderBindingParameterKind } from "../src/metadata/metadata-index.ts";
 
@@ -29,14 +29,16 @@ assert.ok(corpus.cases.length > 0, "The binding-template corpus is empty.");
 
 for (const testCase of corpus.cases) {
     test(testCase.name, () => {
-        const result = tryResolveItemTemplateValue(
+        const result = evaluateCompiledBindingTemplate(
             testCase.stack.map(entry => ({ scopeComponentId: entry.scopeComponentId, item: entry.item })),
-            testCase.template,
-            testCase.parameters.map(parameter => ({
-                kind: parameter.kind as WebRenderBindingParameterKind,
-                componentId: parameter.componentId,
-                value: parameter.value
-            }))
+            compileBindingTemplate(
+                testCase.template,
+                testCase.parameters.map(parameter => ({
+                    kind: parameter.kind as WebRenderBindingParameterKind,
+                    componentId: parameter.componentId,
+                    value: parameter.value
+                }))
+            )
         );
 
         assert.equal(result.ok, testCase.resolved);
@@ -51,8 +53,8 @@ test("a resolution names the item it read the value off: the innermost, or the o
     const inner = { id: "option", title: "Option" };
     const stack = [{ scopeComponentId: 7, item: outer }, { scopeComponentId: 9, item: inner }];
 
-    const plain = tryResolveItemTemplateValue(stack, "Title", []);
-    const named = tryResolveItemTemplateValue(stack, "[].Title", [{ kind: "Dynamic", componentId: 7 }]);
+    const plain = evaluateCompiledBindingTemplate(stack, compileBindingTemplate("Title", []));
+    const named = evaluateCompiledBindingTemplate(stack, compileBindingTemplate("[].Title", [{ kind: "Dynamic", componentId: 7 }]));
 
     assert.ok(plain.ok && named.ok);
     assert.equal("scope" in plain ? plain.scope : undefined, inner);

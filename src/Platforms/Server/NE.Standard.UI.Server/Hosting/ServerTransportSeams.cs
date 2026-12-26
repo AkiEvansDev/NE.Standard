@@ -21,7 +21,7 @@ using NE.Standard.UI.Shell.Sessions;
 using NE.Standard.UI.Shell.Updates.Server;
 using StringWithQualityHeaderValue = Microsoft.Net.Http.Headers.StringWithQualityHeaderValue;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 internal interface IServerViewInitBindingsProvider
 {
@@ -105,21 +105,19 @@ internal static partial class ServerEndpointCore
     internal const string FrameworkPrefix = "/_ne/";
     internal const string HubPath = "/_ne/hub";
 
-    public static Task<IEndpointRouteBuilder> MapStandardUIServerCoreAsync(IEndpointRouteBuilder endpoints, CancellationToken cancellationToken = default)
+    public static IEndpointRouteBuilder MapStandardUIServerCore(IEndpointRouteBuilder endpoints)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
-
-        cancellationToken.ThrowIfCancellationRequested();
 
         _ = endpoints.ServiceProvider.GetRequiredService<UIApplication>();
         _ = endpoints.ServiceProvider.GetRequiredService<WebSessionCookie>();
 
         RouteGroupBuilder group = endpoints.MapGroup(string.Empty).AddEndpointFilter(AddNoSniffHeaderAsync);
-        WebEndpointOptions options = endpoints.ServiceProvider.GetRequiredService<IOptions<WebEndpointOptions>>().Value;
+        UIServerEndpointOptions options = endpoints.ServiceProvider.GetRequiredService<IOptions<UIServerEndpointOptions>>().Value;
 
         MapServerCoreEndpoints(endpoints, group, options, mapClientViewEndpoint: true);
 
-        return Task.FromResult(endpoints);
+        return endpoints;
     }
 
     public static async ValueTask<object?> AddNoSniffHeaderAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
@@ -128,7 +126,7 @@ internal static partial class ServerEndpointCore
         return await next(context).ConfigureAwait(false);
     }
 
-    public static void MapServerCoreEndpoints(IEndpointRouteBuilder endpoints, RouteGroupBuilder group, WebEndpointOptions options, bool mapClientViewEndpoint)
+    public static void MapServerCoreEndpoints(IEndpointRouteBuilder endpoints, RouteGroupBuilder group, UIServerEndpointOptions options, bool mapClientViewEndpoint)
     {
         if (mapClientViewEndpoint)
             WebViewEndpoint.Map(group, options);
@@ -153,7 +151,7 @@ internal static partial class ServerEndpointCore
     {
         ArgumentNullException.ThrowIfNull(application);
 
-        if (!application.ApplicationServices.GetRequiredService<IOptions<WebResponseCompressionOptions>>().Value.Enabled)
+        if (!application.ApplicationServices.GetRequiredService<IOptions<UIResponseCompressionOptions>>().Value.Enabled)
             return;
 
         if (application.Properties.ContainsKey(ResponseCompressionInstalledKey))
@@ -165,7 +163,7 @@ internal static partial class ServerEndpointCore
 
     private static void UseResponseCompression(IEndpointRouteBuilder endpoints)
     {
-        if (!endpoints.ServiceProvider.GetRequiredService<IOptions<WebResponseCompressionOptions>>().Value.Enabled)
+        if (!endpoints.ServiceProvider.GetRequiredService<IOptions<UIResponseCompressionOptions>>().Value.Enabled)
             return;
 
         if (endpoints is IApplicationBuilder application)
@@ -192,7 +190,7 @@ internal static partial class ServerEndpointCore
         };
     }
 
-    public static void RequireAuthorization(IEndpointConventionBuilder endpoint, WebEndpointOptions options)
+    public static void RequireAuthorization(IEndpointConventionBuilder endpoint, UIServerEndpointOptions options)
     {
         if (!options.RequireAuthorization)
             return;

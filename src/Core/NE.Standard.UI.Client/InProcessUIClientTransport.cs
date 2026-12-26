@@ -137,7 +137,7 @@ public sealed class InProcessUIClientTransport : IUIClientTransport
     /// <inheritdoc />
     public Task<ServerChangeSet> BuildAttachChangesAsync(UIBindingId[] bindingIds, CancellationToken cancellationToken = default)
         => Resolution.Runtime is { } runtime
-            ? runtime.BuildAttachChangesAsync(InstanceId, bindingIds, cancellationToken)
+            ? runtime.BuildAttachChangesAsync(InstanceId, bindingIds, since: null, cancellationToken)
             : Task.FromResult(ServerChangeSet.Empty);
 
     /// <inheritdoc />

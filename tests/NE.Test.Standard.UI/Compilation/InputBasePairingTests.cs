@@ -85,7 +85,19 @@ public sealed class InputBasePairingTests
                 differences.Add($"{name}: {Describe(left)} on the select, {Describe(right)} on the multi-select.");
         }
 
-        Assert.True(multiple.ContainsKey("MaxSelected"), "The multi-select does not declare MaxSelected.");
+        string[] expectedMultiOnly =
+        [
+            nameof(IFreeTextOptionsComponent.AllowFreeText),
+            nameof(MultiSelectComponent.ButtonVariant),
+            nameof(MultiSelectComponent.ChipOrder),
+            nameof(IEvenColumnsComponent.ItemMinWidth),
+            nameof(MultiSelectComponent.MaxSelected),
+            nameof(IOrientationComponent.Orientation),
+            nameof(ISpacingComponent.Spacing),
+            nameof(MultiSelectComponent.TagEntry)
+        ];
+
+        Assert.Equal(expectedMultiOnly, multiple.Keys.Except(select.Keys, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray());
         Assert.True(differences.Count == 0, "The select and the multi-select have drifted apart:" + Environment.NewLine + string.Join(Environment.NewLine, differences));
     }
 

@@ -3,7 +3,7 @@ using System.Globalization;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Primitives.Styling;
-using NE.Standard.UI.Web.Abstractions.Theming;
+using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Renderers.Foundation;
 
 namespace NE.Standard.UI.Web.Renderers.Inputs;
@@ -27,7 +27,7 @@ public sealed class TimeInputComponentRenderer : TemporalInputRendererBase<TimeI
 
     protected override bool HasPhonePicker => true;
 
-    protected override string GetDefaultDisplayFormat(UITemporalStep? step, WebTemporalPatterns patterns)
+    protected override string GetDefaultDisplayFormat(UITemporalStep? step, UITemporalPatterns patterns)
         => patterns.Time(ReachesSeconds(step));
 
     /// <summary>Whether a clock shows seconds: only where its step reaches them.</summary>

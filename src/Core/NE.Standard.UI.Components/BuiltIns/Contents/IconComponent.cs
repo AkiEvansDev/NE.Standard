@@ -17,6 +17,7 @@ public abstract partial class IconComponent<T>(string? id = null) : VisualCompon
 {
     private static readonly UIResponsive<UIAlignment> DefaultAlignment = UIAlignment.Center;
     private static readonly UIThemeColor DefaultColor = UIThemeColor.FromStyle(UIColorStyle.Default);
+    private static readonly UIResponsive<UISize> DefaultSize = UISize.Medium;
 
     /// <summary>
     /// Gets or sets the icon rendered, by name from the registered icon font/set.
@@ -31,10 +32,10 @@ public abstract partial class IconComponent<T>(string? id = null) : VisualCompon
     public UIThemeColor? Color { get; set; }
 
     /// <summary>
-    /// Gets or sets the icon's size — Small, Medium, or Large; default Medium.
+    /// Gets or sets the icon's size — Small, Medium, or Large, per breakpoint; default Medium.
     /// </summary>
-    [UIComponentProperty(DefaultValue = UISize.Medium)]
-    public UISize? Size { get; set; }
+    [UIComponentProperty(DefaultValueMember = nameof(DefaultSize))]
+    public UIResponsive<UISize>? Size { get; set; }
 
     /// <summary>
     /// Gets or sets the shape an icon is drawn in — <see cref="UIShape.Circle"/> cuts a picture round, for a person's avatar, and

@@ -113,12 +113,12 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
     /// per breakpoint.
     /// </summary>
     /// <remarks>
-    /// Render-time only, and a rail's alone (<see cref="UIMenuDisplay.Rail"/>): a list menu's rows keep their size. Large is a 72 px
+    /// A rail's alone (<see cref="UIMenuDisplay.Rail"/>): a list menu's rows keep their size. Large is a 72 px
     /// column of 24 px glyphs over caption-size labels; Medium, the default, 60 px of 20 px glyphs over overline-size labels; Small
     /// 48 px of 20 px glyphs alone, each label kept as the entry's name and shown as its tooltip. On the bar an entry is squeezed no
     /// narrower than 64, 56 or 48 px.
     /// </remarks>
-    [UIComponentProperty(IsBindable = false, DefaultValueMember = nameof(DefaultSize))]
+    [UIComponentProperty(DefaultValueMember = nameof(DefaultSize))]
     public UIResponsive<UISize>? Size { get; set; }
 
     /// <summary>

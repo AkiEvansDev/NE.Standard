@@ -20,7 +20,7 @@ using NE.Standard.UI.Files;
 using NE.Standard.UI.Shell.Files;
 using NE.Standard.UI.Shell.Sessions;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// The HTTP half of file transfer: a multipart upload endpoint and a single-use download endpoint.
@@ -397,7 +397,7 @@ internal static partial class WebFileEndpoints
         HttpContext http,
         string fileId,
         [FromServices] IUIFileStore store,
-        [FromServices] IOptions<WebEndpointOptions> options,
+        [FromServices] IOptions<UIServerEndpointOptions> options,
         CancellationToken cancellationToken)
     {
         if (WebRequestGuards.IsCrossSiteRequest(http))

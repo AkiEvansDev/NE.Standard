@@ -23,7 +23,8 @@ namespace NE.Standard.UI.Components.BuiltIns.Inputs;
 [UIComponentPropertyBlock(typeof(IOrientationComponent))]
 [UIComponentPropertyBlock(typeof(ISpacingComponent))]
 [UIComponentPropertyBlock(typeof(IEvenColumnsComponent))]
-public abstract partial class MultiSelectComponent<T, TItem> : SelectComponentBase<T, TItem, IReadOnlyList<string>?>, IMultiSelectComponent, IOrientationComponent, ISpacingComponent, IEvenColumnsComponent, IConfigurationValidatedComponent
+[UIComponentPropertyBlock(typeof(IFreeTextOptionsComponent))]
+public abstract partial class MultiSelectComponent<T, TItem> : SelectComponentBase<T, TItem, IReadOnlyList<string>?>, IMultiSelectComponent, IOrientationComponent, ISpacingComponent, IEvenColumnsComponent, IFreeTextOptionsComponent, IConfigurationValidatedComponent
     where T : MultiSelectComponent<T, TItem>, IUIComponentDefinition
     where TItem : class, IOptionModel
 {
@@ -72,23 +73,10 @@ public abstract partial class MultiSelectComponent<T, TItem> : SelectComponentBa
     public int? MaxSelected { get; set; }
 
     /// <summary>
-    /// Gets or sets whether the reader may type values of their own — tags: an entry after the chips where Enter or a comma makes a
-    /// chip of the text, the options standing as suggestions. A typed value's key is its text; <see cref="MaxSelected"/> and a
-    /// <c>RegexEach</c> rule refuse one on the field's validation line before it becomes a chip.
-    /// </summary>
-    /// <remarks>
-    /// Decided at render: it makes the entry, not the field's box, the control the reader types and lands in. Refused under
-    /// <see cref="UIMultiSelectVariant.Checkboxes"/>, which has no field to type in: by the setters, and by
-    /// <see cref="ValidateConfiguration"/> where the property is written past them.
-    /// </remarks>
-    [UIComponentProperty(IsBindable = false, DefaultValue = false, GenerateSetter = false)]
-    public bool? AllowFreeText { get; set; }
-
-    /// <summary>
     /// Gets or sets what Enter takes in a field taking free text while the reader types: the text as typed (the arrows pick a
-    /// suggestion), or the first suggestion the text names, marked as it is typed. Nothing without <see cref="AllowFreeText"/>.
+    /// suggestion), or the first suggestion the text names, marked as it is typed. Nothing without <see cref="IFreeTextOptionsComponent.AllowFreeText"/>.
     /// </summary>
-    /// <remarks>Decided at render, as <see cref="AllowFreeText"/> is: it is how the entry answers its keys.</remarks>
+    /// <remarks>Decided at render, as <see cref="IFreeTextOptionsComponent.AllowFreeText"/> is: it is how the entry answers its keys.</remarks>
     [UIComponentProperty(IsBindable = false, DefaultValue = UITagEntry.TypedText)]
     public UITagEntry? TagEntry { get; set; }
 

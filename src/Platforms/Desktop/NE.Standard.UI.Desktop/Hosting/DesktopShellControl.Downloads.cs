@@ -9,8 +9,8 @@ using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Shell.Files;
-using NE.Standard.UI.Web.Hosting;
 
 namespace NE.Standard.UI.Desktop.Hosting;
 

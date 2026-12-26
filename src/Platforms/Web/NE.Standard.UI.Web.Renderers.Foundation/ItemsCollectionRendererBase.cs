@@ -18,13 +18,13 @@ using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Primitives.Interaction;
 using NE.Standard.UI.Primitives.Items;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
-using NE.Standard.UI.Web.Renderers.Foundation;
 
-namespace NE.Standard.UI.Web.Renderers.Items;
+namespace NE.Standard.UI.Web.Renderers.Foundation;
 
 /// <summary>Shared template and item-rendering logic for components that render item collections.</summary>
 public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
@@ -94,7 +94,7 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
             _ = RenderProperty<UIItemsQuery?>(context, query, IItemsComponent.QueryProperty, static (target, value) =>
             {
                 if (value is { IsEmpty: false })
-                    _ = target.Attribute(WebAttributes.ItemsQuery, JsonSerializer.Serialize(value, WebWireJson.Options));
+                    _ = target.Attribute(WebAttributes.ItemsQuery, JsonSerializer.Serialize(value, UIWireJson.Options));
             }, ItemsQueryOperations);
         });
     }
@@ -324,7 +324,7 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
         _ = RenderProperty<IReadOnlyDictionary<string, object>?>(context, host, IItemsHostComponent.WindowAggregatesProperty, static (target, value) =>
         {
             if (value is { Count: > 0 })
-                _ = target.Attribute(WebAttributes.WindowAggregates, JsonSerializer.Serialize(value, WebWireJson.Options));
+                _ = target.Attribute(WebAttributes.WindowAggregates, JsonSerializer.Serialize(value, UIWireJson.Options));
         }, WindowAggregatesOperations);
     }
 
@@ -777,7 +777,7 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
             return;
 
         UIDynamicParameterScope parameter = CreateParameterScope(slot.RootComponentId, item);
-        WebRenderContext itemContext = context.WithParameters([.. context.Parameters, parameter]);
+        UIDynamicParameterScope[] parameters = context.Parameters.Count == 0 ? [parameter] : [.. context.Parameters, parameter];
 
         _ = host.Element(itemElementName, itemRoot =>
         {
@@ -792,7 +792,8 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
 
             decorateItem?.Invoke(itemRoot, item, index);
 
-            context.Renderer.RenderComponent(itemContext.ForHtml(itemRoot), slot.RootComponentId);
+            WebRenderContext itemContext = context.WithParameters(parameters, itemRoot);
+            context.Renderer.RenderComponent(itemContext, slot.RootComponentId);
             MarkRowIdle(itemContext, itemRoot, slot.RootComponentId);
 
             if (itemClassName == WebClassNames.ItemsViewItem)
@@ -808,13 +809,22 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
     /// </summary>
     private static void MarkRowIdle(WebRenderContext itemContext, IHtmlElementBuilder row, UIComponentId rootComponentId)
     {
+        CompiledView view = itemContext.ViewResolution.View;
+        var hasEnabled = view.State.TryGetValue(rootComponentId, IVisualComponent.EnabledProperty, out _)
+            || view.Interactions.TryGetFirstPaintValue(new UIPropertyAddress(rootComponentId, IVisualComponent.EnabledProperty), out _);
+        var hasLoading = view.State.TryGetValue(rootComponentId, IVisualComponent.LoadingProperty, out _)
+            || view.Interactions.TryGetFirstPaintValue(new UIPropertyAddress(rootComponentId, IVisualComponent.LoadingProperty), out _);
+
+        if (!hasEnabled && !hasLoading)
+            return;
+
         WebRenderContext rootContext = RowRootContext(itemContext, row, rootComponentId);
 
-        _ = ResolveRenderValue(rootContext, IVisualComponent.EnabledProperty, out bool? enabled, out _);
-        _ = ResolveRenderValue(rootContext, IVisualComponent.LoadingProperty, out bool? loading, out _);
-
-        if (enabled == false || loading == true)
+        if ((hasEnabled && ResolveRenderValue(rootContext, IVisualComponent.EnabledProperty, out bool? enabled, out _) != WebRenderValueKind.Missing && enabled == false)
+            || (hasLoading && ResolveRenderValue(rootContext, IVisualComponent.LoadingProperty, out bool? loading, out _) != WebRenderValueKind.Missing && loading == true))
+        {
             _ = row.Attribute(WebAttributes.RowIdle);
+        }
     }
 
     /// <summary>The context a row's template root renders its own properties under: its node, the item's parameter, the row.</summary>
@@ -963,7 +973,8 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
             return;
 
         UIDynamicParameterScope parameter = CreateParameterScope(slot.RootComponentId, item);
-        WebRenderContext itemContext = context.WithParameters([.. context.Parameters, parameter]);
+        UIDynamicParameterScope[] parameters = context.Parameters.Count == 0 ? [parameter] : [.. context.Parameters, parameter];
+        WebRenderContext? renderedContext = null;
 
         _ = host.Element("div", slotRoot =>
         {
@@ -980,11 +991,12 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
 
             ApplyItemParameterAttributes(slotRoot, parameter, item);
 
-            context.Renderer.RenderComponent(itemContext.ForHtml(slotRoot), slot.RootComponentId);
+            renderedContext = context.WithParameters(parameters, slotRoot);
+            context.Renderer.RenderComponent(renderedContext, slot.RootComponentId);
         });
 
         // The slot's wrapper stands in the row: its root is the row's grandchild, which idles the row as a child root does.
-        MarkRowIdle(itemContext, host, slot.RootComponentId);
+        MarkRowIdle(renderedContext!, host, slot.RootComponentId);
     }
 
     /// <summary>

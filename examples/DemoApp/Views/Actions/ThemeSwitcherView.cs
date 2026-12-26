@@ -49,7 +49,8 @@ internal sealed class ThemeSwitcherView : DemoComponentView, IUIViewDefinition
 
     private static ThemeSwitcherComponent CreateField()
         => BindStandard(new ThemeSwitcherComponent().AsField())
-            .BindFieldVariant<ThemeSwitcherController>(static x => x.SwitcherGroup.FieldVariant)
+            .BindAppearance<ThemeSwitcherController>(static x => x.SwitcherGroup.Appearance)
+            .BindSize<ThemeSwitcherController>(static x => x.SwitcherGroup.Size)
             .SetMaxWidth(UILayoutLength.Absolute(280))
             .SetPlacement(1, 1, 24, 1);
 
@@ -174,7 +175,7 @@ internal sealed class ThemeSwitcherView : DemoComponentView, IUIViewDefinition
                 ).SetWrap(true),
                 UILayout.Stack(12,
                     new ThemeSwitcherComponent().AsField().SetMaxWidth(UILayoutLength.Absolute(260)),
-                    new ThemeSwitcherComponent().AsField().SetFieldVariant(UIInputAppearance.Outline).SetMaxWidth(UILayoutLength.Absolute(260))
+                    new ThemeSwitcherComponent().AsField().SetAppearance(UIInputAppearance.Outline).SetMaxWidth(UILayoutLength.Absolute(260))
                 )
             ),
             columns: 24

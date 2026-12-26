@@ -109,6 +109,45 @@ public sealed class UIAction
         => new(argument.Key, argument.Value with { Offered = true });
 
     /// <summary>
+    /// Prepends the framework's <paramref name="offered"/> event arguments before the caller's explicit <paramref name="arguments"/>,
+    /// skipping any offered entry whose parameter key was explicitly supplied by the caller.
+    /// </summary>
+    public static KeyValuePair<string, UIActionArgument>[] WithOffered(
+        IReadOnlyList<KeyValuePair<string, UIActionArgument>> arguments,
+        params KeyValuePair<string, UIActionArgument>[] offered)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        ArgumentNullException.ThrowIfNull(offered);
+
+        if (offered.Length == 0)
+            return [.. arguments];
+
+        List<KeyValuePair<string, UIActionArgument>> combined = [with(offered.Length + arguments.Count)];
+
+        for (var i = 0; i < offered.Length; i++)
+        {
+            var overridden = false;
+
+            for (var j = 0; j < arguments.Count; j++)
+            {
+                if (string.Equals(arguments[j].Key, offered[i].Key, StringComparison.Ordinal))
+                {
+                    overridden = true;
+                    break;
+                }
+            }
+
+            if (!overridden)
+                combined.Add(Offered(offered[i]));
+        }
+
+        for (var j = 0; j < arguments.Count; j++)
+            combined.Add(arguments[j]);
+
+        return [.. combined];
+    }
+
+    /// <summary>
     /// Creates an action argument entry resolved from what the event carries after the keys that address its component — a dropped
     /// row's new index, beside <see cref="ArgCurrentItemKey"/> for the row itself.
     /// </summary>

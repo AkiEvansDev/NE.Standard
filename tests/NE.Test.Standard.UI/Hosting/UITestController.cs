@@ -46,6 +46,12 @@ internal sealed partial class UITestItem : RecursiveObservable, IBindableItem, I
 
     [RecursiveMember]
     public partial string Title { get; set; } = "";
+
+    [RecursiveMember]
+    public partial string Detail { get; set; } = "";
+
+    [RecursiveMember]
+    public partial string UnboundNote { get; set; } = "";
 }
 
 /// <summary>A row with two nested collections, one per template variant, so only the worn variant's is stamped.</summary>

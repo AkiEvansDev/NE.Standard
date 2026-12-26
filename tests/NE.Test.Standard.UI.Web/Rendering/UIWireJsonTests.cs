@@ -2,13 +2,13 @@ using System;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using NE.Standard.UI.Web.Abstractions.Rendering;
+using NE.Standard.UI.Primitives.Json;
 using Xunit;
 
 namespace NE.Test.Standard.UI.Web.Rendering;
 
 /// <summary>Pins the enum, property-naming and number conventions the hub payload and the render metadata must share.</summary>
-public sealed class WebWireJsonTests
+public sealed class UIWireJsonTests
 {
     // Numbers as JSON writes them and texts the built-in converter reads, or refuses, as numbers.
     private static readonly string[] Numbers =
@@ -20,7 +20,7 @@ public sealed class WebWireJsonTests
     [Fact]
     public void EnumsShouldTravelAsTheirName()
     {
-        var json = JsonSerializer.Serialize(new TestItem { Kind = TestKind.Separator }, WebWireJson.CreateOptions());
+        var json = JsonSerializer.Serialize(new TestItem { Kind = TestKind.Separator }, UIWireJson.CreateOptions());
 
         Assert.Contains("\"kind\":\"Separator\"", json, StringComparison.Ordinal);
     }
@@ -28,7 +28,7 @@ public sealed class WebWireJsonTests
     [Fact]
     public void EnumNamesShouldReadBack()
     {
-        TestItem? item = JsonSerializer.Deserialize<TestItem>("{\"kind\":\"Separator\"}", WebWireJson.CreateOptions());
+        TestItem? item = JsonSerializer.Deserialize<TestItem>("{\"kind\":\"Separator\"}", UIWireJson.CreateOptions());
 
         Assert.Equal(TestKind.Separator, item?.Kind);
     }
@@ -36,7 +36,7 @@ public sealed class WebWireJsonTests
     [Fact]
     public void PropertiesShouldTravelCamelCased()
     {
-        var json = JsonSerializer.Serialize(new TestItem { LongPropertyName = "x" }, WebWireJson.CreateOptions());
+        var json = JsonSerializer.Serialize(new TestItem { LongPropertyName = "x" }, UIWireJson.CreateOptions());
 
         Assert.Contains("\"longPropertyName\":", json, StringComparison.Ordinal);
     }
@@ -52,7 +52,7 @@ public sealed class WebWireJsonTests
     [InlineData(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.AllowNamedFloatingPointLiterals)]
     public void ANumberReadsAsTheBuiltInConverterReadsIt(JsonNumberHandling handling)
     {
-        JsonSerializerOptions wire = WebWireJson.CreateOptions();
+        JsonSerializerOptions wire = UIWireJson.CreateOptions();
         JsonSerializerOptions builtIn = new(JsonSerializerDefaults.Web) { NumberHandling = handling };
 
         wire.NumberHandling = handling;
@@ -85,7 +85,7 @@ public sealed class WebWireJsonTests
     [Fact]
     public void AMembersOwnNumberHandlingIsHonoured()
     {
-        JsonSerializerOptions strict = WebWireJson.CreateOptions();
+        JsonSerializerOptions strict = UIWireJson.CreateOptions();
 
         strict.NumberHandling = JsonNumberHandling.Strict;
 
@@ -98,7 +98,7 @@ public sealed class WebWireJsonTests
         Assert.Null(quoted.None);
         Assert.Equal(double.PositiveInfinity, typed.Value);
         Assert.Equal(2f, typed.Maybe);
-        _ = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Unquoted>(/*lang=json,strict*/ """{"value":"1.5"}""", WebWireJson.CreateOptions()));
+        _ = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<Unquoted>(/*lang=json,strict*/ """{"value":"1.5"}""", UIWireJson.CreateOptions()));
         Assert.Equal(/*lang=json,strict*/ """{"value":null,"maybe":null,"single":null,"none":2.5}""", JsonSerializer.Serialize(new Quoted { Value = double.NaN, Maybe = double.PositiveInfinity, Single = float.NegativeInfinity, None = 2.5f }, strict));
     }
 

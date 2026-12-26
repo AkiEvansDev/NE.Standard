@@ -56,9 +56,12 @@ test("a rail's rule and caption are a line, not an entry's slot with the line on
 });
 
 test("a rail is narrow and its entries stand icon over a one-line label, the current one's icon filled", () => {
+    const railHeader = ".ui-menu.ui-menu--rail > .ui-menu__host > .ui-menu__item > .ui-menu-item.ui-button > .ui-button__content.ui-text > .ui-text__body > .ui-text__header";
+
     assert.match(declarations(".ui-menu--rail.ui-orientation--vertical") ?? "", /width: var\(--ui-width-xxl, [^;]*var\(--ui-menu-rail-width\)\)/, "the rail's width is not the authored Width's fallback");
     assert.match(declarations(railEntry) ?? "", /flex-direction: column;/);
     assert.match(declarations(`${railEntry} > .ui-button__content`) ?? "", /display: flex;\s*flex-direction: column;\s*align-items: center;/);
+    assert.match(declarations(railHeader) ?? "", /display: flex;\s*justify-content: center;/, "trailing-badge button grid shifts a badged rail label off centre");
     assert.match(declarations(`${railEntry} > .ui-button__content > .ui-text__body > .ui-text__description`) ?? "", /display: none;/);
     assert.match(declarations(`${railEntry}.ui-menu-item--selected > .ui-button__content > .ui-text__icon::before`) ?? "", /--ui-icon-fill: 1;/);
 });

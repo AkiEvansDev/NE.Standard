@@ -73,8 +73,8 @@ public sealed class TimestampRenderTests
         DateTimeOffset instant = new(2026, 9, 30, 14, 5, 0, TimeSpan.Zero);
         CultureInfo american = CultureInfo.GetCultureInfo("en-US");
         UITemporalOptions options = new() { FollowCulture = true, HourCycle = UIHourCycle.TwentyFourHour };
-        WebTemporalPatterns patterns = WebTemporalPatterns.Resolve(american, options, ownCulture: false);
-        WebTemporalCulturePack names = WebTemporalCulturePack.FromCulture(american);
+        UITemporalPatterns patterns = UITemporalPatterns.Resolve(american, options, ownCulture: false);
+        UITemporalCulturePack names = UITemporalCulturePack.FromCulture(american);
 
         Assert.Equal($"{WebTemporalFormat.Format(instant.UtcDateTime, patterns.DateTime(seconds: false), names)} UTC", WebMoments.FirstPaint(instant, UITimestampFormat.DateTime, american, options));
         Assert.Equal($"{WebTemporalFormat.Format(instant.UtcDateTime, patterns.ShortTime, names)} UTC", WebMoments.FirstPaint(instant, UITimestampFormat.Time, american, options));

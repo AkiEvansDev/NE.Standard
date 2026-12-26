@@ -16,7 +16,9 @@ namespace NE.Standard.UI.Components.BuiltIns.Navigation;
 [UIComponentPropertyBlock(typeof(ISelectionStyleComponent))]
 [UIComponentPropertyBlock(typeof(ISelectedKeyComponent))]
 [UIComponentPropertyBlock(typeof(IAddressKeyComponent))]
-public abstract partial class TabsComponent<T>(string? id = null) : RegionContainerComponentBase<T>(id), ISelectionStyleComponent, ISelectedKeyComponent, IAddressKeyComponent
+[UIComponentPropertyBlock(typeof(ITooltipComponent))]
+[UIComponentPropertyBlock(typeof(IAccessibleNameComponent))]
+public abstract partial class TabsComponent<T>(string? id = null) : RegionContainerComponentBase<T>(id), ISelectionStyleComponent, ISelectedKeyComponent, IAddressKeyComponent, ITooltipComponent, IAccessibleNameComponent
     where T : TabsComponent<T>, IUIComponentDefinition
 {
     // Whose actions a flyout's anchor is refused among.

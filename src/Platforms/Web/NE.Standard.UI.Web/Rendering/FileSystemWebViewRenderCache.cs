@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NE.Standard.UI.Application;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 
 namespace NE.Standard.UI.Web.Rendering;
@@ -241,7 +242,7 @@ internal sealed partial class FileSystemWebViewRenderCache : IWebViewRenderCache
 
         using FileStream stream = OpenShared(path);
 
-        WebInitBindingCacheEntry? entry = await JsonSerializer.DeserializeAsync<WebInitBindingCacheEntry>(stream, WebWireJson.Options, cancellationToken).ConfigureAwait(false);
+        WebInitBindingCacheEntry? entry = await JsonSerializer.DeserializeAsync<WebInitBindingCacheEntry>(stream, UIWireJson.Options, cancellationToken).ConfigureAwait(false);
 
         return entry?.BindingIds ?? [];
     }
@@ -328,7 +329,7 @@ internal sealed partial class FileSystemWebViewRenderCache : IWebViewRenderCache
             BindingIds = [.. bindingIds]
         };
 
-        var json = JsonSerializer.SerializeToUtf8Bytes(entry, WebWireJson.Options);
+        var json = JsonSerializer.SerializeToUtf8Bytes(entry, UIWireJson.Options);
 
         return await WriteAllBytesAtomicAsync(Path.Combine(directory, InitBindingsFileName), json, cancellationToken).ConfigureAwait(false);
     }

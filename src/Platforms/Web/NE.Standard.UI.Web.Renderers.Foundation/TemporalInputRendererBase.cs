@@ -50,7 +50,7 @@ public abstract class TemporalInputRendererBase<TComponent, TValue> : TextConten
     protected virtual bool HasPhonePicker => false;
 
     /// <summary>The display format used when the author set no <c>DisplayFormat</c>: this mode's, in the patterns the field falls back on.</summary>
-    protected abstract string GetDefaultDisplayFormat(UITemporalStep? step, WebTemporalPatterns patterns);
+    protected abstract string GetDefaultDisplayFormat(UITemporalStep? step, UITemporalPatterns patterns);
 
     /// <summary>Converts the value into the canonical string and <see cref="DateTime"/> the shell needs; false when unset.</summary>
     protected abstract bool TryResolveTemporal(TValue? value, out DateTime moment, out string canonical);
@@ -79,9 +79,9 @@ public abstract class TemporalInputRendererBase<TComponent, TValue> : TextConten
         var ownCulture = !string.IsNullOrWhiteSpace(authoredCulture);
 
         CultureInfo inputCulture = ResolveInputCulture(context);
-        var defaultDisplayFormat = GetDefaultDisplayFormat(step, WebTemporalPatterns.Resolve(inputCulture, context.Temporal, ownCulture));
+        var defaultDisplayFormat = GetDefaultDisplayFormat(step, UITemporalPatterns.Resolve(inputCulture, context.Temporal, ownCulture));
 
-        WebTemporalCulturePack culture = RenderPickerMetadata(context, root, step, defaultDisplayFormat, inputCulture, ownCulture);
+        UITemporalCulturePack culture = RenderPickerMetadata(context, root, step, defaultDisplayFormat, inputCulture, ownCulture);
 
         RenderInputAppearance(context, root);
         RenderInputHeader(context, root, titleCanGoInside: true, labelForId: fieldId);
@@ -107,7 +107,7 @@ public abstract class TemporalInputRendererBase<TComponent, TValue> : TextConten
     /// Writes what the client needs to build the grid; <c>Step</c>, <c>FirstDayOfWeek</c> and <c>Culture</c> ignore a binding, and no
     /// <c>Culture</c> is the page's own. A calendar's week and marked days go with them, on an input that draws one.
     /// </summary>
-    private WebTemporalCulturePack RenderPickerMetadata(WebRenderContext context, IHtmlElementBuilder root, UITemporalStep? step, string defaultDisplayFormat, CultureInfo inputCulture, bool ownCulture)
+    private UITemporalCulturePack RenderPickerMetadata(WebRenderContext context, IHtmlElementBuilder root, UITemporalStep? step, string defaultDisplayFormat, CultureInfo inputCulture, bool ownCulture)
     {
         TemporalCalendarRenderer.RenderBounds<TValue>(context, root, IBoundedInputComponent.MinProperty, IBoundedInputComponent.MaxProperty, Canonical);
 
@@ -170,7 +170,7 @@ public abstract class TemporalInputRendererBase<TComponent, TValue> : TextConten
     /// Renders the row a value is entered in — two parts for a period — and the hidden canonical value inputs: a text field and the
     /// popup's toggle where there is a picker, a clock's segments and a stepper where the value is edited in place.
     /// </summary>
-    private void RenderRow(WebRenderContext context, IHtmlElementBuilder root, WebTemporalCulturePack culture, string defaultDisplayFormat, string? fieldId)
+    private void RenderRow(WebRenderContext context, IHtmlElementBuilder root, UITemporalCulturePack culture, string defaultDisplayFormat, string? fieldId)
     {
         var format = ResolveDisplayFormat(context, defaultDisplayFormat);
         var isRange = IsRange(context);
@@ -379,7 +379,7 @@ public abstract class TemporalInputRendererBase<TComponent, TValue> : TextConten
     }
 
     /// <summary>The hidden input the value binds to, and the one place <c>Value</c> is registered for any row shape.</summary>
-    protected void RenderValueInput(WebRenderContext context, IHtmlElementBuilder root, WebTemporalCulturePack culture, string format, Action<string> writeDisplay)
+    protected void RenderValueInput(WebRenderContext context, IHtmlElementBuilder root, UITemporalCulturePack culture, string format, Action<string> writeDisplay)
     {
         ArgumentNullException.ThrowIfNull(writeDisplay);
 
@@ -387,7 +387,7 @@ public abstract class TemporalInputRendererBase<TComponent, TValue> : TextConten
     }
 
     /// <summary>The period's end, a second hidden input beside the first, bound to <c>EndValue</c> the same way.</summary>
-    protected void RenderEndValueInput(WebRenderContext context, IHtmlElementBuilder root, WebTemporalCulturePack culture, string format, Action<string> writeDisplay)
+    protected void RenderEndValueInput(WebRenderContext context, IHtmlElementBuilder root, UITemporalCulturePack culture, string format, Action<string> writeDisplay)
     {
         ArgumentNullException.ThrowIfNull(writeDisplay);
 
@@ -399,6 +399,6 @@ public abstract class TemporalInputRendererBase<TComponent, TValue> : TextConten
         => TryResolveTemporal(value, out _, out var canonical) ? canonical : null;
 
     /// <summary>A value as its field shows it; called only for a value that has a canonical form.</summary>
-    private string Display(TValue? value, string format, WebTemporalCulturePack culture)
+    private string Display(TValue? value, string format, UITemporalCulturePack culture)
         => TryResolveTemporal(value, out DateTime moment, out _) ? WebTemporalFormat.Format(moment, format, culture) : "";
 }

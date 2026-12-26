@@ -1,14 +1,14 @@
 using System;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NE.Standard.UI.Abstractions.Styling.Theme;
 using NE.Standard.UI.Application;
 using NE.Standard.UI.Desktop.Hosting;
+using NE.Standard.UI.Server.Hosting;
+using NE.Standard.UI.Server.Logging;
 using NE.Standard.UI.Shell.Files;
 using NE.Standard.UI.Startup;
 using NE.Standard.UI.Web.Abstractions.Rendering;
-using NE.Standard.UI.Web.Hosting;
-using NE.Standard.UI.Web.Logging;
 using NE.Standard.UI.Web.Rendering;
 using NE.Standard.UI.Web.Startup;
 
@@ -26,6 +26,27 @@ public abstract class DesktopStartupBase<TStartup> : WebStartupBase<TStartup>
     protected internal virtual void ConfigureHost(DesktopHostOptions options)
         => ArgumentNullException.ThrowIfNull(options);
 
+    /// <inheritdoc />
+    protected override void RegisterRenderCache(IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.TryAddSingleton<IWebViewRenderCache, InMemoryWebViewRenderCache>();
+    }
+
+    /// <inheritdoc />
+    protected override UIPlatformDefaults CreatePlatformDefaults(IServiceProvider provider)
+    {
+        UIPlatformDefaults defaults = base.CreatePlatformDefaults(provider);
+
+        return new UIPlatformDefaults
+        {
+            ReportMissingWords = defaults.ReportMissingWords,
+            ReportsToPage = defaults.ReportsToPage,
+            DefaultViewCompilationMode = defaults.DefaultViewCompilationMode,
+            ConfigureDefaultFiles = SeedDesktopFileDefaults
+        };
+    }
+
     internal static (UITheme Theme, string? Icon) ReadShellDefaults()
         => UIStartupBuilder.ReadShellDefaults<TStartup>();
 
@@ -38,36 +59,14 @@ public abstract class DesktopStartupBase<TStartup> : WebStartupBase<TStartup>
         if (options.Mode == DesktopHostMode.InProcess)
         {
             // Loopback over localhost gains nothing from Brotli/Gzip and saves cold-start asset precompression CPU.
-            _ = services.Configure<WebResponseCompressionOptions>(static compression => compression.Enabled = false);
+            _ = services.Configure<UIResponseCompressionOptions>(static compression => compression.Enabled = false);
             Configure(services);
-            ApplyInProcessDefaults(services);
         }
         else
         {
             _ = services.AddSingleton(remoteDefaults);
             UIStartupBuilder.ConfigureLogging<TStartup>(services);
             UIConsoleLoggerRegistration.EnsureConsoleProviderIfEnabled(services);
-        }
-    }
-
-    private static void ApplyInProcessDefaults(IServiceCollection services)
-    {
-        for (var i = 0; i < services.Count; i++)
-        {
-            ServiceDescriptor descriptor = services[i];
-            if (descriptor.ServiceType == typeof(IWebViewRenderCache) && descriptor.ImplementationType == typeof(FileSystemWebViewRenderCache))
-            {
-                services[i] = ServiceDescriptor.Singleton<IWebViewRenderCache, InMemoryWebViewRenderCache>();
-            }
-            else if (descriptor.ServiceType == typeof(UIPlatformDefaults) && descriptor.ImplementationFactory is not null)
-            {
-                services[i] = ServiceDescriptor.Singleton(static provider => new UIPlatformDefaults
-                {
-                    ReportMissingWords = provider.GetService<IHostEnvironment>()?.IsDevelopment() == true,
-                    ReportsToPage = provider.GetService<IHostEnvironment>()?.IsDevelopment() == true,
-                    ConfigureDefaultFiles = SeedDesktopFileDefaults
-                });
-            }
         }
     }
 

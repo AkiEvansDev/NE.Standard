@@ -497,6 +497,54 @@ test("a page turned from the keyboard puts the keyboard's row where it stood on 
     assert.equal(table.getAttribute("aria-activedescendant"), rows[3].id);
 });
 
+test("a pager already on the page syncs when its target items host is mounted later inside a wrapper", () => {
+    const root = new FakeElement("div");
+    const pager = FakeElement.of("ui-pager", { "data-ui-pager-target": "17", "data-ui-pager-mode": "Compact" }, "nav").append(
+        FakeElement.of("ui-pager__button ui-button", { "data-ui-pager-page": "first" }, "button"),
+        FakeElement.of("ui-pager__button ui-button", { "data-ui-pager-page": "previous" }, "button"),
+        FakeElement.of("ui-pager__pages"),
+        FakeElement.of("ui-pager__range"),
+        FakeElement.of("ui-pager__button ui-button", { "data-ui-pager-page": "next" }, "button"),
+        FakeElement.of("ui-pager__button ui-button", { "data-ui-pager-page": "last" }, "button")
+    );
+    const tabSlot = FakeElement.of("ui-tabs__page", { "data-ui-tab-page": "" });
+    let tableRef: FakeElement | null = null;
+
+    root.append(pager, tabSlot);
+    observers.length = 0;
+
+    new PagerEngine({
+        root: real<ParentNode>(root),
+        dom: { findEveryComponent: (componentId: number) => componentId === 17 && tableRef !== null ? [real<Element>(tableRef)] : [] },
+        windows: { requestOffsetAsync: async () => undefined },
+        pageKeys: real<EventTarget>(root)
+    });
+
+    assert.equal(pager.querySelector(".ui-pager__range")!.textContent, "");
+
+    const host = FakeElement.of("ui-table__host", {
+        "data-ui-items-host": "",
+        "data-ui-host-mode": "windowed",
+        "data-ui-window-paged": "",
+        "data-ui-window-size": "20",
+        "data-ui-window-offset": "20",
+        "data-ui-window-total": "100",
+        "data-ui-window-more-after": "true"
+    });
+    for (let i = 0; i < 20; i++)
+        host.append(FakeElement.of("ui-table__row", { "data-ui-key": `w-${i}` }));
+
+    const table = FakeElement.of("ui-table", { "data-ui-id": "17" }).append(FakeElement.of("ui-table__scroll").append(host));
+    const wrapper = FakeElement.of("ui-card").append(table);
+    tableRef = table;
+    tabSlot.append(wrapper);
+
+    for (const notify of [...observers])
+        notify([real<MutationRecord>({ type: "childList", target: tabSlot, addedNodes: [wrapper], removedNodes: [] })]);
+
+    assert.equal(pager.querySelector(".ui-pager__range")!.textContent, "21–40 of 100");
+});
+
 const source = resolve(dirname(fileURLToPath(import.meta.url)), "../src/ui.less");
 const css = (await less.render(readFileSync(source, "utf8"), { filename: source })).css;
 

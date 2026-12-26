@@ -255,7 +255,7 @@ public sealed partial class RemoteUIClientTests
         WebApplication app = BuildApiOnlyServerApp();
         try
         {
-            _ = await app.MapStandardUIServerAsync(ct);
+            _ = app.MapStandardUIServer();
             await app.StartAsync(ct);
 
             TestServer server = app.GetTestServer();

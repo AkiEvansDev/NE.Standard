@@ -393,7 +393,7 @@ internal sealed partial class DialogTestController() : DemoController
     {
         ProgressGroup.LogEvent(UIPhrase.Of(Words + "log.publishing"));
 
-        _ = await Context.Dialogs.ShowAsync(Context.Handle, ProgressKey, cancellationToken).ConfigureAwait(false);
+        _ = await Context.Dialogs.ShowAsync(ProgressKey, cancellationToken).ConfigureAwait(false);
 
         try
         {
@@ -402,7 +402,7 @@ internal sealed partial class DialogTestController() : DemoController
         finally
         {
             // On every way out: work that throws must not leave the page behind its dialog.
-            _ = await Context.Dialogs.HideAsync(Context.Handle, ProgressKey, CancellationToken.None).ConfigureAwait(false);
+            _ = await Context.Dialogs.HideAsync(ProgressKey, CancellationToken.None).ConfigureAwait(false);
         }
 
         ProgressGroup.Published = UIPhrase.Of(Words + "progress.done", ("time", DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture)));

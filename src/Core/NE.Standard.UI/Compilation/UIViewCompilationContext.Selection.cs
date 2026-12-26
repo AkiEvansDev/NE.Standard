@@ -124,7 +124,7 @@ internal sealed partial class UIViewCompilationContext
             var targeted = renameTargets?.Contains(componentId) == true;
 
             if ((renamable || raisesRename || targeted) && !HasWritableRenamedTitle(component))
-                throw new InvalidOperationException($"Component '{component.Id}' ({component.TypeKey}) enables inline rename without a writable '{nameof(IRenamableComponent.RenamedTitle)}' binding; bind '{nameof(IRenamableComponent.RenamedTitle)}' with TwoWay, OneWayToSource or OnSubmit.");
+                throw new InvalidOperationException($"Component '{component.Id}' ({component.TypeKey}) enables inline rename without a writable '{nameof(IRenamableComponent.RenamedTitle)}' binding; bind '{nameof(IRenamableComponent.RenamedTitle)}' with TwoWay or OneWayToSource.");
         }
     }
 
@@ -171,7 +171,7 @@ internal sealed partial class UIViewCompilationContext
                 continue;
 
             if (!HasWritableRenamedTitle(root))
-                throw new InvalidOperationException($"Items host '{host.Id}' ({host.TypeKey}) enables inline rename, but template '{root.Id}' ({root.TypeKey}) has no writable '{nameof(IRenamableComponent.RenamedTitle)}' binding; bind '{nameof(IRenamableComponent.RenamedTitle)}' with TwoWay, OneWayToSource or OnSubmit.");
+                throw new InvalidOperationException($"Items host '{host.Id}' ({host.TypeKey}) enables inline rename, but template '{root.Id}' ({root.TypeKey}) has no writable '{nameof(IRenamableComponent.RenamedTitle)}' binding; bind '{nameof(IRenamableComponent.RenamedTitle)}' with TwoWay or OneWayToSource.");
         }
     }
 
@@ -179,5 +179,5 @@ internal sealed partial class UIViewCompilationContext
         => component is IItemAbilitiesComponent { CanRename: false } && FindBinding(component, IItemAbilitiesComponent.CanRenameProperty) is null;
 
     private static bool HasWritableRenamedTitle(IVisualComponent component)
-        => FindBinding(component, IRenamableComponent.RenamedTitleProperty) is { Mode: UIBindingMode.TwoWay or UIBindingMode.OneWayToSource or UIBindingMode.OnSubmit };
+        => FindBinding(component, IRenamableComponent.RenamedTitleProperty) is { Mode: UIBindingMode.TwoWay or UIBindingMode.OneWayToSource };
 }

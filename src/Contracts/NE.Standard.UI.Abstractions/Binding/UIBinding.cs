@@ -58,10 +58,10 @@ public readonly record struct UIBinding
     /// Creates a binding for a component data context.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
-    public static UIBinding Context(RecursivePath path, UIBindingScope scope = UIBindingScope.Relative, UIBindingMode mode = UIBindingMode.OneWay)
+    public static UIBinding Context(RecursivePath path, UIBindingScope scope = UIBindingScope.Relative, UIBindingMode mode = UIBindingMode.OneWay, bool optional = false)
     {
         ArgumentNullException.ThrowIfNull(path);
-        return new UIBinding(new UIProperty(nameof(IBindableComponent.Context)), path, scope, mode, optional: false);
+        return new UIBinding(new UIProperty(nameof(IBindableComponent.Context)), path, scope, mode, optional);
     }
 
     public override string ToString()

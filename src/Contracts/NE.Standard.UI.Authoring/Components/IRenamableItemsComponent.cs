@@ -19,5 +19,5 @@ public interface IRenamableItemsComponent : IVisualComponent
     /// the field either way.
     /// </summary>
     [UIComponentProperty(DefaultValue = false)]
-    bool? Renamable { get; }
+    bool? Renamable { get; set; }
 }

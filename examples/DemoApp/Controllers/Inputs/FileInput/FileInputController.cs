@@ -134,7 +134,7 @@ internal sealed partial class FileInputController() : DemoStandardController
         try
         {
             UIUploadSelection selection = await Context.Uploads
-                .GetSelectionAsync(Context.Handle, selectionId, cancellationToken)
+                .GetSelectionAsync(selectionId, cancellationToken)
                 .ConfigureAwait(false);
 
             ValueGroup.Report(selection.Files.Length == 0 ? "(empty selection)" : string.Join(", ", selection.Files.Select(file => $"{file.FileName} · {new UIFileSize(file.Size)}")));

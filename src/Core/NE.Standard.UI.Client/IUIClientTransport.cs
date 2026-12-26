@@ -27,7 +27,7 @@ public interface IUIClientTransport
     string Route { get; }
 
     /// <summary>Gets the address initially requested before any in-place stand-in route answered, or <see langword="null"/> when unchanged.</summary>
-    string? InitialAddress => null;
+    string? InitialAddress { get; }
 
     /// <summary>Gets the navigation the page opened at.</summary>
     UINavigationRequest InitialNavigation { get; }

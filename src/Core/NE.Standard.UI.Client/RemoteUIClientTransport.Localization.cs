@@ -330,6 +330,11 @@ public sealed partial class RemoteUIClientTransport
                 return _languageSet.Contains(language);
         }
 
+        public UIWordTable ListWords(string language)
+            => _tables.TryGetValue(language, out LoadedWordTable? table)
+                ? new UIWordTable(new Dictionary<string, string>(table.Words, StringComparer.Ordinal), table.Complete, table.Prefixes)
+                : UIWordTable.Unlisted;
+
         private void AddLanguage(string language)
         {
             if (string.IsNullOrWhiteSpace(language))

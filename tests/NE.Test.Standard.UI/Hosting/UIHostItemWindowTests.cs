@@ -300,7 +300,7 @@ public sealed class UIHostItemWindowTests
 
         Assert.NotNull(filter);
 
-        _ = await resolution.Runtime!.BuildAttachChangesAsync(resolution.Handle.Instance.Id, [filter.Id], TestContext.Current.CancellationToken);
+        _ = await resolution.Runtime!.BuildAttachChangesAsync(resolution.Handle.Instance.Id, [filter.Id], since: null, TestContext.Current.CancellationToken);
 
         Assert.False(resolution.Runtime.HasPendingWork);
 

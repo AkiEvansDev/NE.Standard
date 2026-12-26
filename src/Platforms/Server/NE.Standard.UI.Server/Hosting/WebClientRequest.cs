@@ -7,7 +7,7 @@ using NE.Standard.UI.Shell.Runtime;
 using NE.Standard.UI.Shell.Sessions;
 using StringWithQualityHeaderValue = Microsoft.Net.Http.Headers.StringWithQualityHeaderValue;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// What the web edge reads off a request for the session and the connection — the page render's and the hub's alike.

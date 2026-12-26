@@ -20,9 +20,8 @@ using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Shell.Hosting;
 using NE.Standard.UI.Shell.Localization;
-using NE.Standard.UI.Web.Abstractions.Theming;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// Serves a language's words at <c>/_ne/words/{language}.json</c> for a language the translator lists, and holds each one built —
@@ -87,7 +86,7 @@ internal static class WebWordsEndpoint
         }
     }
 
-    private static IResult Serve(string language, HttpContext http, [FromServices] UIApplication application, [FromServices] IEnumerable<IUIStringsSource> packages, [FromServices] IOptions<WebResponseCompressionOptions> compression)
+    private static IResult Serve(string language, HttpContext http, [FromServices] UIApplication application, [FromServices] IEnumerable<IUIStringsSource> packages, [FromServices] IOptions<UIResponseCompressionOptions> compression)
     {
         if (!application.Translator.HasLanguage(language))
             return Results.NotFound();
@@ -214,13 +213,13 @@ internal sealed class WebWordsAsset
 
         // The pack a number in the page's culture is drawn with after a switch, as its culture attribute carries it.
         writer.WritePropertyName("number");
-        JsonSerializer.Serialize(writer, WebNumberCulturePack.FromCulture(UICultures.Resolve(language)), UIWireJson.Options);
+        JsonSerializer.Serialize(writer, UINumberCulturePack.FromCulture(UICultures.Resolve(language)), UIWireJson.Options);
         writer.WriteEndObject();
     }
 
     /// <summary>
     /// The language's names and patterns a temporal field in the page's culture is drawn with, so a switch draws it again without a
-    /// render: <c>WebTemporalCulturePack</c> and <c>WebTemporalPatterns</c> under the application's options, in one object.
+    /// render: <c>UITemporalCulturePack</c> and <c>UITemporalPatterns</c> under the application's options, in one object.
     /// </summary>
     /// <remarks>
     /// Written by a default writer, which escapes <c>&lt;</c> and <c>&amp;</c>: the same text stands in the page's head inside a script element.
@@ -234,8 +233,8 @@ internal sealed class WebWordsAsset
         {
             // One object of both, each written by the wire's own conventions, as a field's culture attribute carries the pack.
             writer.WriteStartObject();
-            WriteFields(writer, JsonSerializer.SerializeToElement(WebTemporalCulturePack.FromCulture(culture), UIWireJson.Options));
-            WriteFields(writer, JsonSerializer.SerializeToElement(WebTemporalPatterns.Resolve(culture, options, ownCulture: false), UIWireJson.Options));
+            WriteFields(writer, JsonSerializer.SerializeToElement(UITemporalCulturePack.FromCulture(culture), UIWireJson.Options));
+            WriteFields(writer, JsonSerializer.SerializeToElement(UITemporalPatterns.Resolve(culture, options, ownCulture: false), UIWireJson.Options));
             writer.WriteEndObject();
         }
 

@@ -28,11 +28,23 @@ public abstract partial class OptionsInputComponentBase<TComponent, TItem, TValu
     /// <summary>
     /// Adds multiple options to the list.
     /// </summary>
+    public TComponent AddOptions(params TItem[] options)
+        => AddOptions((IEnumerable<TItem>)options);
+
+    /// <summary>
+    /// Adds multiple options to the list.
+    /// </summary>
     public TComponent AddOptions(IEnumerable<TItem> options)
     {
         _ = AddItems(options);
         return Self;
     }
+
+    /// <summary>
+    /// Replaces the list of options.
+    /// </summary>
+    public TComponent SetOptions(params TItem[] options)
+        => SetOptions((IEnumerable<TItem>)options);
 
     /// <summary>
     /// Replaces the list of options.

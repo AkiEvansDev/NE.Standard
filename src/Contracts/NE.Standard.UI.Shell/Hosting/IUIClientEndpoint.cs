@@ -30,8 +30,7 @@ public interface IUIClientEndpoint
     bool NamesRuntimeOf(UIHandle handle, UIViewResolution resolution, string clientWindowId);
 
     /// <summary>Whether the store currently holds <paramref name="runtimeId"/> for the resolved route and <paramref name="clientWindowId"/>.</summary>
-    bool HoldsRuntime(UIViewResolution resolution, string clientWindowId, string runtimeId)
-        => true;
+    bool HoldsRuntime(UIViewResolution resolution, string clientWindowId, string runtimeId);
 
     /// <summary>
     /// Detaches a runtime connection by transport instance id.

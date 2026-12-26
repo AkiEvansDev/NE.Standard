@@ -7,6 +7,7 @@ using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
@@ -25,8 +26,8 @@ using Xunit;
 namespace NE.Test.Standard.UI.Testing;
 
 /// <summary>
-/// Pins <see cref="UITestPage.Dialog"/>, bottom-to-top <see cref="UITestPage.OpenDialogs"/> ordering, and modal-layer disambiguation
-/// across <see cref="UITestPage.ComponentNamed"/> and <see cref="UITestPage.ComponentBoundTo"/>.
+/// Pins <see cref="UIClientPage.Dialog"/>, bottom-to-top <see cref="UIClientPage.OpenDialogs"/> ordering, and modal-layer disambiguation
+/// across <see cref="UIClientPage.ComponentNamed"/> and <see cref="UIClientPage.ComponentBoundTo"/>.
 /// </summary>
 public sealed class UITestPageDialogScopeTests
 {
@@ -43,20 +44,20 @@ public sealed class UITestPageDialogScopeTests
         InvalidOperationException missing = Assert.Throws<InvalidOperationException>(() => page.Dialog("missing-dialog"));
         Assert.Contains("missing-dialog", missing.Message, StringComparison.Ordinal);
 
-        UITestComponent deleteChatDialog = page.Dialog(DialogScopeView.DeleteChatDialogKey);
+        UIClientComponent deleteChatDialog = page.Dialog(DialogScopeView.DeleteChatDialogKey);
         Assert.False(deleteChatDialog.IsVisible);
         Assert.Equal("chat-confirm-btn", deleteChatDialog.ComponentNamed(UIStandardAction.Delete.Title).Id);
         Assert.Equal("chat-confirm-btn", deleteChatDialog.ComponentNamed("Delete").Id);
         Assert.Equal("chat-only-btn", deleteChatDialog.ComponentNamed("DialogOnly").Id);
 
-        UITestComponent deleteCardDialog = page.Dialog(DialogScopeView.DeleteCardDialogKey);
+        UIClientComponent deleteCardDialog = page.Dialog(DialogScopeView.DeleteCardDialogKey);
         Assert.False(deleteCardDialog.IsVisible);
         Assert.Equal("card-confirm-btn", deleteCardDialog.ComponentNamed(UIStandardAction.Delete.Title).Id);
 
         _ = await page.Component("open-delete-chat").ClickAsync(ct);
 
         Assert.True(deleteChatDialog.IsVisible);
-        UITestCommandResult confirmed = await deleteChatDialog.ComponentNamed(UIStandardAction.Delete.Title).ClickAsync(ct);
+        UIClientCommandResult confirmed = await deleteChatDialog.ComponentNamed(UIStandardAction.Delete.Title).ClickAsync(ct);
         Assert.True(confirmed.Succeeded);
         Assert.Equal(1, page.Controller<DialogScopeController>().DeletedChats);
         Assert.False(page.IsDialogOpen(DialogScopeView.DeleteChatDialogKey));
@@ -99,12 +100,12 @@ public sealed class UITestPageDialogScopeTests
         _ = await page.Component("open-delete-chat").ClickAsync(ct);
         Assert.Equal([DialogScopeView.DeleteChatDialogKey, DialogScopeView.PurgeDialogKey], page.OpenDialogs);
 
-        UITestCommandResult purged = await page.ComponentNamed(UIStandardAction.Delete.Title).ClickAsync(ct);
+        UIClientCommandResult purged = await page.ComponentNamed(UIStandardAction.Delete.Title).ClickAsync(ct);
         Assert.True(purged.Succeeded);
         Assert.Equal(1, controller.PurgedAll);
         Assert.Equal([DialogScopeView.DeleteChatDialogKey], page.OpenDialogs);
 
-        UITestCommandResult deletedChat = await page.ComponentNamed("Delete").ClickAsync(ct);
+        UIClientCommandResult deletedChat = await page.ComponentNamed("Delete").ClickAsync(ct);
         Assert.True(deletedChat.Succeeded);
         Assert.Equal(1, controller.DeletedChats);
         Assert.Empty(page.OpenDialogs);

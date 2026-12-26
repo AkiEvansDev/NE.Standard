@@ -130,7 +130,7 @@ internal sealed class UIClientRowBuffer
     }
 }
 
-public sealed partial class UIClientPage
+public partial class UIClientPage
 {
     private static readonly JsonSerializerOptions ItemJsonOptions = new(JsonSerializerDefaults.Web)
     {

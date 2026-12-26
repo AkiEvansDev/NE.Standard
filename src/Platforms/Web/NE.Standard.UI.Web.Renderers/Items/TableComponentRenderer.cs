@@ -54,7 +54,7 @@ public class TableComponentRenderer : ItemsCollectionRendererBase
     protected const string ResizerClassName = WebClassNames.TableResizer;
     protected const string HostClassName = WebClassNames.TableHost;
     protected const string RowClassName = WebClassNames.TableRow;
-    protected const string CellClassName = "ui-table__cell";
+    protected const string CellClassName = WebClassNames.TableCell;
     protected const string SelectCellClassName = "ui-table__cell--select";
     protected const string PinnedModifier = "--pinned";
     protected const string PinnedEdgeModifier = "--pinned-edge";
@@ -244,7 +244,7 @@ public class TableComponentRenderer : ItemsCollectionRendererBase
         };
 
         if (column.Pinned)
-            classes = $"{classes} {CellClassName}{PinnedModifier}";
+            classes = $"{classes} {WebClassNames.TableCellPinned}";
 
         return column.Key == TableComponent.SelectionColumnKey ? $"{classes} {SelectCellClassName}" : classes;
     }

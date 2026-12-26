@@ -1,10 +1,10 @@
 using System;
 using System.Globalization;
 using System.Text.Json;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
-using NE.Standard.UI.Web.Abstractions.Theming;
 
 namespace NE.Standard.UI.Web.Renderers.Foundation;
 
@@ -24,6 +24,6 @@ public static class TemporalCultureRenderer
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(culture);
 
-        _ = target.Attribute(WebAttributes.TemporalCulture, JsonSerializer.Serialize(WebTemporalCulturePack.FromCulture(culture), WebWireJson.Options));
+        _ = target.Attribute(WebAttributes.TemporalCulture, JsonSerializer.Serialize(UITemporalCulturePack.FromCulture(culture), UIWireJson.Options));
     }
 }

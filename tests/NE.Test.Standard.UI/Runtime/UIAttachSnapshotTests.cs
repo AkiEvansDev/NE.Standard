@@ -29,7 +29,7 @@ public sealed class UIAttachSnapshotTests
 
         controller.Items.Add(new UITestItem("before", "Before"));
 
-        ServerChangeSet snapshot = await runtime.BuildAttachChangesAsync(instance.Id, [], TestContext.Current.CancellationToken);
+        ServerChangeSet snapshot = await runtime.BuildAttachChangesAsync(instance.Id, [], since: null, TestContext.Current.CancellationToken);
 
         controller.Items.Add(new UITestItem("after", "After"));
 

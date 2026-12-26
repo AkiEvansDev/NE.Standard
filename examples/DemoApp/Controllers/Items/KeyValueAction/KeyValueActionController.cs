@@ -506,7 +506,7 @@ internal sealed partial class KeyValueActionController() : DemoStandardControlle
         }
 
         UIUploadSelection selection = await Context.Uploads
-            .GetSelectionAsync(Context.Handle, avatar.SelectionId, cancellationToken)
+            .GetSelectionAsync(avatar.SelectionId, cancellationToken)
             .ConfigureAwait(false);
 
         if (selection.Files.Length == 0)
@@ -522,7 +522,7 @@ internal sealed partial class KeyValueActionController() : DemoStandardControlle
         }
 
         UIUploadedFile file = await Context.Uploads
-            .OpenAsync(Context.Handle, selection.Files[0].FileId, cancellationToken: cancellationToken)
+            .OpenAsync(selection.Files[0].FileId, cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
         await using (file.ConfigureAwait(false))

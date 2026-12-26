@@ -19,6 +19,7 @@ using NE.Standard.UI.Items;
 using NE.Standard.UI.Primitives.Interaction;
 using NE.Standard.UI.Primitives.Recursive;
 using NE.Standard.UI.Primitives.Styling;
+using NE.Standard.UI.Scheduling;
 using NE.Standard.UI.Shell.Data;
 using NE.Standard.UI.Shell.Runtime;
 using NE.Standard.UI.Shell.Updates.Client;
@@ -639,7 +640,7 @@ internal sealed partial class UIRuntime
     /// of its own.
     /// </summary>
     private Task<ServerChangeSet> AppendItemWindowReloadsAsync(ServerChangeSet changes, List<UIComponentId>? staleWindows, DrainTarget target, CancellationToken cancellationToken)
-        => AppendItemWindowReloadsAsync(changes, staleWindows, target, staleWindows is null ? null : AttachedHandle(target.AnswerFor), cancellationToken);
+        => AppendItemWindowReloadsAsync(changes, staleWindows, target, reportTo: null, cancellationToken);
 
     /// <summary>
     /// Appends the re-reads, a failed one shown to <paramref name="reportTo"/> — the page whose request found the windows stale — and
@@ -748,18 +749,22 @@ internal sealed partial class UIRuntime
     private async Task<ServerChangeSet> TakeReloadedTurnAsync(DrainTarget target, CancellationToken cancellationToken)
     {
         ServerChangeSet reloaded;
+        UIUpdateDispatcher.InlineDispatch flushDispatch;
 
         await _stateLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             DrainControllerChangesNoLock();
 
-            reloaded = TakePendingUpdatesNoLock(target);
+            reloaded = TakePendingUpdatesNoLock(target, out flushDispatch);
         }
         finally
         {
             _ = _stateLock.Release();
         }
+
+        if (flushDispatch.HasWork)
+            await _dispatcher.CompleteInlineAsync(this, flushDispatch, cancellationToken).ConfigureAwait(false);
 
         return reloaded;
     }

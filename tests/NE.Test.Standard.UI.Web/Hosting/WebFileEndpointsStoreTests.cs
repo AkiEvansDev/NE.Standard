@@ -132,6 +132,9 @@ public sealed class WebFileEndpointsStoreTests : IAsyncDisposable
         public Task<string> StageDownloadAsync(string sessionId, string fileName, string contentType, Stream content, CancellationToken cancellationToken = default)
             => Task.FromResult(Guid.NewGuid().ToString("N"));
 
+        public Task<string> StageDownloadAsync(string sessionId, string fileName, string contentType, Func<Stream, CancellationToken, ValueTask> writeAsync, CancellationToken cancellationToken = default)
+            => Task.FromResult(Guid.NewGuid().ToString("N"));
+
         public Task<UIStagedDownload?> TakeDownloadAsync(string sessionId, string token, CancellationToken cancellationToken = default)
             => Task.FromResult<UIStagedDownload?>(null);
 

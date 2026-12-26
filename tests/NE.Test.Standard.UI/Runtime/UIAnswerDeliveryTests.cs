@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -236,7 +237,7 @@ public sealed class UIAnswerDeliveryTests
     [Fact]
     public async Task ScheduledProcessChangeSetDeliversDependentValuesAndWindowReloadsImmediately()
     {
-        using UITestHost testHost = UITestHostFactory.CreateRuntimeTestHost(static application => _ = application.ConfigurePersistence(static persistence => persistence.FlushSchedulerInterval = System.TimeSpan.FromHours(1)));
+        using UITestHost testHost = UITestHostFactory.CreateRuntimeTestHost(static application => _ = application.ConfigurePersistence(static persistence => persistence.FlushSchedulerInterval = TimeSpan.FromHours(1)));
 
         RuntimeResolution scenario = await UITestHostFactory.AttachRuntimeAsync(testHost.Host, "/runtime-scenario", "tab-sync");
         NE.Standard.UI.Compiled.Models.CompiledUIBinding input = UITestHostFactory.GetInputValueBinding(scenario.CompiledView);
@@ -278,13 +279,56 @@ public sealed class UIAnswerDeliveryTests
         Assert.Contains(delivered.Updates.OfType<ServerCollectionChangeUIUpdate>(), static update => update.Action == CollectionUpdateAction.Insert);
     }
 
+    [Fact]
+    public async Task InlineAnswerCancelledMidSendHandsOffInFlightDeliveryAndQueuedPushesInOrder()
+    {
+        GatedSink sink = new();
+        using UITestHost testHost = UITestHostFactory.CreateRuntimeTestHost(
+            static application => _ = application.ConfigurePersistence(static persistence => persistence.Lifetime = UIRuntimeLifetime.PerClient),
+            services => _ = services.AddSingleton<IUIUpdateSink>(sink)
+        );
+
+        RuntimeResolution first = await UITestHostFactory.AttachRuntimeAsync(testHost.Host, "/runtime-scenario", "tab-1");
+        RuntimeResolution second = await UITestHostFactory.AttachRuntimeAsync(testHost.Host, "/runtime-scenario", "tab-2");
+        UIHostRuntimeScenarioController controller = UITestHostFactory.GetScenarioController(first);
+        IUIRuntimeConnectionUpdater runtime = (IUIRuntimeConnectionUpdater)first.Runtime!;
+
+        sink.Close();
+
+        using CancellationTokenSource callerCancel = new();
+        Task<UICommandExecutionResult> command = testHost.Host.ProcessEventAsync(
+            first.Handle,
+            new UICommandRequest { EventId = UITestHostFactory.GetEvent(first.CompiledView, nameof(UIHostRuntimeScenarioController.SetTitleFromCommand)).Id },
+            callerCancel.Token
+        );
+
+        await sink.Held.WaitAsync(TestContext.Current.CancellationToken);
+
+        // Queue a subsequent push behind the claimed inline answer drain before cancelling the caller's token.
+        controller.LastUploadFileName = "QueuedAfterAnswer";
+        Assert.True(await runtime.FlushToDispatcherAsync(TestContext.Current.CancellationToken));
+
+        await callerCancel.CancelAsync();
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => command);
+
+        sink.Open();
+        await sink.WaitForAsync(2);
+
+        // Tab 1 gets its inline answer ("FromCommand"), then the watermark prevents re-echoing "FromCommand" in the follow-up push,
+        // while tab 2 receives both "FromCommand" and "QueuedAfterAnswer" from the follow-up push.
+        Assert.Equal(["FromCommand", "QueuedAfterAnswer"], sink.ValuesTo(first.Handle.Instance.Id));
+        Assert.Equal(["FromCommand QueuedAfterAnswer"], sink.ValuesTo(second.Handle.Instance.Id));
+    }
+
     /// <summary>Records sends in order, with the instances each names; while closed, a send waits until the test opens it.</summary>
     internal sealed class GatedSink : IUIUpdateSink
     {
         private readonly Lock _sync = new();
         private readonly List<(IReadOnlyCollection<string> InstanceIds, ServerChangeSet Changes)> _sent = [];
+        private readonly List<(int TargetCount, TaskCompletionSource Reached)> _heldWaiters = [];
         private TaskCompletionSource _gate = Opened();
         private TaskCompletionSource _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _heldCount;
 
         /// <summary>Completes once a send waits at the closed gate.</summary>
         public Task Held
@@ -294,6 +338,26 @@ public sealed class UIAnswerDeliveryTests
                 lock (_sync)
                     return _held.Task;
             }
+        }
+
+        /// <summary>Completes once at least <paramref name="count"/> sends wait at the closed gate.</summary>
+        public Task WaitForHeldAsync(int count, CancellationToken cancellationToken = default)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+
+            Task waiterTask;
+
+            lock (_sync)
+            {
+                if (_heldCount >= count)
+                    return Task.CompletedTask;
+
+                TaskCompletionSource reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                _heldWaiters.Add((count, reached));
+                waiterTask = reached.Task;
+            }
+
+            return waiterTask.WaitAsync(cancellationToken);
         }
 
         public IReadOnlyList<(IReadOnlyCollection<string> InstanceIds, ServerChangeSet Changes)> Sent
@@ -311,6 +375,8 @@ public sealed class UIAnswerDeliveryTests
             lock (_sync)
             {
                 _sent.Clear();
+                _heldCount = 0;
+                _heldWaiters.Clear();
                 _gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 _held = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             }
@@ -343,7 +409,19 @@ public sealed class UIAnswerDeliveryTests
                 gate = _gate.Task;
 
                 if (!gate.IsCompleted)
+                {
+                    _heldCount++;
                     _ = _held.TrySetResult();
+
+                    for (var i = _heldWaiters.Count - 1; i >= 0; i--)
+                    {
+                        if (_heldCount >= _heldWaiters[i].TargetCount)
+                        {
+                            _ = _heldWaiters[i].Reached.TrySetResult();
+                            _heldWaiters.RemoveAt(i);
+                        }
+                    }
+                }
             }
 
             await gate.ConfigureAwait(false);

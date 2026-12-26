@@ -22,7 +22,7 @@ using NE.Standard.UI.Shell.Updates.Server;
 
 namespace NE.Standard.UI.Client;
 
-public sealed partial class UIClientPage
+public partial class UIClientPage
 {
     // The client's own bound on a chain of interactions answering each other.
     private const int MaxInteractionDepth = 8;
@@ -223,7 +223,7 @@ public sealed partial class UIClientPage
         if (writes.Count == 0 || !Transport.HasController)
             return;
 
-        ClientUIUpdate[] updates = new ClientUIUpdate[writes.Count];
+        ClientValueUIUpdate[] updates = new ClientValueUIUpdate[writes.Count];
 
         for (var i = 0; i < writes.Count; i++)
         {

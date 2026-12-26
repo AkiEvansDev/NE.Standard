@@ -31,6 +31,7 @@ internal sealed partial class UIViewCompilationContext
         ValidateItemsView(component);
         EnsureSubmitOnEnterIsSound(component);
         EnsureDropTargetIsInView(component);
+        EnsureViewReferencesAreValid(component);
         EnsureWindowFitsARead(component);
         EnsurePagerTargetPages(component);
 

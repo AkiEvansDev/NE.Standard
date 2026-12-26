@@ -1,7 +1,7 @@
 using System;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
-using NE.Standard.UI.Web.Abstractions.Theming;
+using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Renderers.Foundation;
 
 namespace NE.Standard.UI.Web.Renderers.Inputs;
@@ -13,7 +13,7 @@ public sealed class DateInputComponentRenderer : TemporalInputRendererBase<DateI
 
     protected override string TemporalMode => "date";
 
-    protected override string GetDefaultDisplayFormat(UITemporalStep? step, WebTemporalPatterns patterns)
+    protected override string GetDefaultDisplayFormat(UITemporalStep? step, UITemporalPatterns patterns)
         => patterns.Date;
 
     protected override bool TryResolveTemporal(DateOnly? value, out DateTime moment, out string canonical)

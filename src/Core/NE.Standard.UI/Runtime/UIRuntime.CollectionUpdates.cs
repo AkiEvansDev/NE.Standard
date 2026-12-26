@@ -50,9 +50,13 @@ internal sealed partial class UIRuntime
         }
     }
 
-    /// <summary>Whether the host's list was sent whole earlier in this round, as the round left it (<c>_wholeLists</c>).</summary>
+    /// <summary>Whether the host's list was sent whole earlier in this round or pre-marked to go whole (<c>_wholeLists</c>).</summary>
     private bool IsSentWholeNoLock(CompiledUIBinding binding, object?[] dynamicParameters)
-        => _wholeLists.Count > 0 && _wholeLists.Contains(new UIComponentAddress(binding.Address.Component.Id, dynamicParameters));
+        => IsWholeOrPremarkedNoLock(new UIComponentAddress(binding.Address.Component.Id, dynamicParameters));
+
+    private bool IsWholeOrPremarkedNoLock(UIComponentAddress component)
+        => (_wholeLists.Count > 0 && _wholeLists.Contains(component))
+            || (_premarkedWholeLists.Count > 0 && _premarkedWholeLists.Contains(component));
 
     /// <summary>The keys of the rows a change took out, one for each: a row with no key would be addressed by its place.</summary>
     private static IReadOnlyList<string> OldItemKeys(RecursiveChange change)
@@ -366,13 +370,19 @@ internal sealed partial class UIRuntime
                 continue;
 
             addressed++;
-            ForgetLeavingRowsNoLock(binding.Address.Component.Id, dynamicParameters, change, action);
 
             UIComponentAddress component = new(binding.Address.Component.Id, dynamicParameters);
 
             // Already in the list this host was sent whole this round (a row inserted and then filled): sent again, it would draw twice.
             if (_wholeLists.Count > 0 && _wholeLists.Contains(component))
             {
+                sentWhole++;
+                continue;
+            }
+
+            if (_premarkedWholeLists.Count > 0 && _premarkedWholeLists.Remove(component))
+            {
+                AppendWholeCollectionNoLock(binding, collectionPath, dynamicParameters);
                 sentWhole++;
                 continue;
             }
@@ -384,6 +394,8 @@ internal sealed partial class UIRuntime
                 sentWhole++;
                 continue;
             }
+
+            ForgetLeavingRowsNoLock(binding.Address.Component.Id, dynamicParameters, change, action);
 
             AddPendingUpdateNoLock(new ServerCollectionChangeUIUpdate
             {

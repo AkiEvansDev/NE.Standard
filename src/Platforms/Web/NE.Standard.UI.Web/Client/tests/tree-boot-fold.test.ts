@@ -34,8 +34,7 @@ const { readTreeFold, treeFoldWalk } = await import("../src/rendering/tree-boot-
 // The folds the boot script finds as it starts, which it reads once: a tree the viewer opened a folder of; a fold kept with the
 // selectors per row of the shape before; one of another version; and a tree whose folder the viewer folded.
 stored.set("ne.ui:files:boot", JSON.stringify({
-    fold: { fold: { version: 1, open: ["docs"], closed: [] } },
-    "fold-hidden": { selector: ".ui-tree__row[data-ui-key=\"notes\"]", attributes: { "data-ui-tree-boot": "hidden" } }
+    fold: { fold: { version: 1, open: ["docs"], closed: [] } }
 }));
 stored.set("ne.ui:old:boot", JSON.stringify({ fold: { fold: { version: 0, open: ["docs"], closed: [] } } }));
 stored.set("ne.ui:slow:boot", JSON.stringify({ fold: { fold: { version: 1, open: [], closed: ["docs"] } } }));

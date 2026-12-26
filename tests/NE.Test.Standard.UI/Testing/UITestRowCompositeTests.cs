@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Items;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
@@ -27,7 +28,7 @@ public sealed class UITestRowCompositeTests
         await using UITestApp app = CreateApp();
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
 
-        UITestCommandResult click = await page.Component("rows").Row("b").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult click = await page.Component("rows").Row("b").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(click.Succeeded);
         Assert.Equal("b", page.Controller<UITestCompositeRowsController>().Picked);

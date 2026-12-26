@@ -40,8 +40,6 @@ public sealed class PagerComponentRenderer : WebComponentRendererBase
     // Read by the stylesheet alone, so a named constant here rather than one in WebAttributes, which holds what the client script reads.
     private const string ModeAttribute = "data-ui-pager-mode";
 
-    private static readonly string ButtonLookClassNames = $"{ButtonClassName} {WebClassNames.Button} {WebClassNames.ButtonVariant(UIButtonVariant.Ghost)} {WebClassNames.ButtonSize(UISize.Small)}";
-
     private static readonly WebDomOperation[] ModeOperations = [WebDomOperation.Attribute(ModeAttribute)];
 
     public override string ComponentTypeKey => PagerComponent.ComponentTypeKey;
@@ -55,7 +53,8 @@ public sealed class PagerComponentRenderer : WebComponentRendererBase
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(root);
 
-        WebWords.Write(context, root, "aria-label", UIStrings.PagerName);
+        RenderTooltip(context, root);
+        RenderAccessibleName(context, root, UIStrings.PagerName);
 
         // The host as the id the compiler gave it, which the page finds it by; the view refused one it lacks when it compiled.
         _ = ResolveRenderValue(context, PagerComponent.TargetProperty, out string? target, out _);
@@ -90,16 +89,7 @@ public sealed class PagerComponentRenderer : WebComponentRendererBase
 
     /// <summary>An end's button: its glyph alone, named and hinted in the page's words.</summary>
     private static void RenderPageButton(WebRenderContext context, IHtmlElementBuilder root, string page, string icon, string wordKey)
-        => _ = root.Element("button", button =>
-        {
-            _ = button.Class(ButtonLookClassNames);
-            _ = button.Attribute("type", "button");
-            _ = button.Attribute(WebAttributes.TextIcon);
-            _ = button.Attribute(WebAttributes.PagerPage, page);
-            WebWords.Write(context, button, "aria-label", wordKey);
-            WebWords.Write(context, button, WebAttributes.Tooltip, wordKey);
-            IconValueRenderer.RenderIcon(button, icon);
-        });
+        => ButtonRendererBase.RenderGhostIconButton(context, root, wordKey, ButtonClassName, icon, configure: button => _ = button.Attribute(WebAttributes.PagerPage, page));
 
     /// <summary>
     /// The sizes offered: a button showing the page's size, which the engine writes, and the menu it opens, one choice per size; inside

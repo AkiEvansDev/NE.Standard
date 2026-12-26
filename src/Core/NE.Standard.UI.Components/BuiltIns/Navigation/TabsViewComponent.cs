@@ -95,7 +95,7 @@ public abstract partial class TabsViewComponent<T> : ItemsComponentBase<T, ITabI
 
     /// <summary>Gets the menu a right press on a caption opens.</summary>
     /// <remarks>
-    /// Rename and Pin or Unpin, the entries <see cref="AddTabMenuEntries"/> added, then Close or Delete, each group fenced by a rule —
+    /// Rename and Pin or Unpin, the entries <see cref="AddTabMenuEntries(MenuItem[])"/> added, then Close or Delete, each group fenced by a rule —
     /// as <see cref="TabMenuEntries"/> chose them and the tab allows.
     /// </remarks>
     public MenuComponent TabMenu { get; }
@@ -123,10 +123,16 @@ public abstract partial class TabsViewComponent<T> : ItemsComponentBase<T, ITabI
     /// A click on one raises <see cref="OnItemMenuEntry(string, string, string)"/>'s command with the entry's key and the tab's.
     /// </remarks>
     public T AddTabMenuEntries(params MenuItem[] entries)
+        => AddTabMenuEntries((IEnumerable<MenuItem>)entries);
+
+    /// <inheritdoc cref="AddTabMenuEntries(MenuItem[])"/>
+    public T AddTabMenuEntries(IEnumerable<MenuItem> entries)
     {
         ArgumentNullException.ThrowIfNull(entries);
 
-        foreach (MenuItem entry in entries)
+        MenuItem[] buffer = [.. entries];
+
+        foreach (MenuItem entry in buffer)
         {
             ArgumentNullException.ThrowIfNull(entry);
 
@@ -134,17 +140,17 @@ public abstract partial class TabsViewComponent<T> : ItemsComponentBase<T, ITabI
                 throw new ArgumentException($"'{entry.Id}' starts with '{UITabMenu.Prefix}', which names the strip's own entries.", nameof(entries));
         }
 
-        if (entries.Length == 0)
+        if (buffer.Length == 0)
             return Self;
 
-        _entries.AddRange(entries);
+        _entries.AddRange(buffer);
         ComposeTabMenu();
 
         return Self;
     }
 
     /// <summary>
-    /// Registers a command invoked when an entry <see cref="AddTabMenuEntries"/> appended is clicked, passing the entry's key and
+    /// Registers a command invoked when an entry <see cref="AddTabMenuEntries(MenuItem[])"/> appended is clicked, passing the entry's key and
     /// the key of the tab the menu was opened on.
     /// </summary>
     /// <remarks>The built-in entries never reach it.</remarks>

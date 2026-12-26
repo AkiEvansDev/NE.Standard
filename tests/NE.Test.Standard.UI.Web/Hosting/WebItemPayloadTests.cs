@@ -9,10 +9,11 @@ using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Compiled.Items;
 using NE.Standard.UI.Components.BuiltIns.Models;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Primitives.Styling;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Shell.Updates.Server;
 using NE.Standard.UI.Web.Abstractions.Rendering;
-using NE.Standard.UI.Web.Hosting;
 using Xunit;
 
 namespace NE.Test.Standard.UI.Web.Hosting;
@@ -76,7 +77,7 @@ public sealed class WebItemPayloadTests
     [Fact]
     public void AServerDrawnRowsItemIsWrittenAsAChangesItem()
     {
-        JsonSerializerOptions options = WebWireJson.CreateOptions();
+        JsonSerializerOptions options = UIWireJson.CreateOptions();
         var drawn = JsonNode.Parse(JsonSerializer.Serialize(new WebRenderItemValue { Key = "overview", Item = Entry() }, options))!["item"]!.ToJsonString();
 
         Assert.Equal(InsertedItem(HubOptions()).ToJsonString(), drawn);
@@ -127,7 +128,7 @@ public sealed class WebItemPayloadTests
     [Fact]
     public void AServerDrawnRowsItemIsProjectedAsAChangesItem()
     {
-        JsonSerializerOptions options = WebWireJson.CreateOptions();
+        JsonSerializerOptions options = UIWireJson.CreateOptions();
         UIItemProjection projection = Projection(Member("Id"), Member("Title"));
         var drawn = JsonNode.Parse(JsonSerializer.Serialize(new WebRenderItemValue { Key = "overview", Item = Entry(), Projection = projection }, options))!["item"]!.ToJsonString();
 
@@ -147,7 +148,7 @@ public sealed class WebItemPayloadTests
     public void AFiniteNumberTravelsAsItIs()
     {
         JsonSerializerOptions hub = HubOptions();
-        JsonSerializerOptions page = WebWireJson.CreateOptions();
+        JsonSerializerOptions page = UIWireJson.CreateOptions();
 
         Assert.Equal("0.1", JsonSerializer.Serialize(0.1, hub));
         Assert.Equal("0.1", JsonSerializer.Serialize(0.1f, page));
@@ -173,7 +174,7 @@ public sealed class WebItemPayloadTests
         Reading reading = new() { Id = "r1", Value = number, Maybe = number, Single = (float)number, Series = [number, 1.5] };
         UIItemProjection projection = Projection(Member("Id"), Member("Value"), Member("Maybe"), Member("Single"), Member("Series"));
 
-        JsonSerializerOptions[] writers = [HubOptions(), WebWireJson.CreateOptions()];
+        JsonSerializerOptions[] writers = [HubOptions(), UIWireJson.CreateOptions()];
 
         foreach (JsonSerializerOptions options in writers)
         {

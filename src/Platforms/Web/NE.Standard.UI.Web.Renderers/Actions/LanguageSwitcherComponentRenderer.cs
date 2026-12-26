@@ -52,6 +52,7 @@ public sealed class LanguageSwitcherComponentRenderer : WebComponentRendererBase
 
     // A language's own name is the same on every page, and a culture lookup is not free.
     private static readonly ConcurrentDictionary<string, string> NativeNames = new(StringComparer.Ordinal);
+    private static readonly WebDomOperation[] TriggerNameOperations = [new WebDomOperation { Kind = FallbackNameOperationKind, Target = $".{TriggerClassName}" }];
 
     public override string ComponentTypeKey => LanguageSwitcherComponent.ComponentTypeKey;
 
@@ -117,7 +118,12 @@ public sealed class LanguageSwitcherComponentRenderer : WebComponentRendererBase
             _ = trigger.Class(TriggerClassName);
             _ = trigger.Attribute("type", "button");
 
-            WebWords.Write(context, trigger, "aria-label", nameKey, nameArguments);
+            _ = ResolveRenderValue(context, IAccessibleNameComponent.AccessibleNameProperty, out string? accessibleName, out _);
+
+            if (string.IsNullOrWhiteSpace(accessibleName))
+                WebWords.Write(context, trigger, "aria-label", nameKey, nameArguments);
+
+            RenderAccessibleName(context, trigger, TriggerNameOperations);
 
             if (opensList)
                 RenderPopupTrigger(trigger, "menu");

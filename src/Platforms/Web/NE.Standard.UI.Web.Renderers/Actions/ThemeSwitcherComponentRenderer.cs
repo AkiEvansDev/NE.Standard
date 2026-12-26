@@ -7,6 +7,7 @@ using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
+using NE.Standard.UI.Web.Renderers.Foundation;
 
 namespace NE.Standard.UI.Web.Renderers.Actions;
 
@@ -65,7 +66,7 @@ public sealed class ThemeSwitcherComponentRenderer : ButtonRendererBase
         _ = root.Attribute("type", "button");
 
         // Two glyphs and no words: without this the switcher is a button a reader is told nothing about.
-        WebWords.Write(context, root, "aria-label", UIStrings.ThemeSwitch);
+        RenderAccessibleName(context, root, UIStrings.ThemeSwitch);
 
         SwitcherChromeRenderer.RenderChrome(context, root);
 

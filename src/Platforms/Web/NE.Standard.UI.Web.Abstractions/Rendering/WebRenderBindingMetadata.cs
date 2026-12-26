@@ -10,6 +10,9 @@ public sealed class WebRenderBindingMetadata
 {
     public required UIBindingId BindingId { get; init; }
 
+    /// <summary>Gets the cached invariant decimal string representation of <see cref="BindingId"/>.</summary>
+    public string BindingIdText => field ??= WebIntStrings.Format(BindingId.Value);
+
     public required CompiledUIBindingKind Kind { get; init; }
 
     public required UIComponentId ComponentId { get; init; }
@@ -50,6 +53,8 @@ public sealed class WebRenderBindingMetadata
     {
         if (BindingId.IsEmpty)
             throw new InvalidOperationException("Binding id is required.");
+
+        _ = BindingIdText;
 
         if (ComponentId.IsEmpty)
             throw new InvalidOperationException("Binding component id is required.");

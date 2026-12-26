@@ -10,11 +10,120 @@ import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import less from "less";
+import { addOnEntries } from "./add-on-stylesheets.ts";
 
 const source = resolve(dirname(fileURLToPath(import.meta.url)), "../src/ui.less");
 const css = (await less.render(readFileSync(source, "utf8"), { filename: source })).css;
-const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(match => ({ selector: match[1].trim(), body: match[2] }));
+const rules = extractCssRules(css);
 const marked = ":is(.ui-invalid, .ui-validation--warning, .ui-validation--info)";
+
+function extractCssRules(stylesheet: string, parentSelector: string | null = null): { readonly selector: string; readonly body: string }[] {
+    const extracted: { readonly selector: string; readonly body: string }[] = [];
+    let index = 0;
+
+    while (index < stylesheet.length) {
+        while (index < stylesheet.length && /\s/.test(stylesheet[index]))
+            index++;
+
+        if (index >= stylesheet.length)
+            break;
+
+        if (stylesheet.startsWith("/*", index)) {
+            const end = stylesheet.indexOf("*/", index + 2);
+            index = end < 0 ? stylesheet.length : end + 2;
+            continue;
+        }
+
+        const headerStart = index;
+        let quote: string | null = null;
+
+        while (index < stylesheet.length && (quote !== null || (stylesheet[index] !== "{" && stylesheet[index] !== ";"))) {
+            const ch = stylesheet[index];
+
+            if (quote !== null) {
+                if (ch === "\\")
+                    index++;
+                else if (ch === quote)
+                    quote = null;
+            }
+            else if (ch === "\"" || ch === "'") {
+                quote = ch;
+            }
+            else if (stylesheet.startsWith("/*", index)) {
+                const end = stylesheet.indexOf("*/", index + 2);
+                index = end < 0 ? stylesheet.length - 1 : end + 1;
+            }
+
+            index++;
+        }
+
+        if (index >= stylesheet.length)
+            break;
+
+        if (stylesheet[index] === ";") {
+            index++;
+            continue;
+        }
+
+        const header = stylesheet.slice(headerStart, index).trim();
+        let depth = 1;
+        index++;
+        const bodyStart = index;
+        quote = null;
+
+        while (index < stylesheet.length && depth > 0) {
+            const ch = stylesheet[index];
+
+            if (quote !== null) {
+                if (ch === "\\")
+                    index++;
+                else if (ch === quote)
+                    quote = null;
+            }
+            else if (ch === "\"" || ch === "'") {
+                quote = ch;
+            }
+            else if (stylesheet.startsWith("/*", index)) {
+                const end = stylesheet.indexOf("*/", index + 2);
+                index = end < 0 ? stylesheet.length - 1 : end + 1;
+            }
+            else if (ch === "{") {
+                depth++;
+            }
+            else if (ch === "}") {
+                depth--;
+            }
+
+            index++;
+        }
+
+        const body = stylesheet.slice(bodyStart, index - 1);
+
+        if (/^@(?:keyframes|-webkit-keyframes|font-face|property)\b/i.test(header))
+            continue;
+
+        if (header.startsWith("@")) {
+            // `@starting-style` nested inside a style rule inherits `parentSelector` as its effective subject selector.
+            if (/^@starting-style\b/i.test(header) && parentSelector !== null && !body.includes("{"))
+                extracted.push({ selector: parentSelector, body });
+            else
+                extracted.push(...extractCssRules(body, parentSelector));
+
+            continue;
+        }
+
+        const resolvedHeader = parentSelector !== null && header.includes("&")
+            ? header.replaceAll("&", parentSelector)
+            : header;
+
+        extracted.push({ selector: resolvedHeader, body });
+
+        if (body.includes("{"))
+            extracted.push(...extractCssRules(body, resolvedHeader));
+    }
+
+    return extracted;
+}
 
 /** The declarations of every rule one of whose selectors contains `part`, joined. */
 function bodiesOf(part: string): string {
@@ -303,7 +412,7 @@ test("no interactive state rule ends in a featureless subject or negates ancesto
     assert.deepEqual(roleSubtreeNegations, []);
 });
 
-function hasBlinkSubjectBucket(selector: string): boolean {
+function parseSubjectCompound(selector: string): { readonly bare: string; readonly pseudos: readonly { readonly name: string; readonly arg: string | null }[]; readonly hasAttribute: boolean } {
     const compound = selector.slice(subjectStartIndex(selector)).trim();
     let index = 0;
     let bare = "";
@@ -313,7 +422,7 @@ function hasBlinkSubjectBucket(selector: string): boolean {
         const character = compound[index];
 
         if (character === "[")
-            return true;
+            return { bare, pseudos, hasAttribute: true };
 
         if (character === ":") {
             let end = index;
@@ -368,67 +477,243 @@ function hasBlinkSubjectBucket(selector: string): boolean {
         index++;
     }
 
-    if (/#[a-zA-Z0-9_-]+/.test(bare) || /\.[a-zA-Z0-9_-]+/.test(bare) || /^[a-zA-Z][a-zA-Z0-9-]*/.test(bare))
+    return { bare, pseudos, hasAttribute: false };
+}
+
+function hasExplicitBlinkSubjectBucket(selector: string): boolean {
+    const trimmed = selector.trim();
+
+    if (trimmed === ":root")
+        return true;
+
+    const { bare, pseudos, hasAttribute } = parseSubjectCompound(trimmed);
+
+    if (hasAttribute || /#[a-zA-Z0-9_-]+/.test(bare) || /\.[a-zA-Z0-9_-]+/.test(bare) || /^[a-zA-Z][a-zA-Z0-9-]*/.test(bare))
         return true;
 
     for (const pseudo of pseudos) {
-        if (pseudo.name === ":root" || pseudo.name === ":focus" || pseudo.name === ":focus-visible" || pseudo.name === "::-webkit-scrollbar" || pseudo.name.startsWith("::view-transition"))
+        if (pseudo.name === ":focus" || pseudo.name === ":focus-visible" || pseudo.name.startsWith("::-webkit-scrollbar") || pseudo.name.startsWith("::view-transition"))
             return true;
 
         if ((pseudo.name === ":is" || pseudo.name === ":where") && pseudo.arg !== null) {
             const branches = splitTopSelectorList(pseudo.arg);
 
-            if (branches.length === 1 && !branches[0].startsWith(":not(") && hasBlinkSubjectBucket(branches[0]))
+            if (branches.length > 0 && branches.every(branch => hasExplicitBlinkSubjectBucket(branch)))
                 return true;
         }
     }
 
-    return !pseudos.some(pseudo => (pseudo.name === ":is" || pseudo.name === ":where") && pseudo.arg !== null && splitTopSelectorList(pseudo.arg).length > 1);
+    return false;
 }
 
-test("no rule across core or add-on stylesheets lands in Blink's universal bucket via a multi-branch :is() or :where() subject", async () => {
-    const addonSources = [
-        "../../../../../../addons/Charts/src/NE.Standard.UI.Web.Charts/Client/src/styles/ui-charts.less",
-        "../../../../../../addons/CodeInput/src/NE.Standard.UI.Web.CodeInput/Client/src/styles/ui-code-input.less",
-        "../../../../../../addons/CodeInput/src/NE.Standard.UI.Web.CodeInput/Client/src/styles/ui-markdown.less",
-        "../../../../../../addons/DataGrid/src/NE.Standard.UI.Web.DataGrid/Client/src/styles/ui-data-grid.less",
-        "../../../../../../addons/Graph/src/NE.Standard.UI.Web.Graph/Client/src/styles/ui-graph.less"
-    ];
+function hasBlinkSubjectBucket(selector: string): boolean {
+    return hasExplicitBlinkSubjectBucket(selector);
+}
+
+// Intentional global box-sizing, reduced-motion, selection and drag/scrollbar cursor or reset selectors that must apply universally.
+const AllowedUniversalSelectors = new Set<string>([
+    "*",
+    "*::before",
+    "*::after",
+    "*::backdrop",
+    "*::details-content",
+    "*::-webkit-slider-thumb",
+    "*::-moz-range-thumb",
+    "::selection",
+    "html[data-ui-overlay-scrollbars] *",
+    ".ui-chart--dragging *"
+]);
+
+// Direct-child open-slot rules (`> *`, `> :first-child`, `> :last-child`, `> :not(...)`, `> :where(:not(...))`) where children have
+// arbitrary tags and classes without a shared positive hook (surface/field ground tiers, loading overlays, popup/dialog/pane content
+// slots, markdown blocks, custom templates), each bound strictly to its owning container selector so unrelated containers cannot add
+// unbucketed universal subjects silently.
+const OpenSlotChildRules = new Map<string, readonly RegExp[]>([
+    [":where(:not(.ui-surface--surface, .ui-surface--background, .ui-surface--tinted))", [/^:where\(.+\) >$/]],
+    [":where(:not(.ui-field-box, .ui-button-group, .ui-color-input__tabs))", [/^:where\(.+\) >$/]],
+    [":not(.ui-surface-loader, .ui-sheet__handle, .ui-sheet__back)", [/^\[data-ui-surface-(?:loading="fresh"|reveal)\] >$/]],
+    [":not(.ui-surface-loader, template)", [/^\.ui-flyout__content:where\(:not\(\[data-ui-sheet\]\)\) >$/]],
+    [":not(.ui-sheet__handle, .ui-sheet__back, .ui-surface-loader, template)", [/^\.ui-flyout__content\[data-ui-sheet(?:="nested")?\]\[popover\] >$/]],
+    [":not(.ui-scroll)", [/^\.ui-dialog__surface > \.ui-stack-panel >$/]],
+    [":not(.ui-pane-container__grip)", [/^\.ui-pane-container__pane >$/]],
+    [":not(.ui-color-input__swatch)", [/^\.ui-color-input\.ui-color-input--swatch > \.ui-color-input__row >$/]],
+    [":not(.ui-table__cell)", [/^\.ui-table__row >$/]],
+    [":not(.ui-hidden, [hidden], template, [data-ui-empty-placeholder], .ui-action-bar):nth-child(n + 2 of :not(.ui-hidden, [hidden], template, [data-ui-empty-placeholder], .ui-action-bar))", [/^\.ui-items-view--stack\.ui-orientation--vertical > (?:\.ui-items-view__host|\[data-ui-items-host\]) >$/]],
+    [":first-child:not(.ui-data-grid__verdict)", [/^\.ui-data-grid__cell--editable >$/]],
+    [":first-child", [/^(?:\.ui-markdown__body|\.ui-graph__list-row) >$/]],
+    [":last-child", [/^\.ui-markdown__body >$/]],
+    ["*", [
+        /^html\[data-ui-overlay-scrollbars\] \[data-ui-scrollbar-air\].+ >$/,
+        /^:is\(\.ui-disabled, \.ui-loading\) >$/,
+        /^\.(?:ui-language-switcher__menu|ui-pager__sizes|ui-tab-overflow__menu|ui-select__popup|ui-theme-switcher__menu|ui-code-input__completions|ui-code-input__heading-menu) >$/,
+        /^\.ui-search > \.ui-select__popup > \.ui-select__list >$/,
+        /^\.ui-items-view--(?:stack|accordion) > (?:\.ui-items-view__host|\[data-ui-items-host\]) >$/,
+        /^(?:\.ui-select\b.* > )?\.ui-select__trigger-content >$/,
+        /^\.ui-multi-select \.ui-select__option >$/,
+        /^(?::is\(\.ui-text-area, \.ui-text-input\)|\.ui-text-input)\[data-ui-actions-below\](?: > (?::is\(\.ui-text-area__box, \.ui-text-input__row\)|\.ui-text-input__row))? >$/,
+        /^\.ui-command-bar__host > \[data-ui-group-header\] >$/,
+        /^\.ui-table__cell--pinned >$/,
+        /^\.ui-expander\.ui-expander--quiet >$/,
+        /^(?:\.ui-data-grid:is\(\.ui-scroll-x--auto, \.ui-scroll-x--always\) > \.ui-table__scroll > \[data-ui-items-host\] > \.ui-table__row\[data-ui-grid-expanded\] > )?\.ui-data-grid__detail >$/,
+        /^\.ui-code-input__search-part:is\(\[data-ui-code-find\], \[data-ui-code-replace\]\) >$/,
+        /^\.(?:ui-graph__editor|ui-graph__picker-rail|ui-graph__picker-list|ui-graph__plan-fields > div) >$/
+    ]]
+]);
+
+function isOpenSlotChildExclusion(selector: string): string | null {
+    const split = subjectStartIndex(selector);
+
+    if (split === 0)
+        return null;
+
+    const parent = selector.slice(0, split).trim().replace(/\s+/g, " ");
+    const subject = selector.slice(split).trim().replace(/\s+/g, " ");
+    const allowedParents = OpenSlotChildRules.get(subject);
+
+    return allowedParents !== undefined && allowedParents.some(pattern => pattern.test(parent)) ? subject : null;
+}
+
+test("hasBlinkSubjectBucket rejects bare *, structural pseudos, :not(...), :where(:not(...)) and :where(*) subjects without a positive tag, class, id or attribute bucket", () => {
+    assert.equal(hasBlinkSubjectBucket("*"), false);
+    assert.equal(hasBlinkSubjectBucket("*::before"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > *"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > :first-child"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > :last-child"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > :nth-child(2)"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > :only-child"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > :empty"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > :scope"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > :root"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > :not(.ui-table__host)"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > *:not(.ui-table__host)"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-data-grid > :where(:not(.ui-table__scroll))"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-data-grid > :is(:not(.ui-table__scroll))"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-data-grid > :where(*)"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-data-grid > :is(*)"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-data-grid > :is(.ui-table__header, *)"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-data-grid > :where(:first-child)"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-data-grid > :where(.ui-table__scroll > *)"), false);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > :not([data-ui-items-host], .ui-table__fade-y)::before"), false);
+    assert.equal(hasBlinkSubjectBucket(":root"), true);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > :is([role=\"row\"], [data-ui-items-host])"), true);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > [role=\"row\"]"), true);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__scroll > [role=\"row\"]::before"), true);
+    assert.equal(hasBlinkSubjectBucket(".ui-table__cell:not(.ui-table__cell--pinned)"), true);
+    assert.equal(hasBlinkSubjectBucket("::-webkit-scrollbar-thumb:not(:hover)"), true);
+    assert.equal(isOpenSlotChildExclusion(".ui-dialog__surface > .ui-stack-panel > :not(.ui-scroll)"), ":not(.ui-scroll)");
+    assert.equal(isOpenSlotChildExclusion(".ui-data-grid > :not(.ui-scroll)"), null);
+    assert.equal(isOpenSlotChildExclusion(".ui-table__scroll > :not(.ui-table__cell)"), null);
+    assert.equal(isOpenSlotChildExclusion(".ui-table__scroll > *"), null);
+
+    // Nested `@starting-style` and `@supports` / `@media` blocks must be traversed by `extractCssRules`.
+    const nestedSample = extractCssRules(`
+        @supports (animation-timeline: scroll()) {
+            @media (prefers-reduced-motion: no-preference) {
+                @starting-style {
+                    .ui-popover > * { opacity: 0; }
+                }
+            }
+        }
+        .ui-dialog[open] {
+            opacity: 1;
+            @starting-style {
+                opacity: 0;
+            }
+        }
+    `);
+    assert.deepEqual(nestedSample.map(rule => rule.selector), [".ui-popover > *", ".ui-dialog[open]", ".ui-dialog[open]"]);
+});
+
+test("no rule across core or add-on stylesheets lands in Blink's universal bucket via an unbucketed *, structural pseudo, :is(), :where() or :not() subject", async () => {
     const stylesheets: { readonly name: string; readonly css: string }[] = [{ name: "ui.less", css }];
 
-    for (const relativePath of addonSources) {
-        const full = resolve(dirname(fileURLToPath(import.meta.url)), relativePath);
+    for (const full of addOnEntries) {
+        let content = readFileSync(full, "utf8");
 
-        try {
-            let content = readFileSync(full, "utf8");
+        if (full.endsWith("ui-markdown.less"))
+            content = `@import (reference) "../../plugin/ne-standard-ui.less";\n@import (reference) "./ui-code-input.less";\n${content}`;
 
-            if (full.endsWith("ui-markdown.less"))
-                content = `@import (reference) "../../plugin/ne-standard-ui.less";\n@import (reference) "./ui-code-input.less";\n${content}`;
-
-            const rendered = await less.render(content, { filename: full });
-            stylesheets.push({ name: relativePath.slice(relativePath.lastIndexOf("/") + 1), css: rendered.css });
-        }
-        catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== "ENOENT")
-                throw error;
-        }
+        const rendered = await less.render(content, { filename: full });
+        stylesheets.push({ name: full.slice(Math.max(full.lastIndexOf("/"), full.lastIndexOf("\\")) + 1), css: rendered.css });
     }
 
     const unbucketed: string[] = [];
+    const seenOpenSlots = new Set<string>();
 
     for (const sheet of stylesheets) {
-        for (const match of sheet.css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-            const header = match[1].trim();
+        for (const rule of extractCssRules(sheet.css)) {
+            for (const selector of splitTopSelectorList(rule.selector)) {
+                const normalized = selector.replace(/\s+/g, " ").trim();
 
-            if (header.startsWith("@") || header === "from" || header === "to" || /^\d+%$/.test(header))
-                continue;
+                if (AllowedUniversalSelectors.has(normalized) || hasBlinkSubjectBucket(normalized))
+                    continue;
 
-            for (const selector of splitTopSelectorList(header)) {
-                if (!hasBlinkSubjectBucket(selector))
-                    unbucketed.push(`${sheet.name}: ${selector.replace(/\s+/g, " ")}`);
+                const openSlot = isOpenSlotChildExclusion(normalized);
+
+                if (openSlot !== null) {
+                    seenOpenSlots.add(openSlot);
+                    continue;
+                }
+
+                unbucketed.push(`${sheet.name}: ${normalized}`);
             }
         }
     }
 
     assert.deepEqual(unbucketed, []);
+
+    if (stylesheets.length > 1)
+        assert.deepEqual([...OpenSlotChildRules.keys()].filter(subject => !seenOpenSlots.has(subject)), []);
+});
+
+test("row custom-property transitions stay scoped to pinned tables, wrap tiles and selected rows, and table cells fence inherited washes", () => {
+    for (const row of [".ui-table__row", ".ui-items-view__item", ".ui-tree__row"]) {
+        const base = rules.find(rule => rule.selector === row)?.body ?? "";
+
+        assert.match(base, /transition:[^;]*background-color/, row);
+        assert.doesNotMatch(base, /transition:[^;]*--ui-row-wash/, row);
+        assert.doesNotMatch(base, /transition:[^;]*--ui-row-cursor-wash/, row);
+    }
+
+    assert.match(bodiesOf(".ui-table.ui-table--pinned > .ui-table__scroll > [data-ui-items-host] > .ui-table__row"), /transition:[^;]*--ui-row-wash/);
+    assert.match(bodiesOf(".ui-items-view--wrap > [data-ui-items-host] > .ui-items-view__item"), /transition:[^;]*--ui-row-wash/);
+    assert.match(bodiesOf(".ui-items-view--wrap > [data-ui-items-host] > .ui-items-view__item[data-ui-selected]"), /transition:[^;]*--ui-row-wash[^;]*--ui-row-cursor-wash/);
+    assert.match(bodiesOf(".ui-table > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-selected]"), /transition:[^;]*--ui-row-cursor-wash/);
+    assert.match(bodiesOf(".ui-items-view:not(.ui-items-view--wrap) > [data-ui-items-host] > .ui-items-view__item[data-ui-selected]"), /transition:[^;]*--ui-row-cursor-wash/);
+    assert.match(bodiesOf(".ui-tree > [data-ui-items-host] > .ui-tree__row[data-ui-selected]"), /transition:[^;]*--ui-row-cursor-wash/);
+
+    for (const cursorSelected of [
+        ".ui-table[role=\"table\"]:focus-within > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-selected]",
+        ".ui-table[role=\"grid\"]:focus:not([data-ui-pointer-focus]) > .ui-table__scroll > [data-ui-items-host] > .ui-table__row[data-ui-selected]",
+        ".ui-items-view[role=\"list\"]:not(.ui-items-view--wrap):focus-within > [data-ui-items-host] > .ui-items-view__item[data-ui-selected]",
+        ".ui-tree:focus:not([data-ui-pointer-focus]) > [data-ui-items-host] > .ui-tree__row[data-ui-selected]"
+    ]) {
+        const body = rules.filter(rule => splitTopSelectorList(rule.selector).includes(cursorSelected)).map(rule => rule.body).join("\n");
+
+        assert.match(body, /transition:/, cursorSelected);
+        assert.doesNotMatch(body, /transition:[^;]*(?:background-color|--ui-row-wash|--ui-row-cursor-wash)/, cursorSelected);
+    }
+
+    for (const fenced of [".ui-table__cell:not(.ui-table__cell--pinned)", ".ui-table__cell--pinned > *", ".ui-tree__node"]) {
+        const body = bodiesOf(fenced);
+
+        assert.match(body, /--ui-row-wash: initial;/, fenced);
+        assert.match(body, /--ui-row-cursor-wash: initial;/, fenced);
+    }
+});
+
+test("drag bars keep a crisp untransformed 1px line at rest and thicken on the compositor via scaleX(3) or scaleY(3) with inward split-edge origins", () => {
+    for (const bar of [".ui-grid-splitter.ui-orientation--vertical::before", ".ui-grid-splitter.ui-orientation--horizontal::before", ".ui-table__resizer::before"]) {
+        const rest = bodiesOf(bar);
+
+        assert.match(rest, /transform: none;/, bar);
+        assert.match(rest, /transition:[^;]*transform/, bar);
+        assert.doesNotMatch(rest, /transition:[^;]*(?:width|height|left|top)/, bar);
+    }
+
+    assert.match(bodiesOf(".ui-grid-splitter.ui-orientation--vertical[data-ui-splitting]::before"), /transform: scaleX\(3\);/);
+    assert.match(bodiesOf(".ui-grid-splitter.ui-orientation--horizontal[data-ui-splitting]::before"), /transform: scaleY\(3\);/);
+    assert.match(bodiesOf(".ui-table__resizer[data-ui-splitting]::before"), /transform: scaleX\(3\);/);
+    assert.match(bodiesOf(".ui-grid-splitter[data-ui-split-edge=\"before\"]::before"), /transform-origin: left top;/);
+    assert.match(bodiesOf(".ui-grid-splitter[data-ui-split-edge=\"after\"]::before"), /--ui-drag-bar-offset: calc\(100% - 1px\);[\s\S]*transform-origin: right bottom;/);
 });

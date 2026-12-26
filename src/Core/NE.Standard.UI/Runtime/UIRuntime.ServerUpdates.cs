@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using NE.Standard.UI.Abstractions.Binding;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
+using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Primitives.Recursive;
@@ -17,64 +17,60 @@ internal sealed partial class UIRuntime
     private readonly UIUpdateDispatcher _dispatcher;
 
     /// <summary>
-    /// Takes the queued updates a drain's change set carries: left to the flush, taken whole for it, and an answer queued its caller's
-    /// copy.
+    /// Takes the queued updates a drain's change set carries: left to the flush, or taken whole for it.
     /// </summary>
-    private ServerChangeSet TakePendingUpdatesNoLock(DrainTarget target)
+    private ServerChangeSet TakePendingUpdatesNoLock(DrainTarget target, out UIUpdateDispatcher.InlineDispatch flushDispatch)
     {
-        if (target.Whole)
+        flushDispatch = default;
+
+        if (!target.Whole)
+            return ServerChangeSet.Empty;
+
+        ServerChangeSet drained = DrainPendingUpdatesNoLock();
+
+        // In the hold that drained it: an answer drained after it is queued behind it.
+        if (target.Dispatch && !drained.IsEmpty)
         {
-            ServerChangeSet drained = DrainPendingUpdatesNoLock();
-
-            // In the hold that drained it: an answer drained after it is queued behind it.
-            if (target.Dispatch && !drained.IsEmpty)
-                QueueDrainedNoLock(drained, target.Sends);
-
-            return drained;
+            if (target.Awaited)
+                _ = _dispatcher.TryBeginAwaitedFlush(this, drained, out flushDispatch);
+            else
+                _dispatcher.Enqueue(this, drained);
         }
 
-        return target.AnswerFor is { } instanceId && target.Sends is { } sends
-            ? AnswerPendingUpdatesNoLock(instanceId, sends)
-            : ServerChangeSet.Empty;
-    }
-
-    /// <summary>Hands a drained set to the dispatcher, noting in <paramref name="sends"/>, where given, the send to wait for.</summary>
-    private void QueueDrainedNoLock(ServerChangeSet drained, DrainSends? sends)
-    {
-        if (sends is null)
-        {
-            _dispatcher.Enqueue(this, drained);
-            return;
-        }
-
-        // A later set of the same drain is sent after the earlier one, so its send is the one to wait for.
-        if (_dispatcher.EnqueueAwaited(this, drained) is { } sent)
-            sends.Sent = sent;
+        return drained;
     }
 
     /// <summary>
-    /// Queues one caller's copy of the queue in the dispatcher for that caller alone — behind every set drained before it, ahead of
-    /// every set drained after — and notes in <paramref name="sends"/> the send its answer waits for; answers the copy itself only
-    /// where the dispatcher took none: the caller not attached, the runtime stopping, nothing to send and nothing to wait for.
+    /// Claims or queues one caller's copy of the queue in the dispatcher for that caller alone — behind every set drained before it,
+    /// ahead of every set drained after — and outputs in <paramref name="dispatch"/> what the caller completes outside the state lock;
+    /// answers the copy itself only where the dispatcher took none: the caller not attached, the runtime stopping, nothing to send and
+    /// nothing to wait for.
     /// </summary>
     /// <remarks>
     /// The queue keeps the updates for the flush to send every other attached instance, and the caller's watermark moves past them
     /// as its copy is sent, so the flush does not send it them again: moved at once, it would cut from a set drained before the copy,
     /// still to be sent, updates the copy never carried.
     /// </remarks>
-    private ServerChangeSet AnswerPendingUpdatesNoLock(string instanceId, DrainSends sends)
+    private ServerChangeSet AnswerPendingUpdatesNoLock(string instanceId, out UIUpdateDispatcher.InlineDispatch dispatch)
     {
         // Nobody else to send them to: taken whole, and the flush has nothing left to do.
         var whole = !HasOtherAttachedInstance(instanceId);
-        ServerChangeSet copy = whole ? DrainPendingUpdatesNoLock() : CopyPendingUpdatesNoLock();
+        var attached = IsAttached(instanceId);
+        ServerChangeSet copy = whole
+            ? (attached ? DrainPendingUpdatesForSoleRecipientNoLock(instanceId) : DrainPendingUpdatesNoLock())
+            : CopyPendingUpdatesNoLock();
         var through = _updateSequence;
+
+        if (!attached)
+        {
+            dispatch = default;
+            return ChangesFor(instanceId, copy);
+        }
+
         Action? mark = whole || copy.IsEmpty ? null : () => MarkAnswered(instanceId, through);
 
-        if (IsAttached(instanceId) && _dispatcher.EnqueueAnswer(this, instanceId, copy, mark) is { } sent)
-        {
-            sends.Sent = sent;
+        if (_dispatcher.TryBeginAnswer(this, instanceId, copy, mark, out dispatch))
             return ServerChangeSet.Empty;
-        }
 
         return ChangesFor(instanceId, copy);
     }
@@ -89,6 +85,53 @@ internal sealed partial class UIRuntime
 
         KeepDrainedPastRenderNoLock();
         ClearPendingUpdatesNoLock();
+
+        return changes;
+    }
+
+    private ServerChangeSet DrainPendingUpdatesForSoleRecipientNoLock(string instanceId)
+    {
+        ServerChangeSet changes = CopyPendingUpdatesForRecipientNoLock(instanceId);
+
+        KeepDrainedPastRenderNoLock();
+        ClearPendingUpdatesNoLock();
+
+        return changes;
+    }
+
+    private ServerChangeSet CopyPendingUpdatesForRecipientNoLock(string instanceId)
+    {
+        if (_pendingUpdateCount == 0)
+            return ServerChangeSet.Empty;
+
+        var included = 0;
+
+        for (var i = 0; i < _pendingUpdates.Count; i++)
+        {
+            if (_pendingUpdates[i].Update is { } update && !IsExcludedForInstance(update, instanceId))
+                included++;
+        }
+
+        if (included == 0)
+            return ServerChangeSet.Empty;
+
+        ServerUIUpdate[] updates = new ServerUIUpdate[included];
+        var sequences = new long[included];
+        var next = 0;
+
+        for (var i = 0; i < _pendingUpdates.Count; i++)
+        {
+            PendingUpdate pending = _pendingUpdates[i];
+
+            if (pending.Update is not { } update || IsExcludedForInstance(update, instanceId))
+                continue;
+
+            updates[next] = update;
+            sequences[next++] = pending.Sequence;
+        }
+
+        ServerChangeSet changes = new() { Updates = updates, Sequences = sequences };
+        changes.Validate();
 
         return changes;
     }
@@ -134,28 +177,16 @@ internal sealed partial class UIRuntime
     private readonly record struct PendingUpdate(ServerUIUpdate? Update, long Sequence);
 
     /// <summary>Who a drain's change set goes to, which decides what it takes from the queue.</summary>
-    private readonly record struct DrainTarget(bool Whole, bool Dispatch, string? AnswerFor, DrainSends? Sends)
+    private readonly record struct DrainTarget(bool Whole, bool Dispatch, bool Awaited)
     {
         /// <summary>Nobody: what the drain moved into the queue is left there for the flush.</summary>
         public static DrainTarget Leave => default;
 
         /// <summary>Every attached instance, through the dispatcher, handed each set in the hold that drained it.</summary>
-        public static DrainTarget Dispatched => new(Whole: true, Dispatch: true, AnswerFor: null, Sends: null);
+        public static DrainTarget Dispatched => new(Whole: true, Dispatch: true, Awaited: false);
 
-        /// <summary>Every attached instance, through the dispatcher, the caller learning which send to wait for.</summary>
-        public static DrainTarget DispatchedAwaited(DrainSends sends) => new(Whole: true, Dispatch: true, AnswerFor: null, sends);
-
-        /// <summary>One caller, whose copy of the queue the dispatcher sends it, and whose answer learns which send to wait for.</summary>
-        public static DrainTarget Answer(string instanceId, DrainSends sends) => new(Whole: false, Dispatch: false, instanceId, sends);
-    }
-
-    /// <summary>
-    /// What a drain's caller waits for before it goes — an answer, an explicit flush: the send of what it queued, behind every set
-    /// drained before it; filled in the drain, under the state lock, and read once the drain is over.
-    /// </summary>
-    private sealed class DrainSends
-    {
-        public Task? Sent { get; set; }
+        /// <summary>Every attached instance, drained inline when idle or awaited behind an active drain.</summary>
+        public static DrainTarget DispatchedAwaited => new(Whole: true, Dispatch: true, Awaited: true);
     }
 
     private void ClearPendingUpdatesNoLock()
@@ -220,7 +251,9 @@ internal sealed partial class UIRuntime
         if (!View.Bindings.TryGetControllerProperties(path, out IReadOnlyList<CompiledUIBinding> bindings, out var materializedParameters))
             return;
 
-        var value = TryGetControllerValue(path);
+        var hasWhole = _wholeLists.Count > 0 || _premarkedWholeLists.Count > 0;
+        var readValue = false;
+        object? value = null;
 
         // Every binding here reads the same path, so its row is asked once, by the first binding that needs the answer.
         bool? content = null;
@@ -232,8 +265,49 @@ internal sealed partial class UIRuntime
             if (!TryAddressPush(binding, materializedParameters, out var dynamicParameters))
                 continue;
 
+            if (hasWhole && IsInsideWholeOrPremarkedListNoLock(binding.Address.Component.Id, dynamicParameters))
+                continue;
+
+            if (!readValue)
+            {
+                value = TryGetControllerValue(path);
+                readValue = true;
+            }
+
             AddPendingUpdateNoLock(BuildServerValueNoLock(binding, path, dynamicParameters, value, ref content));
         }
+    }
+
+    private bool IsInsideWholeOrPremarkedListNoLock(UIComponentId componentId, object?[] dynamicParameters)
+    {
+        if (dynamicParameters.Length == 0)
+            return false;
+
+        IReadOnlyList<UIComponentId> scopes = View.Graph.GetItemScopes(componentId);
+        var limit = Math.Min(scopes.Count, dynamicParameters.Length);
+
+        for (var depth = 0; depth < limit; depth++)
+        {
+            if (dynamicParameters[depth] is not null
+                && View.Graph.TryGet(scopes[depth], out UIComponentNode? root)
+                && root.ParentId is UIComponentId hostId
+                && IsWholeOrPremarkedNoLock(new UIComponentAddress(hostId, TakeTrimmedDynamicParameters(dynamicParameters, depth))))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static object?[] TakeTrimmedDynamicParameters(object?[] dynamicParameters, int count)
+    {
+        var length = Math.Min(count, dynamicParameters.Length);
+
+        while (length > 0 && dynamicParameters[length - 1] is null)
+            length--;
+
+        return length == 0 ? [] : TakeDynamicParameters(dynamicParameters, length);
     }
 
     /// <summary>
@@ -298,11 +372,16 @@ internal sealed partial class UIRuntime
         if (!View.Bindings.TryGetControllerDescendantProperties(path, out IReadOnlyList<CompiledUIBinding> bindings, out var baseParameters))
             return;
 
+        var hasWhole = _wholeLists.Count > 0 || _premarkedWholeLists.Count > 0;
+
         for (var i = 0; i < bindings.Count; i++)
         {
             CompiledUIBinding binding = bindings[i];
 
             if (!TryAddressPush(binding, baseParameters, out var dynamicParameters))
+                continue;
+
+            if (hasWhole && IsInsideWholeOrPremarkedListNoLock(binding.Address.Component.Id, dynamicParameters))
                 continue;
 
             AddPendingUpdateNoLock(BuildServerValueNoLock(binding, View.Bindings.MaterializePath(binding, baseParameters), dynamicParameters));

@@ -9,10 +9,10 @@ components as a reader does and read what the page received.
 await using UITestApp app = UITestApp.Create<AppStartup>(services => services.AddSingleton<IClock>(fake));
 UITestPage page = await app.OpenAsync("/sign-up", session => session.SignIn("robin", roles: ["admin"]));
 
-UITestComponent email = page.ComponentBoundTo(nameof(SignUpController.Email));
+UIClientComponent email = page.ComponentBoundTo(nameof(SignUpController.Email));
 
 await email.SetValueAsync("not-an-email");
-UITestCommandResult submit = await page.ComponentNamed("Create account").ClickAsync();
+UIClientCommandResult submit = await page.ComponentNamed("Create account").ClickAsync();
 
 Assert.Equal("That does not look like an email address.", email.ValidationMessage);
 Assert.False(submit.Sent);
@@ -29,7 +29,7 @@ MSTest read it alike.
 dotnet add package NE.Standard.UI.Testing
 ```
 
-It brings its namespace, `NE.Standard.UI.Testing`, as a global using; a project that sets `NEStandardUIImplicitUsings`
+It brings `NE.Standard.UI.Testing` and `NE.Standard.UI.Client` as global usings; a project that sets `NEStandardUIImplicitUsings`
 to `false` writes its own. It needs no platform: the web host is not installed, and the application's own project is
 all a test project references beside it.
 
@@ -71,7 +71,7 @@ gives (an argument the command has no parameter for, a `Root` binding a row's it
 - `page.Component("chat-conversation")` — by the id the view gave it.
 - `page.Dialog("delete-chat")` — the root component of a declared dialog, so `page.Dialog(key).ComponentNamed(...)` and `page.Dialog(key).ComponentBoundTo(...)` scope inside that dialog whether open or closed.
 - `page.ComponentBoundTo(nameof(SignUpController.Email))` or `page.ComponentBoundTo<SignUpController>(c => c.Email)` —
-  by the controller path its value, its items or another property is bound to (and on a `UITestComponent`, within its subtree; on the page, closed dialogs are skipped and the active modal dialog wins over components behind it).
+  by the controller path its value, its items or another property is bound to (and on a `UIClientComponent`, within its subtree; on the page, closed dialogs are skipped and the active modal dialog wins over components behind it).
 - `page.ComponentNamed("Create account")` — by what a reader knows it by: its title, accessible name or tooltip, as
   written or in the page's language (skipping closed dialogs outside their scope and preferring visible components in the active modal dialog over components behind it).
 
@@ -109,12 +109,12 @@ filters and authorization all run:
   server (or, under `OnSubmit`, held for its form — row fields included — while a push waits behind the edit until a
   `DiscardFormEffect`), its change command, its blur rules. A number or a date past its `Min`/`Max` stays in the field,
   refused in words, and is not sent; a value no reader could give — a slider past its bounds, a negative where none is
-  taken — throws. It answers a `UITestCommandResult`: refused for a value the page or the server refused, else what the
+  taken — throws. It answers a `UIClientCommandResult`: refused for a value the page or the server refused, else what the
   change command did.
 - `ClickAsync()` presses: a button submitting a form is refused while a field of the form is in error, as the browser
   refuses it, and the result says so (`Sent` false); a surface or a file tile whose `Clickable` is false throws, as the
   browser lets its click go by.
-- `RenameAsync(title)` on a `UITestComponent` or `UITestRow` writes the new caption through `RenamedTitle` and runs any
+- `RenameAsync(title)` on a `UIClientComponent` or `UIClientRow` writes the new caption through `RenamedTitle` and runs any
   `OnRename` / `OnItemRename` command, respecting `Renamable`, `CanRename` and one-shot `RenameItemEffect` grants.
 - `DispatchAsync(eventName, eventKeys)` raises any event a component declares; one that submits its field's form (a
   code field's save, `IFormSubmittingComponent`) sends the form's held values first.
@@ -130,7 +130,7 @@ filters and authorization all run:
 - `page.HideAsync()` / `ShowAsync()` take the page off screen and back (`HasVisibleViewers`), and
   `ReportNotificationPermissionAsync(...)` reports the browser's answer to the prompt.
 
-Every act answers with a `UITestCommandResult`: whether a command reached the server, whether it succeeded, its error,
+Every act answers with a `UIClientCommandResult`: whether a command reached the server, whether it succeeded, its error,
 and the effects the page received while it ran.
 
 ## What it does not model

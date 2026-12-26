@@ -77,6 +77,6 @@ public sealed class ImageCropRenderTests
         public static string ViewKey => "test.image-crop-multiple";
 
         protected override IVisualComponent CreateContent()
-            => new ImageInputComponent().SetMultiple(true).SetCrop(UIImageCrop.Circle);
+            => new ImageInputComponent().SetVariant(UIImageInputVariant.Tiles).SetCrop(UIImageCrop.Circle);
     }
 }

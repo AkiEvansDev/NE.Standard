@@ -753,6 +753,781 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
         return RecursiveChange.Move(RecursivePath.Empty, oldIndex, newIndex, count: 1, itemIds);
     }
 
+    /// <summary>
+    /// Replaces the entire contents of the collection atomically, reusing instances already held and emitting a refill pair when non-empty.
+    /// </summary>
+    public void ReplaceAll(IEnumerable<T> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+
+        T[] buffer = [.. items];
+        HashSet<T> uniqueItems = new(buffer.Length, ReferenceEqualityComparer.Instance);
+        HashSet<string>? uniqueIds = _itemsById is null ? null : new(buffer.Length, StringComparer.Ordinal);
+        var bufferIds = _itemsById is null ? [] : new string[buffer.Length];
+
+        for (var i = 0; i < buffer.Length; i++)
+        {
+            T item = buffer[i];
+
+            ArgumentNullException.ThrowIfNull(item);
+
+            if (!uniqueItems.Add(item))
+                throw new InvalidOperationException("The same recursive node instance cannot appear more than once in the same collection.");
+
+            if (uniqueIds is not null)
+            {
+                var id = GetItemId(item);
+
+                if (!uniqueIds.Add(id))
+                    throw new InvalidOperationException($"Duplicate recursive item id '{id}'.");
+
+                bufferIds[i] = id;
+            }
+        }
+
+        int oldCount;
+        T[] removedItems;
+        T[]? attachedItems = null;
+        ItemForwarder[]? attachedForwarders = null;
+        RecursiveChange firstChange;
+        RecursiveChange? secondChange = null;
+
+        lock (_sync)
+        {
+            oldCount = _items.Count;
+
+            if (oldCount == 0 && buffer.Length == 0)
+                return;
+
+            for (var i = 0; i < buffer.Length; i++)
+                buffer[i].EnsureCanAttach(this, this);
+
+            if (buffer.Length == 0)
+            {
+                removedItems = [.. _items];
+                _items.Clear();
+                _indicesByItem.Clear();
+                _itemsById?.Clear();
+                _forwardersByItem.Clear();
+                firstChange = RecursiveChange.Reset(RecursivePath.Empty);
+            }
+            else
+            {
+                List<T>? leaving = null;
+
+                for (var i = 0; i < oldCount; i++)
+                {
+                    T existing = _items[i];
+
+                    if (!uniqueItems.Contains(existing))
+                    {
+                        (leaving ??= []).Add(existing);
+                        _ = _forwardersByItem.Remove(existing);
+                    }
+                }
+
+                removedItems = leaving is null ? [] : [.. leaving];
+
+                List<T>? entering = null;
+                List<ItemForwarder>? enteringForwarders = null;
+                var capturedItems = new object[buffer.Length];
+
+                for (var i = 0; i < buffer.Length; i++)
+                {
+                    T item = buffer[i];
+                    var alreadyOwned = _indicesByItem.ContainsKey(item);
+                    ItemForwarder forwarder = GetOrCreateForwarderNoLock(item);
+
+                    if (!alreadyOwned)
+                    {
+                        (entering ??= []).Add(item);
+                        (enteringForwarders ??= []).Add(forwarder);
+                    }
+
+                    capturedItems[i] = item;
+                }
+
+                _items.Clear();
+                _items.AddRange(buffer);
+                _indicesByItem.Clear();
+                _itemsById?.Clear();
+
+                for (var i = 0; i < buffer.Length; i++)
+                {
+                    _indicesByItem.Add(buffer[i], i);
+                    _itemsById?.Add(bufferIds[i], buffer[i]);
+                }
+
+                attachedItems = entering?.ToArray();
+                attachedForwarders = enteringForwarders?.ToArray();
+
+                RecursiveChange addChange = RecursiveChange.AddWithItems(RecursivePath.Empty, 0, buffer.Length, bufferIds, capturedItems);
+
+                if (oldCount == 0)
+                {
+                    firstChange = addChange;
+                }
+                else
+                {
+                    firstChange = RecursiveChange.Reset(RecursivePath.Empty);
+                    secondChange = addChange;
+                }
+            }
+        }
+
+        if (removedItems.Length > 0)
+            ReleaseRemoved(removedItems);
+
+        if (attachedItems is { Length: > 0 } && attachedForwarders is not null)
+        {
+            HashSet<RecursiveObservable> visited = new(attachedItems.Length, ReferenceEqualityComparer.Instance);
+
+            for (var i = 0; i < attachedItems.Length; i++)
+            {
+                attachedItems[i].AttachOwner(this, this);
+                attachedItems[i].SetNotifier(attachedForwarders[i].Notify, visited);
+            }
+        }
+
+        Notify(firstChange);
+
+        if (secondChange is not null)
+            Notify(secondChange);
+
+        if (oldCount != buffer.Length)
+            NotifyCountChanged();
+    }
+
+    /// <summary>
+    /// Reconciles a keyed collection to <paramref name="desired"/> with coalesced removals, minimal moves, coalesced additions, and either targeted <paramref name="update"/> callbacks or instance replacements.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The item type has no key: it is not an <see cref="IBindableItem"/>.</exception>
+    public void Sync(IReadOnlyList<T> desired, Action<T, T>? update = null)
+    {
+        ArgumentNullException.ThrowIfNull(desired);
+
+        Dictionary<string, T> itemsById = KeyIndex;
+        var targetCount = desired.Count;
+        T[] target = new T[targetCount];
+        var targetIds = new string[targetCount];
+        Dictionary<string, int> targetIndexById = new(targetCount, StringComparer.Ordinal);
+        HashSet<T> uniqueInstances = new(targetCount, ReferenceEqualityComparer.Instance);
+
+        for (var i = 0; i < targetCount; i++)
+        {
+            T item = desired[i];
+
+            ArgumentNullException.ThrowIfNull(item);
+
+            var id = GetItemId(item);
+
+            if (!targetIndexById.TryAdd(id, i))
+                throw new InvalidOperationException($"Duplicate recursive item id '{id}'.");
+
+            if (!uniqueInstances.Add(item))
+                throw new InvalidOperationException("The same recursive node instance cannot appear more than once in the same collection.");
+
+            target[i] = item;
+            targetIds[i] = id;
+        }
+
+        int oldCount;
+        T[] removedItems;
+        T[]? attachedItems;
+        ItemForwarder[]? attachedForwarders;
+        List<RecursiveChange>? changes = null;
+        List<(T Existing, T Desired)>? updatesToRun = null;
+
+        lock (_sync)
+        {
+            oldCount = _items.Count;
+
+            if (oldCount == 0 && targetCount == 0)
+                return;
+
+            for (var i = 0; i < targetCount; i++)
+            {
+                if (!itemsById.TryGetValue(targetIds[i], out T? existing))
+                {
+                    EnsureItemCanBeAttachedNoLock(target[i]);
+                    target[i].EnsureCanAttach(this, this);
+                }
+                else if (update is null && !ReferenceEquals(existing, target[i]))
+                {
+                    EnsureItemCanBeAttachedNoLock(target[i]);
+                    target[i].EnsureCanAttach(this, this);
+                }
+            }
+
+            List<(int Start, int Count)>? removeRuns = null;
+            List<T> survivors = [with(Math.Min(oldCount, targetCount))];
+            List<int> survivorRanks = [with(Math.Min(oldCount, targetCount))];
+
+            for (var i = 0; i < oldCount; i++)
+            {
+                T current = _items[i];
+                var id = GetItemId(current);
+
+                if (targetIndexById.TryGetValue(id, out var desiredRank))
+                {
+                    survivors.Add(current);
+                    survivorRanks.Add(desiredRank);
+                    continue;
+                }
+
+                if (removeRuns is { Count: > 0 } && removeRuns[^1].Start + removeRuns[^1].Count == i)
+                    removeRuns[^1] = (removeRuns[^1].Start, removeRuns[^1].Count + 1);
+                else
+                    (removeRuns ??= []).Add((i, 1));
+            }
+
+            List<T>? leaving = null;
+
+            if (removeRuns is not null)
+            {
+                var taken = 0;
+
+                for (var r = 0; r < removeRuns.Count; r++)
+                {
+                    (var start, var count) = removeRuns[r];
+                    (changes ??= []).Add(RecursiveChange.Remove(RecursivePath.Empty, start - taken, count, GetItemIdsNoLock(start, count)));
+
+                    for (var j = 0; j < count; j++)
+                    {
+                        T gone = _items[start + j];
+                        (leaving ??= []).Add(gone);
+                        RemoveMapsNoLock(gone);
+                    }
+
+                    taken += count;
+                }
+            }
+
+            if (HasReorderedSurvivors(survivorRanks))
+                ComputeMinimalMoves(survivors, survivorRanks, targetCount, ref changes);
+
+            List<T>? entering = null;
+            List<ItemForwarder>? enteringForwarders = null;
+            List<RecursiveChange>? replaceChanges = null;
+            T[] finalItems = new T[targetCount];
+            var addRunStart = -1;
+            var replaceRunStart = -1;
+
+            for (var i = 0; i < targetCount; i++)
+            {
+                T desiredItem = target[i];
+                var id = targetIds[i];
+
+                if (!itemsById.TryGetValue(id, out T? survivor))
+                {
+                    FlushReplaceRun(ref replaceRunStart, i, target, targetIds, ref replaceChanges);
+
+                    if (addRunStart < 0)
+                        addRunStart = i;
+
+                    finalItems[i] = desiredItem;
+                    (entering ??= []).Add(desiredItem);
+                    (enteringForwarders ??= []).Add(GetOrCreateForwarderNoLock(desiredItem));
+                    continue;
+                }
+
+                FlushAddRun(ref addRunStart, i, target, targetIds, ref changes);
+
+                if (update is not null)
+                {
+                    finalItems[i] = survivor;
+                    (updatesToRun ??= []).Add((survivor, desiredItem));
+                }
+                else if (ReferenceEquals(survivor, desiredItem))
+                {
+                    FlushReplaceRun(ref replaceRunStart, i, target, targetIds, ref replaceChanges);
+                    finalItems[i] = survivor;
+                }
+                else
+                {
+                    if (replaceRunStart < 0)
+                        replaceRunStart = i;
+
+                    finalItems[i] = desiredItem;
+                    (leaving ??= []).Add(survivor);
+                    _ = _forwardersByItem.Remove(survivor);
+                    (entering ??= []).Add(desiredItem);
+                    (enteringForwarders ??= []).Add(GetOrCreateForwarderNoLock(desiredItem));
+                }
+            }
+
+            FlushAddRun(ref addRunStart, targetCount, target, targetIds, ref changes);
+            FlushReplaceRun(ref replaceRunStart, targetCount, target, targetIds, ref replaceChanges);
+
+            if (replaceChanges is not null)
+                (changes ??= []).AddRange(replaceChanges);
+
+            removedItems = leaving is null ? [] : [.. leaving];
+            attachedItems = entering?.ToArray();
+            attachedForwarders = enteringForwarders?.ToArray();
+
+            if (changes is not null)
+            {
+                _items.Clear();
+                _items.AddRange(finalItems);
+                _indicesByItem.Clear();
+                itemsById.Clear();
+
+                for (var i = 0; i < targetCount; i++)
+                {
+                    _indicesByItem.Add(finalItems[i], i);
+                    itemsById.Add(targetIds[i], finalItems[i]);
+                }
+            }
+        }
+
+        if (removedItems.Length > 0)
+            ReleaseRemoved(removedItems);
+
+        if (attachedItems is { Length: > 0 } && attachedForwarders is not null)
+        {
+            HashSet<RecursiveObservable> visited = new(attachedItems.Length, ReferenceEqualityComparer.Instance);
+
+            for (var i = 0; i < attachedItems.Length; i++)
+            {
+                attachedItems[i].AttachOwner(this, this);
+                attachedItems[i].SetNotifier(attachedForwarders[i].Notify, visited);
+            }
+        }
+
+        if (changes is not null)
+        {
+            for (var i = 0; i < changes.Count; i++)
+                Notify(changes[i]);
+        }
+
+        if (oldCount != targetCount)
+            NotifyCountChanged();
+
+        if (updatesToRun is not null)
+        {
+            for (var i = 0; i < updatesToRun.Count; i++)
+                update!(updatesToRun[i].Existing, updatesToRun[i].Desired);
+        }
+    }
+
+    /// <summary>
+    /// Reconciles a keyed collection to <paramref name="desired"/> sources with coalesced removals, minimal moves, coalesced additions, and optional <paramref name="update"/> callbacks without allocating <typeparamref name="T"/> instances for surviving keys.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The item type has no key: it is not an <see cref="IBindableItem"/>.</exception>
+    public void Sync<TSource>(
+        IReadOnlyList<TSource> desired,
+        Func<TSource, string> keySelector,
+        Func<TSource, T> create,
+        Action<T, TSource>? update = null)
+    {
+        ArgumentNullException.ThrowIfNull(desired);
+        ArgumentNullException.ThrowIfNull(keySelector);
+        ArgumentNullException.ThrowIfNull(create);
+
+        Dictionary<string, T> itemsById = KeyIndex;
+        var targetCount = desired.Count;
+        TSource[] targetSources = new TSource[targetCount];
+        var targetIds = new string[targetCount];
+        Dictionary<string, int> targetIndexById = new(targetCount, StringComparer.Ordinal);
+
+        for (var i = 0; i < targetCount; i++)
+        {
+            TSource source = desired[i] ?? throw new ArgumentNullException(nameof(desired));
+
+            var id = keySelector(source);
+
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                throw new InvalidOperationException(
+                    $"Source at index {i} produced no id. Every item in a recursive collection needs a stable " +
+                    $"'{nameof(IBindableItem)}.{nameof(IBindableItem.Id)}'.");
+            }
+
+            if (!targetIndexById.TryAdd(id, i))
+                throw new InvalidOperationException($"Duplicate recursive item id '{id}'.");
+
+            targetSources[i] = source;
+            targetIds[i] = id;
+        }
+
+        int oldCount;
+        T[] removedItems;
+        T[]? attachedItems;
+        ItemForwarder[]? attachedForwarders;
+        List<RecursiveChange>? changes = null;
+        List<(T Existing, TSource Desired)>? updatesToRun = null;
+
+        lock (_sync)
+        {
+            oldCount = _items.Count;
+
+            if (oldCount == 0 && targetCount == 0)
+                return;
+
+            T?[] createdByTarget = new T?[targetCount];
+            HashSet<T>? uniqueCreated = null;
+
+            for (var i = 0; i < targetCount; i++)
+            {
+                if (itemsById.ContainsKey(targetIds[i]))
+                    continue;
+
+                T created = create(targetSources[i]);
+
+                ArgumentNullException.ThrowIfNull(created);
+
+                var createdId = GetItemId(created);
+
+                if (!string.Equals(createdId, targetIds[i], StringComparison.Ordinal))
+                    throw new InvalidOperationException($"Created recursive item id '{createdId}' does not match selected key '{targetIds[i]}'.");
+
+                if (!(uniqueCreated ??= [with(ReferenceEqualityComparer.Instance)]).Add(created))
+                    throw new InvalidOperationException("The same recursive node instance cannot appear more than once in the same collection.");
+
+                EnsureItemCanBeAttachedNoLock(created);
+                created.EnsureCanAttach(this, this);
+                createdByTarget[i] = created;
+            }
+
+            if (_items.Count != oldCount)
+                throw new InvalidOperationException("The collection cannot be modified while creating items during Sync.");
+
+            List<(int Start, int Count)>? removeRuns = null;
+            List<T> survivors = [with(Math.Min(oldCount, targetCount))];
+            List<int> survivorRanks = [with(Math.Min(oldCount, targetCount))];
+
+            for (var i = 0; i < oldCount; i++)
+            {
+                T current = _items[i];
+                var id = GetItemId(current);
+
+                if (targetIndexById.TryGetValue(id, out var desiredRank))
+                {
+                    survivors.Add(current);
+                    survivorRanks.Add(desiredRank);
+                    continue;
+                }
+
+                if (removeRuns is { Count: > 0 } && removeRuns[^1].Start + removeRuns[^1].Count == i)
+                    removeRuns[^1] = (removeRuns[^1].Start, removeRuns[^1].Count + 1);
+                else
+                    (removeRuns ??= []).Add((i, 1));
+            }
+
+            List<T>? leaving = null;
+
+            if (removeRuns is not null)
+            {
+                var taken = 0;
+
+                for (var r = 0; r < removeRuns.Count; r++)
+                {
+                    (var start, var count) = removeRuns[r];
+                    (changes ??= []).Add(RecursiveChange.Remove(RecursivePath.Empty, start - taken, count, GetItemIdsNoLock(start, count)));
+
+                    for (var j = 0; j < count; j++)
+                    {
+                        T gone = _items[start + j];
+                        (leaving ??= []).Add(gone);
+                        RemoveMapsNoLock(gone);
+                    }
+
+                    taken += count;
+                }
+            }
+
+            if (HasReorderedSurvivors(survivorRanks))
+                ComputeMinimalMoves(survivors, survivorRanks, targetCount, ref changes);
+
+            List<T>? entering = null;
+            List<ItemForwarder>? enteringForwarders = null;
+            T[] finalItems = new T[targetCount];
+            var addRunStart = -1;
+
+            for (var i = 0; i < targetCount; i++)
+            {
+                var id = targetIds[i];
+
+                if (!itemsById.TryGetValue(id, out T? survivor))
+                {
+                    if (addRunStart < 0)
+                        addRunStart = i;
+
+                    T added = createdByTarget[i]!;
+
+                    finalItems[i] = added;
+                    (entering ??= []).Add(added);
+                    (enteringForwarders ??= []).Add(GetOrCreateForwarderNoLock(added));
+                    continue;
+                }
+
+                FlushAddRun(ref addRunStart, i, finalItems, targetIds, ref changes);
+                finalItems[i] = survivor;
+
+                if (update is not null)
+                    (updatesToRun ??= []).Add((survivor, targetSources[i]));
+            }
+
+            FlushAddRun(ref addRunStart, targetCount, finalItems, targetIds, ref changes);
+
+            removedItems = leaving is null ? [] : [.. leaving];
+            attachedItems = entering?.ToArray();
+            attachedForwarders = enteringForwarders?.ToArray();
+
+            if (changes is not null)
+            {
+                _items.Clear();
+                _items.AddRange(finalItems);
+                _indicesByItem.Clear();
+                itemsById.Clear();
+
+                for (var i = 0; i < targetCount; i++)
+                {
+                    _indicesByItem.Add(finalItems[i], i);
+                    itemsById.Add(targetIds[i], finalItems[i]);
+                }
+            }
+        }
+
+        if (removedItems.Length > 0)
+            ReleaseRemoved(removedItems);
+
+        if (attachedItems is { Length: > 0 } && attachedForwarders is not null)
+        {
+            HashSet<RecursiveObservable> visited = new(attachedItems.Length, ReferenceEqualityComparer.Instance);
+
+            for (var i = 0; i < attachedItems.Length; i++)
+            {
+                attachedItems[i].AttachOwner(this, this);
+                attachedItems[i].SetNotifier(attachedForwarders[i].Notify, visited);
+            }
+        }
+
+        if (changes is not null)
+        {
+            for (var i = 0; i < changes.Count; i++)
+                Notify(changes[i]);
+        }
+
+        if (oldCount != targetCount)
+            NotifyCountChanged();
+
+        if (updatesToRun is not null)
+        {
+            for (var i = 0; i < updatesToRun.Count; i++)
+                update!(updatesToRun[i].Existing, updatesToRun[i].Desired);
+        }
+    }
+
+    private static bool HasReorderedSurvivors(List<int> survivorRanks)
+    {
+        for (var i = 1; i < survivorRanks.Count; i++)
+        {
+            if (survivorRanks[i - 1] > survivorRanks[i])
+                return true;
+        }
+
+        return false;
+    }
+
+    private static void ComputeMinimalMoves(List<T> survivors, List<int> survivorRanks, int targetCount, ref List<RecursiveChange>? changes)
+    {
+        var count = survivors.Count;
+        var tails = new int[count];
+        var previous = new int[count];
+        var lisLength = 0;
+
+        for (var i = 0; i < count; i++)
+        {
+            var rank = survivorRanks[i];
+            var lo = 0;
+            var hi = lisLength;
+
+            while (lo < hi)
+            {
+                var mid = lo + ((hi - lo) >> 1);
+
+                if (survivorRanks[tails[mid]] < rank)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+
+            previous[i] = lo > 0 ? tails[lo - 1] : -1;
+            tails[lo] = i;
+
+            if (lo == lisLength)
+                lisLength++;
+        }
+
+        var inLis = new bool[count];
+
+        for (var cursor = tails[lisLength - 1]; cursor >= 0; cursor = previous[cursor])
+            inLis[cursor] = true;
+
+        var survivorAtTarget = new int[targetCount];
+        Array.Fill(survivorAtTarget, -1);
+
+        for (var i = 0; i < count; i++)
+            survivorAtTarget[survivorRanks[i]] = i;
+
+        var sortedSurvivors = new int[count];
+        var sortedCount = 0;
+
+        for (var t = 0; t < targetCount; t++)
+        {
+            if (survivorAtTarget[t] >= 0)
+                sortedSurvivors[sortedCount++] = survivorAtTarget[t];
+        }
+
+        var moveCount = count - lisLength;
+        var totalSlots = count + moveCount;
+        var nextSlot = new int[totalSlots];
+        var prevSlot = new int[totalSlots];
+
+        for (var i = 0; i < count; i++)
+        {
+            prevSlot[i] = i - 1;
+            nextSlot[i] = i + 1 < count ? i + 1 : -1;
+        }
+
+        var headSlot = 0;
+        var currentSlot = new int[count];
+
+        for (var i = 0; i < count; i++)
+            currentSlot[i] = i;
+
+        var moveUsers = new int[moveCount];
+        var moveOldSlots = new int[moveCount];
+        var moveNewSlots = new int[moveCount];
+        var recordedMoves = 0;
+        var freeSlot = count;
+
+        for (var p = 0; p < count; p++)
+        {
+            var user = sortedSurvivors[p];
+
+            if (inLis[user])
+                continue;
+
+            var oldSlot = currentSlot[user];
+            var newSlot = freeSlot++;
+
+            if (p == 0)
+            {
+                prevSlot[newSlot] = -1;
+                nextSlot[newSlot] = headSlot;
+                prevSlot[headSlot] = newSlot;
+                headSlot = newSlot;
+            }
+            else
+            {
+                var anchorSlot = currentSlot[sortedSurvivors[p - 1]];
+                var afterAnchor = nextSlot[anchorSlot];
+                prevSlot[newSlot] = anchorSlot;
+                nextSlot[newSlot] = afterAnchor;
+                nextSlot[anchorSlot] = newSlot;
+
+                if (afterAnchor >= 0)
+                    prevSlot[afterAnchor] = newSlot;
+            }
+
+            currentSlot[user] = newSlot;
+            moveUsers[recordedMoves] = user;
+            moveOldSlots[recordedMoves] = oldSlot;
+            moveNewSlots[recordedMoves] = newSlot;
+            recordedMoves++;
+        }
+
+        var coord = new int[totalSlots];
+        var nextCoord = 1;
+
+        for (var slot = headSlot; slot >= 0; slot = nextSlot[slot])
+            coord[slot] = nextCoord++;
+
+        var bit = new int[totalSlots + 1];
+
+        for (var i = 0; i < count; i++)
+            bit[coord[i]] = 1;
+
+        for (var idx = 1; idx <= totalSlots; idx++)
+        {
+            var parent = idx + (idx & -idx);
+
+            if (parent <= totalSlots)
+                bit[parent] += bit[idx];
+        }
+
+        for (var step = 0; step < recordedMoves; step++)
+        {
+            var user = moveUsers[step];
+            var oldCoord = coord[moveOldSlots[step]];
+            var newCoord = coord[moveNewSlots[step]];
+            var oldIndex = FenwickSum(bit, oldCoord) - 1;
+            FenwickAdd(bit, oldCoord, -1);
+            var newIndex = FenwickSum(bit, newCoord);
+            FenwickAdd(bit, newCoord, 1);
+
+            if (oldIndex != newIndex)
+                (changes ??= []).Add(RecursiveChange.Move(RecursivePath.Empty, oldIndex, newIndex, count: 1, [GetItemId(survivors[user])]));
+        }
+    }
+
+    private static int FenwickSum(int[] bit, int index)
+    {
+        var sum = 0;
+
+        for (var i = index; i > 0; i -= i & -i)
+            sum += bit[i];
+
+        return sum;
+    }
+
+    private static void FenwickAdd(int[] bit, int index, int delta)
+    {
+        for (var i = index; i < bit.Length; i += i & -i)
+            bit[i] += delta;
+    }
+
+    private static void FlushReplaceRun(ref int runStart, int runEnd, T[] target, string[] targetIds, ref List<RecursiveChange>? replaceChanges)
+    {
+        if (runStart < 0)
+            return;
+
+        var count = runEnd - runStart;
+        var ids = new string[count];
+        var captured = new object[count];
+
+        for (var i = 0; i < count; i++)
+        {
+            ids[i] = targetIds[runStart + i];
+            captured[i] = target[runStart + i];
+        }
+
+        (replaceChanges ??= []).Add(RecursiveChange.ReplaceWithItems(RecursivePath.Empty, runStart, count, ids, ids, captured));
+        runStart = -1;
+    }
+
+    private static void FlushAddRun(ref int runStart, int runEnd, T[] target, string[] targetIds, ref List<RecursiveChange>? changes)
+    {
+        if (runStart < 0)
+            return;
+
+        var count = runEnd - runStart;
+        var ids = new string[count];
+        var captured = new object[count];
+
+        for (var i = 0; i < count; i++)
+        {
+            ids[i] = targetIds[runStart + i];
+            captured[i] = target[runStart + i];
+        }
+
+        (changes ??= []).Add(RecursiveChange.AddWithItems(RecursivePath.Empty, runStart, count, ids, captured));
+        runStart = -1;
+    }
+
     /// <inheritdoc />
     IEnumerator IEnumerable.GetEnumerator()
         => GetEnumerator();

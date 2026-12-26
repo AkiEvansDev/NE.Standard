@@ -6,6 +6,7 @@ using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
+using NE.Standard.UI.Generators.ClientEffects;
 using NE.Standard.UI.Generators.ComponentProperties;
 using NE.Standard.UI.Generators.RecursiveMembers;
 using Xunit;
@@ -243,7 +244,7 @@ public sealed class GeneratorIncrementalityTests
     [Fact]
     public void ModelsHoldNoRoslynObjects()
     {
-        Type[] models = [typeof(UIComponentPropertyModel), typeof(UIComponentPropertyBlockModel), typeof(UIComponentPropertyDefaultModel), typeof(RecursiveMemberModel)];
+        Type[] models = [typeof(UIComponentPropertyModel), typeof(UIComponentPropertyBlockModel), typeof(UIComponentPropertyDefaultModel), typeof(RecursiveMemberModel), typeof(UIClientEffectModel), typeof(UIClientEffectEntry)];
         HashSet<Type> visited = [];
         List<string> offenders = [];
 
@@ -251,6 +252,29 @@ public sealed class GeneratorIncrementalityTests
             CollectRoslynFields(model, model.Name, visited, offenders);
 
         Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void EditingUnrelatedFileCachesClientEffectGenerator()
+    {
+        const string effectPath = "CustomEffect.cs";
+        const string effectSource = """
+            using NE.Standard.UI.Abstractions.Effects;
+
+            namespace Test;
+
+            [UIClientEffect("acme.spark")]
+            public sealed class SparkEffect : ClientEffect
+            {
+                public override string Kind => "acme.spark";
+            }
+            """;
+
+        (GeneratorDriver driver, CSharpCompilation compilation) = RunOnce(new UIClientEffectGenerator(), (effectPath, effectSource), (UnrelatedPath, UnrelatedSource));
+
+        GeneratorRunResult second = RunAgain(driver, ReplaceFile(compilation, UnrelatedPath, EditedUnrelatedSource));
+
+        AssertCached(second, [UIClientEffectGenerator.EffectModelsStep, UIClientEffectGenerator.CollectedEffectsStep]);
     }
 
     private static void CollectRoslynFields(Type type, string path, HashSet<Type> visited, List<string> offenders)

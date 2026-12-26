@@ -8,7 +8,7 @@ using Microsoft.Extensions.Primitives;
 using NE.Standard.UI.Application;
 using NE.Standard.UI.Shell.Sessions;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// The cookie that carries the session's secret: its name, resolved once for the application, and how a response writes it.

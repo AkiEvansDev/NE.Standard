@@ -64,7 +64,7 @@ internal sealed class UIClientField
     public bool LastEditedEnd { get; set; }
 }
 
-public sealed partial class UIClientPage
+public partial class UIClientPage
 {
     /// <summary>
     /// Writes a value as a reader does: typed in — the field's change rules and the interactions reading it run — judged against its
@@ -348,6 +348,20 @@ public sealed partial class UIClientPage
     private static bool ClosesOnReadOnly(string eventName)
         => eventName is not (EventNames.Focus or EventNames.Blur or EventNames.HoverStart or EventNames.HoverEnd or EventNames.Rename or "graph-node-click" or "graph-run-stop");
 
+    /// <summary>Raises the component's form-submitting save event (<c>code-save</c>, <c>graph-save</c>), passing <paramref name="reason"/> as the event's reason key.</summary>
+    internal Task<UIClientCommandResult> SaveComponentAsync(UIComponentId componentId, object?[] rowKeys, string? reason, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<CompiledUIEvent> events = View.Events.GetByComponent(componentId);
+
+        for (var i = 0; i < events.Count; i++)
+        {
+            if (events[i].SubmitsForm)
+                return DispatchAsync(componentId, rowKeys, events[i].Address.EventName, [reason ?? string.Empty], cancellationToken);
+        }
+
+        throw new InvalidOperationException($"'{View.Graph.GetRequired(componentId).AuthoringId}' declares no form-submitting save command.");
+    }
+
     internal async Task EnsureRowChoosableAsync(UIComponentNode host, object?[] hostKeys, object?[] rowKeys, UIClientRowEntry entry, CancellationToken cancellationToken)
     {
         await DrainPendingReactionsAsync(cancellationToken).ConfigureAwait(false);
@@ -550,9 +564,6 @@ public sealed partial class UIClientPage
                     hadContentTitle = _contentValues.Contains(knownTitle);
                 }
 
-                if (binding is { Mode: UIBindingMode.OnSubmit } && !_held.ContainsKey(renamedAddress))
-                    _serverValues[renamedAddress] = ReadNoLock(valueTargetId, rowKeys, IRenamableComponent.RenamedTitleProperty);
-
                 WriteValueNoLock(renamedAddress, trimmed, local: true, depth: 0, writes);
 
                 if (titleAddress is UIPropertyAddress targetTitle)
@@ -562,9 +573,7 @@ public sealed partial class UIClientPage
                     _ = _changedProperties.Add(targetTitle);
                 }
 
-                if (binding is { Mode: UIBindingMode.OnSubmit })
-                    _held[renamedAddress] = trimmed;
-                else if (binding is { Mode: UIBindingMode.TwoWay or UIBindingMode.OneWayToSource })
+                if (binding is { Mode: UIBindingMode.TwoWay or UIBindingMode.OneWayToSource })
                     writes.Insert(0, new UIClientWrite(renamedAddress, trimmed));
             }
         }

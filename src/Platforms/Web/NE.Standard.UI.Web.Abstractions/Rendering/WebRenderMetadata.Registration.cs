@@ -49,7 +49,8 @@ public sealed partial class WebRenderMetadata
             if (!OperationsEqual(existing.Operations, operations))
                 throw new InvalidOperationException($"Property '{propertyOwnerTypeKey}.{property.Name}' was registered with different DOM operations.");
 
-            // Kept once any instance says so: a registration that does not know (a package's older call) must not take it away.
+            // Unset instances (`WebRenderValueKind.Missing`) pass `translatable: false` to avoid locking `UIPropertyRegister` per property;
+            // the first set or bound instance upgrades the shared property definition to translatable.
             existing.Translatable |= translatable;
 
             return propertyId;
@@ -99,28 +100,29 @@ public sealed partial class WebRenderMetadata
            string.Equals(left.Converter, right.Converter, StringComparison.Ordinal) &&
            string.Equals(left.Value, right.Value, StringComparison.Ordinal);
 
-    public void Bind(WebRenderContext context, CompiledUIBinding binding, string propertyId)
+    /// <summary>Records a binding and returns its cached decimal binding id string.</summary>
+    public string Bind(WebRenderContext context, CompiledUIBinding binding, string propertyId)
         => Bind(context, binding, propertyId, content: false);
 
     /// <summary>
-    /// Records a binding; <paramref name="content"/> says the property is translatable text this instance shows as written.
+    /// Records a binding and returns its cached decimal binding id string; <paramref name="content"/> says the property is translatable text this instance shows as written.
     /// </summary>
-    public void Bind(WebRenderContext context, CompiledUIBinding binding, string propertyId, bool content)
+    public string Bind(WebRenderContext context, CompiledUIBinding binding, string propertyId, bool content)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(binding);
         ArgumentException.ThrowIfNullOrWhiteSpace(propertyId);
 
-        if (_mutable is null && _baseline!.UsedPropertyDefinitionIds.Contains(propertyId) && _baseline.BindingKeys.Contains(binding.Id))
-            return;
+        if (_mutable is null && _baseline!.UsedPropertyDefinitionIds.Contains(propertyId) && _baseline.BindingsById.TryGetValue(binding.Id, out WebRenderBindingMetadata? baselineBinding))
+            return baselineBinding.BindingIdText;
 
         MutableState state = EnsureMutable();
 
         _ = state.UsedPropertyDefinitionIds.Add(propertyId);
 
         // A binding id names one compiled binding, so a repeat would build the same metadata only to drop it.
-        if (!state.BindingKeys.Add(binding.Id))
-            return;
+        if (state.BindingsById.TryGetValue(binding.Id, out WebRenderBindingMetadata? existingBinding))
+            return existingBinding.BindingIdText;
 
         string? itemTemplate = null;
         IReadOnlyList<WebRenderBindingParameterMetadata>? itemTemplateParameters = null;
@@ -151,7 +153,9 @@ public sealed partial class WebRenderMetadata
 
         metadata.Validate();
 
+        state.BindingsById.Add(binding.Id, metadata);
         state.Bindings.Add(metadata);
+        return metadata.BindingIdText;
     }
 
     private static WebRenderBindingParameterMetadata ToParameterMetadata(CompiledUIBindingParameter parameter)

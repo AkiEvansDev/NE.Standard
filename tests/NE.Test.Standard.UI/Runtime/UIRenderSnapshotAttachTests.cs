@@ -128,7 +128,7 @@ public sealed class UIRenderSnapshotAttachTests
         UIHostRuntimeScenarioController controller = UITestHostFactory.GetScenarioController(primary);
 
         controller.Items.Add(new UITestItem("initial", "Initial"));
-        _ = await runtime.BuildAttachChangesAsync("conn-0", [], TestContext.Current.CancellationToken);
+        _ = await runtime.BuildAttachChangesAsync("conn-0", [], since: null, TestContext.Current.CancellationToken);
 
         UIRenderSnapshot firstRender = await runtime.BuildRenderSnapshotAsync("page-a", [], TestContext.Current.CancellationToken);
 

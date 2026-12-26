@@ -13,7 +13,7 @@ namespace NE.Standard.UI.Components.BuiltIns.Layouts;
 /// A collapsible bordered region with a header that toggles the visibility of its content.
 /// </summary>
 [UIComponentPropertyBlock(typeof(ISurfaceStyleComponent))]
-public abstract partial class ExpanderComponent<T> : BorderedRegionComponentBase<T>, ISurfaceStyleComponent, IPressablePartsComponent, IExpandableComponent
+public abstract partial class ExpanderComponent<T> : BorderedRegionComponentBase<T>, ISurfaceStyleComponent, IPressablePartsComponent, IExpandableComponent, IHeaderActionComponent<T>
     where T : ExpanderComponent<T>, IUIComponentDefinition
 {
     /// <summary>
@@ -72,27 +72,6 @@ public abstract partial class ExpanderComponent<T> : BorderedRegionComponentBase
 
         SetRegion(RegionNames.HeaderAction, action);
         return Self;
-    }
-
-    /// <summary>
-    /// Sets the controls the header row carries at its far edge while expanded (one as it is, more in a horizontal row 4 px apart).
-    /// </summary>
-    public virtual T SetHeaderActions(params IVisualComponent[] actions)
-    {
-        ArgumentNullException.ThrowIfNull(actions);
-
-        if (actions.Length == 0)
-            return Self;
-
-        foreach (IVisualComponent action in actions)
-            ArgumentNullException.ThrowIfNull(action);
-
-        return SetHeaderAction(actions.Length == 1 ? actions[0] : new StackPanelComponent()
-            .SetOrientation(UIOrientation.Horizontal)
-            .SetSpacing(4)
-            .SetVerticalAlignment(UIAlignment.Center)
-            .AddChildren(actions)
-        );
     }
 }
 

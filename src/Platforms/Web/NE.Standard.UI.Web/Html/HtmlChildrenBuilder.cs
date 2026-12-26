@@ -21,6 +21,23 @@ public abstract class HtmlChildrenBuilder : IHtmlBuilder
     {
         ArgumentNullException.ThrowIfNull(value);
 
+        if (this is HtmlContentBuilder root)
+        {
+            root.BeginRootScope(out HtmlContentBuilder? previous);
+            try
+            {
+                HtmlContentBuilder.NoteUnscannedContent();
+            }
+            finally
+            {
+                HtmlContentBuilder.EndRootScope(previous);
+            }
+        }
+        else
+        {
+            HtmlContentBuilder.NoteUnscannedContent();
+        }
+
         (_children ??= []).Add(new RawHtmlContent(value));
 
         return this;
@@ -41,7 +58,23 @@ public abstract class HtmlChildrenBuilder : IHtmlBuilder
         ArgumentNullException.ThrowIfNull(configure);
 
         HtmlElementBuilder element = new(tag);
-        configure(element);
+
+        if (this is HtmlContentBuilder root)
+        {
+            root.BeginRootScope(out HtmlContentBuilder? previous);
+            try
+            {
+                configure(element);
+            }
+            finally
+            {
+                HtmlContentBuilder.EndRootScope(previous);
+            }
+        }
+        else
+        {
+            configure(element);
+        }
 
         (_children ??= []).Add(element);
 
@@ -51,6 +84,23 @@ public abstract class HtmlChildrenBuilder : IHtmlBuilder
     public IHtmlBuilder Content(IHtmlContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
+
+        if (this is HtmlContentBuilder root)
+        {
+            root.BeginRootScope(out HtmlContentBuilder? previous);
+            try
+            {
+                HtmlContentBuilder.NoteUnscannedContent(content);
+            }
+            finally
+            {
+                HtmlContentBuilder.EndRootScope(previous);
+            }
+        }
+        else
+        {
+            HtmlContentBuilder.NoteUnscannedContent(content);
+        }
 
         (_children ??= []).Add(content);
 

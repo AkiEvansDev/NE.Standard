@@ -22,6 +22,9 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
     /// <summary>The operation kind writing a property's text or attribute with a framework word key when the value is blank (<c>default-words.ts</c>).</summary>
     public const string DefaultWordsOperationKind = "default-words";
 
+    /// <summary>The operation kind writing <c>AccessibleName</c> and restoring the control's caption or default word key when blank (<c>default-words.ts</c>).</summary>
+    public const string FallbackNameOperationKind = "fallback-name";
+
     private const string VisualComponentPropertyOwnerTypeKey = "standard.visual";
 
     private const string FieldAlignedVariable = "--ui-field-aligned";
@@ -40,6 +43,7 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
 
     // The tier words of every set of tiers a component stands level in, by the set's bits (base first): one string per set, not per component.
     private static readonly string[] FieldAlignedTierWords = LevelTierWords();
+    private static readonly ConcurrentDictionary<string, WebDomOperation[]> AccessibleNameDefaultWordsOperations = new(StringComparer.Ordinal);
 
     /// <summary>
     /// On a component root: whether the words inside may be selected (<c>TextSelectable</c>), <c>true</c> or <c>false</c>; absent, the
@@ -279,7 +283,7 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
 
         UIComponentNode node = context.Node;
 
-        _ = html.Attribute(WebAttributes.Id, node.ComponentId.Value.ToString(CultureInfo.InvariantCulture));
+        _ = html.Attribute(WebAttributes.Id, WebIntStrings.Format(node.ComponentId.Value));
 
         // Only an authored name: it is the one identifier that survives a recompilation, so persisted state keys by it.
         if (node.HasAuthoredId)
@@ -288,7 +292,7 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
         // Gated on ContextParameterCount, not DefinesContextParameter: a component that only inherits an item scope
         // still needs this to stay addressable by DomRegistry.findComponent.
         if (node.ContextParameterCount > 0)
-            _ = html.Attribute(WebAttributes.Pc, node.ContextParameterCount.ToString(CultureInfo.InvariantCulture));
+            _ = html.Attribute(WebAttributes.Pc, WebIntStrings.Format(node.ContextParameterCount));
 
         if (!context.IsTemplate && context.ViewResolution.View.NamesDialog(node.ComponentId))
             _ = html.Attribute("id", WebAttributes.DialogTitleId(node.ComponentId));
@@ -401,10 +405,39 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
         => RenderAccessibleName(context, target, AccessibleNameOperations);
 
     /// <summary>
+    /// Writes an <see cref="IAccessibleNameComponent"/>'s authored name as <paramref name="target"/>'s <c>aria-label</c>, falling back to
+    /// <paramref name="defaultWordKey"/> when unset or pushed blank.
+    /// </summary>
+    public static void RenderAccessibleName(WebRenderContext context, IHtmlElementBuilder target, string defaultWordKey)
+        => RenderAccessibleName(context, target, defaultWordKey, AccessibleNameDefaultWordsOperations.GetOrAdd(defaultWordKey, static key => [new WebDomOperation { Kind = DefaultWordsOperationKind, Name = "aria-label", Value = key }]));
+
+    /// <summary>
+    /// Writes an <see cref="IAccessibleNameComponent"/>'s authored name on <paramref name="target"/> using <paramref name="operations"/>,
+    /// falling back to <paramref name="defaultWordKey"/> when unset or pushed blank.
+    /// </summary>
+    public static void RenderAccessibleName(WebRenderContext context, IHtmlElementBuilder target, string defaultWordKey, WebDomOperation[] operations)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentException.ThrowIfNullOrWhiteSpace(defaultWordKey);
+
+        if (ResolveRenderValue(context, IAccessibleNameComponent.AccessibleNameProperty, out string? name, out _) == WebRenderValueKind.Missing)
+        {
+            WebWords.Write(context, target, "aria-label", defaultWordKey);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(name))
+            WebWords.Write(context, target, "aria-label", defaultWordKey);
+
+        RenderAccessibleName(context, target, operations);
+    }
+
+    /// <summary>
     /// Writes the authored name on a part of the component (<paramref name="operations"/> naming that part for a push), as a flyout
     /// names its panel rather than its root.
     /// </summary>
-    public static void RenderAccessibleName(WebRenderContext context, IHtmlElementBuilder target, WebDomOperation[] operations)
+    public static void RenderAccessibleName(WebRenderContext context, IHtmlElementBuilder target, WebDomOperation[] operations, string? propertyOwnerTypeKey = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(target);
@@ -413,7 +446,7 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
         if (ResolveRenderValue(context, IAccessibleNameComponent.AccessibleNameProperty, out string? _, out _) == WebRenderValueKind.Missing)
             return;
 
-        _ = RenderProperty<string?>(context, target, IAccessibleNameComponent.AccessibleNameProperty, static (element, value) =>
+        _ = RenderProperty<string?>(context, target, propertyOwnerTypeKey ?? context.Node.TypeKey, IAccessibleNameComponent.AccessibleNameProperty, static (element, value) =>
         {
             if (!string.IsNullOrWhiteSpace(value))
                 _ = element.Attribute("aria-label", value);
@@ -648,6 +681,13 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
 
         WebRenderValueKind kind = ResolveRenderValue(context, property, out T? value, out CompiledUIBinding? binding, out RenderedWord word, markup);
         UIPropertyAddress address = new(context.Node.ComponentId, property);
+
+        if (kind == WebRenderValueKind.Missing && context.Metadata.HasBaselineRenderedProperty(address))
+        {
+            RenderIntoMark(context, target, address, recordedWord: false);
+            return kind;
+        }
+
         var propertyId = context.Metadata.RegisterProperty(propertyOwnerTypeKey, property, word.Translatable, operations);
         context.Metadata.RegisterRenderedProperty(address, propertyId, word.Content);
 
@@ -673,7 +713,7 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
                 if (!NeedsClientItemBinding(context, binding!))
                 {
                     if (context.IsTemplate)
-                        _ = target.Attribute(CreateBindingAttributeName(property), binding!.Id.Value.ToString(CultureInfo.InvariantCulture));
+                        _ = target.Attribute(CreateBindingAttributeName(property), WebIntStrings.Format(binding!.Id.Value));
 
                     if (context.Values is not null)
                     {
@@ -685,8 +725,8 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
                     break;
                 }
 
-                _ = target.Attribute(CreateBindingAttributeName(property), binding!.Id.Value.ToString(CultureInfo.InvariantCulture));
-                context.Metadata.Bind(context, binding, propertyId, word.Content);
+                var bindingIdText = context.Metadata.Bind(context, binding!, propertyId, word.Content);
+                _ = target.Attribute(CreateBindingAttributeName(property), bindingIdText);
                 RenderIntoMark(context, target, address, recordedWord: false);
 
                 // Painting the first value as well, so the page arrives finished rather than filling itself in later.

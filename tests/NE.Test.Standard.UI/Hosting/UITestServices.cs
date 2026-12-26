@@ -216,6 +216,16 @@ internal sealed class UITestDownloadStager : IUIDownloadStager
 
         return Task.FromResult<ClientEffect?>(new DownloadFileEffect($"/files/{fileName}", fileName));
     }
+
+    public async Task<ClientEffect?> StageAsync(UIHandle handle, string fileName, string contentType, Func<Stream, CancellationToken, ValueTask> writeAsync, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(writeAsync);
+
+        using MemoryStream buffer = new();
+        await writeAsync(buffer, cancellationToken).ConfigureAwait(false);
+        buffer.Position = 0;
+        return await StageAsync(handle, fileName, contentType, buffer, cancellationToken).ConfigureAwait(false);
+    }
 }
 
 internal sealed class UITestUploadService : IUIUploadService

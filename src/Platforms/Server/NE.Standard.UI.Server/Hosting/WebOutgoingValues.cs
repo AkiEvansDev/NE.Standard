@@ -8,7 +8,7 @@ using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Shell.Updates.Server;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// The one gate for every outgoing change set: stages values too large for the hub beside it, which the client fetches by token

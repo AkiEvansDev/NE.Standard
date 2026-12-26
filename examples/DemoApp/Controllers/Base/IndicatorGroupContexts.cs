@@ -31,7 +31,7 @@ internal sealed partial class ProgressGroupContext : DemoGroupContext
     public partial bool ShowValue { get; set; }
 
     [RecursiveMember]
-    public partial string? ValueUnit { get; set; }
+    public partial string? Unit { get; set; }
 
     public ProgressGroupContext()
     {
@@ -42,7 +42,7 @@ internal sealed partial class ProgressGroupContext : DemoGroupContext
         AddOption(nameof(Variant), CycleVariant, () => Variant);
         AddOption(nameof(Color), CycleColor, () => Color);
         AddOption(nameof(ShowValue), ToggleShowValue, () => ShowValue);
-        AddOption(nameof(ValueUnit), CycleValueUnit, () => ValueUnit);
+        AddOption(nameof(Unit), CycleUnit, () => Unit);
     }
 
     public void ToggleTitle()
@@ -69,8 +69,8 @@ internal sealed partial class ProgressGroupContext : DemoGroupContext
         => SetLastChange(nameof(ShowValue), ShowValue = !ShowValue);
 
     // Says nothing until ShowValue is on, which is the point of the row sitting under it.
-    public void CycleValueUnit()
-        => SetLastChange(nameof(ValueUnit), ValueUnit = CycleValue(ValueUnit, null, "%", " MB"));
+    public void CycleUnit()
+        => SetLastChange(nameof(Unit), Unit = CycleValue(Unit, null, "%", " MB"));
 }
 
 /// <summary>

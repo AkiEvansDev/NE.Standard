@@ -119,6 +119,23 @@ public sealed partial class DesktopShellControl : Border, IDisposable
 
     internal bool SuppressToastPopups { get; set; }
 
+    internal bool IsDisposed => _disposed;
+
+    internal CoreWebView2? TryGetLiveCoreWebView2()
+    {
+        if (_disposed)
+            return null;
+
+        try
+        {
+            return WebView.CoreWebView2;
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or COMException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Gets the backing <see cref="DesktopWebHost"/>.</summary>
     public DesktopWebHost Host { get; }
 
@@ -190,7 +207,7 @@ public sealed partial class DesktopShellControl : Border, IDisposable
     /// <summary>Checks whether the active page's leave guard currently reports unsaved work or pending commits.</summary>
     public Task<bool> HasUnsavedWorkAsync()
     {
-        if (_disposed || WebView.CoreWebView2 is not { } core)
+        if (TryGetLiveCoreWebView2() is not { } core)
             return Task.FromResult(false);
 
         return EvaluateUnsavedWorkAsync(
@@ -226,7 +243,7 @@ public sealed partial class DesktopShellControl : Border, IDisposable
     /// <summary>Asks the active page to settle pending values and, if unsaved work remains, opens the framework's localized leave confirmation dialog.</summary>
     public async Task<bool> ConfirmCloseAsync(CancellationToken cancellationToken = default)
     {
-        if (_disposed || WebView.CoreWebView2 is null)
+        if (TryGetLiveCoreWebView2() is null)
             return true;
 
         if (!await HasUnsavedWorkAsync().ConfigureAwait(true))
@@ -237,7 +254,7 @@ public sealed partial class DesktopShellControl : Border, IDisposable
 
     internal async Task<bool> PromptConfirmCloseCoreAsync(CancellationToken cancellationToken = default)
     {
-        if (_disposed || WebView.CoreWebView2 is null)
+        if (TryGetLiveCoreWebView2() is null)
             return true;
 
         var requestId = Interlocked.Increment(ref _nextHostRequestId);
@@ -520,17 +537,28 @@ public sealed partial class DesktopShellControl : Border, IDisposable
 
     private void DetachCoreHandlers(CoreWebView2 core)
     {
-        core.NavigationStarting -= OnNavigationStarting;
-        core.ContentLoading -= OnContentLoading;
-        core.NavigationCompleted -= OnNavigationCompleted;
-        core.NewWindowRequested -= OnNewWindowRequested;
-        core.DocumentTitleChanged -= OnDocumentTitleChanged;
-        core.WebMessageReceived -= OnWebMessageReceived;
-        core.ContextMenuRequested -= OnContextMenuRequested;
-        core.DownloadStarting -= OnDownloadStarting;
-        core.PermissionRequested -= OnPermissionRequested;
-        core.NotificationReceived -= OnNotificationReceived;
-        core.ProcessFailed -= OnProcessFailed;
+        DetachCoreHandler(core, this, static (c, s) => c.NavigationStarting -= s.OnNavigationStarting);
+        DetachCoreHandler(core, this, static (c, s) => c.ContentLoading -= s.OnContentLoading);
+        DetachCoreHandler(core, this, static (c, s) => c.NavigationCompleted -= s.OnNavigationCompleted);
+        DetachCoreHandler(core, this, static (c, s) => c.NewWindowRequested -= s.OnNewWindowRequested);
+        DetachCoreHandler(core, this, static (c, s) => c.DocumentTitleChanged -= s.OnDocumentTitleChanged);
+        DetachCoreHandler(core, this, static (c, s) => c.WebMessageReceived -= s.OnWebMessageReceived);
+        DetachCoreHandler(core, this, static (c, s) => c.ContextMenuRequested -= s.OnContextMenuRequested);
+        DetachCoreHandler(core, this, static (c, s) => c.DownloadStarting -= s.OnDownloadStarting);
+        DetachCoreHandler(core, this, static (c, s) => c.PermissionRequested -= s.OnPermissionRequested);
+        DetachCoreHandler(core, this, static (c, s) => c.NotificationReceived -= s.OnNotificationReceived);
+        DetachCoreHandler(core, this, static (c, s) => c.ProcessFailed -= s.OnProcessFailed);
+    }
+
+    private static void DetachCoreHandler(CoreWebView2 core, DesktopShellControl shell, Action<CoreWebView2, DesktopShellControl> detach)
+    {
+        try
+        {
+            detach(core, shell);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException or ObjectDisposedException)
+        {
+        }
     }
 
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
@@ -621,7 +649,7 @@ public sealed partial class DesktopShellControl : Border, IDisposable
 
     private void OnDocumentTitleChanged(object? sender, object e)
     {
-        var title = WebView.CoreWebView2?.DocumentTitle;
+        var title = TryGetLiveCoreWebView2()?.DocumentTitle;
         DocumentTitle = string.IsNullOrWhiteSpace(title) ? Host.Options.WindowTitle : title;
         TitleChanged?.Invoke(this, EventArgs.Empty);
     }

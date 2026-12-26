@@ -32,14 +32,30 @@ internal sealed partial class UIViewCompilationContext
         if (!mode.IsSupportedBy(definition.BindingCapabilities))
             throw new InvalidOperationException($"Binding mode '{mode}' is not supported for property '{property.Name}' on component type '{typeKey}'.");
 
-        // An OnSubmit value is buffered on the client until a shared FormId submits it; without one it would never be sent.
-        if (mode == UIBindingMode.OnSubmit && component is IInputComponent input && !HasForm(component, input))
+        // An OnSubmit value is buffered on the client until a shared FormId or the component's own submitting event submits it; without either it would never be sent.
+        if (mode == UIBindingMode.OnSubmit && (component is not IInputComponent input || !HasForm(component, input)) && !SubmitsItself(component))
             throw new InvalidOperationException($"Property '{property.Name}' on component type '{typeKey}' is bound '{mode}' but the component has no 'FormId', so its value could never be submitted.");
     }
 
     /// <summary>Whether an input belongs to a form: its <c>FormId</c> set or bound.</summary>
     private static bool HasForm(IVisualComponent component, IInputComponent input)
         => !string.IsNullOrWhiteSpace(input.FormId) || FindBinding(component, IInputComponent.FormIdProperty) is not null;
+
+    /// <summary>Whether the component registers a command on one of its own form-submitting events (<see cref="IFormSubmittingComponent"/>).</summary>
+    private static bool SubmitsItself(IVisualComponent component)
+        => component is IFormSubmittingComponent submitting && SubmitsOnAnEvent(component, submitting);
+
+    /// <summary>Whether one of the component's own events submits its form (<see cref="IFormSubmittingComponent"/>): a code field's save.</summary>
+    private static bool SubmitsOnAnEvent(IVisualComponent component, IFormSubmittingComponent submitting)
+    {
+        foreach (UIEvent registered in component.Events)
+        {
+            if (submitting.SubmitsForm(registered.Name))
+                return true;
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Refuses a text area whose Enter submits its form (<c>SubmitOnEnter</c>, set or bound) but that also runs a command on Enter
@@ -90,14 +106,17 @@ internal sealed partial class UIViewCompilationContext
     /// </summary>
     private void EnsureDropTargetIsInView(IVisualComponent component)
     {
-        if (!TryGetPropertyDefinition(component.TypeKey, FileInputComponent.DropTargetIdProperty, out UIPropertyDefinition? definition)
-            && !TryGetPropertyDefinition(component.TypeKey, ImageInputComponent.DropTargetIdProperty, out definition))
-        {
+        if (!TryGetPropertyDefinition(component.TypeKey, IFilePickerInputComponent.DropTargetIdProperty, out UIPropertyDefinition? definition))
             return;
-        }
 
         if (definition.Getter(component) is string { Length: > 0 } dropTarget && !_componentIdsByAuthoringId.ContainsKey(dropTarget))
             throw new InvalidOperationException($"Component '{component.Id}' of type '{component.TypeKey}' names DropTargetId '{dropTarget}', which the view does not have.");
+    }
+
+    private void EnsureViewReferencesAreValid(IVisualComponent component)
+    {
+        if (component is IViewValidatedComponent validated)
+            validated.ValidateViewReferences(id => _components.GetValueOrDefault(id));
     }
 
     /// <summary>
@@ -181,20 +200,26 @@ internal sealed partial class UIViewCompilationContext
                 if (FindBinding(component, submit.Property) is not null)
                     return;
 
-                if (submit.Getter(component) is string { Length: > 0 } formId)
+                if (submit.Getter(component) is string formId && !string.IsNullOrWhiteSpace(formId))
                 {
                     _ = submitted.Add(formId);
                     _ = pressed.Add(formId);
                 }
             }
 
-            if (component is IFormSubmittingComponent submitting && submitting.FormId is { Length: > 0 } own && SubmitsOnAnEvent(component, submitting))
-                _ = submitted.Add(own);
+            if (component is IFormSubmittingComponent submitting && SubmitsOnAnEvent(component, submitting))
+            {
+                if (FindBinding(component, IInputComponent.FormIdProperty) is not null)
+                    return;
+
+                if (submitting.FormId is string own && !string.IsNullOrWhiteSpace(own))
+                    _ = submitted.Add(own);
+            }
         }
 
         foreach (IVisualComponent component in _componentOrder)
         {
-            if (component is not IInputComponent { FormId: { Length: > 0 } formId } || FindBinding(component, IInputComponent.FormIdProperty) is not null)
+            if (component is not IInputComponent { FormId: string formId } || string.IsNullOrWhiteSpace(formId) || FindBinding(component, IInputComponent.FormIdProperty) is not null)
                 continue;
 
             if (SubmitsOnEnter(component) && !pressed.Contains(formId))
@@ -203,18 +228,6 @@ internal sealed partial class UIViewCompilationContext
             if (HoldsForSubmit(component) && !submitted.Contains(formId))
                 throw new InvalidOperationException($"Component '{component.Id}' holds its edits for form '{formId}' (an OnSubmit binding), but nothing submits that form, so they would never be sent; give the form's button OnSubmit(\"{formId}\", command).");
         }
-    }
-
-    /// <summary>Whether one of the component's own events submits its form (<see cref="IFormSubmittingComponent"/>): a code field's save.</summary>
-    private static bool SubmitsOnAnEvent(IVisualComponent component, IFormSubmittingComponent submitting)
-    {
-        foreach (UIEvent registered in component.Events)
-        {
-            if (submitting.SubmitsForm(registered.Name))
-                return true;
-        }
-
-        return false;
     }
 
     /// <summary>Whether a property of the component is bound <c>OnSubmit</c>, held on the page until its form is submitted.</summary>

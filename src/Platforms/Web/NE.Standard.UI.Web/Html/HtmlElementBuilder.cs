@@ -76,7 +76,10 @@ internal sealed class HtmlElementBuilder : HtmlChildrenBuilder, IHtmlElementBuil
 
         // List<string>.Contains is ordinal already; the comparer overload would enumerate through an allocated enumerator.
         if (!_classes.Contains(value))
+        {
             _classes.Add(value);
+            HtmlContentBuilder.NoteEmittedClass(value);
+        }
 
         return this;
     }

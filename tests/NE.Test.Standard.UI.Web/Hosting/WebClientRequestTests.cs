@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Http;
-using NE.Standard.UI.Web.Hosting;
+using NE.Standard.UI.Server.Hosting;
 using Xunit;
 
 namespace NE.Test.Standard.UI.Web.Hosting;

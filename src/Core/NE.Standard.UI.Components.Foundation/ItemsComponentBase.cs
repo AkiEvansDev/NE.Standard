@@ -113,6 +113,12 @@ public abstract partial class ItemsComponentBase<TComponent, TItem>(string? id =
     /// <summary>
     /// Adds items to the component.
     /// </summary>
+    public TComponent AddItems(params TItem[] items)
+        => AddItems((IEnumerable<TItem>)items);
+
+    /// <summary>
+    /// Adds items to the component.
+    /// </summary>
     public TComponent AddItems(IEnumerable<TItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
@@ -127,6 +133,12 @@ public abstract partial class ItemsComponentBase<TComponent, TItem>(string? id =
         OnItemsChanged();
         return Self;
     }
+
+    /// <summary>
+    /// Replaces the component items.
+    /// </summary>
+    public TComponent SetItems(params TItem[] items)
+        => SetItems((IEnumerable<TItem>)items);
 
     /// <summary>
     /// Replaces the component items.

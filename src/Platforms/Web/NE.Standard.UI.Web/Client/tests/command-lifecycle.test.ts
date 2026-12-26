@@ -80,6 +80,7 @@ function createPage(eventName: string, form: "passes" | "fails" | "none", rowsOw
         events: [{ name: eventName }],
         validationEngine: real<ValidationEngine>({
             runSubmitValidation: (formId: string) => formId === "signup" && formPasses,
+            hasFormError: () => false,
             // Asked after a refused submit, and after an answered one too, for a field the server's answer marked.
             focusFirstInvalid: () => {
                 steps.push("focus-error");
@@ -94,12 +95,14 @@ function createPage(eventName: string, form: "passes" | "fails" | "none", rowsOw
         valueBinding: real<ValueBindingEngine>({
             whenSent: () => Promise.resolve(),
             whenSettled: () => Promise.resolve(),
+            isSendDropped: () => false,
+            batch: <T>(work: () => T) => work(),
             pressForm: () => ({ values: new Map(), close: () => undefined }),
             conflictedField: () => null,
-            submitFormAsync: () => {
+            queueFormSubmit: () => {
                 steps.push("held-values");
 
-                return Promise.resolve();
+                return { components: [], addresses: [] };
             }
         })
     });
@@ -217,6 +220,7 @@ test("a value-settling event pipelines behind whenSent without waiting for whenS
             whenSettled: () => new Promise<void>(() => {
                 settledNeverResolved = true;
             }),
+            isSendDropped: () => false,
             pressForm: () => null,
             conflictedField: () => null
         })
@@ -355,6 +359,7 @@ test("a buffered form submit batches multiple fields into one change set and pip
         events: [{ name: "click" }],
         validationEngine: real<ValidationEngine>({
             runSubmitValidation: () => true,
+            hasFormError: () => false,
             focusFirstInvalid: () => {
                 steps.push("focus-invalid");
                 return false;

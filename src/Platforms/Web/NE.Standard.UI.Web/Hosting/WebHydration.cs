@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using NE.Standard.UI.Primitives.Json;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Shell.Hosting;
 using NE.Standard.UI.Shell.Sessions;
 using NE.Standard.UI.Web.Abstractions.Rendering;
@@ -50,7 +52,7 @@ internal sealed class WebHydration
         ArgumentNullException.ThrowIfNull(words);
 
         if (!resolution.HasController)
-            return new WebHydration(JsonSerializer.SerializeToUtf8Bytes(new { words = words.Table, title = words.Title }, WebWireJson.Options), null);
+            return new WebHydration(JsonSerializer.SerializeToUtf8Bytes(new { words = words.Table, title = words.Title }, UIWireJson.Options), null);
 
         ServerPreparedSnapshot snapshot = await ServerEndpointCore
             .PrepareSnapshotAsync(host, resolution, render.InitBindingIds ?? [], cancellationToken, clientWindowId)
@@ -58,7 +60,7 @@ internal sealed class WebHydration
         var view = resolution.View.Fingerprint;
 
         return new WebHydration(
-            JsonSerializer.SerializeToUtf8Bytes(new { pageId = snapshot.PageId, view, sequence = snapshot.Sequence, identity = resolution.Route.IdentityParameters, changes = snapshot.Changes, words = words.Table, title = words.Title }, WebWireJson.Options),
+            JsonSerializer.SerializeToUtf8Bytes(new { pageId = snapshot.PageId, view, sequence = snapshot.Sequence, identity = resolution.Route.IdentityParameters, changes = snapshot.Changes, words = words.Table, title = words.Title }, UIWireJson.Options),
             WebRenderValues.Create(snapshot.Changes),
             snapshot.SignedInKey
         );

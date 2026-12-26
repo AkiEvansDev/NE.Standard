@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.Foundation;
@@ -51,31 +49,6 @@ public abstract partial class FileTileComponent<T>(string? id = null) : VisualCo
     /// </summary>
     [UIComponentProperty(DefaultValue = null)]
     public string? Icon { get; set; }
-
-    /// <summary>
-    /// Registers a command to invoke when the tile is pressed — to open or download the file; the tile is pressable unless its author
-    /// set or bound <c>Clickable</c>.
-    /// </summary>
-    public T OnClick(string command)
-        => On(EventNames.Click, command);
-
-    /// <summary>
-    /// Registers a command with bound arguments to invoke when the tile is pressed.
-    /// </summary>
-    public T OnClick(string command, params KeyValuePair<string, UIActionArgument>[] arguments)
-        => On(EventNames.Click, command, arguments);
-
-    /// <summary>
-    /// Registers a command with literal arguments to invoke when the tile is pressed.
-    /// </summary>
-    public T OnClickLiteral(string command, params KeyValuePair<string, object?>[] arguments)
-        => OnLiteral(EventNames.Click, command, arguments);
-
-    /// <summary>
-    /// Runs the command on press with the key of the item the tile is drawn for — a message's attachment, a downloads list's row.
-    /// </summary>
-    public T OnClickWithItemKey(string command, string argumentName = "id")
-        => OnClick(command, UIAction.ArgCurrentItemKey(argumentName));
 }
 
 /// <summary>

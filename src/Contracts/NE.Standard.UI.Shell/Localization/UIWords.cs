@@ -169,4 +169,40 @@ public static class UIWords
 
         return arguments is not null && arguments.TryGetValue(CountArgument, out var value) && UIScriptNumber.TryRead(value, out count);
     }
+
+    /// <summary>
+    /// Translates <paramref name="key"/> through <paramref name="translator"/> for <paramref name="language"/> and fills its <c>{name}</c>
+    /// slots, selecting the plural form when <paramref name="arguments"/> carries a numeric <c>count</c>.
+    /// </summary>
+    public static string? Translate(ITranslator translator, string language, string? key, IReadOnlyDictionary<string, object?>? arguments)
+    {
+        ArgumentNullException.ThrowIfNull(translator);
+
+        if (string.IsNullOrWhiteSpace(key))
+            return key;
+
+        var template = TryReadCount(arguments, out var count)
+            ? TranslatePlural(translator, language, key, count)
+            : (translator.TryTranslate(language, key, out var found) ? found : translator.Translate(language, key) ?? key);
+
+        return Format(
+            template,
+            arguments,
+            nested => (nested.IsText ? translator.Translate(language, nested.Key) : translator.Translate(language, nested.Key, nested.Arguments)) ?? nested.Key);
+    }
+
+    private static string TranslatePlural(ITranslator translator, string language, string key, double count)
+    {
+        var form = UIPluralRules.FormKey(key, UIPluralRules.Select(language, count));
+
+        if (translator.TryTranslate(language, form, out var text))
+            return text;
+
+        var other = UIPluralRules.FormKey(key, UIPluralCategory.Other);
+
+        if (translator.TryTranslate(language, other, out var otherText))
+            return otherText;
+
+        return translator.TryTranslate(language, key, out var baseText) ? baseText : translator.Translate(language, key) ?? key;
+    }
 }

@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Hosting;
 using NE.Standard.UI.Application;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Abstractions.Assets;
 using NE.Standard.UI.Web.Hosting;

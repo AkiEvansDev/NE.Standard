@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Primitives.Localization;
 using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Abstractions.Html;
@@ -104,7 +105,7 @@ public static class WebWords
 
         marks[attribute ?? TextTarget] = mark;
 
-        _ = element.Attribute(WebAttributes.Words, JsonSerializer.Serialize(marks, WebWireJson.Options));
+        _ = element.Attribute(WebAttributes.Words, JsonSerializer.Serialize(marks, UIWireJson.Options));
     }
 
     /// <summary>

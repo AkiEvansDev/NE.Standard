@@ -25,7 +25,7 @@ internal readonly record struct ActiveItemsFilter(string ItemProperty, UICompari
 
 internal readonly record struct ActiveItemsSort(string ItemProperty, UIItemsSortDirection Direction);
 
-public sealed partial class UIClientPage
+public partial class UIClientPage
 {
     private static readonly ConcurrentDictionary<Type, PropertyInfo[]> SearchablePropertiesCache = [];
     private static readonly ConcurrentDictionary<Enum, string> WireEnumNames = [];

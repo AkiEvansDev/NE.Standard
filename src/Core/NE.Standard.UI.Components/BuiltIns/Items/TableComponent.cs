@@ -313,37 +313,11 @@ public abstract partial class TableComponent<T> : RowItemsComponentBase<T, IBind
         => _ = OnRowTemplate(row => register(row));
 
     /// <summary>
-    /// Keeps only the rows in view in the document, for a collection the client holds whole.
-    /// </summary>
-    public T Virtualized()
-    {
-        HostMode = ItemsHostModes.Virtualize(HostMode);
-        return Self;
-    }
-
-    /// <summary>
-    /// Binds the table's rows to a windowed source on the controller.
-    /// </summary>
-    /// <remarks>The path names the source; the compiler appends the property holding its realized window.</remarks>
-    public T BindSource(string path, UIBindingScope scope = UIBindingScope.Root)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
-        HostMode = ItemsHostModes.Window(HostMode);
-
-        return BindItems(path, scope);
-    }
-
-    /// <summary>
     /// Binds the table's rows to a windowed source on the controller.
     /// </summary>
     /// <remarks>The path names the source; the compiler appends the property holding its realized window.</remarks>
     public T BindSource<TSource>(Expression<Func<TSource, object?>> path, UIBindingScope scope = UIBindingScope.Root)
-    {
-        HostMode = ItemsHostModes.Window(HostMode);
-
-        return BindItems(RecursivePath.FromExpression(path), scope);
-    }
+        => ItemsHostComponentExtensions.BindSource(Self, path, scope);
 }
 
 /// <summary>

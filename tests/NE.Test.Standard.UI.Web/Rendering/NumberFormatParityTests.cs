@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Abstractions.Theming;
 using Xunit;
 
@@ -31,7 +32,7 @@ public sealed class NumberFormatParityTests
     {
         NumberCorpus corpus = ReadCorpus();
         NumberCase corpusCase = corpus.Cases.Single(entry => entry.Name == name);
-        WebNumberCulturePack culture = corpus.Cultures[corpusCase.Culture];
+        UINumberCulturePack culture = corpus.Cultures[corpusCase.Culture];
 
         var real = double.Parse(corpusCase.Value, CultureInfo.InvariantCulture);
 
@@ -46,7 +47,7 @@ public sealed class NumberFormatParityTests
     public void APackReadsBackAsTheCultureItCameFrom()
     {
         CultureInfo culture = CultureInfo.GetCultureInfo("de-DE");
-        WebNumberCulturePack pack = WebNumberCulturePack.FromCulture(culture);
+        UINumberCulturePack pack = UINumberCulturePack.FromCulture(culture);
 
         Assert.Equal(culture.NumberFormat.NumberDecimalSeparator, pack.DecimalSeparator);
         Assert.Equal(1234567.891m.ToString("N2", culture), WebNumberFormat.Format(1234567.891m, "N2", pack));
@@ -58,9 +59,9 @@ public sealed class NumberFormatParityTests
     public void APackCopiedWithAnotherSymbolFormatsByItsOwn()
     {
         CultureInfo culture = CultureInfo.GetCultureInfo("de-DE");
-        WebNumberCulturePack pack = WebNumberCulturePack.FromCulture(culture);
+        UINumberCulturePack pack = UINumberCulturePack.FromCulture(culture);
         var original = WebNumberFormat.Format(-1234.5m, "C", pack);
-        WebNumberCulturePack euro = pack with { CurrencySymbol = "EUR" };
+        UINumberCulturePack euro = pack with { CurrencySymbol = "EUR" };
 
         Assert.Equal((-1234.5m).ToString("C", culture), original);
         Assert.Equal((-1234.5m).ToString("C", euro.ToNumberFormatInfo()), WebNumberFormat.Format(-1234.5m, "C", euro));
@@ -74,13 +75,13 @@ public sealed class NumberFormatParityTests
     [InlineData(double.PositiveInfinity, "N2")]
     [InlineData(double.NegativeInfinity, "C")]
     public void ANumberJsonHasNoLiteralForIsNothing(double value, string? format)
-        => Assert.Equal("", WebNumberFormat.Format(value, format, WebNumberCulturePack.FromCulture(CultureInfo.InvariantCulture)));
+        => Assert.Equal("", WebNumberFormat.Format(value, format, UINumberCulturePack.FromCulture(CultureInfo.InvariantCulture)));
 
     /// <summary>Past a long's range too, where a double on the client no longer holds every digit, so the corpus cannot carry it.</summary>
     [Fact]
     public void AnyDecimalFormatsAsAnInteger()
     {
-        WebNumberCulturePack pack = WebNumberCulturePack.FromCulture(CultureInfo.InvariantCulture);
+        UINumberCulturePack pack = UINumberCulturePack.FromCulture(CultureInfo.InvariantCulture);
 
         Assert.Equal("79228162514264337593543950335", WebNumberFormat.Format(decimal.MaxValue, "D", pack));
         Assert.Equal("-0079228162514264337593543950335", WebNumberFormat.Format(decimal.MinValue, "D31", pack));
@@ -91,7 +92,7 @@ public sealed class NumberFormatParityTests
     [Fact]
     public void AFormatOutsideTheSubsetIsRefused()
     {
-        WebNumberCulturePack pack = WebNumberCulturePack.FromCulture(CultureInfo.InvariantCulture);
+        UINumberCulturePack pack = UINumberCulturePack.FromCulture(CultureInfo.InvariantCulture);
 
         Assert.False(WebNumberFormat.IsSupported("E3"));
         Assert.False(WebNumberFormat.IsSupported("N123"));
@@ -116,7 +117,7 @@ public sealed class NumberFormatParityTests
 
     private sealed class NumberCorpus
     {
-        public Dictionary<string, WebNumberCulturePack> Cultures { get; set; } = [];
+        public Dictionary<string, UINumberCulturePack> Cultures { get; set; } = [];
 
         public List<NumberCase> Cases { get; set; } = [];
     }

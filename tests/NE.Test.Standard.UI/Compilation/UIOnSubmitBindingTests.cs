@@ -6,6 +6,7 @@ using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
+using NE.Standard.UI.Components.Foundation.Inputs;
 using NE.Standard.UI.Controllers;
 using NE.Standard.UI.Primitives.Annotations;
 using NE.Standard.UI.Primitives.Binding;
@@ -31,6 +32,20 @@ public sealed class UIOnSubmitBindingTests
     [Fact]
     public void CompileShouldAcceptOnSubmitBindingWithFormId()
         => _ = UIViewCompiler.Compile(new UITestOnSubmitWithFormIdView(), typeof(UITestOnSubmitController));
+
+    [Fact]
+    public void CompileShouldAcceptSelfSubmittingOnSubmitWithoutFormIdWhenSaveCommandIsRegistered()
+        => _ = UIViewCompiler.Compile(new UITestSelfSubmittingOnSubmitView(registerSave: true), typeof(UITestOnSubmitController));
+
+    [Fact]
+    public void CompileShouldRejectSelfSubmittingOnSubmitWithoutFormIdWhenNoSaveCommandIsRegistered()
+    {
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => UIViewCompiler.Compile(new UITestSelfSubmittingOnSubmitView(registerSave: false), typeof(UITestOnSubmitController))
+        );
+
+        Assert.Contains("FormId", exception.Message, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void CompileShouldRejectSubmitOnEnterWithoutFormId()
@@ -91,12 +106,19 @@ public sealed class UIOnSubmitBindingTests
         Assert.Contains("'composer'", exception.Message, StringComparison.Ordinal);
         Assert.Contains("interaction", exception.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void CompileShouldAcceptSelfSubmittingComponentWithBoundFormIdAlongsideStaticOnSubmitField()
+        => _ = UIViewCompiler.Compile(new UITestBoundFormSubmittingComponentView(), typeof(UITestOnSubmitController));
 }
 
 internal sealed partial class UITestOnSubmitController : UIControllerBase
 {
     [RecursiveMember]
     public partial string Note { get; set; } = "";
+
+    [RecursiveMember]
+    public partial string ActiveFormId { get; set; } = "draft";
 
     [RecursiveMember]
     public partial bool SendsOnEnter { get; set; } = true;
@@ -188,4 +210,44 @@ internal sealed class UITestSubmitAndEnterInteractionView(bool fromAnother) : UI
             .AddChild(area)
             .AddChild(new TextComponent("hint").InteractOn("composer", EventNames.Enter, IVisualComponent.VisibilityProperty, UIVisibility.Collapsed));
     }
+}
+
+internal sealed partial class UITestSelfSubmittingEditorComponent(string? id = null)
+    : InputComponentBase<UITestSelfSubmittingEditorComponent, string?>(id), IFormSubmittingComponent, IUIComponentDefinition
+{
+    public const string SaveEventName = "test-editor-save";
+    public static string ComponentTypeKey => "TestSelfSubmittingEditor";
+
+    public bool SubmitsForm(string eventName)
+        => eventName == SaveEventName;
+
+    public UITestSelfSubmittingEditorComponent OnSave(string command)
+        => On(SaveEventName, command);
+}
+
+internal sealed class UITestSelfSubmittingOnSubmitView(bool registerSave) : UIViewBase, IUIViewDefinition
+{
+    public static string ViewKey => "test.on-submit.self-submitting";
+
+    protected override IVisualComponent CreateContent()
+    {
+        UITestSelfSubmittingEditorComponent editor = new UITestSelfSubmittingEditorComponent("editor")
+            .BindValue(nameof(UITestOnSubmitController.Note), UIBindingScope.Root, UIBindingMode.OnSubmit);
+
+        return registerSave ? editor.OnSave(nameof(UITestOnSubmitController.Send)) : editor;
+    }
+}
+
+internal sealed class UITestBoundFormSubmittingComponentView : UIViewBase, IUIViewDefinition
+{
+    public static string ViewKey => "test.on-submit.bound-self-submitting-form-id";
+
+    protected override IVisualComponent CreateContent()
+        => new ContainerComponent()
+            .AddChild(new TextInputComponent("title")
+                .SetFormId("draft")
+                .BindValue(nameof(UITestOnSubmitController.Note), UIBindingScope.Root, UIBindingMode.OnSubmit))
+            .AddChild(new UITestSelfSubmittingEditorComponent("editor")
+                .BindFormId(nameof(UITestOnSubmitController.ActiveFormId))
+                .OnSave(nameof(UITestOnSubmitController.Send)));
 }

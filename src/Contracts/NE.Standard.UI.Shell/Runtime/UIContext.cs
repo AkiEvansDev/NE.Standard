@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -54,6 +55,7 @@ public sealed class UIContext
         _connection = new ConnectionState(handle, downloads, uploads);
         Dialogs = new RuntimeDialogs(this);
         Downloads = new RuntimeDownloads(this);
+        Uploads = new RuntimeUploads(this);
     }
 
     /// <summary>
@@ -183,8 +185,14 @@ public sealed class UIContext
     /// </summary>
     private sealed class RuntimeDialogs(UIContext context) : IUIDialogService
     {
+        public Task<bool> ShowAsync(string dialogName, CancellationToken cancellationToken = default)
+            => ShowAsync(context.Handle, dialogName, cancellationToken);
+
         public Task<bool> ShowAsync(UIHandle handle, string dialogName, CancellationToken cancellationToken = default)
             => SendAsync(handle, new OpenDialogEffect(dialogName), cancellationToken);
+
+        public Task<bool> HideAsync(string dialogName, CancellationToken cancellationToken = default)
+            => HideAsync(context.Handle, dialogName, cancellationToken);
 
         public Task<bool> HideAsync(UIHandle handle, string dialogName, CancellationToken cancellationToken = default)
             => SendAsync(handle, new CloseDialogEffect(dialogName), cancellationToken);
@@ -214,12 +222,18 @@ public sealed class UIContext
     /// </summary>
     private sealed class RuntimeDownloads(UIContext context) : IUIDownloadService
     {
+        public Task<UITransferResult> DownloadAsync(string fileName, string contentType, Stream content, CancellationToken cancellationToken = default)
+            => DownloadAsync(context.Handle, fileName, contentType, content, cancellationToken);
+
         public Task<UITransferResult> DownloadAsync(UIHandle handle, string fileName, string contentType, Stream content, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(content);
 
             return DeliverAsync(handle, fileName, contentType, stager => stager.StageAsync(handle, fileName, contentType, content, cancellationToken), cancellationToken);
         }
+
+        public Task<UITransferResult> DownloadAsync(string fileName, string contentType, byte[] content, CancellationToken cancellationToken = default)
+            => DownloadAsync(context.Handle, fileName, contentType, content, cancellationToken);
 
         public async Task<UITransferResult> DownloadAsync(UIHandle handle, string fileName, string contentType, byte[] content, CancellationToken cancellationToken = default)
         {
@@ -230,6 +244,9 @@ public sealed class UIContext
             await using (stream.ConfigureAwait(false))
                 return await DownloadAsync(handle, fileName, contentType, stream, cancellationToken).ConfigureAwait(false);
         }
+
+        public Task<UITransferResult> DownloadAsync(string fileName, string contentType, Func<Stream, CancellationToken, ValueTask> writeAsync, CancellationToken cancellationToken = default)
+            => DownloadAsync(context.Handle, fileName, contentType, writeAsync, cancellationToken);
 
         public Task<UITransferResult> DownloadAsync(UIHandle handle, string fileName, string contentType, Func<Stream, CancellationToken, ValueTask> writeAsync, CancellationToken cancellationToken = default)
         {
@@ -263,7 +280,174 @@ public sealed class UIContext
     /// <summary>
     /// Gets the upload service for the current client connection.
     /// </summary>
-    public IUIUploadService Uploads => _connection.Uploads;
+    public IUIContextUploadService Uploads { get; }
+
+    private sealed class RuntimeUploads(UIContext context) : IUIContextUploadService
+    {
+        private (IUIUploadService Service, UIHandle Handle) CaptureActive()
+        {
+            ConnectionState connection = context._connection;
+            UIHandle handle = context._invocation.Value?.Handle ?? connection.Handle;
+            return (connection.Uploads, handle);
+        }
+
+        public Task<UIUploadSelection> GetSelectionAsync(string selectionId, CancellationToken cancellationToken = default)
+        {
+            (IUIUploadService service, UIHandle handle) = CaptureActive();
+            return service.GetSelectionAsync(handle, selectionId, cancellationToken);
+        }
+
+        public Task<UIUploadSelection> GetSelectionAsync(UIHandle handle, string selectionId, CancellationToken cancellationToken = default)
+            => context._connection.Uploads.GetSelectionAsync(handle, selectionId, cancellationToken);
+
+        public Task<UIUploadedFile> OpenAsync(string fileId, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+        {
+            (IUIUploadService service, UIHandle handle) = CaptureActive();
+            return service.OpenAsync(handle, fileId, progress, cancellationToken);
+        }
+
+        public Task<UIUploadedFile> OpenAsync(UIHandle handle, string fileId, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+            => context._connection.Uploads.OpenAsync(handle, fileId, progress, cancellationToken);
+
+        public Task<UIUploadedFile[]> OpenManyAsync(string[] fileIds, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+        {
+            (IUIUploadService service, UIHandle handle) = CaptureActive();
+            return service.OpenManyAsync(handle, fileIds, progress, cancellationToken);
+        }
+
+        public Task<UIUploadedFile[]> OpenManyAsync(UIHandle handle, string[] fileIds, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+            => context._connection.Uploads.OpenManyAsync(handle, fileIds, progress, cancellationToken);
+
+        public Task<UITransferResult> CopyToAsync(string fileId, Stream destination, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+        {
+            (IUIUploadService service, UIHandle handle) = CaptureActive();
+            return service.CopyToAsync(handle, fileId, destination, progress, cancellationToken);
+        }
+
+        public Task<UITransferResult> CopyToAsync(UIHandle handle, string fileId, Stream destination, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+            => context._connection.Uploads.CopyToAsync(handle, fileId, destination, progress, cancellationToken);
+
+        public Task<UITransferResult[]> CopyManyToAsync(string[] fileIds, Func<UIUploadFile, Stream> destinationFactory, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+        {
+            (IUIUploadService service, UIHandle handle) = CaptureActive();
+            return service.CopyManyToAsync(handle, fileIds, destinationFactory, progress, cancellationToken);
+        }
+
+        public Task<UITransferResult[]> CopyManyToAsync(UIHandle handle, string[] fileIds, Func<UIUploadFile, Stream> destinationFactory, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+            => context._connection.Uploads.CopyManyToAsync(handle, fileIds, destinationFactory, progress, cancellationToken);
+
+        public Task<UIUploadedFile?> OpenFirstAsync(string? selectionId, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+        {
+            (IUIUploadService service, UIHandle handle) = CaptureActive();
+            return OpenFirstCoreAsync(service, handle, selectionId, progress, cancellationToken);
+        }
+
+        public Task<UIUploadedFile?> OpenFirstAsync(UIHandle handle, string? selectionId, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(handle);
+            return OpenFirstCoreAsync(context._connection.Uploads, handle, selectionId, progress, cancellationToken);
+        }
+
+        public Task<UIUploadedBytes?> ReadBytesAsync(string? selectionId, long maxBytes, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+        {
+            (IUIUploadService service, UIHandle handle) = CaptureActive();
+            return ReadBytesCoreAsync(service, handle, selectionId, maxBytes, progress, cancellationToken);
+        }
+
+        public Task<UIUploadedBytes?> ReadBytesAsync(UIHandle handle, string? selectionId, long maxBytes, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(handle);
+            return ReadBytesCoreAsync(context._connection.Uploads, handle, selectionId, maxBytes, progress, cancellationToken);
+        }
+
+        private static async Task<UIUploadedFile?> OpenFirstCoreAsync(IUIUploadService service, UIHandle handle, string? selectionId, IProgress<double>? progress, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(selectionId))
+                return null;
+
+            UIUploadSelection selection = await service.GetSelectionAsync(handle, selectionId, cancellationToken).ConfigureAwait(false);
+
+            return selection.Files.Length == 0
+                ? null
+                : await service.OpenAsync(handle, selection.Files[0].FileId, progress, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async Task<UIUploadedBytes?> ReadBytesCoreAsync(IUIUploadService service, UIHandle handle, string? selectionId, long maxBytes, IProgress<double>? progress, CancellationToken cancellationToken)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBytes);
+
+            if (string.IsNullOrWhiteSpace(selectionId))
+                return null;
+
+            var effectiveMaxBytes = Math.Min(maxBytes, Array.MaxLength);
+            UIUploadSelection selection = await service.GetSelectionAsync(handle, selectionId, cancellationToken).ConfigureAwait(false);
+
+            if (selection.Files.Length == 0)
+                return null;
+
+            UIUploadFile selected = selection.Files[0];
+            EnsureUploadWithinLimit(selected, effectiveMaxBytes);
+
+            UIUploadedFile upload = await service.OpenAsync(handle, selected.FileId, progress: null, cancellationToken).ConfigureAwait(false);
+
+            await using (upload.ConfigureAwait(false))
+            {
+                EnsureUploadWithinLimit(upload.Metadata, effectiveMaxBytes);
+
+                var initialCapacity = upload.Metadata.Size is > 0 and <= 16 * 1024 * 1024 ? (int)upload.Metadata.Size : 0;
+                using MemoryStream buffer = new(initialCapacity);
+                var scratch = ArrayPool<byte>.Shared.Rent(64 * 1024);
+
+                try
+                {
+                    long totalRead = 0;
+
+                    while (true)
+                    {
+                        var remainingPlusOne = effectiveMaxBytes - totalRead + 1;
+                        var toRead = (int)Math.Min(scratch.Length, remainingPlusOne);
+                        var read = await upload.Content.ReadAsync(scratch.AsMemory(0, toRead), cancellationToken).ConfigureAwait(false);
+
+                        if (read == 0)
+                            break;
+
+                        totalRead += read;
+
+                        if (totalRead > effectiveMaxBytes)
+                            throw UploadLimitExceededException(upload.Metadata.FileName, effectiveMaxBytes);
+
+                        buffer.Write(scratch.AsSpan(0, read));
+                        progress?.Report(upload.Metadata.Size <= 0 ? 0 : Math.Min(1d, totalRead / (double)upload.Metadata.Size));
+                    }
+
+                    progress?.Report(1d);
+
+                    var bytes = buffer.TryGetBuffer(out ArraySegment<byte> segment) && segment.Offset == 0 && segment.Count == segment.Array!.Length
+                        ? segment.Array
+                        : buffer.ToArray();
+
+                    return new UIUploadedBytes
+                    {
+                        Metadata = upload.Metadata,
+                        Content = bytes
+                    };
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(scratch);
+                }
+            }
+        }
+    }
+
+    private static void EnsureUploadWithinLimit(UIUploadFile metadata, long effectiveMaxBytes)
+    {
+        if (metadata.Size > effectiveMaxBytes)
+            throw UploadLimitExceededException(metadata.FileName, effectiveMaxBytes);
+    }
+
+    private static InvalidOperationException UploadLimitExceededException(string fileName, long maxBytes)
+        => new($"Uploaded file '{fileName}' exceeds the {maxBytes}-byte read limit.");
 
     /// <summary>Sends client effects to the connection this is running for, without waiting for a command to answer.</summary>
     /// <remarks>

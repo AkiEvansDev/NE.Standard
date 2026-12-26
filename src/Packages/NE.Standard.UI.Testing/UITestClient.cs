@@ -41,7 +41,7 @@ internal sealed class UITestClient : IUIUpdateSink, IUIDownloadStager, IUIUpload
         foreach (var instanceId in instanceIds)
         {
             if (_pages.TryGetValue(instanceId, out UITestPage? page))
-                page.ClientPage.Receive(changes);
+                page.Receive(changes);
         }
 
         return Task.CompletedTask;
@@ -55,7 +55,7 @@ internal sealed class UITestClient : IUIUpdateSink, IUIDownloadStager, IUIUpload
         result.Validate();
 
         if (_pages.TryGetValue(handle.Instance.Id, out UITestPage? page))
-            page.ClientPage.Receive(result);
+            page.Receive(result);
 
         return Task.CompletedTask;
     }
@@ -73,9 +73,19 @@ internal sealed class UITestClient : IUIUpdateSink, IUIDownloadStager, IUIUpload
         await content.CopyToAsync(copy, cancellationToken).ConfigureAwait(false);
 
         if (_pages.TryGetValue(handle.Instance.Id, out UITestPage? page))
-            page.ClientPage.Receive(new UIClientDownload(fileName, contentType, copy.ToArray()));
+            page.Receive(new UIClientDownload(fileName, contentType, copy.ToArray()));
 
         return null;
+    }
+
+    public async Task<ClientEffect?> StageAsync(UIHandle handle, string fileName, string contentType, Func<Stream, CancellationToken, ValueTask> writeAsync, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(writeAsync);
+
+        using MemoryStream buffer = new();
+        await writeAsync(buffer, cancellationToken).ConfigureAwait(false);
+        buffer.Position = 0;
+        return await StageAsync(handle, fileName, contentType, buffer, cancellationToken).ConfigureAwait(false);
     }
 
     public Task<UIUploadSelection> GetSelectionAsync(UIHandle handle, string selectionId, CancellationToken cancellationToken = default)

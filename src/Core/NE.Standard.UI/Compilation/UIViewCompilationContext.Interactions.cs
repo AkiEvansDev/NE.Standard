@@ -435,6 +435,9 @@ internal sealed partial class UIViewCompilationContext
             if (component is not IInputComponent input || input.ValidationTarget is not UIPropertyReference reference)
                 continue;
 
+            if (reference.Component.HasDynamicParameters)
+                throw new InvalidOperationException($"Component '{component.Id}' sends validation messages to '{reference.Component}', which carries dynamic row parameters; validation targets address a component definition without explicit row keys.");
+
             IVisualComponent targetComponent = GetComponent(reference.Component.Id);
 
             _ = GetRequiredPropertyDefinition(targetComponent.TypeKey, reference.Property);
@@ -484,6 +487,9 @@ internal sealed partial class UIViewCompilationContext
     {
         if (validation.ValueSource is not UIPropertyReference reference)
             return null;
+
+        if (reference.Component.HasDynamicParameters)
+            throw new InvalidOperationException($"Component '{component.Id}' validates against '{reference.Component}', which carries dynamic row parameters; validation sources address another input in the same row or outside all rows without explicit row keys.");
 
         IVisualComponent source = GetComponent(reference.Component.Id);
 

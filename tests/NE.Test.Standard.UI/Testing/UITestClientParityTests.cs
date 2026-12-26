@@ -9,6 +9,7 @@ using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.BuiltIns.Models;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
@@ -49,13 +50,13 @@ public sealed class UITestClientParityTests
         _ = await page.Component("open-edit-dlg").ClickAsync(TestContext.Current.CancellationToken);
         Assert.True(page.IsDialogOpen(UIClientAuditParityView.EditDialogKey));
 
-        UITestComponent budget = page.Component("dlg-budget");
-        UITestCommandResult overBudget = await budget.SetValueAsync(120m, TestContext.Current.CancellationToken);
+        UIClientComponent budget = page.Component("dlg-budget");
+        UIClientCommandResult overBudget = await budget.SetValueAsync(120m, TestContext.Current.CancellationToken);
         Assert.False(overBudget.Sent);
         Assert.NotNull(budget.ValidationMessage);
         Assert.Equal(10m, controller.Budget);
 
-        UITestComponent rowAlphaInput = page.Component("dlg-rows").Row("a").Component("row-note");
+        UIClientComponent rowAlphaInput = page.Component("dlg-rows").Row("a").Component("row-note");
         _ = await rowAlphaInput.SetValueAsync("Edited Alpha", TestContext.Current.CancellationToken);
 
         _ = await page.Component("dlg-filter").SetValueAsync("Beta", TestContext.Current.CancellationToken);
@@ -71,16 +72,16 @@ public sealed class UITestClientParityTests
         _ = await page.Component("dlg-filter").SetValueAsync(string.Empty, TestContext.Current.CancellationToken);
         Assert.Equal("Alpha", page.Component("dlg-rows").Row("a").Component("row-note").Value);
 
-        UITestComponent handle = page.Component("handle");
+        UIClientComponent handle = page.Component("handle");
         _ = await handle.SetValueAsync("not-a-port", TestContext.Current.CancellationToken);
 
-        UITestCommandResult firstSubmit = await page.Component("submit-handle").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult firstSubmit = await page.Component("submit-handle").ClickAsync(TestContext.Current.CancellationToken);
         Assert.False(firstSubmit.Sent);
         Assert.NotNull(handle.ValidationMessage);
         Assert.Equal(8080, controller.Port);
         Assert.Equal(0, controller.SavedHandles);
 
-        UITestCommandResult secondSubmit = await page.Component("submit-handle").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult secondSubmit = await page.Component("submit-handle").ClickAsync(TestContext.Current.CancellationToken);
         Assert.False(secondSubmit.Sent);
         Assert.Equal(0, controller.SavedHandles);
 
@@ -89,7 +90,7 @@ public sealed class UITestClientParityTests
         Assert.Null(handle.ValidationMessage);
 
         _ = await handle.SetValueAsync("9090", TestContext.Current.CancellationToken);
-        UITestCommandResult validSubmit = await page.Component("submit-handle").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult validSubmit = await page.Component("submit-handle").ClickAsync(TestContext.Current.CancellationToken);
         Assert.True(validSubmit.Sent);
         Assert.Equal(1, controller.SavedHandles);
         Assert.Equal(9090, controller.Port);
@@ -102,7 +103,7 @@ public sealed class UITestClientParityTests
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
         UIClientAuditParityController controller = page.Controller<UIClientAuditParityController>();
 
-        UITestComponent tierSelect = page.Component("tier-select");
+        UIClientComponent tierSelect = page.Component("tier-select");
         _ = await tierSelect.Row("pro").ChooseAsync(TestContext.Current.CancellationToken);
         Assert.Equal("free", controller.SelectedTier);
         Assert.Equal("pro", tierSelect.Value);
@@ -111,7 +112,7 @@ public sealed class UITestClientParityTests
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => page.Component("pick-list").Row("unselectable").ChooseAsync(TestContext.Current.CancellationToken));
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => page.Component("readonly-input").DispatchAsync(EventNames.Change, cancellationToken: TestContext.Current.CancellationToken));
 
-        UITestCommandResult submitTier = await page.Component("submit-tier").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult submitTier = await page.Component("submit-tier").ClickAsync(TestContext.Current.CancellationToken);
         Assert.True(submitTier.Sent);
         Assert.Equal("pro", controller.SelectedTier);
     }
@@ -123,7 +124,7 @@ public sealed class UITestClientParityTests
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
         UIClientAuditParityController controller = page.Controller<UIClientAuditParityController>();
 
-        UITestCommandResult submit = await page.Component("submit-optional-gates").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult submit = await page.Component("submit-optional-gates").ClickAsync(TestContext.Current.CancellationToken);
         Assert.True(submit.Sent);
         Assert.Equal(1, controller.OptionalGateSubmits);
         Assert.Null(page.Component("hidden-required").ValidationMessage);
@@ -136,9 +137,9 @@ public sealed class UITestClientParityTests
         await using UITestApp app = CreateApp();
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
         UIClientAuditParityController controller = page.Controller<UIClientAuditParityController>();
-        UITestComponent stay = page.Component("stay");
+        UIClientComponent stay = page.Component("stay");
 
-        UITestCommandResult pastMax = await stay.SetAsync(IPeriodInputComponent.EndValueProperty, new DateOnly(2026, 5, 28), TestContext.Current.CancellationToken);
+        UIClientCommandResult pastMax = await stay.SetAsync(IPeriodInputComponent.EndValueProperty, new DateOnly(2026, 5, 28), TestContext.Current.CancellationToken);
         Assert.False(pastMax.Sent);
         Assert.NotNull(stay.ValidationMessage);
 
@@ -146,7 +147,7 @@ public sealed class UITestClientParityTests
         await page.FlushAsync(TestContext.Current.CancellationToken);
         Assert.NotNull(stay.ValidationMessage);
 
-        UITestCommandResult tooClose = await stay.SetAsync(IPeriodInputComponent.EndValueProperty, new DateOnly(2026, 5, 6), TestContext.Current.CancellationToken);
+        UIClientCommandResult tooClose = await stay.SetAsync(IPeriodInputComponent.EndValueProperty, new DateOnly(2026, 5, 6), TestContext.Current.CancellationToken);
         Assert.False(tooClose.Sent);
         Assert.NotNull(stay.ValidationMessage);
         Assert.Equal(new DateOnly(2026, 5, 12), controller.EndDate);
@@ -164,11 +165,11 @@ public sealed class UITestClientParityTests
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
         UIClientAuditParityController controller = page.Controller<UIClientAuditParityController>();
 
-        UITestCommandResult sameRename = await page.Component("rename-label").RenameAsync("unchanged", TestContext.Current.CancellationToken);
+        UIClientCommandResult sameRename = await page.Component("rename-label").RenameAsync("unchanged", TestContext.Current.CancellationToken);
         Assert.False(sameRename.Sent);
         Assert.Equal(0, controller.RenameCount);
 
-        UITestCommandResult changedRename = await page.Component("rename-label").RenameAsync("renamed", TestContext.Current.CancellationToken);
+        UIClientCommandResult changedRename = await page.Component("rename-label").RenameAsync("renamed", TestContext.Current.CancellationToken);
         Assert.True(changedRename.Sent);
         Assert.Equal(1, controller.RenameCount);
 

@@ -9,7 +9,7 @@ using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Files;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// Values too large for the hub, staged beside it under session-bound tokens (<c>docs/VALUES.md</c> §2): a client upload,
@@ -65,7 +65,7 @@ internal sealed class WebValueStagingStore
         }
     }
 
-    public WebValueStagingStore(IOptions<WebValueOptions> options, IOptions<JsonHubProtocolOptions> hubProtocol, TimeProvider time)
+    public WebValueStagingStore(IOptions<UIValueOptions> options, IOptions<JsonHubProtocolOptions> hubProtocol, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(hubProtocol);
@@ -85,7 +85,7 @@ internal sealed class WebValueStagingStore
 
     /// <summary>
     /// Opens the claim a client's value is read under: its bytes count against the session's
-    /// <see cref="WebValueOptions.MaxStagedBytesPerSession"/> and <see cref="WebValueOptions.MaxStagedBytesTotal"/> as they
+    /// <see cref="UIValueOptions.MaxStagedBytesPerSession"/> and <see cref="UIValueOptions.MaxStagedBytesTotal"/> as they
     /// arrive, and stay counted while the value is staged.
     /// </summary>
     public WebSessionAllowance.Claim Open(string sessionId)
@@ -142,7 +142,7 @@ internal sealed class WebValueStagingStore
         return token;
     }
 
-    /// <summary>Whether this refusal on <see cref="WebValueOptions.MaxStagedBytesTotal"/> is the first of its burst, the one to report.</summary>
+    /// <summary>Whether this refusal on <see cref="UIValueOptions.MaxStagedBytesTotal"/> is the first of its burst, the one to report.</summary>
     public bool ReportTotalReached()
         => _allowance.ReportTotalReached();
 
@@ -262,7 +262,7 @@ internal sealed class WebValueStagingStore
     /// <summary>
     /// Stages the JSON of a value the server sends to the session's <paramref name="readers"/> — the instances the change set goes
     /// to — and answers the token they fetch it by; false, staging nothing, where it would cross
-    /// <see cref="WebValueOptions.MaxOutgoingStagedBytesPerSession"/> or <see cref="WebValueOptions.MaxOutgoingStagedBytesTotal"/>,
+    /// <see cref="UIValueOptions.MaxOutgoingStagedBytesPerSession"/> or <see cref="UIValueOptions.MaxOutgoingStagedBytesTotal"/>,
     /// and the value travels inline instead.
     /// </summary>
     /// <remarks>An attach's tokens are named by <paramref name="attachOf"/>, its connection, so its next attach lets them go.</remarks>

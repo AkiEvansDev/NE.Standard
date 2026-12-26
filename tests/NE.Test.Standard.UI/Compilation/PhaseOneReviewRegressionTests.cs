@@ -11,6 +11,7 @@ using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Application;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Compilation;
 using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Compiled.Views;
@@ -250,10 +251,10 @@ public sealed class PhaseOneReviewRegressionTests
         await using UITestApp app = UITestApp.Create<PhaseOneTestStartup>();
         UITestPage page = await app.OpenAsync("/phase-one", cancellationToken: ct);
 
-        UITestCommandResult invalidOffer = await page.Component("offer-missing-arg").ClickAsync(ct);
+        UIClientCommandResult invalidOffer = await page.Component("offer-missing-arg").ClickAsync(ct);
         Assert.Null(Assert.Single(invalidOffer.Effects.OfType<ShowNotificationEffect>()).Action!.Id);
 
-        UITestCommandResult optionalOffer = await page.Component("offer-optional-arg").ClickAsync(ct);
+        UIClientCommandResult optionalOffer = await page.Component("offer-optional-arg").ClickAsync(ct);
         Assert.NotNull(Assert.Single(optionalOffer.Effects.OfType<ShowNotificationEffect>()).Action?.Id);
 
         PhaseOneRuntimeController controller = page.Controller<PhaseOneRuntimeController>();
@@ -336,7 +337,7 @@ public sealed class PhaseOneReviewRegressionTests
         public static string ViewKey => "test.phase1.image-crop-invalid";
 
         protected override IVisualComponent CreateContent()
-            => new ImageInputComponent("bad-img").SetMultiple(true).SetCrop(UIImageCrop.Square);
+            => new ImageInputComponent("bad-img").SetVariant(UIImageInputVariant.Tiles).SetCrop(UIImageCrop.Square);
     }
 
     private sealed class PhaseOneTestStartup : UIStartupBase

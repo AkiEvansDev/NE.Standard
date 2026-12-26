@@ -18,9 +18,9 @@ using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Controllers;
 using NE.Standard.UI.Primitives.Annotations;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Shell.Sessions;
 using NE.Standard.UI.Startup;
-using NE.Standard.UI.Web.Hosting;
 using NE.Standard.UI.Web.Renderers.DI;
 using NE.Standard.UI.Web.Startup;
 using Xunit;
@@ -133,7 +133,7 @@ public sealed partial class WebHubBoundsTests : IAsyncDisposable
         await StartAsync(services =>
         {
             _ = services.AddSingleton<TimeProvider>(time);
-            _ = services.Configure<WebHubOptions>(static options =>
+            _ = services.Configure<UIHubOptions>(static options =>
             {
                 options.MaxCallsPerSecond = 1;
                 options.MaxCallBurst = 3;

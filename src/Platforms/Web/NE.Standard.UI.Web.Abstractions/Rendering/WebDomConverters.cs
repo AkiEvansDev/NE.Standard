@@ -51,6 +51,7 @@ public static class WebDomConverters
     public const string ScrollSnapClass = "scrollSnapClass";
     public const string ButtonSizeClass = "buttonSizeClass";
     public const string ButtonGroupSizeClass = "buttonGroupSizeClass";
+    public const string MenuRailSizeClass = "menuRailSizeClass";
     public const string InputAppearanceClass = "inputAppearanceClass";
     public const string InputSizeClass = "inputSizeClass";
 
@@ -62,6 +63,7 @@ public static class WebDomConverters
     public const string ItemsViewLayoutTierClasses = "itemsViewLayoutTierClasses";
     public const string ButtonSizeTierClasses = "buttonSizeTierClasses";
     public const string ButtonGroupSizeTierClasses = "buttonGroupSizeTierClasses";
+    public const string MenuRailSizeTierClasses = "menuRailSizeTierClasses";
     public const string InputSizeTierClasses = "inputSizeTierClasses";
     public const string IconSizeTierClasses = "iconSizeTierClasses";
     public const string TextInputTypeAttribute = "textInputTypeAttribute";

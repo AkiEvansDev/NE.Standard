@@ -43,13 +43,19 @@ public static class InputComponentExtensions
     /// a phrase, translated as a badge's tooltip is — as its tooltip. The badge is no tab stop: its words describe the field's control instead,
     /// and show under the pointer and, in a caption outside the field, on a press or a touch.
     /// </summary>
-    public static TComponent SetHelp<TComponent, TValue>(this InputComponentBase<TComponent, TValue> component, UIPhrase help)
-        where TComponent : InputComponentBase<TComponent, TValue>, IUIComponentDefinition
+    public static T SetHelp<T>(this T component, UIPhrase help)
+        where T : VisualComponentBase<T>, IInputComponent, ITextBaseComponent, IUIComponentDefinition
     {
         ArgumentNullException.ThrowIfNull(component);
         ThrowIfNoWords(help);
 
-        return component.SetBadgeIcon(UIGlyphs.Help).SetBadgeVariant(UIBadgeVariant.Plain).SetBadgeTooltip(help);
+        component.BadgeIcon = UIGlyphs.Help;
+        component.RemoveNonOptionalBinding(ITextBaseComponent.BadgeIconProperty);
+        component.BadgeVariant = UIBadgeVariant.Plain;
+        component.RemoveNonOptionalBinding(ITextBaseComponent.BadgeVariantProperty);
+        component.BadgeTooltip = help;
+        component.RemoveNonOptionalBinding(ITextBaseComponent.BadgeTooltipProperty);
+        return component;
     }
 
     /// <summary>A help with nothing to say is refused: a blank text would draw a badge naming nothing.</summary>
@@ -59,18 +65,6 @@ public static class InputComponentExtensions
 
         if (!UIPhrase.HasWords(help))
             throw new ArgumentException("A help needs words.", nameof(help));
-    }
-
-    /// <inheritdoc cref="SetHelp{TComponent, TValue}(InputComponentBase{TComponent, TValue}, UIPhrase)"/>
-    public static TComponent SetHelp<TComponent, TItem, TValue, TTemplate>(this InputTemplatedComponentBase<TComponent, TItem, TValue, TTemplate> component, UIPhrase help)
-        where TComponent : InputTemplatedComponentBase<TComponent, TItem, TValue, TTemplate>, IUIComponentDefinition
-        where TItem : class
-        where TTemplate : class, IVisualComponent
-    {
-        ArgumentNullException.ThrowIfNull(component);
-        ThrowIfNoWords(help);
-
-        return component.SetBadgeIcon(UIGlyphs.Help).SetBadgeVariant(UIBadgeVariant.Plain).SetBadgeTooltip(help);
     }
 
     /// <summary>

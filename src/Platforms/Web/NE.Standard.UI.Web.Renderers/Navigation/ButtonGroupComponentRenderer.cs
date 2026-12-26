@@ -7,7 +7,6 @@ using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
 using NE.Standard.UI.Web.Renderers.Foundation;
-using NE.Standard.UI.Web.Renderers.Items;
 
 namespace NE.Standard.UI.Web.Renderers.Navigation;
 
@@ -32,6 +31,7 @@ public sealed class ButtonGroupComponentRenderer : ItemsCollectionRendererBase
 
         _ = root.Attribute("role", "group");
 
+        RenderAccessibleName(context, root);
         RenderTooltip(context, root);
         ContainerStyleRenderer.RenderContainerStyle(context, root, includeOverflow: false);
         SelectionStyleRenderer.RenderSelectionStyle(context, root);

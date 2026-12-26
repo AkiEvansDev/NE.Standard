@@ -1,5 +1,6 @@
 using System.Threading.Tasks;
 using DemoApp;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Testing;
 using Xunit;
@@ -17,8 +18,8 @@ public sealed class CardHoverPanelTests
     {
         await using UITestApp app = UITestApp.Create<DemoAppStartup>();
         UITestPage page = await app.OpenAsync("/layouts/card", cancellationToken: TestContext.Current.CancellationToken);
-        UITestComponent card = page.Component("card-hover-host");
-        UITestComponent approve = card.ComponentNamed("Approve");
+        UIClientComponent card = page.Component("card-hover-host");
+        UIClientComponent approve = card.ComponentNamed("Approve");
 
         Assert.False(approve.IsVisible);
 
@@ -26,7 +27,7 @@ public sealed class CardHoverPanelTests
 
         Assert.True(approve.IsVisible);
 
-        UITestCommandResult pressed = await approve.ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult pressed = await approve.ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(pressed.Sent);
         Assert.True(pressed.Succeeded, pressed.Error);

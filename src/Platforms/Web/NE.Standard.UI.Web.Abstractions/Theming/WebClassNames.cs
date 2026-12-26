@@ -104,6 +104,12 @@ public static class WebClassNames
     /// <summary>A table's row.</summary>
     public const string TableRow = "ui-table__row";
 
+    /// <summary>A table's cell.</summary>
+    public const string TableCell = "ui-table__cell";
+
+    /// <summary>On a table cell while its column is pinned.</summary>
+    public const string TableCellPinned = "ui-table__cell--pinned";
+
     /// <summary>A table's box: the element that scrolls, holding its header and its rows.</summary>
     public const string TableScroll = "ui-table__scroll";
 
@@ -799,12 +805,18 @@ public static class WebClassNames
 
     private const string SurfaceStylePrefix = "ui-surface--";
 
+    /// <summary>Surface style modifier for <see cref="UISurfaceStyle.Surface"/>.</summary>
+    public const string SurfaceFilled = "ui-surface--surface";
+
+    /// <summary>Surface style modifier for <see cref="UISurfaceStyle.Tinted"/>.</summary>
+    public const string SurfaceTinted = "ui-surface--tinted";
+
     public static string SurfaceStyle(UISurfaceStyle value)
         => value switch
         {
             UISurfaceStyle.Background => $"{SurfaceStylePrefix}background",
-            UISurfaceStyle.Surface => $"{SurfaceStylePrefix}surface",
-            UISurfaceStyle.Tinted => $"{SurfaceStylePrefix}tinted",
+            UISurfaceStyle.Surface => SurfaceFilled,
+            UISurfaceStyle.Tinted => SurfaceTinted,
             _ => string.Empty
         };
 
@@ -951,13 +963,14 @@ public static class WebClassNames
             _ => string.Empty
         };
 
-    /// <summary>The three looks an image input is drawn as, on its root.</summary>
+    /// <summary>The looks an image input is drawn as, on its root.</summary>
     public static string ImageInputVariant(UIImageInputVariant value)
         => value switch
         {
-            UIImageInputVariant.Picture => "ui-image-input--picture",
+            UIImageInputVariant.Picture or UIImageInputVariant.Tiles => "ui-image-input--picture",
             UIImageInputVariant.Avatar => "ui-image-input--avatar",
             UIImageInputVariant.Inline => "ui-image-input--inline",
+            UIImageInputVariant.Shelf => "ui-image-input--shelf",
             _ => string.Empty
         };
 

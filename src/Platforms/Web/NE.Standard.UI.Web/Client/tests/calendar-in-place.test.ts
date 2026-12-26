@@ -2,7 +2,7 @@
 // the value, a period takes two presses and a third starts the next, a pushed value turns it to its month. Marked days wear their
 // mark in both, and where only they are on offer every other day is disabled, passed over by the arrows and refused when typed. A
 // period's least distance takes the days too near its start off offer for its end, and its clock and typed ends are held to it. A
-// moment chosen on the clock or the grid is held inside Min and Max, and a period's caption names the end the next press sets.
+// moment chosen on the clock or the grid is held inside Min and Max.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -219,20 +219,23 @@ test("no page past Min and Max is reached: the month buttons, the month pane and
     const scene = calendar({ "data-ui-temporal-min": "2026-08-10", "data-ui-temporal-max": "2026-09-20" }, "2026-09-15");
     const nav = (action: string) => scene.body.querySelector(`[data-ui-temporal-nav="${action}"]`)!;
 
-    assert.equal(nav("next").disabled, true);
+    assert.equal(nav("next").getAttribute("aria-disabled"), "true");
     nav("next").click();
     assert.equal(label(scene), "September 2026");
 
+    // Keyboard activation onto the Min boundary keeps focus on the previous nav button via aria-disabled="true".
+    nav("previous").focus();
     nav("previous").click();
     assert.equal(label(scene), "August 2026");
-    assert.equal(nav("previous").disabled, true);
+    assert.equal(nav("previous").getAttribute("aria-disabled"), "true");
+    assert.equal(fakeDocument.activeElement, nav("previous"));
 
     // The month pane: a month wholly outside is disabled and takes no press, and so is a year.
     nav("pane").click();
-    assert.equal(nav("month:9").disabled, true);
-    assert.equal(nav("month:6").disabled, true);
-    assert.equal(nav("month:8").disabled, false);
-    assert.equal(nav("next").disabled, true);
+    assert.equal(nav("month:9").getAttribute("aria-disabled"), "true");
+    assert.equal(nav("month:6").getAttribute("aria-disabled"), "true");
+    assert.equal(nav("month:8").getAttribute("aria-disabled"), null);
+    assert.equal(nav("next").getAttribute("aria-disabled"), "true");
     nav("month:9").click();
     assert.equal(label(scene), "2026");
     nav("month:8").click();
@@ -250,9 +253,9 @@ test("no page past Min and Max is reached: the month buttons, the month pane and
 test("a day outside Min and Max is disabled and takes no press", () => {
     const scene = calendar({ "data-ui-temporal-min": "2026-09-10", "data-ui-temporal-max": "2026-09-20" }, "2026-09-15");
 
-    assert.equal(day(scene, "2026-09-09").disabled, true);
-    assert.equal(day(scene, "2026-09-10").disabled, false);
-    assert.equal(day(scene, "2026-09-21").disabled, true);
+    assert.equal(day(scene, "2026-09-09").getAttribute("aria-disabled"), "true");
+    assert.equal(day(scene, "2026-09-10").getAttribute("aria-disabled"), null);
+    assert.equal(day(scene, "2026-09-21").getAttribute("aria-disabled"), "true");
 
     day(scene, "2026-09-21").click();
 
@@ -264,12 +267,12 @@ test("a marked day wears its mark, and with only marked days on offer every othe
 
     assert.ok(day(marked, "2026-09-10").classes.has("ui-temporal-input__day--marked"));
     assert.equal(day(marked, "2026-09-11").classes.has("ui-temporal-input__day--marked"), false);
-    assert.equal(day(marked, "2026-09-11").disabled, false);
+    assert.equal(day(marked, "2026-09-11").getAttribute("aria-disabled"), null);
 
     const only = calendar({ "data-ui-temporal-marked-days": "2026-09-03 2026-09-10", "data-ui-temporal-marked-only": "" }, "2026-09-03");
 
-    assert.equal(day(only, "2026-09-10").disabled, false);
-    assert.equal(day(only, "2026-09-11").disabled, true);
+    assert.equal(day(only, "2026-09-10").getAttribute("aria-disabled"), null);
+    assert.equal(day(only, "2026-09-11").getAttribute("aria-disabled"), "true");
 
     day(only, "2026-09-11").click();
     assert.equal(only.value.value, "2026-09-03");
@@ -435,7 +438,7 @@ test("a date input's popup draws the same grid, its marks and its disabled days,
     const cell = (canonical: string) => popup.querySelector(`[data-ui-temporal-day="${canonical}"]`)!;
 
     assert.ok(cell("2026-09-10").classes.has("ui-temporal-input__day--marked"));
-    assert.equal(cell("2026-09-11").disabled, true);
+    assert.equal(cell("2026-09-11").getAttribute("aria-disabled"), "true");
     assert.notEqual(popup.querySelector(".ui-temporal-input__popup-footer"), null);
 
     // A page past the bounds is as unreachable in the popup, opened again on a Max.
@@ -443,7 +446,7 @@ test("a date input's popup draws the same grid, its marks and its disabled days,
     toggle.click();
     toggle.click();
 
-    assert.equal(popup.querySelector("[data-ui-temporal-nav=\"next\"]")?.disabled, true);
+    assert.equal(popup.querySelector("[data-ui-temporal-nav=\"next\"]")?.getAttribute("aria-disabled"), "true");
 
     const changes: string[] = [];
 
@@ -599,11 +602,11 @@ test("under a least distance the days too near the start are not on offer for it
     day(scene, "2026-09-10").click();
 
     for (const near of ["2026-09-10", "2026-09-11", "2026-09-12"])
-        assert.equal(day(scene, near).disabled, true, `${near} is too near the start`);
+        assert.equal(day(scene, near).getAttribute("aria-disabled"), "true", `${near} is too near the start`);
 
-    assert.equal(day(scene, "2026-09-13").disabled, false);
+    assert.equal(day(scene, "2026-09-13").getAttribute("aria-disabled"), null);
     // A day before the start starts the period over, so it stays on offer.
-    assert.equal(day(scene, "2026-09-09").disabled, false);
+    assert.equal(day(scene, "2026-09-09").getAttribute("aria-disabled"), null);
 
     day(scene, "2026-09-12").click();
     assert.equal(scene.end?.value, "");
@@ -613,7 +616,7 @@ test("under a least distance the days too near the start are not on offer for it
     assert.equal(scene.end?.value, "2026-09-13");
 
     // Whole, the next press is a start: no day is too near anything.
-    assert.equal(day(scene, "2026-09-11").disabled, false);
+    assert.equal(day(scene, "2026-09-11").getAttribute("aria-disabled"), null);
 });
 
 test("under a least distance a new start drops the end it would stand too near", () => {
@@ -801,8 +804,8 @@ test("a moment period's end clock offers no hour wholly too near the start, and 
     const hours = popup.querySelectorAll(".ui-temporal-input__time-column")[0];
     const hour = (value: number) => hours.querySelector(`[data-ui-temporal-cell="${value}"]`)!;
 
-    assert.equal(hour(10).disabled, true);
-    assert.equal(hour(11).disabled, false);
+    assert.equal(hour(10).getAttribute("aria-disabled"), "true");
+    assert.equal(hour(11).getAttribute("aria-disabled"), null);
 
     hour(11).click();
 
@@ -815,17 +818,17 @@ test("a date-time clock offers an hour partly inside Min or Max and lands it on 
 
     toggle.click();
 
-    assert.equal(cell(0, 8).disabled, true);
-    assert.equal(cell(0, 9).disabled, false);
-    assert.equal(cell(0, 17).disabled, false);
-    assert.equal(cell(0, 18).disabled, true);
+    assert.equal(cell(0, 8).getAttribute("aria-disabled"), "true");
+    assert.equal(cell(0, 9).getAttribute("aria-disabled"), null);
+    assert.equal(cell(0, 17).getAttribute("aria-disabled"), null);
+    assert.equal(cell(0, 18).getAttribute("aria-disabled"), "true");
 
     // 09:00 is before Min: the hour lands on Min itself, not on a moment the server refuses.
     cell(0, 9).click();
 
     assert.match(value.value, /^2026-09-10T09:30:00\+02:00$/);
-    assert.equal(cell(1, 15).disabled, true);
-    assert.equal(cell(1, 30).disabled, false);
+    assert.equal(cell(1, 15).getAttribute("aria-disabled"), "true");
+    assert.equal(cell(1, 30).getAttribute("aria-disabled"), null);
 
     cell(1, 45).click();
 
@@ -835,7 +838,7 @@ test("a date-time clock offers an hour partly inside Min or Max and lands it on 
     cell(0, 17).click();
 
     assert.match(value.value, /^2026-09-10T17:15:00\+02:00$/);
-    assert.equal(cell(1, 30).disabled, true);
+    assert.equal(cell(1, 30).getAttribute("aria-disabled"), "true");
 });
 
 test("a date-time day pressed on Min's day at an earlier time of day takes Min's moment", () => {
@@ -892,15 +895,12 @@ test("a date-time period's start pressed on Min's day is held at Min, and an end
     assert.equal(end.value, "");
 });
 
-test("a whole period's caption in place names the start its next press sets, and no band runs ahead of that press", () => {
+test("a whole period in place draws no preview band ahead of its third press, and that press starts a new period", () => {
     const scene = calendar({}, "2026-09-01", "");
-    const caption = () => scene.body.querySelector(".ui-temporal-input__period-caption")?.textContent;
 
-    assert.equal(scene.body.lastElementChild?.className, "ui-temporal-input__period-caption");
+    assert.equal(scene.body.querySelector(".ui-temporal-input__period-caption"), null);
 
     day(scene, "2026-09-10").click();
-
-    assert.equal(caption(), "ui.picker.end");
 
     day(scene, "2026-09-10").dispatchEvent(new FakeEvent("mouseover"));
     day(scene, "2026-09-16").dispatchEvent(new FakeEvent("mouseover"));
@@ -908,8 +908,6 @@ test("a whole period's caption in place names the start its next press sets, and
     assert.ok(day(scene, "2026-09-13").classes.has("ui-temporal-input__day--preview"));
 
     day(scene, "2026-09-14").click();
-
-    assert.equal(caption(), "ui.picker.start");
 
     day(scene, "2026-09-20").dispatchEvent(new FakeEvent("mouseover"));
 
@@ -919,20 +917,19 @@ test("a whole period's caption in place names the start its next press sets, and
     day(scene, "2026-09-20").click();
 
     assert.equal(scene.value.value, "2026-09-20");
-    assert.equal(caption(), "ui.picker.end");
 });
 
 test("a period's start is not offered so near Max that no end fits after it; the end is then offered up to Max", () => {
     const scene = calendar({ "data-ui-temporal-min": "2026-09-01", "data-ui-temporal-max": "2026-09-20", "data-ui-temporal-min-distance": "2.00:00:00" }, "", "");
 
-    assert.equal(day(scene, "2026-09-19").disabled, true);
-    assert.equal(day(scene, "2026-09-18").disabled, false);
+    assert.equal(day(scene, "2026-09-19").getAttribute("aria-disabled"), "true");
+    assert.equal(day(scene, "2026-09-18").getAttribute("aria-disabled"), null);
 
     day(scene, "2026-09-18").click();
 
     assert.equal(scene.value.value, "2026-09-18");
-    assert.equal(day(scene, "2026-09-19").disabled, true);
-    assert.equal(day(scene, "2026-09-20").disabled, false);
+    assert.equal(day(scene, "2026-09-19").getAttribute("aria-disabled"), "true");
+    assert.equal(day(scene, "2026-09-20").getAttribute("aria-disabled"), null);
 });
 
 test("a moment period's start clock offers no hour so near Max that no end fits after it, and lands a step past there on the last that does", () => {
@@ -963,8 +960,8 @@ test("a moment period's start clock offers no hour so near Max that no end fits 
 
     const hour = (value: number) => popup.querySelectorAll(".ui-temporal-input__time-column")[0].querySelector(`[data-ui-temporal-cell="${value}"]`)!;
 
-    assert.equal(hour(17).disabled, true);
-    assert.equal(hour(16).disabled, false);
+    assert.equal(hour(17).getAttribute("aria-disabled"), "true");
+    assert.equal(hour(16).getAttribute("aria-disabled"), null);
 
     // 16:30 is past 16:00, the last start an end two hours on still fits after.
     hour(16).click();
@@ -1107,4 +1104,135 @@ test("picking a day in the calendar popup updates CommitGate so clicking clear i
     assert.equal(field.value, "");
     assert.equal(valueInput.value, "");
     assert.equal(sent.at(-1), "");
+});
+
+test("a range calendar popup renders only its panes and footer, without a passive period caption row", () => {
+    const toggle = FakeElement.of("ui-temporal-input__toggle", { "data-ui-temporal-toggle": "" }, "button");
+    const popup = FakeElement.of("ui-temporal-input__popup", { role: "dialog" });
+    const start = Object.assign(new FakeInput("hidden"), { className: "ui-temporal-input__value-input", value: "2026-09-12" });
+    const end = Object.assign(new FakeInput("hidden"), { className: "ui-temporal-input__end-value-input", value: "" });
+
+    end.setAttribute("data-ui-temporal-end", "");
+
+    const root = FakeElement.of("ui-temporal-input ui-date-input", {
+        "data-ui-id": "22",
+        "data-ui-temporal-mode": "date",
+        "data-ui-temporal-range": "",
+        "data-ui-temporal-default-format": "yyyy-MM-dd",
+        "data-ui-temporal-months": Months,
+        "data-ui-temporal-months-short": Months,
+        "data-ui-temporal-weekdays": Weekdays
+    }).append(FakeElement.of("ui-temporal-input__row").append(toggle), popup, start, end);
+
+    new TemporalPickerEngine({ root: real<ParentNode>(place(root)) });
+    toggle.click();
+
+    assert.deepEqual(
+        popup.children.map(child => child.className),
+        ["ui-temporal-input__panes", "ui-temporal-input__popup-footer"]);
+
+    const footer = popup.querySelector(".ui-temporal-input__popup-footer")!;
+    assert.deepEqual(
+        footer.children.map(child => child.getAttribute("data-ui-temporal-nav")),
+        ["now", "clear", "done"]);
+});
+
+test("pressing Today turns the popup calendar from another year or the month pane onto today's month and disables when today is off offer", () => {
+    const today = new Date();
+    const monthNames = Months.split("|");
+    const todayCanonical = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
+    const toggle = FakeElement.of("ui-temporal-input__toggle", { "data-ui-temporal-toggle": "" }, "button");
+    const popup = FakeElement.of("ui-temporal-input__popup", { role: "dialog" });
+    const value = Object.assign(new FakeInput("hidden"), { className: "ui-temporal-input__value-input", value: "2024-03-15" });
+    const root = FakeElement.of("ui-temporal-input ui-date-input", {
+        "data-ui-id": "23",
+        "data-ui-temporal-mode": "date",
+        "data-ui-temporal-default-format": "yyyy-MM-dd",
+        "data-ui-temporal-months": Months,
+        "data-ui-temporal-months-short": Months,
+        "data-ui-temporal-weekdays": Weekdays
+    }).append(FakeElement.of("ui-temporal-input__row").append(toggle), popup, value);
+
+    new TemporalPickerEngine({ root: real<ParentNode>(place(root)) });
+    toggle.click();
+    assert.equal(popup.querySelector(".ui-temporal-input__calendar-label")?.textContent, "March 2024");
+
+    // Switch to the months pane first: Today must return to the days pane on today's month.
+    popup.querySelector("[data-ui-temporal-nav=\"pane\"]")!.click();
+    assert.equal(popup.querySelector(".ui-temporal-input__calendar-label")?.textContent, "2024");
+
+    popup.querySelector("[data-ui-temporal-nav=\"now\"]")!.click();
+
+    assert.equal(value.value, todayCanonical);
+    assert.equal(popup.querySelector(".ui-temporal-input__calendar-label")?.textContent, `${monthNames[today.getMonth()]} ${today.getFullYear()}`);
+    assert.ok(popup.querySelector(`[data-ui-temporal-day="${todayCanonical}"]`)?.classes.has("ui-temporal-input__day--selected"));
+    assert.equal(popup.querySelector(`[data-ui-temporal-day="${todayCanonical}"]`)?.tabIndex, 0);
+
+    // Bounded in the past: Today is disabled and takes no press.
+    toggle.click();
+    value.value = "2020-05-01";
+    root.setAttribute("data-ui-temporal-max", "2020-05-10");
+    toggle.click();
+
+    const disabledNow = popup.querySelector("[data-ui-temporal-nav=\"now\"]")!;
+    assert.equal(disabledNow.getAttribute("aria-disabled"), "true");
+    disabledNow.click();
+    assert.equal(value.value, "2020-05-01");
+});
+
+test("a range popup edits each clicked end's clock in turn, draws no preview after completing, and restarts from start when reopened", () => {
+    const toggle = FakeElement.of("ui-temporal-input__toggle", { "data-ui-temporal-toggle": "" }, "button");
+    const startField = Object.assign(new FakeInput("text"), { className: "ui-temporal-input__field ui-field" });
+    const endField = Object.assign(new FakeInput("text"), { className: "ui-temporal-input__field ui-field" });
+    const popup = FakeElement.of("ui-temporal-input__popup", { role: "dialog" });
+    const start = Object.assign(new FakeInput("hidden"), { className: "ui-temporal-input__value-input", value: "2026-08-12T01:00:00+00:00" });
+    const end = Object.assign(new FakeInput("hidden"), { className: "ui-temporal-input__end-value-input", value: "2026-08-12T05:00:00+00:00" });
+
+    endField.setAttribute("data-ui-temporal-end", "");
+    end.setAttribute("data-ui-temporal-end", "");
+
+    const root = FakeElement.of("ui-temporal-input ui-date-time-input", {
+        "data-ui-id": "24",
+        "data-ui-temporal-mode": "date-time",
+        "data-ui-temporal-range": "",
+        "data-ui-temporal-default-format": "yyyy-MM-dd HH:mm",
+        "data-ui-temporal-months": Months,
+        "data-ui-temporal-months-short": Months,
+        "data-ui-temporal-weekdays": Weekdays
+    }).append(FakeElement.of("ui-temporal-input__row").append(startField, endField, toggle), popup, start, end);
+
+    new TemporalPickerEngine({ root: real<ParentNode>(place(root)) });
+    toggle.click();
+
+    const dayCell = (canonical: string) => popup.querySelector(`[data-ui-temporal-day="${canonical}"]`)!;
+    const hourCell = (hour: number) => popup.querySelectorAll(".ui-temporal-input__time-column")[0].querySelector(`[data-ui-temporal-cell="${hour}"]`)!;
+
+    // First day click picks start, and the clock beside it edits that start's hour.
+    dayCell("2026-08-20").click();
+    hourCell(3).click();
+    assert.equal(start.value, "2026-08-20T03:00:00+00:00");
+
+    dayCell("2026-08-25").dispatchEvent(new FakeEvent("mouseover"));
+    assert.ok(dayCell("2026-08-22").classes.has("ui-temporal-input__day--preview"));
+
+    // Second day click completes end, the clock switches to end's hour, and hovering past end draws no ghost preview tail.
+    dayCell("2026-08-30").click();
+    hourCell(9).click();
+    assert.equal(end.value, "2026-08-30T09:00:00+00:00");
+
+    dayCell("2026-08-31").dispatchEvent(new FakeEvent("mouseover"));
+    assert.equal(dayCell("2026-08-31").classes.has("ui-temporal-input__day--preview"), false);
+    assert.equal(dayCell("2026-08-31").classes.has("ui-temporal-input__day--preview-end"), false);
+
+    // Close via Done (which returns focus to endField) and reopen via toggle: the next press must restart from start, not stay on end.
+    popup.querySelector("[data-ui-temporal-nav=\"done\"]")!.click();
+    toggle.click();
+
+    dayCell("2026-08-31").dispatchEvent(new FakeEvent("mouseover"));
+    assert.equal(dayCell("2026-08-31").classes.has("ui-temporal-input__day--preview"), false);
+
+    dayCell("2026-08-22").click();
+    assert.equal(start.value, "2026-08-22T03:00:00+00:00");
+    assert.equal(end.value, "2026-08-30T09:00:00+00:00");
 });

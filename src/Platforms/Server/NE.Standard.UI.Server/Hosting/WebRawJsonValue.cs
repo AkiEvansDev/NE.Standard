@@ -5,7 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using NE.Standard.UI.Shell.Updates.Server;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// A value already written as JSON, handed to the hub as-is, so <see cref="WebOutgoingValues"/> isn't serializing it a second time.

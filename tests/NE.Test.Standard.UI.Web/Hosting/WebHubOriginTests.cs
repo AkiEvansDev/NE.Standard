@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
-using NE.Standard.UI.Web.Hosting;
+using NE.Standard.UI.Server.Hosting;
 using Xunit;
 
 namespace NE.Test.Standard.UI.Web.Hosting;

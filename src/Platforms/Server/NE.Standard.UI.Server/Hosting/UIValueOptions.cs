@@ -1,11 +1,11 @@
 using System;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// Configures how a value too large for the hub reaches the server beside it (<c>docs/VALUES.md</c> §2).
 /// </summary>
-public sealed class WebValueOptions
+public sealed class UIValueOptions
 {
     /// <summary>
     /// Gets or sets the largest value accepted, in bytes of its JSON; refused while it arrives, not after it is buffered.

@@ -585,7 +585,7 @@ internal sealed class UIComponentGateIndex
         if (fixedRoot is null && items is null && hostGates is null && !choosesByValue && !choosesByKey && selectionMode is null)
             return null;
 
-        var takesFreeText = view.State.TryGetValue(host.ComponentId, MultiSelectComponent.AllowFreeTextProperty, out CompiledUIPropertyValue? freeText) && freeText is { IsBind: false, Value: true };
+        var takesFreeText = view.State.TryGetValue(host.ComponentId, IFreeTextOptionsComponent.AllowFreeTextProperty, out CompiledUIPropertyValue? freeText) && freeText is { IsBind: false, Value: true };
         var isSingleValueInput = choosesByValue && !view.State.TryGetValue(host.ComponentId, MultiSelectComponent.MaxSelectedProperty, out _);
         UIComponentGate? clearGate = !isSingleValueInput
             ? null

@@ -15,7 +15,7 @@ using NE.Standard.UI.Shell.Transport;
 using NE.Standard.UI.Shell.Updates;
 using NE.Standard.UI.Shell.Updates.Server;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// The one-time tokens a page trades for the key its sign-in moved its session to (<see cref="WebSessionKeyEndpoint"/>): pushed to the

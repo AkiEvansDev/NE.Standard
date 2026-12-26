@@ -128,7 +128,7 @@ public sealed class DesktopWindow : Window
 
     private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F12 && Host.Options.EnableDevTools && ShellControl.WebView.CoreWebView2 is { } core)
+        if (e.Key == Key.F12 && Host.Options.EnableDevTools && ShellControl.TryGetLiveCoreWebView2() is { } core)
         {
             e.Handled = true;
             core.OpenDevToolsWindow();
@@ -137,8 +137,14 @@ public sealed class DesktopWindow : Window
 
     private void OnWindowClosing(object? sender, CancelEventArgs e)
     {
-        if (_closeConfirmed || ShellControl.WebView.CoreWebView2 is null)
+        if (_closeConfirmed
+            || ShellControl.IsDisposed
+            || Dispatcher.HasShutdownStarted
+            || Dispatcher.HasShutdownFinished
+            || ShellControl.TryGetLiveCoreWebView2() is null)
+        {
             return;
+        }
 
         e.Cancel = true;
         if (_checkingUnsavedClose)
@@ -155,6 +161,9 @@ public sealed class DesktopWindow : Window
             var hasUnsaved = await ShellControl.HasUnsavedWorkAsync().ConfigureAwait(true);
             if (hasUnsaved)
             {
+                if (ShellControl.IsDisposed || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+                    return;
+
                 BringWindowToFrontForInteraction();
 
                 var allowClose = await ShellControl.PromptConfirmCloseCoreAsync().ConfigureAwait(true);
@@ -165,11 +174,17 @@ public sealed class DesktopWindow : Window
                 }
             }
 
+            if (ShellControl.IsDisposed || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+                return;
+
             _closeConfirmed = true;
             Close();
         }
         catch
         {
+            if (ShellControl.IsDisposed || Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+                return;
+
             _closeConfirmed = true;
             Close();
         }

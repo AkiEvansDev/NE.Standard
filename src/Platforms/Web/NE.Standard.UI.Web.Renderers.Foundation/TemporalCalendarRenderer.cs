@@ -4,6 +4,7 @@ using System.Globalization;
 using NE.Standard.UI.Abstractions.Binding.Properties;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Primitives.Styling;
+using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
@@ -30,7 +31,7 @@ public static class TemporalCalendarRenderer
 
     /// <summary>A day in the one form the page reads a day in, the canonical date pattern.</summary>
     public static string CanonicalDay(DateOnly day)
-        => day.ToString(WebTemporalPatterns.Canonical.Date, CultureInfo.InvariantCulture);
+        => day.ToString(UITemporalPatterns.Canonical.Date, CultureInfo.InvariantCulture);
 
     /// <summary>
     /// <c>Min</c> and <c>Max</c> as the canonical text the grid and the fields read, first painted and patched alike; a bound with no
@@ -87,11 +88,11 @@ public static class TemporalCalendarRenderer
     }
 
     /// <summary>The culture's month and day names the grid and the fields are drawn in.</summary>
-    public static WebTemporalCulturePack RenderCulturePack(IHtmlElementBuilder root, CultureInfo culture)
+    public static UITemporalCulturePack RenderCulturePack(IHtmlElementBuilder root, CultureInfo culture)
     {
         ArgumentNullException.ThrowIfNull(root);
 
-        WebTemporalCulturePack pack = WebTemporalCulturePack.FromCulture(culture);
+        UITemporalCulturePack pack = UITemporalCulturePack.FromCulture(culture);
 
         _ = root.Attribute(WebAttributes.TemporalMonths, Join(pack.MonthNames));
         _ = root.Attribute(WebAttributes.TemporalMonthsGenitive, Join(pack.MonthGenitiveNames));

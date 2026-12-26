@@ -16,7 +16,7 @@ public sealed class ClientChangeSet
     /// <summary>
     /// Gets client-originated updates in this change set.
     /// </summary>
-    public required ClientUIUpdate[] Updates { get; init; }
+    public required ClientValueUIUpdate[] Updates { get; init; }
 
     /// <summary>
     /// Gets whether the change set contains no updates.

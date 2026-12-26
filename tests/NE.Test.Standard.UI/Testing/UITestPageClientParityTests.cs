@@ -8,6 +8,7 @@ using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Items;
@@ -42,7 +43,7 @@ public sealed class UITestPageClientParityTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent editor = page.Component("editor");
+        UIClientComponent editor = page.Component("editor");
 
         _ = await editor.SetValueAsync("draft", TestContext.Current.CancellationToken);
         _ = await page.Component("touch").ClickAsync(TestContext.Current.CancellationToken);
@@ -56,14 +57,14 @@ public sealed class UITestPageClientParityTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent editor = page.Component("editor");
+        UIClientComponent editor = page.Component("editor");
 
         _ = await editor.SetValueAsync("draft", TestContext.Current.CancellationToken);
         _ = await page.Component("break").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("draft", editor.Value);
 
-        UITestCommandResult save = await page.Component("save").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult save = await page.Component("save").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(save.Succeeded);
         Assert.Equal("draft", page.Controller<UITestParityController>().Saved);
@@ -74,14 +75,14 @@ public sealed class UITestPageClientParityTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent editor = page.Component("editor");
+        UIClientComponent editor = page.Component("editor");
 
         _ = await editor.SetValueAsync("draft", TestContext.Current.CancellationToken);
         _ = await page.Component("open").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("second file", editor.Value);
 
-        UITestCommandResult save = await page.Component("save").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult save = await page.Component("save").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(save.Succeeded);
         Assert.Equal("second file", page.Controller<UITestParityController>().Saved);
@@ -92,10 +93,10 @@ public sealed class UITestPageClientParityTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent editor = page.Component("editor");
+        UIClientComponent editor = page.Component("editor");
 
         _ = await editor.SetValueAsync("", TestContext.Current.CancellationToken);
-        UITestCommandResult save = await page.Component("save").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult save = await page.Component("save").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.False(save.Sent);
         Assert.Equal("Write something.", editor.ValidationMessage);
@@ -123,7 +124,7 @@ public sealed class UITestPageClientParityTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent amount = page.Component("amount");
+        UIClientComponent amount = page.Component("amount");
 
         _ = await amount.SetValueAsync("abc", TestContext.Current.CancellationToken);
 
@@ -141,7 +142,7 @@ public sealed class UITestPageClientParityTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent amount = page.Component("amount");
+        UIClientComponent amount = page.Component("amount");
 
         _ = await amount.SetValueAsync(150m, TestContext.Current.CancellationToken);
 
@@ -161,9 +162,9 @@ public sealed class UITestPageClientParityTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent period = page.Component("period");
+        UIClientComponent period = page.Component("period");
 
-        UITestCommandResult written = await period.SetAsync(IPeriodInputComponent.EndValueProperty, new DateOnly(2027, 1, 5), TestContext.Current.CancellationToken);
+        UIClientCommandResult written = await period.SetAsync(IPeriodInputComponent.EndValueProperty, new DateOnly(2027, 1, 5), TestContext.Current.CancellationToken);
 
         Assert.False(written.Succeeded);
         Assert.NotNull(period.ValidationMessage);
@@ -184,7 +185,7 @@ public sealed class UITestPageClientParityTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent amount = page.Component("amount");
+        UIClientComponent amount = page.Component("amount");
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => amount.SetValueAsync(-5m, TestContext.Current.CancellationToken));
         _ = await Assert.ThrowsAsync<InvalidOperationException>(() => amount.SetValueAsync(2.5m, TestContext.Current.CancellationToken));
@@ -214,7 +215,7 @@ public sealed class UITestPageClientParityTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent email = page.Component("email");
+        UIClientComponent email = page.Component("email");
 
         _ = await email.SetValueAsync("", TestContext.Current.CancellationToken);
 
@@ -232,8 +233,8 @@ public sealed class UITestPageClientParityTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent password = page.Component("password");
-        UITestComponent again = page.Component("again");
+        UIClientComponent password = page.Component("password");
+        UIClientComponent again = page.Component("again");
 
         _ = await password.SetValueAsync("secret", TestContext.Current.CancellationToken);
         _ = await again.SetValueAsync("secret", TestContext.Current.CancellationToken);
@@ -255,8 +256,8 @@ public sealed class UITestPageClientParityTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent password = page.Component("password");
-        UITestComponent confirm = page.Component("confirm");
+        UIClientComponent password = page.Component("password");
+        UIClientComponent confirm = page.Component("confirm");
 
         _ = await password.SetValueAsync("secret", TestContext.Current.CancellationToken);
         _ = await confirm.SetValueAsync("secret", TestContext.Current.CancellationToken);
@@ -271,7 +272,7 @@ public sealed class UITestPageClientParityTests
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
 
-        UITestCommandResult press = await page.Component("show-filters").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult press = await page.Component("show-filters").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.False(press.Sent);
         Assert.True(page.IsDialogOpen("filters"));
@@ -282,10 +283,10 @@ public sealed class UITestPageClientParityTests
     {
         await using UITestApp app = CreateApp();
         UITestPage page = await OpenAsync(app);
-        UITestComponent choice = page.Component("choice");
+        UIClientComponent choice = page.Component("choice");
         UITestParityController controller = page.Controller<UITestParityController>();
 
-        UITestCommandResult refused = await choice.SetValueAsync("locked", TestContext.Current.CancellationToken);
+        UIClientCommandResult refused = await choice.SetValueAsync("locked", TestContext.Current.CancellationToken);
 
         Assert.False(refused.Sent);
         Assert.False(refused.Succeeded);
@@ -294,7 +295,7 @@ public sealed class UITestPageClientParityTests
         Assert.Equal("open", controller.Choice);
         Assert.Equal(0, controller.ChoiceChanges);
 
-        UITestCommandResult accepted = await choice.SetValueAsync("closed", TestContext.Current.CancellationToken);
+        UIClientCommandResult accepted = await choice.SetValueAsync("closed", TestContext.Current.CancellationToken);
 
         Assert.True(accepted.Succeeded);
         Assert.Equal("closed", choice.Value);

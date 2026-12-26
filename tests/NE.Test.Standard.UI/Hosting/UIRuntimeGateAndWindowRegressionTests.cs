@@ -351,9 +351,9 @@ public sealed class UIRuntimeGateAndWindowRegressionTests
         UIComponentId nestedTagInputId = resolution.CompiledView.Graph.GetRequiredComponentId("nested-tag-input");
         UIComponentId multiId = resolution.CompiledView.Graph.GetRequiredComponentId("tags");
 
-        ClientUIUpdate[] oversizedBatch =
+        ClientValueUIUpdate[] oversizedBatch =
         [
-            .. Enumerable.Range(0, 5).Select(_ => (ClientUIUpdate)new ClientValueUIUpdate
+            .. Enumerable.Range(0, 5).Select(_ => new ClientValueUIUpdate
             {
                 Address = new UIPropertyAddress(secondFilterId, IInputComponent.ValueProperty),
                 Value = "Blocked"

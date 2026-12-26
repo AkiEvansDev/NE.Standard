@@ -112,6 +112,9 @@ public sealed class UITeardownFailureTests
         public Task<string> StageDownloadAsync(string sessionId, string fileName, string contentType, Stream content, CancellationToken cancellationToken = default)
             => throw new NotSupportedException();
 
+        public Task<string> StageDownloadAsync(string sessionId, string fileName, string contentType, Func<Stream, CancellationToken, ValueTask> writeAsync, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
         public Task<UIStagedDownload?> TakeDownloadAsync(string sessionId, string token, CancellationToken cancellationToken = default)
             => Task.FromResult<UIStagedDownload?>(null);
 

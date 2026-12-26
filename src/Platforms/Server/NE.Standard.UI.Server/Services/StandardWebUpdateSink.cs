@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Application;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Shell.Runtime;
@@ -14,9 +15,8 @@ using NE.Standard.UI.Shell.Sessions;
 using NE.Standard.UI.Shell.Transport;
 using NE.Standard.UI.Shell.Updates;
 using NE.Standard.UI.Shell.Updates.Server;
-using NE.Standard.UI.Web.Hosting;
 
-namespace NE.Standard.UI.Web.Services;
+namespace NE.Standard.UI.Server.Services;
 
 internal sealed partial class StandardWebUpdateSink : IUIUpdateSink
 {

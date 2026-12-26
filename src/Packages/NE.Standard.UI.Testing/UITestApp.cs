@@ -24,7 +24,7 @@ namespace NE.Standard.UI.Testing;
 
 /// <summary>An application booted from its own startup with no platform under it, whose pages a test opens and drives.</summary>
 /// <remarks>
-/// The scheduler is parked: nothing flushes a runtime but <see cref="UITestPage.FlushAsync"/> and an effect pushed outside a command,
+/// The scheduler is parked: nothing flushes a runtime but <see cref="UIClientPage.FlushAsync"/> and an effect pushed outside a command,
 /// which goes out behind what the state holds, so a test reads what a command answered and what waits for the flush apart. Framework-agnostic: a failed expectation is the test's to assert, and a
 /// misuse — a component that is not there, a press on a disabled button — throws <see cref="InvalidOperationException"/>.
 /// </remarks>
@@ -92,7 +92,7 @@ public sealed class UITestApp : IAsyncDisposable, IDisposable
     /// </summary>
     /// <remarks>
     /// Resolved through the host's real path — the view filters, the route's authorization, a refusal sent to sign in or to the
-    /// forbidden page — then attached and started from the snapshot a connecting page is sent. <see cref="UITestPage.Route"/> says
+    /// forbidden page — then attached and started from the snapshot a connecting page is sent. <see cref="UIClientPage.Route"/> says
     /// where it landed.
     /// </remarks>
     public async Task<UITestPage> OpenAsync(string address, Action<UITestSession>? session = null, CancellationToken cancellationToken = default)
@@ -164,8 +164,7 @@ public sealed class UITestApp : IAsyncDisposable, IDisposable
 
         UITestSession resolvedSession = UITestSession.FromContext(view.Session, session, session.NotificationPermission, Application.Security.IdentitySource == UIIdentitySource.Claims);
         InProcessUIClientTransport transport = new(Host, Services, Application, instanceId, view, Client.Remove, UINavigationAddress.Format(navigation));
-        UIClientPage clientPage = new(transport);
-        UITestPage page = new(this, clientPage, transport, resolvedSession);
+        UITestPage page = new(this, transport, resolvedSession);
 
         // Before the attach: a controller's OnAttachedAsync may already push to the page.
         Client.Add(instanceId, page);
@@ -184,7 +183,7 @@ public sealed class UITestApp : IAsyncDisposable, IDisposable
                 cancellationToken
             ).ConfigureAwait(false);
 
-            await clientPage.StartAsync(cancellationToken).ConfigureAwait(false);
+            await page.StartAsync(cancellationToken).ConfigureAwait(false);
         }
         catch
         {

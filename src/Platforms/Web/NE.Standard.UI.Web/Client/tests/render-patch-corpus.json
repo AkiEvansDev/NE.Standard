@@ -1039,7 +1039,7 @@
     },
     {
       "name": "a description holding a fold, marked by the markup written into it",
-      "site": "TextContentRendererBase.cs#13",
+      "site": "TextContentRendererBase.cs#15",
       "component": "patch-description",
       "property": "Description",
       "element": "ui-text__description",
@@ -1671,14 +1671,13 @@
       ]
     },
     {
-      "name": "IconValueRenderer.cs#1: IconComponent.Size",
+      "name": "IconValueRenderer.cs#1: BadgeComponent.IconSize",
       "site": "IconValueRenderer.cs#1",
-      "component": "patch-icon-size",
-      "property": "Size",
-      "element": "root",
+      "component": "patch-badge-icon-size",
+      "property": "IconSize",
+      "element": "ui-badge__icon",
       "targets": [
-        null,
-        "root"
+        null
       ],
       "attributes": [],
       "classes": [
@@ -4085,8 +4084,8 @@
       ]
     },
     {
-      "name": "TextContentRendererBase.cs#3: PrefixText",
-      "site": "TextContentRendererBase.cs#3",
+      "name": "TextContentRendererBase.cs#5: PrefixText",
+      "site": "TextContentRendererBase.cs#5",
       "component": "patch-affix-text",
       "property": "PrefixText",
       "element": "ui-input__affix--prefix",
@@ -4127,8 +4126,8 @@
       ]
     },
     {
-      "name": "TextContentRendererBase.cs#4: Appearance",
-      "site": "TextContentRendererBase.cs#4",
+      "name": "TextContentRendererBase.cs#6: Appearance",
+      "site": "TextContentRendererBase.cs#6",
       "component": "patch-input-appearance",
       "property": "Appearance",
       "element": "root",
@@ -4178,8 +4177,8 @@
       ]
     },
     {
-      "name": "TextContentRendererBase.cs#5: PrefixIcon",
-      "site": "TextContentRendererBase.cs#5",
+      "name": "TextContentRendererBase.cs#7: PrefixIcon",
+      "site": "TextContentRendererBase.cs#7",
       "component": "patch-affix-icon",
       "property": "PrefixIcon",
       "element": "ui-input__affix-icon--prefix",
@@ -4235,8 +4234,8 @@
       ]
     },
     {
-      "name": "TextContentRendererBase.cs#6: MaxLines",
-      "site": "TextContentRendererBase.cs#6",
+      "name": "TextContentRendererBase.cs#8: MaxLines",
+      "site": "TextContentRendererBase.cs#8",
       "component": "patch-max-lines",
       "property": "MaxLines",
       "element": "root",
@@ -4289,8 +4288,8 @@
       ]
     },
     {
-      "name": "TextContentRendererBase.cs#7: ShowQuoteLine",
-      "site": "TextContentRendererBase.cs#7",
+      "name": "TextContentRendererBase.cs#9: ShowQuoteLine",
+      "site": "TextContentRendererBase.cs#9",
       "component": "patch-quote-line",
       "property": "ShowQuoteLine",
       "element": "root",
@@ -4328,8 +4327,8 @@
       ]
     },
     {
-      "name": "TextContentRendererBase.cs#8: QuoteLineColor",
-      "site": "TextContentRendererBase.cs#8",
+      "name": "TextContentRendererBase.cs#10: QuoteLineColor",
+      "site": "TextContentRendererBase.cs#10",
       "component": "patch-quote-color",
       "property": "QuoteLineColor",
       "element": "root",
@@ -4375,8 +4374,8 @@
       ]
     },
     {
-      "name": "TextContentRendererBase.cs#9: WrapMode",
-      "site": "TextContentRendererBase.cs#9",
+      "name": "TextContentRendererBase.cs#11: WrapMode",
+      "site": "TextContentRendererBase.cs#11",
       "component": "patch-wrap-mode",
       "property": "WrapMode",
       "element": "ui-text",
@@ -4416,8 +4415,8 @@
       ]
     },
     {
-      "name": "TextContentRendererBase.cs#10: TitleWrap",
-      "site": "TextContentRendererBase.cs#10",
+      "name": "TextContentRendererBase.cs#12: TitleWrap",
+      "site": "TextContentRendererBase.cs#12",
       "component": "patch-title-wrap",
       "property": "TitleWrap",
       "element": "ui-text",
@@ -4454,8 +4453,8 @@
       ]
     },
     {
-      "name": "TextContentRendererBase.cs#11: Icon",
-      "site": "TextContentRendererBase.cs#11",
+      "name": "TextContentRendererBase.cs#13: Icon",
+      "site": "TextContentRendererBase.cs#13",
       "component": "patch-text-icon",
       "property": "Icon",
       "element": "ui-text__icon",
@@ -4515,8 +4514,8 @@
       ]
     },
     {
-      "name": "TextContentRendererBase.cs#12: Title",
-      "site": "TextContentRendererBase.cs#12",
+      "name": "TextContentRendererBase.cs#14: Title",
+      "site": "TextContentRendererBase.cs#14",
       "component": "patch-text-title",
       "property": "Title",
       "element": "ui-text__title",
@@ -5871,9 +5870,10 @@
         },
         {
           "kind": "default-words",
-          "target": ".ui-select__trigger",
+          "target": ".ui-select__trigger[data-ui-labelled]",
           "name": "aria-label",
-          "value": "ui.theme.field"
+          "value": "ui.theme.field",
+          "optional": true
         }
       ],
       "states": [
@@ -6307,8 +6307,53 @@
       ]
     },
     {
-      "name": "ImageComponentRenderer.cs#3: Source",
+      "name": "ImageComponentRenderer.cs#3: IconFallback",
       "site": "ImageComponentRenderer.cs#3",
+      "component": "patch-image-icon-fallback",
+      "property": "IconFallback",
+      "element": "root",
+      "targets": [
+        null,
+        "root"
+      ],
+      "attributes": [
+        "data-ui-icon-fallback"
+      ],
+      "classes": [],
+      "styles": [],
+      "operations": [
+        {
+          "kind": "Attribute",
+          "name": "data-ui-icon-fallback",
+          "converter": "drawnIcon"
+        }
+      ],
+      "states": [
+        {
+          "value": null,
+          "attributes": {},
+          "classes": [],
+          "styles": {}
+        },
+        {
+          "value": "---",
+          "attributes": {},
+          "classes": [],
+          "styles": {}
+        },
+        {
+          "value": "ne-person",
+          "attributes": {
+            "data-ui-icon-fallback": "ne-person"
+          },
+          "classes": [],
+          "styles": {}
+        }
+      ]
+    },
+    {
+      "name": "ImageComponentRenderer.cs#5: Source",
+      "site": "ImageComponentRenderer.cs#5",
       "component": "patch-image-src",
       "property": "Source",
       "element": "ui-image__picture",
@@ -6351,8 +6396,8 @@
       ]
     },
     {
-      "name": "ImageComponentRenderer.cs#4: FallbackSource",
-      "site": "ImageComponentRenderer.cs#4",
+      "name": "ImageComponentRenderer.cs#6: FallbackSource",
+      "site": "ImageComponentRenderer.cs#6",
       "component": "patch-image-fallback-src",
       "property": "FallbackSource",
       "element": "ui-image__picture",
@@ -6395,8 +6440,8 @@
       ]
     },
     {
-      "name": "ImageComponentRenderer.cs#5: AltText",
-      "site": "ImageComponentRenderer.cs#5",
+      "name": "ImageComponentRenderer.cs#7: AltText",
+      "site": "ImageComponentRenderer.cs#7",
       "component": "patch-image-alt",
       "property": "AltText",
       "element": "ui-image__picture",
@@ -6444,8 +6489,8 @@
       ]
     },
     {
-      "name": "ImageComponentRenderer.cs#6: Lazy",
-      "site": "ImageComponentRenderer.cs#6",
+      "name": "ImageComponentRenderer.cs#4: Lazy",
+      "site": "ImageComponentRenderer.cs#4",
       "component": "patch-image-lazy",
       "property": "Lazy",
       "element": "ui-image__picture",
@@ -6762,10 +6807,10 @@
       ]
     },
     {
-      "name": "ProgressComponentRenderer.cs#5: ValueUnit",
+      "name": "ProgressComponentRenderer.cs#5: Unit",
       "site": "ProgressComponentRenderer.cs#5",
       "component": "patch-progress-unit",
-      "property": "ValueUnit",
+      "property": "Unit",
       "element": "ui-progress__unit",
       "targets": [
         null
@@ -9791,8 +9836,8 @@
       ]
     },
     {
-      "name": "TextComponentRenderer.cs#1: Renamable",
-      "site": "TextComponentRenderer.cs#1",
+      "name": "TextContentRendererBase.cs#3: Renamable",
+      "site": "TextContentRendererBase.cs#3",
       "component": "patch-text-renamable",
       "property": "Renamable",
       "element": "root",
@@ -9845,8 +9890,8 @@
       ]
     },
     {
-      "name": "TextComponentRenderer.cs#2: RenamedTitle",
-      "site": "TextComponentRenderer.cs#2",
+      "name": "TextContentRendererBase.cs#4: RenamedTitle",
+      "site": "TextContentRendererBase.cs#4",
       "component": "patch-text-renamed",
       "property": "RenamedTitle",
       "element": "root",

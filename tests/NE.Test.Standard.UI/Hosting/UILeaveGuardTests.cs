@@ -64,7 +64,7 @@ public sealed class UILeaveGuardTests
         _ = await InvokeAsync(testHost, resolution, nameof(UILeaveOwnController.Edit));
 
         ServerChangeSet render = await runtime.BuildInitialChangeSetAsync([], TestContext.Current.CancellationToken);
-        ServerChangeSet attach = await runtime.BuildAttachChangesAsync(resolution.Handle.Instance.Id, [], TestContext.Current.CancellationToken);
+        ServerChangeSet attach = await runtime.BuildAttachChangesAsync(resolution.Handle.Instance.Id, [], since: null, TestContext.Current.CancellationToken);
 
         Assert.True(Assert.Single(render.Updates.OfType<ServerPageUIUpdate>()).HoldsUnsavedWork);
         Assert.True(Assert.Single(attach.Updates.OfType<ServerPageUIUpdate>()).HoldsUnsavedWork);

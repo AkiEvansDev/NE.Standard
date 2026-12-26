@@ -6,6 +6,7 @@ using System.IO;
 using System.Text.Json;
 using NE.Standard.UI.Abstractions.Navigation;
 using NE.Standard.UI.Primitives.Constants;
+using NE.Standard.UI.Primitives.Json;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Web.Abstractions.Assets;
 using NE.Standard.UI.Web.Abstractions.Html;
@@ -270,6 +271,7 @@ public static class WebShellRenderer
         => content switch
         {
             Utf8HtmlContent utf8 => utf8.ContainsAscii(marker),
+            HtmlContentBuilder contentBuilder => contentBuilder.DrawsMarker(marker),
             HtmlElementBuilder element => element.ContainsMarkupOrClass(marker),
             HtmlChildrenBuilder fragment => fragment.ChildrenContainMarkupOrClass(marker),
             RawHtmlContent raw => raw.ContainsRaw(marker),
@@ -310,7 +312,7 @@ public static class WebShellRenderer
             _ = root.Attribute("role", "none");
 
             if (context.StandInNavigation is UINavigationRequest standIn)
-                _ = root.Attribute(WebAttributes.Navigation, JsonSerializer.Serialize(new { route = standIn.Route, parameters = standIn.Parameters }, WebWireJson.Options));
+                _ = root.Attribute(WebAttributes.Navigation, JsonSerializer.Serialize(new { route = standIn.Route, parameters = standIn.Parameters }, UIWireJson.Options));
 
             if (context.ScrollContentOnly)
                 _ = root.Attribute(ScrollContentAttribute);
@@ -603,7 +605,7 @@ public static class WebShellRenderer
         if (css is null && js is null)
             return;
 
-        var payload = JsonSerializer.Serialize(new { css, js }, WebWireJson.Options);
+        var payload = JsonSerializer.Serialize(new { css, js }, UIWireJson.Options);
 
         _ = body.Element("script", script =>
         {

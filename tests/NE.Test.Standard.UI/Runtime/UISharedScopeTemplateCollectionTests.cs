@@ -4,6 +4,7 @@ using NE.Standard.UI.Abstractions.Binding;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Items;
@@ -36,8 +37,8 @@ public sealed class UISharedScopeTemplateCollectionTests
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
         SharedScopeTemplateController controller = page.Controller<SharedScopeTemplateController>();
 
-        UITestRow sec1 = page.Component("sections").Row("sec-1");
-        UITestRow card1 = sec1.Component("cards").Row("c-1");
+        UIClientRow sec1 = page.Component("sections").Row("sec-1");
+        UIClientRow card1 = sec1.Component("cards").Row("c-1");
 
         Assert.Equal(["Viewer", "Editor"], [.. card1.Component("root-select").Rows.Select(static r => r.Component("root-opt").Title)]);
         Assert.Equal(["Alpha"], [.. card1.Component("parent-tags").Rows.Select(static r => r.Component("parent-tag-text").Title)]);
@@ -54,7 +55,7 @@ public sealed class UISharedScopeTemplateCollectionTests
         controller.Sections[0].Cards.Add(new SharedScopeCard { Id = "c-2", Name = "Card Two", RoleId = "g-1" });
         await page.FlushAsync(TestContext.Current.CancellationToken);
 
-        UITestRow card2 = page.Component("sections").Row("sec-1").Component("cards").Row("c-2");
+        UIClientRow card2 = page.Component("sections").Row("sec-1").Component("cards").Row("c-2");
         Assert.Equal(["Admin", "Editor"], [.. card2.Component("root-select").Rows.Select(static r => r.Component("root-opt").Title)]);
         Assert.Equal(["Alpha v2"], [.. card2.Component("parent-tags").Rows.Select(static r => r.Component("parent-tag-text").Title)]);
 
@@ -64,7 +65,7 @@ public sealed class UISharedScopeTemplateCollectionTests
         controller.Sections[0].Cards.Add(new SharedScopeCard { Id = "c-3", Name = "Card Three", RoleId = "g-2" });
         await page.FlushAsync(TestContext.Current.CancellationToken);
 
-        UITestRow card3 = page.Component("sections").Row("sec-1").Component("cards").Row("c-3");
+        UIClientRow card3 = page.Component("sections").Row("sec-1").Component("cards").Row("c-3");
         Assert.Equal(["Alpha v2", "Beta"], [.. card3.Component("parent-tags").Rows.Select(static r => r.Component("parent-tag-text").Title)]);
         Assert.Equal(["Admin", "Editor"], [.. card3.Component("root-select").Rows.Select(static r => r.Component("root-opt").Title)]);
 
@@ -75,7 +76,7 @@ public sealed class UISharedScopeTemplateCollectionTests
         controller.Sections[0].Cards.Add(new SharedScopeCard { Id = "c-4", Name = "Card Four", RoleId = "g-1" });
         await page.FlushAsync(TestContext.Current.CancellationToken);
 
-        UITestRow card4 = page.Component("sections").Row("sec-1").Component("cards").Row("c-4");
+        UIClientRow card4 = page.Component("sections").Row("sec-1").Component("cards").Row("c-4");
         Assert.Equal(["Alpha v2", "Beta"], [.. card4.Component("parent-tags").Rows.Select(static r => r.Component("parent-tag-text").Title)]);
         Assert.Equal(["Admin", "Editor"], [.. card4.Component("root-select").Rows.Select(static r => r.Component("root-opt").Title)]);
     }

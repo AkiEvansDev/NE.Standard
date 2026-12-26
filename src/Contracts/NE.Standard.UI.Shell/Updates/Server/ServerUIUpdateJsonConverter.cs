@@ -38,17 +38,12 @@ public sealed class ServerUIUpdateJsonConverter : UIRuntimeTypeJsonConverter<Ser
             return false;
         }
 
-        if (kindElement.ValueKind == JsonValueKind.Number && kindElement.TryGetInt32(out var numericKind))
+        if (kindElement.ValueKind == JsonValueKind.String
+            && kindElement.GetString() is string rawKind
+            && !long.TryParse(rawKind, out _)
+            && Enum.TryParse(rawKind, ignoreCase: true, out kind))
         {
-            kind = (ServerUIUpdateKind)numericKind;
             return Enum.IsDefined(kind);
-        }
-
-        if (kindElement.ValueKind == JsonValueKind.String)
-        {
-            // Enum.TryParse already reads a numeric kind, and invariantly; no culture-bound int.TryParse after it.
-            if (Enum.TryParse(kindElement.GetString(), ignoreCase: true, out kind))
-                return Enum.IsDefined(kind);
         }
 
         kind = default;

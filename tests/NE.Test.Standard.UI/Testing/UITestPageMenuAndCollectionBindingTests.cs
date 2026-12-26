@@ -8,6 +8,7 @@ using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Compiled.Resolution;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
@@ -29,8 +30,8 @@ using Xunit;
 namespace NE.Test.Standard.UI.Testing;
 
 /// <summary>
-/// Covers content-address resolution in <see cref="UITestApp"/>, collection bindings in <see cref="UITestPage.ComponentBoundTo"/>, and
-/// nested submenu rows in <see cref="UITestComponent"/> and <see cref="UITestRow"/>.
+/// Covers content-address resolution in <see cref="UITestApp"/>, collection bindings in <see cref="UIClientPage.ComponentBoundTo"/>, and
+/// nested submenu rows in <see cref="UIClientComponent"/> and <see cref="UIClientRow"/>.
 /// </summary>
 public sealed class UITestPageMenuAndCollectionBindingTests
 {
@@ -63,9 +64,9 @@ public sealed class UITestPageMenuAndCollectionBindingTests
         await using UITestApp app = CreateApp();
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
 
-        UITestComponent list = page.ComponentBoundTo(nameof(UITestMenuAndCollectionsController.Rows));
-        UITestComponent sourced = page.ComponentBoundTo(nameof(UITestMenuAndCollectionsController.Windowed));
-        UITestComponent extras = page.ComponentBoundTo(nameof(UITestMenuAndCollectionsController.Extras));
+        UIClientComponent list = page.ComponentBoundTo(nameof(UITestMenuAndCollectionsController.Rows));
+        UIClientComponent sourced = page.ComponentBoundTo(nameof(UITestMenuAndCollectionsController.Windowed));
+        UIClientComponent extras = page.ComponentBoundTo(nameof(UITestMenuAndCollectionsController.Extras));
 
         Assert.Equal("rows-list", list.Id);
         Assert.Equal(2, list.Rows.Count);
@@ -80,24 +81,24 @@ public sealed class UITestPageMenuAndCollectionBindingTests
         await using UITestApp app = CreateApp();
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
 
-        UITestComponent menu = page.ComponentNamed("More").Menu;
+        UIClientComponent menu = page.ComponentNamed("More").Menu;
 
         Assert.Empty(menu.Row("scenarios").Rows);
 
         page.Controller<UITestMenuAndCollectionsController>().LoadScenarios();
         await page.FlushAsync(TestContext.Current.CancellationToken);
 
-        UITestRow scenarios = menu.Row("scenarios");
+        UIClientRow scenarios = menu.Row("scenarios");
 
         Assert.Equal(2, scenarios.Rows.Count);
         Assert.Equal("scenario-run:alpha", scenarios.Rows[0].Key);
 
-        UITestCommandResult viaParent = await scenarios.Row("scenario-run:alpha").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult viaParent = await scenarios.Row("scenario-run:alpha").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(viaParent.Succeeded);
         Assert.Equal("scenario-run:alpha", page.Controller<UITestMenuAndCollectionsController>().LastExtra);
 
-        UITestCommandResult viaMenu = await menu.Row("scenario-run:beta").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult viaMenu = await menu.Row("scenario-run:beta").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(viaMenu.Succeeded);
         Assert.Equal("scenario-run:beta", page.Controller<UITestMenuAndCollectionsController>().LastExtra);
@@ -109,19 +110,19 @@ public sealed class UITestPageMenuAndCollectionBindingTests
         await using UITestApp app = CreateApp();
         UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
 
-        UITestComponent menu = page.ComponentBoundTo(nameof(UITestMenuAndCollectionsController.Extras));
+        UIClientComponent menu = page.ComponentBoundTo(nameof(UITestMenuAndCollectionsController.Extras));
 
         InvalidOperationException duplicate = Assert.Throws<InvalidOperationException>(() => menu.Row("shared"));
 
         Assert.Contains("2 sub-entries 'shared'", duplicate.Message, StringComparison.Ordinal);
 
-        UITestCommandResult disambiguated = await menu.Row("group-b").Row("shared").ClickAsync(TestContext.Current.CancellationToken);
+        UIClientCommandResult disambiguated = await menu.Row("group-b").Row("shared").ClickAsync(TestContext.Current.CancellationToken);
 
         Assert.True(disambiguated.Succeeded);
         Assert.Equal("shared", page.Controller<UITestMenuAndCollectionsController>().LastExtra);
 
-        UITestRow disabledChild = menu.Row("disabled-group").Row("disabled-leaf");
-        UITestRow hiddenChild = menu.Row("hidden-group").Row("hidden-leaf");
+        UIClientRow disabledChild = menu.Row("disabled-group").Row("disabled-leaf");
+        UIClientRow hiddenChild = menu.Row("hidden-group").Row("hidden-leaf");
 
         Assert.False(disabledChild.Root.IsEnabled);
         Assert.False(hiddenChild.Root.IsVisible);
@@ -139,8 +140,8 @@ public sealed class UITestPageMenuAndCollectionBindingTests
         Assert.Equal("rows-list", page.ComponentBoundTo<UITestMenuAndCollectionsController>(static x => x.Rows).Id);
         Assert.Equal("windowed-list", page.ComponentBoundTo<UITestMenuAndCollectionsController>(static x => x.Windowed).Id);
 
-        UITestComponent variantList = page.ComponentBoundTo<UITestMenuAndCollectionsController>(static x => x.Variants);
-        UITestRow row = variantList.Row("v-1");
+        UIClientComponent variantList = page.ComponentBoundTo<UITestMenuAndCollectionsController>(static x => x.Variants);
+        UIClientRow row = variantList.Row("v-1");
 
         Assert.Equal("info-title", row.ComponentBoundTo<UITestDottedVariantItem>(static x => x.Meta.Label).Id);
         Assert.Equal("Initial", row.ComponentBoundTo<UITestDottedVariantItem>(static x => x.Meta.Label).Title);

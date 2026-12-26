@@ -445,6 +445,15 @@ public sealed class WordsRenderTests
 
         public string? Translate(string language, string? key)
             => key is not null && UIStrings.English.TryGetValue(key, out var text) ? text : key;
+
+        public bool TryTranslate(string language, string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? words)
+            => UIStrings.English.TryGetValue(key, out words);
+
+        public string? Translate(string language, string? key, IReadOnlyDictionary<string, object?>? arguments)
+            => UIWords.Translate(this, language, key, arguments);
+
+        public UIWordTable ListWords(string language)
+            => UIWordTable.Unlisted;
     }
 
     private static Task<(string Html, WebRenderMetadata Metadata)> RenderAsync<TView>(IWebRenderValues? values = null)

@@ -55,7 +55,7 @@ internal static partial class WebTestHostStart
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        _ = await app.MapStandardUIWebAsync().ConfigureAwait(false);
+        _ = app.MapStandardUIWeb();
         await app.StartAsync().ConfigureAwait(false);
 
         if (sessionSecret is not null)

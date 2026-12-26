@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
-using NE.Standard.UI.Web.Hosting;
+using NE.Standard.UI.Server.Hosting;
 
 namespace NE.Test.Standard.UI.Shared;
 

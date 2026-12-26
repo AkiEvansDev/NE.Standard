@@ -331,20 +331,24 @@ test("exposeGlobalApi replays loaded add-on registrations onto subsequent soft-n
     const firstLog: string[] = [];
     const secondLog: string[] = [];
 
-    const makeRuntime = (log: string[]): WebUIRuntime => ({
+    const makeRuntime = (log: string[], types: readonly string[]): WebUIRuntime => ({
         addConverter: (reg: { name: string }) => log.push(`converter:${reg.name}`),
-        addEngine: () => log.push("engine")
+        addEngine: (_start: unknown, options?: { readonly componentTypes?: readonly string[] }) => {
+            if (options?.componentTypes === undefined || options.componentTypes.some(type => types.includes(type)))
+                log.push(`engine:${options?.componentTypes?.join(",") ?? "*"}`);
+        }
     } as unknown as WebUIRuntime);
 
     api.registerEngine(() => undefined);
+    api.registerEngine(() => undefined, { componentTypes: ["charts.line"] });
     api.registerConverter("custom", v => v);
 
-    const first = makeRuntime(firstLog);
+    const first = makeRuntime(firstLog, ["standard.button", "charts.line"]);
     exposeGlobalApi(first);
     exposeGlobalApi(first);
-    assert.deepEqual(firstLog, ["converter:custom", "engine"]);
+    assert.deepEqual(firstLog, ["converter:custom", "engine:*", "engine:charts.line"]);
 
-    const second = makeRuntime(secondLog);
+    const second = makeRuntime(secondLog, ["standard.button"]);
     exposeGlobalApi(second);
-    assert.deepEqual(secondLog, ["converter:custom", "engine"]);
+    assert.deepEqual(secondLog, ["converter:custom", "engine:*"]);
 });

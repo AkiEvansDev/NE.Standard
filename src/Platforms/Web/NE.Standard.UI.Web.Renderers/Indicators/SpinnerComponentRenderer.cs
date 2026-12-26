@@ -30,6 +30,15 @@ public sealed class SpinnerComponentRenderer : WebComponentRendererBase
         }
     ];
 
+    private static readonly WebDomOperation[] AccessibleNameFallbackOperations =
+    [
+        new WebDomOperation
+        {
+            Kind = FallbackNameOperationKind,
+            Value = UIStrings.SpinnerLoading
+        }
+    ];
+
     public override string ComponentTypeKey => SpinnerComponent.ComponentTypeKey;
 
     // The ring takes a glyph's size classes, one per breakpoint.
@@ -46,16 +55,21 @@ public sealed class SpinnerComponentRenderer : WebComponentRendererBase
         // called what it shows; its AccessibleName outranks both.
         _ = root.Attribute("role", "status");
 
-        if (!HasWords(context, IAccessibleNameComponent.AccessibleNameProperty))
-        {
+        WebRenderValueKind accessibleNameKind = ResolveRenderValue(context, IAccessibleNameComponent.AccessibleNameProperty, out string? accessibleName, out _);
+        var hasAccessibleName = !string.IsNullOrWhiteSpace(accessibleName);
+
+        if (accessibleNameKind != WebRenderValueKind.Binding && !hasAccessibleName)
             _ = root.Attribute(TextContentRendererBase.LabelledAttribute);
+
+        if (!hasAccessibleName)
+        {
             _ = ResolveRenderValue(context, SpinnerComponent.TitleProperty, out string? initialTitle, out _);
 
             if (string.IsNullOrWhiteSpace(initialTitle))
                 WebWords.Write(context, root, "aria-label", UIStrings.SpinnerLoading);
         }
 
-        RenderAccessibleName(context, root);
+        RenderAccessibleName(context, root, AccessibleNameFallbackOperations);
 
         _ = root.Element("span", ring =>
         {

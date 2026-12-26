@@ -16,7 +16,7 @@ using Microsoft.Extensions.Options;
 using NE.Standard.UI.Files;
 using NE.Standard.UI.Shell.Sessions;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
 /// The two ways a value too large for the hub travels beside it (<c>docs/VALUES.md</c> §2): POST stages a client's value, parsed
@@ -26,7 +26,7 @@ internal static partial class WebValueEndpoint
 {
     private static partial class Log
     {
-        [LoggerMessage(EventId = 1, Level = LogLevel.Warning, Message = "Staged values reached the process-wide limit of {Limit} bytes (WebValueOptions.MaxStagedBytesTotal); values are refused until some are taken or expire. Refusals in this burst are not logged again.")]
+        [LoggerMessage(EventId = 1, Level = LogLevel.Warning, Message = "Staged values reached the process-wide limit of {Limit} bytes (UIValueOptions.MaxStagedBytesTotal); values are refused until some are taken or expire. Refusals in this burst are not logged again.")]
         public static partial void TotalReached(ILogger logger, long limit);
     }
 
@@ -49,7 +49,7 @@ internal static partial class WebValueEndpoint
     private static async Task<IResult> StageAsync(
         HttpContext http,
         [FromServices] WebValueStagingStore store,
-        [FromServices] IOptions<WebValueOptions> options,
+        [FromServices] IOptions<UIValueOptions> options,
         [FromServices] IOptions<JsonHubProtocolOptions> hubProtocol,
         [FromServices] ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
@@ -117,7 +117,7 @@ internal static partial class WebValueEndpoint
         => WebRequestGuards.TooLarge($"A value may be at most {limit} bytes.");
 
     /// <summary>The session's allowance or the process's, whichever the value met: a full process is the server's state, not the request's fault.</summary>
-    private static IResult Full(bool total, WebValueStagingStore store, WebValueOptions options, ILoggerFactory loggerFactory)
+    private static IResult Full(bool total, WebValueStagingStore store, UIValueOptions options, ILoggerFactory loggerFactory)
     {
         if (!total)
             return SessionFull(options);
@@ -128,7 +128,7 @@ internal static partial class WebValueEndpoint
         return Results.Problem("The server holds as many staged values as it may; try again shortly.", statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 
-    private static IResult SessionFull(WebValueOptions options)
+    private static IResult SessionFull(UIValueOptions options)
         => WebRequestGuards.TooLarge($"A session may have at most {options.MaxStagedBytesPerSession} bytes of values staged at once.");
 
     /// <summary>

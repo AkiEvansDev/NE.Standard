@@ -489,11 +489,7 @@ internal sealed partial class UIHost
     }
 
     /// <inheritdoc />
-    public IUIRuntime? TryGetRenderRuntime(UIViewResolution resolution)
-        => TryGetRenderRuntime(resolution, clientWindowId: null);
-
-    /// <inheritdoc />
-    public IUIRuntime? TryGetRenderRuntime(UIViewResolution resolution, string? clientWindowId)
+    public IUIRuntime? TryGetRenderRuntime(UIViewResolution resolution, string? clientWindowId = null)
     {
         ArgumentNullException.ThrowIfNull(resolution);
 

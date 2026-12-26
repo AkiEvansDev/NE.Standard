@@ -4,6 +4,8 @@ using NE.Standard.UI.Abstractions.Binding;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Compiled.Resolution;
+using NE.Standard.UI.Primitives.Binding;
+using NE.Standard.UI.Web.Abstractions.Rendering;
 using Xunit;
 
 namespace NE.Test.Standard.UI.Web.Rendering;
@@ -106,6 +108,55 @@ public sealed class ItemContextTests
     [Fact]
     public void AnIndexerShouldNotReadAsAProperty()
         => Assert.False(ItemContext.TryReadProperty(new IndexedItem(), "Item", out _));
+
+    [Fact]
+    public void ValueEqualityAndBindingIdTextCacheStayConsistent()
+    {
+        TestItem first = new() { Id = "1", Title = "One" };
+        TestItem second = new() { Id = "2", Title = "Two" };
+        ItemContext a = new(first);
+        ItemContext b = new(first);
+        ItemContext c = new(second);
+        ItemContext empty = new(null);
+
+        Assert.True(a == b);
+        Assert.False(a != b);
+        Assert.True(a != c);
+        Assert.True(a != empty);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+        Assert.Equal(0, empty.GetHashCode());
+
+        Assert.Same(WebIntStrings.Format(0), WebIntStrings.Format(0));
+        Assert.Same(WebIntStrings.Format(511), WebIntStrings.Format(511));
+        Assert.Equal("512", WebIntStrings.Format(512));
+
+        WebRenderBindingMetadata binding = new()
+        {
+            BindingId = new UIBindingId(42),
+            Kind = CompiledUIBindingKind.ComponentProperty,
+            ComponentId = new UIComponentId(8),
+            PropertyId = "p1",
+            Mode = UIBindingMode.OneWay
+        };
+        binding.Validate();
+
+        Assert.Equal("42", binding.BindingIdText);
+        Assert.Same(WebIntStrings.Format(42), binding.BindingIdText);
+
+        NE.Standard.UI.Web.Html.HtmlContentBuilder parent = new();
+        NE.Standard.UI.Web.Html.HtmlContentBuilder nested = new();
+        _ = parent.Content(nested);
+        Assert.False(parent.DrawsMarker(NE.Standard.UI.Web.Html.HtmlContentBuilder.MaterialGlyphPrefix));
+
+        _ = nested.Element("span", static span => _ = span.Class("ui-icon-glyph--ms-star"));
+        Assert.True(parent.DrawsMarker(NE.Standard.UI.Web.Html.HtmlContentBuilder.MaterialGlyphPrefix));
+
+        WebRenderMetadata preSizedSource = new();
+        WebRenderMetadata preSized = new(preSizedSource.ToBaseline(componentCount: 8));
+        preSized.SetBaselineTextParts(componentId: 8, maxComponentId: 8, flags: 3);
+        Assert.True(preSized.TryGetBaselineTextParts(8, out var storedFlags));
+        Assert.Equal((byte)3, storedFlags);
+    }
 
     private sealed class TestItem : IBindableItem
     {

@@ -22,7 +22,9 @@ namespace NE.Standard.UI.Components.BuiltIns.Navigation;
 [UIComponentPropertyBlock(typeof(IBorderedComponent))]
 [UIComponentPropertyBlock(typeof(ISelectionStyleComponent))]
 [UIComponentPropertyBlock(typeof(ISelectedKeyComponent))]
-public abstract partial class ButtonGroupComponent<T> : ItemsComponentBase<T, IButtonModel, IButtonComponent>, ISurfaceComponent, IBorderedComponent, ISelectionStyleComponent, ISelectedKeyComponent, IItemClickComponent
+[UIComponentPropertyBlock(typeof(ITooltipComponent))]
+[UIComponentPropertyBlock(typeof(IAccessibleNameComponent))]
+public abstract partial class ButtonGroupComponent<T> : ItemsComponentBase<T, IButtonModel, IButtonComponent>, ISurfaceComponent, IBorderedComponent, ISelectionStyleComponent, ISelectedKeyComponent, ITooltipComponent, IAccessibleNameComponent, IItemClickComponent
     where T : ButtonGroupComponent<T>, IUIComponentDefinition
 {
     private static readonly UIResponsive<UIAlignment> DefaultHorizontalAlignment = UIAlignment.Start;

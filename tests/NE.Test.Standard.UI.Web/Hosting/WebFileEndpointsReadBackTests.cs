@@ -9,8 +9,8 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using NE.Standard.UI.Application;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Startup;
-using NE.Standard.UI.Web.Hosting;
 using NE.Standard.UI.Web.Startup;
 using Xunit;
 

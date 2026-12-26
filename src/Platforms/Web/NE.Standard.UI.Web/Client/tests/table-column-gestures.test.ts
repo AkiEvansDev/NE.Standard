@@ -167,3 +167,66 @@ test("a sideways-scrolling table writes bare auto columns as minmax(max-content,
 
     assert.equal(sized(root), "88px 112px 100px");
 });
+
+test("removing a table from the DOM unobserves table, scroll and host on ResizeObserver without post-detach resize entries", () => {
+    const originalResizeObserver = (globalThis as Record<string, unknown>).ResizeObserver;
+    const originalMutationObserver = (globalThis as Record<string, unknown>).MutationObserver;
+    const observed = new Set<unknown>();
+    const mutationCallbacks: ((records: readonly unknown[]) => void)[] = [];
+
+    (globalThis as Record<string, unknown>).ResizeObserver = class {
+        public observe(target: unknown): void {
+            observed.add(target);
+        }
+
+        public unobserve(target: unknown): void {
+            observed.delete(target);
+        }
+
+        public disconnect(): void {
+            observed.clear();
+        }
+    };
+
+    (globalThis as Record<string, unknown>).MutationObserver = class {
+        private readonly callback: (records: readonly unknown[]) => void;
+
+        public constructor(callback: (records: readonly unknown[]) => void) {
+            this.callback = callback;
+        }
+
+        public observe(): void {
+            mutationCallbacks.push(this.callback);
+        }
+
+        public disconnect(): void {
+            const index = mutationCallbacks.indexOf(this.callback);
+            if (index >= 0)
+                mutationCallbacks.splice(index, 1);
+        }
+
+        public takeRecords(): unknown[] {
+            return [];
+        }
+    };
+
+    try {
+        const { root } = table();
+        const host = FakeElement.of("ui-table__host");
+        root.querySelector(".ui-table__scroll")!.append(host);
+        fakeDocument.body.replaceChildren(root);
+
+        new TableColumnsEngine({ root: real<ParentNode>(fakeDocument.body) });
+        assert.equal(observed.size, 3);
+
+        root.remove();
+        for (const callback of [...mutationCallbacks])
+            callback([{ type: "childList", target: fakeDocument.body, addedNodes: [], removedNodes: [root] }]);
+
+        assert.equal(observed.size, 0);
+    }
+    finally {
+        (globalThis as Record<string, unknown>).ResizeObserver = originalResizeObserver;
+        (globalThis as Record<string, unknown>).MutationObserver = originalMutationObserver;
+    }
+});

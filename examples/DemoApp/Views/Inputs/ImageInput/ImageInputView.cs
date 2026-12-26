@@ -227,10 +227,10 @@ internal sealed class ImageInputView : DemoComponentView, IUIViewDefinition
     {
         return DemoUI.CreateExample("Multi-image tile shelf",
             new ImageInputComponent()
-                .SetMultiple(true)
+                .SetVariant(UIImageInputVariant.Tiles)
                 .SetTitle("Incident screenshots")
                 .SetPlaceholder("Drop screenshots here, or pick them"),
-            note: "SetMultiple(true) turns the picture variant into a shelf; bind SelectionIds to read the pictures back, and clear it to empty the shelf."
+            note: "UIImageInputVariant.Tiles draws a multi-picture shelf (Shelf hides the add tile while empty); bind SelectionIds to read the pictures back, and clear it to empty the shelf."
         );
     }
 

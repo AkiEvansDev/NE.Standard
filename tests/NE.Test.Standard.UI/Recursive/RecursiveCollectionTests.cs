@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using NE.Standard.UI.Abstractions.Binding;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Primitives.Recursive;
 using Xunit;
@@ -663,5 +665,445 @@ public sealed class RecursiveCollectionTests
         Assert.Equal(RecursiveChangeKind.Remove, remove.Kind);
         Assert.False(remove.Trimmed);
         Assert.Empty(root.KeyedItems);
+    }
+
+    [Fact]
+    public void ReplaceAllHandlesEmptyTransitionsRefillAndInstanceReuse()
+    {
+        RootModel root = new();
+
+        root.KeyedItems.ReplaceAll([]);
+        Assert.Empty(root.Notifications);
+
+        KeyedNodeItem first = new("a", "A");
+        KeyedNodeItem second = new("b", "B");
+        KeyedNodeItem third = new("c", "C");
+
+        root.KeyedItems.ReplaceAll([first, second, third]);
+
+        Assert.Equal(2, root.Notifications.Count);
+        Assert.Equal(RecursiveChangeKind.Add, root.Notifications[0].Kind);
+        Assert.Equal(0, root.Notifications[0].Index);
+        Assert.Equal(3, root.Notifications[0].Count);
+        Assert.Equal(["a", "b", "c"], root.Notifications[0].ItemIds);
+        Assert.Equal("KeyedItems.Count", root.Notifications[1].Path.ToString());
+        AssertIndicesMatchTheList(root.KeyedItems);
+
+        root.ClearNotifications();
+
+        KeyedNodeItem fourth = new("d", "D");
+        root.KeyedItems.ReplaceAll([third, fourth, first]);
+
+        Assert.Equal(2, root.Notifications.Count);
+        Assert.Equal(RecursiveChangeKind.Reset, root.Notifications[0].Kind);
+        Assert.Equal(RecursiveChangeKind.Add, root.Notifications[1].Kind);
+        Assert.Equal(["c", "d", "a"], root.Notifications[1].ItemIds);
+        Assert.Equal(["c", "d", "a"], root.KeyedItems.Select(static item => item.Id));
+        AssertIndicesMatchTheList(root.KeyedItems);
+
+        root.ClearNotifications();
+        second.Title = "Detached";
+        Assert.Empty(root.Notifications);
+
+        RootModel other = new();
+        other.KeyedItems.Add(second);
+        Assert.Same(second, Assert.Single(other.KeyedItems));
+
+        first.Title = "UpdatedA";
+        fourth.Title = "UpdatedD";
+        Assert.Equal(["KeyedItems[\"a\"].Title", "KeyedItems[\"d\"].Title"], root.Notifications.Select(static change => change.Path.ToString()));
+
+        root.ClearNotifications();
+        root.KeyedItems.ReplaceAll(root.KeyedItems);
+        Assert.Equal(2, root.Notifications.Count);
+        Assert.Equal(RecursiveChangeKind.Reset, root.Notifications[0].Kind);
+        Assert.Equal(RecursiveChangeKind.Add, root.Notifications[1].Kind);
+
+        root.ClearNotifications();
+        root.KeyedItems.ReplaceAll([first]);
+        Assert.Equal(3, root.Notifications.Count);
+        Assert.Equal(RecursiveChangeKind.Reset, root.Notifications[0].Kind);
+        Assert.Equal(RecursiveChangeKind.Add, root.Notifications[1].Kind);
+        Assert.Equal("KeyedItems.Count", root.Notifications[2].Path.ToString());
+
+        root.ClearNotifications();
+        root.KeyedItems.ReplaceAll([]);
+        Assert.Equal(2, root.Notifications.Count);
+        Assert.Equal(RecursiveChangeKind.Reset, root.Notifications[0].Kind);
+        Assert.Equal("KeyedItems.Count", root.Notifications[1].Path.ToString());
+        Assert.Empty(root.KeyedItems);
+    }
+
+    [Fact]
+    public void ReplaceAllRejectsInvalidBuffersWithoutMutatingExistingItems()
+    {
+        RootModel root = new();
+        KeyedNodeItem existing = new("a", "A");
+        root.KeyedItems.Add(existing);
+        root.ClearNotifications();
+
+        RootModel other = new();
+        KeyedNodeItem ownedElsewhere = new("x", "X");
+        other.KeyedItems.Add(ownedElsewhere);
+
+        _ = Assert.Throws<ArgumentNullException>(() => root.KeyedItems.ReplaceAll(null!));
+        _ = Assert.Throws<ArgumentNullException>(() => root.KeyedItems.ReplaceAll([null!]));
+
+        KeyedNodeItem dup = new("b", "B");
+        _ = Assert.Throws<InvalidOperationException>(() => root.KeyedItems.ReplaceAll([dup, dup]));
+        _ = Assert.Throws<InvalidOperationException>(() => root.KeyedItems.ReplaceAll([new KeyedNodeItem("b", "1"), new KeyedNodeItem("b", "2")]));
+        _ = Assert.Throws<InvalidOperationException>(() => root.KeyedItems.ReplaceAll([new KeyedNodeItem(" ", "Blank")]));
+        _ = Assert.Throws<InvalidOperationException>(() => root.KeyedItems.ReplaceAll([ownedElsewhere]));
+
+        Assert.Same(existing, Assert.Single(root.KeyedItems));
+        Assert.Empty(root.Notifications);
+
+        existing.Title = "StillAttached";
+        Assert.Equal("KeyedItems[\"a\"].Title", Assert.Single(root.Notifications).Path.ToString());
+    }
+
+    [Fact]
+    public void SyncRefusesUnkeyedCollectionsAndValidatesIncomingItemsAtomically()
+    {
+        RootModel root = new();
+        root.PlainItems.Add(new PlainLeafItem("A"));
+
+        _ = Assert.Throws<InvalidOperationException>(() => root.PlainItems.Sync([new PlainLeafItem("B")]));
+
+        KeyedNodeItem kept = new("a", "A");
+        root.KeyedItems.Add(kept);
+        root.ClearNotifications();
+
+        RootModel other = new();
+        KeyedNodeItem foreignNew = new("b", "B");
+        KeyedNodeItem foreignReplacement = new("a", "OtherA");
+        other.KeyedItems.AddRange([foreignNew, foreignReplacement]);
+
+        _ = Assert.Throws<ArgumentNullException>(() => root.KeyedItems.Sync(null!));
+        _ = Assert.Throws<ArgumentNullException>(() => root.KeyedItems.Sync([null!]));
+        _ = Assert.Throws<InvalidOperationException>(() => root.KeyedItems.Sync([new KeyedNodeItem("dup", "1"), new KeyedNodeItem("dup", "2")]));
+        _ = Assert.Throws<InvalidOperationException>(() => root.KeyedItems.Sync([kept, foreignNew]));
+        _ = Assert.Throws<InvalidOperationException>(() => root.KeyedItems.Sync([foreignReplacement]));
+
+        RecursiveCollection<ShiftingIdItem> shifting = [];
+        ShiftingIdItem unstable = new();
+        _ = Assert.Throws<InvalidOperationException>(() => shifting.Sync([unstable, unstable], static (_, _) => { }));
+
+        Assert.Same(kept, Assert.Single(root.KeyedItems));
+        Assert.Empty(root.Notifications);
+    }
+
+    private sealed class ShiftingIdItem : RecursiveObservable, IBindableItem
+    {
+        private int _reads;
+
+        public string Id => $"shift-{++_reads}";
+    }
+
+    [Fact]
+    public void SyncCoalescesRunsEmitsMinimalMovesAndRunsUpdateOutsideLock()
+    {
+        RootModel root = new();
+        KeyedNodeItem a = new("a", "A");
+        KeyedNodeItem b = new("b", "B");
+        KeyedNodeItem c = new("c", "C");
+        KeyedNodeItem d = new("d", "D");
+        KeyedNodeItem e = new("e", "E");
+        KeyedNodeItem f = new("f", "F");
+
+        root.KeyedItems.AddRange([a, b, c, d, e, f]);
+        root.ClearNotifications();
+
+        // Remove [b, c] and [e], move d before a, add [x, y] at end, and update surviving titles outside the lock.
+        List<int> countsDuringUpdate = [];
+        root.KeyedItems.Sync(
+            [
+                new KeyedNodeItem("d", "D2"),
+                new KeyedNodeItem("a", "A"),
+                new KeyedNodeItem("f", "F2"),
+                new KeyedNodeItem("x", "X"),
+                new KeyedNodeItem("y", "Y")
+            ],
+            (existing, incoming) =>
+            {
+                countsDuringUpdate.Add(root.KeyedItems.Count);
+                existing.Title = incoming.Title;
+            }
+        );
+
+        Assert.Equal([5, 5, 5], countsDuringUpdate);
+        Assert.Equal(["d", "a", "f", "x", "y"], root.KeyedItems.Select(static item => item.Id));
+        Assert.Same(d, root.KeyedItems[0]);
+        Assert.Same(a, root.KeyedItems[1]);
+        Assert.Same(f, root.KeyedItems[2]);
+        AssertIndicesMatchTheList(root.KeyedItems);
+
+        // Structural changes: 2 Remove runs ([b,c] at 1..3, [e] at 2..3), 1 Move (a: 0 -> 1 around LIS [d,f]), 1 Add run ([x,y] at 3..5), 1 CountChange, then 2 targeted Title Sets (d, f; a unchanged).
+        Assert.Equal(7, root.Notifications.Count);
+        Assert.Equal(RecursiveChangeKind.Remove, root.Notifications[0].Kind);
+        Assert.Equal((1, 2), (root.Notifications[0].Index, root.Notifications[0].Count));
+        Assert.Equal(["b", "c"], root.Notifications[0].OldItemIds);
+
+        Assert.Equal(RecursiveChangeKind.Remove, root.Notifications[1].Kind);
+        Assert.Equal((2, 1), (root.Notifications[1].Index, root.Notifications[1].Count));
+        Assert.Equal(["e"], root.Notifications[1].OldItemIds);
+
+        Assert.Equal(RecursiveChangeKind.Move, root.Notifications[2].Kind);
+        Assert.Equal((0, 1), (root.Notifications[2].OldIndex, root.Notifications[2].Index));
+        Assert.Equal(["a"], root.Notifications[2].ItemIds);
+
+        Assert.Equal(RecursiveChangeKind.Add, root.Notifications[3].Kind);
+        Assert.Equal((3, 2), (root.Notifications[3].Index, root.Notifications[3].Count));
+        Assert.Equal(["x", "y"], root.Notifications[3].ItemIds);
+
+        Assert.Equal("KeyedItems.Count", root.Notifications[4].Path.ToString());
+        Assert.Equal("KeyedItems[\"d\"].Title", root.Notifications[5].Path.ToString());
+        Assert.Equal("KeyedItems[\"f\"].Title", root.Notifications[6].Path.ToString());
+    }
+
+    [Fact]
+    public void SyncWithoutUpdateReplacesNonReferenceEqualInstancesAndSkipsSameInstances()
+    {
+        RootModel root = new();
+        KeyedNodeItem a = new("a", "A");
+        KeyedNodeItem b = new("b", "B");
+        KeyedNodeItem c = new("c", "C");
+
+        root.KeyedItems.AddRange([a, b, c]);
+        root.ClearNotifications();
+
+        root.KeyedItems.Sync([a, b, c]);
+        Assert.Empty(root.Notifications);
+
+        KeyedNodeItem bNext = new("b", "B2");
+        KeyedNodeItem cNext = new("c", "C2");
+        root.KeyedItems.Sync([a, bNext, cNext]);
+
+        RecursiveChange replace = Assert.Single(root.Notifications);
+        Assert.Equal(RecursiveChangeKind.Replace, replace.Kind);
+        Assert.Equal(1, replace.Index);
+        Assert.Equal(2, replace.Count);
+        Assert.Equal(["b", "c"], replace.OldItemIds);
+        Assert.Equal(["b", "c"], replace.ItemIds);
+        Assert.Same(a, root.KeyedItems[0]);
+        Assert.Same(bNext, root.KeyedItems[1]);
+        Assert.Same(cNext, root.KeyedItems[2]);
+
+        root.ClearNotifications();
+        b.Title = "OldDetached";
+        Assert.Empty(root.Notifications);
+
+        bNext.Title = "NewAttached";
+        Assert.Equal("KeyedItems[\"b\"].Title", Assert.Single(root.Notifications).Path.ToString());
+    }
+
+    [Fact]
+    public void SyncChangeStreamReplaysExactOrderWithLisMinimalMovesAcrossPermutations()
+    {
+        var state = 20261224u;
+
+        for (var round = 0; round < 60; round++)
+        {
+            RootModel root = new();
+            var initialCount = NextBounded(ref state, 26);
+            List<string> initialKeys = [.. Enumerable.Range(0, initialCount).Select(static i => $"k{i}")];
+
+            Shuffle(ref state, initialKeys);
+            Dictionary<string, KeyedNodeItem> initialById = [with(StringComparer.Ordinal)];
+
+            foreach (var key in initialKeys)
+            {
+                KeyedNodeItem item = new(key, key);
+                initialById[key] = item;
+                root.KeyedItems.Add(item);
+            }
+
+            List<string> shadow = [.. initialKeys];
+            var poolSize = NextBounded(ref state, 32);
+            List<string> candidatePool = [.. Enumerable.Range(0, poolSize).Select(static i => $"k{i}")];
+            Shuffle(ref state, candidatePool);
+            var desiredCount = NextBounded(ref state, candidatePool.Count + 1);
+            List<string> desiredKeys = candidatePool.GetRange(0, desiredCount);
+
+            List<int> survivorDesiredRanks = [];
+            foreach (var oldKey in initialKeys)
+            {
+                var rank = desiredKeys.IndexOf(oldKey);
+                if (rank >= 0)
+                    survivorDesiredRanks.Add(rank);
+            }
+
+            var expectedMoves = survivorDesiredRanks.Count - LongestIncreasingSubsequenceLength(survivorDesiredRanks);
+            var useUpdate = round % 2 == 0;
+            List<KeyedNodeItem> desired = [];
+
+            foreach (var key in desiredKeys)
+            {
+                if (!useUpdate && initialById.TryGetValue(key, out KeyedNodeItem? existing) && NextBounded(ref state, 2) == 0)
+                    desired.Add(existing);
+                else
+                    desired.Add(new KeyedNodeItem(key, $"{key}-{round}"));
+            }
+
+            root.ClearNotifications();
+            root.KeyedItems.Sync(desired, useUpdate ? static (existing, incoming) => existing.Title = incoming.Title : null);
+
+            var observedMoves = 0;
+            var countChanges = 0;
+
+            foreach (RecursiveChange change in root.Notifications)
+            {
+                if (change.Path.ToString() == "KeyedItems.Count")
+                {
+                    countChanges++;
+                    continue;
+                }
+
+                if (change.Path.ToString() != "KeyedItems")
+                    continue;
+
+                switch (change.Kind)
+                {
+                    case RecursiveChangeKind.Remove:
+                        Assert.Equal(change.OldItemIds, shadow.GetRange(change.Index, change.Count));
+                        shadow.RemoveRange(change.Index, change.Count);
+                        break;
+                    case RecursiveChangeKind.Move:
+                        observedMoves++;
+                        Assert.Equal(1, change.Count);
+                        var moved = shadow[change.OldIndex];
+                        Assert.Equal(change.ItemIds[0], moved);
+                        shadow.RemoveAt(change.OldIndex);
+                        shadow.Insert(change.Index, moved);
+                        break;
+                    case RecursiveChangeKind.Add:
+                        shadow.InsertRange(change.Index, change.ItemIds);
+                        break;
+                    case RecursiveChangeKind.Replace:
+                        Assert.Equal(change.OldItemIds, shadow.GetRange(change.Index, change.Count));
+                        for (var j = 0; j < change.Count; j++)
+                            shadow[change.Index + j] = change.ItemIds[j];
+                        break;
+                    case RecursiveChangeKind.Set:
+                    case RecursiveChangeKind.Reset:
+                    default:
+                        Assert.Fail($"Unexpected collection change kind '{change.Kind}'.");
+                        break;
+                }
+            }
+
+            Assert.Equal(expectedMoves, observedMoves);
+            Assert.Equal(initialCount == desiredCount ? 0 : 1, countChanges);
+            Assert.Equal(desiredKeys, shadow);
+            Assert.Equal(desiredKeys, root.KeyedItems.Select(static item => item.Id));
+            AssertIndicesMatchTheList(root.KeyedItems);
+
+            foreach (var key in desiredKeys)
+            {
+                Assert.True(root.KeyedItems.TryGet(key, out KeyedNodeItem? lookedUp));
+                var expectedTitle = useUpdate || !ReferenceEquals(lookedUp, initialById.GetValueOrDefault(key)) ? $"{key}-{round}" : key;
+                Assert.Equal(expectedTitle, lookedUp.Title);
+            }
+        }
+    }
+
+    [Fact]
+    public void SyncFromSourcesAllocatesOnlyEnteringKeysAndPreservesCollectionOnValidationFailure()
+    {
+        RootModel root = new();
+        KeyedNodeItem a = new("a", "A");
+        KeyedNodeItem b = new("b", "B");
+        KeyedNodeItem c = new("c", "C");
+
+        root.KeyedItems.AddRange([a, b, c]);
+
+        var createdCount = 0;
+        (string Id, string Title)[] desired = [("c", "C-next"), ("d", "D-new"), ("a", "A-next")];
+
+        root.ClearNotifications();
+        root.KeyedItems.Sync(
+            desired,
+            static source => source.Id,
+            source =>
+            {
+                createdCount++;
+                return new KeyedNodeItem(source.Id, source.Title);
+            },
+            static (existing, source) => existing.Title = source.Title);
+
+        Assert.Equal(1, createdCount);
+        Assert.Equal(["c", "d", "a"], root.KeyedItems.Select(static item => item.Id));
+        Assert.Same(c, root.KeyedItems[0]);
+        Assert.Same(a, root.KeyedItems[2]);
+        Assert.Equal("C-next", c.Title);
+        Assert.Equal("D-new", root.KeyedItems[1].Title);
+        Assert.Equal("A-next", a.Title);
+
+        void BrokenSync()
+        {
+            root.KeyedItems.Sync<(string Id, string Title)>(
+                [("c", "C"), ("e", "E")],
+                static source => source.Id,
+                static _ => new KeyedNodeItem("wrong-id", "Broken"));
+        }
+
+        _ = Assert.Throws<InvalidOperationException>(BrokenSync);
+        Assert.Equal(["c", "d", "a"], root.KeyedItems.Select(static item => item.Id));
+
+        void ReentrantCreateSync()
+        {
+            root.KeyedItems.Sync<(string Id, string Title)>(
+                [("c", "C"), ("f", "F")],
+                static source => source.Id,
+                source =>
+                {
+                    root.KeyedItems.Add(new KeyedNodeItem("side-effect", "Side"));
+                    return new KeyedNodeItem(source.Id, source.Title);
+                });
+        }
+
+        _ = Assert.Throws<InvalidOperationException>(ReentrantCreateSync);
+    }
+
+    private static int NextBounded(ref uint state, int exclusiveUpperBound)
+    {
+        if (exclusiveUpperBound <= 1)
+            return 0;
+
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return (int)(state % (uint)exclusiveUpperBound);
+    }
+
+    private static void Shuffle<TItem>(ref uint state, List<TItem> items)
+    {
+        for (var i = items.Count - 1; i > 0; i--)
+        {
+            var j = NextBounded(ref state, i + 1);
+            (items[i], items[j]) = (items[j], items[i]);
+        }
+    }
+
+    private static int LongestIncreasingSubsequenceLength(List<int> values)
+    {
+        if (values.Count == 0)
+            return 0;
+
+        List<int> tails = [];
+
+        foreach (var value in values)
+        {
+            var index = tails.BinarySearch(value);
+            if (index < 0)
+                index = ~index;
+
+            if (index == tails.Count)
+                tails.Add(value);
+            else
+                tails[index] = value;
+        }
+
+        return tails.Count;
     }
 }

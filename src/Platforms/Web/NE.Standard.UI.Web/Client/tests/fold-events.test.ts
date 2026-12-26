@@ -283,8 +283,8 @@ function nestedPage(): Page {
         eventCatalog: catalog,
         effects: real<EffectRegistry>({ applyAll: () => undefined }),
         events: [{ name: "collapse" }],
-        validationEngine: real<ValidationEngine>({ runSubmitValidation: () => true, focusFirstInvalid: () => false, isRefused: () => false }),
-        valueBinding: real<ValueBindingEngine>({ whenSent: () => Promise.resolve(), whenSettled: () => Promise.resolve(), pressForm: () => null, conflictedField: () => null })
+        validationEngine: real<ValidationEngine>({ runSubmitValidation: () => true, hasFormError: () => false, focusFirstInvalid: () => false, isRefused: () => false }),
+        valueBinding: real<ValueBindingEngine>({ whenSent: () => Promise.resolve(), whenSettled: () => Promise.resolve(), isSendDropped: () => false, pressForm: () => null, conflictedField: () => null })
     });
 
     return {

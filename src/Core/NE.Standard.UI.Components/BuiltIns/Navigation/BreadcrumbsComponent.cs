@@ -17,8 +17,10 @@ namespace NE.Standard.UI.Components.BuiltIns.Navigation;
 /// is the gap between a step and the mark beside it.
 /// </remarks>
 [UIComponentPropertyBlock(typeof(ISpacingComponent))]
+[UIComponentPropertyBlock(typeof(ITooltipComponent))]
+[UIComponentPropertyBlock(typeof(IAccessibleNameComponent))]
 [UIComponentPropertyDefault(nameof(ISpacingComponent.Spacing), nameof(DefaultSpacing))]
-public abstract partial class BreadcrumbsComponent<T> : ItemsComponentBase<T, IBreadcrumbItemModel, IButtonComponent>, IItemClickComponent, ISpacingComponent
+public abstract partial class BreadcrumbsComponent<T> : ItemsComponentBase<T, IBreadcrumbItemModel, IButtonComponent>, IItemClickComponent, ISpacingComponent, ITooltipComponent, IAccessibleNameComponent
     where T : BreadcrumbsComponent<T>, IUIComponentDefinition
 {
     private static readonly UIResponsive<double> DefaultSpacing = 2d;

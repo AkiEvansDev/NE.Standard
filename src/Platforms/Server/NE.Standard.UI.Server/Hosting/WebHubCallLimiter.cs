@@ -5,10 +5,10 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace NE.Standard.UI.Web.Hosting;
+namespace NE.Standard.UI.Server.Hosting;
 
 /// <summary>
-/// Holds each connection to <see cref="WebHubOptions"/>: a call past its budget fails alone, and the connection stays open.
+/// Holds each connection to <see cref="UIHubOptions"/>: a call past its budget fails alone, and the connection stays open.
 /// </summary>
 /// <remarks>
 /// Every hub call is counted, the attach included: one socket can loop on any of them, and a limit at the proxy counts sockets,
@@ -18,7 +18,7 @@ internal sealed partial class WebHubCallLimiter : IHubFilter
 {
     private static partial class Log
     {
-        [LoggerMessage(EventId = 1, Level = LogLevel.Warning, Message = "Connection '{ConnectionId}' called the hub faster than WebHubOptions allows ({PerSecond} a second, {Burst} at once); calls past it are refused. Refusals on this connection are not logged again.")]
+        [LoggerMessage(EventId = 1, Level = LogLevel.Warning, Message = "Connection '{ConnectionId}' called the hub faster than UIHubOptions allows ({PerSecond} a second, {Burst} at once); calls past it are refused. Refusals on this connection are not logged again.")]
         public static partial void Limited(ILogger logger, string connectionId, int perSecond, int burst);
     }
 
@@ -30,13 +30,13 @@ internal sealed partial class WebHubCallLimiter : IHubFilter
     private readonly int _burst;
     private readonly double _perTick;
 
-    public WebHubCallLimiter(IOptions<WebHubOptions> options, TimeProvider time, ILogger<WebHubCallLimiter> logger)
+    public WebHubCallLimiter(IOptions<UIHubOptions> options, TimeProvider time, ILogger<WebHubCallLimiter> logger)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
 
-        WebHubOptions limits = options.Value;
+        UIHubOptions limits = options.Value;
 
         limits.Validate();
 

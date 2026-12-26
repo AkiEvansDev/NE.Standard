@@ -57,3 +57,71 @@ public interface IUIExpandedFieldBuilder<out TSelf>
     /// <summary>Sets the field appearance used while expanded in the dialog.</summary>
     TSelf SetAppearance(UIInputAppearance appearance);
 }
+
+/// <summary>
+/// Shared base implementation for <see cref="IUIExpandedFieldBuilder{TSelf}"/> builders.
+/// </summary>
+public abstract class UIExpandedFieldBuilderBase<TSelf> : IUIExpandedFieldBuilder<TSelf>
+    where TSelf : UIExpandedFieldBuilderBase<TSelf>
+{
+    private readonly IExpandableInputComponent _expandable;
+
+    /// <summary>Initializes the builder over <paramref name="expandable"/>.</summary>
+    protected UIExpandedFieldBuilderBase(IExpandableInputComponent expandable)
+    {
+        System.ArgumentNullException.ThrowIfNull(expandable);
+        _expandable = expandable;
+    }
+
+    /// <summary>Gets the typed builder instance.</summary>
+    protected TSelf Self => (TSelf)this;
+
+    /// <inheritdoc/>
+    public TSelf SetShowButton(bool showButton = true)
+    {
+        _expandable.ShowExpandButton = showButton;
+        return Self;
+    }
+
+    /// <inheritdoc/>
+    public TSelf SetWidth(UILayoutLength width)
+    {
+        _expandable.ExpandedWidth = width;
+        return Self;
+    }
+
+    /// <inheritdoc/>
+    public TSelf SetWidth(UIResponsive<UILayoutLength> width)
+    {
+        _expandable.ExpandedWidth = width;
+        return Self;
+    }
+
+    /// <inheritdoc/>
+    public TSelf SetAppearance(UIInputAppearance appearance)
+    {
+        _expandable.ExpandedAppearance = appearance;
+        return Self;
+    }
+}
+
+/// <summary>
+/// Shared responsive extensions for <see cref="IUIExpandedFieldBuilder{TSelf}"/>.
+/// </summary>
+public static class ExpandedFieldBuilderExtensions
+{
+    /// <summary>Sets the width of the expanded dialog surface across the five responsive tiers.</summary>
+    public static TBuilder SetWidth<TBuilder>(
+        this TBuilder builder,
+        UILayoutLength @base,
+        UILayoutLength? sm = null,
+        UILayoutLength? md = null,
+        UILayoutLength? xl = null,
+        UILayoutLength? xxl = null)
+        where TBuilder : IUIExpandedFieldBuilder<TBuilder>
+    {
+        System.ArgumentNullException.ThrowIfNull(builder);
+
+        return builder.SetWidth(UIResponsive<UILayoutLength>.Create(@base, sm, md, xl, xxl));
+    }
+}

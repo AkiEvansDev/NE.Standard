@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using NE.Standard.UI.Shell.Localization;
 using NE.Standard.UI.Web.Abstractions.Theming;
 using Xunit;
 
@@ -32,7 +33,7 @@ public sealed class TemporalFormatParityTests
         TemporalCorpus corpus = ReadCorpus();
         TemporalCase corpusCase = corpus.Cases.Single(entry => entry.Name == name);
         CulturePack pack = corpus.Cultures[corpusCase.Culture];
-        WebTemporalCulturePack culture = new(pack.MonthNames, pack.MonthGenitiveNames, pack.AbbreviatedMonthNames, pack.DayNames, pack.AbbreviatedDayNames, pack.AmDesignator, pack.PmDesignator);
+        UITemporalCulturePack culture = new(pack.MonthNames, pack.MonthGenitiveNames, pack.AbbreviatedMonthNames, pack.DayNames, pack.AbbreviatedDayNames, pack.AmDesignator, pack.PmDesignator);
         DateTime value = DateTime.ParseExact(corpusCase.Value, "yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
 
         Assert.Equal(corpusCase.Expected, WebTemporalFormat.Format(value, corpusCase.Format, culture));

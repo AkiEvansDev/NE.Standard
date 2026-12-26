@@ -128,7 +128,7 @@ public sealed class UIHostFormattedInputRejectionTests
     private static Task<RuntimeResolution> AttachAsync(UITestHost testHost)
         => UITestHostFactory.AttachRuntimeAsync(testHost.Host, "/runtime-formatted-input", "tab-formatted");
 
-    private static Task<ServerChangeSet> ProcessAsync(UITestHost testHost, RuntimeResolution resolution, params ClientUIUpdate[] updates)
+    private static Task<ServerChangeSet> ProcessAsync(UITestHost testHost, RuntimeResolution resolution, params ClientValueUIUpdate[] updates)
         => testHost.Host.ProcessChangeSetAsync(
             resolution.Handle,
             new ClientChangeSet { Updates = updates },

@@ -11,10 +11,10 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using NE.Standard.UI.Application;
 using NE.Standard.UI.Files;
+using NE.Standard.UI.Server.Hosting;
 using NE.Standard.UI.Shell.Files;
 using NE.Standard.UI.Shell.Sessions;
 using NE.Standard.UI.Startup;
-using NE.Standard.UI.Web.Hosting;
 using NE.Standard.UI.Web.Startup;
 using Xunit;
 
