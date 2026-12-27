@@ -74,6 +74,7 @@ test("a chosen row with pinned cells draws its mark once, above them, and keeps 
 test("a folded panel with no switch of its own takes no room at all, and collapsed or folding panels suppress descendant visibility transitions", () => {
     assert.match(declarations(".ui-collapsible-panel.ui-collapsible--no-switch[data-ui-collapsed]") ?? "", /display: none;/, "its fill and padding stood as an empty strip");
     assert.match(declarations(".ui-collapsible-panel:is([data-ui-collapsed], [data-ui-folding]) > .ui-collapsible-panel__content") ?? "", /--ui-visibility-motion: 0s !important;/);
+    assert.match(declarations(".ui-collapsible[data-ui-folding]") ?? "", /--ui-visibility-motion: 0s !important;/);
 });
 
 test("a folded right or bottom panel keeps its rail on its own edge", () => {

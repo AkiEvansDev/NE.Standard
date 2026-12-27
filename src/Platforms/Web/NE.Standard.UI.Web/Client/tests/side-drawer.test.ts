@@ -15,7 +15,7 @@ installFakeDom({
     requestAnimationFrame: (callback: () => void) => frames.push(callback)
 });
 
-const { SideDrawerEngine } = await import("../src/interactions/side-drawer-engine.ts");
+const { SideDrawerEngine, waitForClosingDrawersAsync } = await import("../src/interactions/side-drawer-engine.ts");
 const { noteKey, notePress } = await import("../src/interactions/popup-focus.ts");
 
 function runFrames(): void {
@@ -373,4 +373,50 @@ test("data-ui-drawer-moving is stamped before data-ui-drawer-open flips and stay
     await Promise.resolve();
     await Promise.resolve();
     assert.equal(drawer.hasAttribute("data-ui-drawer-moving"), false, "cleared once the latest slide transition finishes");
+});
+
+test("closing a drawer batches holder release before getAnimations flushes styles, and waitForClosingDrawersAsync awaits the exit slide", async () => {
+    const { root, toggle, drawer } = shell();
+    const bodyRoot = real<ParentNode>(fakeDocument.body);
+    const closeSnapshot: { open: string | null; role: string | null; modal: string | null; holder: boolean }[] = [];
+    let finishClose!: () => void;
+
+    notePress(real<EventTarget>(toggle));
+    toggle.dispatchEvent(new FakeEvent("click"));
+    assert.equal(drawer.getAttribute("role"), "dialog");
+    assert.equal(drawer.hasAttribute("data-ui-focus-holder"), true);
+
+    Object.assign(drawer, {
+        getAnimations: () => {
+            closeSnapshot.push({
+                open: root.getAttribute("data-ui-drawer-open"),
+                role: drawer.getAttribute("role"),
+                modal: drawer.getAttribute("aria-modal"),
+                holder: drawer.hasAttribute("data-ui-focus-holder")
+            });
+
+            return [{
+                finished: new Promise<void>(resolve => {
+                    finishClose = resolve;
+                })
+            }];
+        }
+    });
+
+    toggle.dispatchEvent(new FakeEvent("click"));
+    assert.deepEqual(closeSnapshot, [{ open: null, role: null, modal: null, holder: false }]);
+    assert.equal(fakeDocument.activeElement, toggle);
+    assert.equal(drawer.hasAttribute("tabindex"), false);
+
+    let settled = false;
+    const waiting = waitForClosingDrawersAsync(bodyRoot).then(() => {
+        settled = true;
+    });
+
+    await Promise.resolve();
+    assert.equal(settled, false);
+
+    finishClose();
+    await waiting;
+    assert.equal(settled, true);
 });

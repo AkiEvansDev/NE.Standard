@@ -35,3 +35,47 @@ test("a pending registration that throws leaves the others, and the engines afte
 
     assert.deepEqual(applied, ["converter upper", "effect", "engine"]);
 });
+
+test("documentParsedAsync waits through readyState interactive until DOMContentLoaded fires after sibling module scripts run", async () => {
+    const { documentParsedAsync } = await import("../src/runtime/document-ready.ts");
+    const listeners: (() => void)[] = [];
+    let domContentLoadedStart = 0;
+    const g = globalThis as { document?: unknown; performance?: unknown };
+    const prevDoc = g.document;
+    const prevPerf = g.performance;
+
+    g.document = {
+        readyState: "interactive",
+        addEventListener: (name: string, handler: () => void) => {
+            if (name === "DOMContentLoaded")
+                listeners.push(handler);
+        }
+    };
+    g.performance = {
+        getEntriesByType: () => [{ domContentLoadedEventStart: domContentLoadedStart }]
+    };
+
+    try {
+        let settled = false;
+        const waiting = documentParsedAsync().then(() => {
+            settled = true;
+        });
+
+        await Promise.resolve();
+        assert.equal(settled, false);
+        assert.equal(listeners.length, 1);
+
+        domContentLoadedStart = 42;
+        listeners[0]();
+        await waiting;
+        assert.equal(settled, true);
+
+        // Once DOMContentLoaded has already fired while readyState is still interactive, it resolves without subscribing again.
+        await documentParsedAsync();
+        assert.equal(listeners.length, 1);
+    }
+    finally {
+        g.document = prevDoc;
+        g.performance = prevPerf;
+    }
+});

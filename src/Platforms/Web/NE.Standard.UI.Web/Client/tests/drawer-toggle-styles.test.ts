@@ -36,4 +36,6 @@ test("drawer open and moving rules use --ui-visibility-motion without invalidati
     assert.doesNotMatch(css, /\[data-ui-region="(?:left|right)-side"\][^\n{]*\[data-ui-id\]\s*\{\s*transition:/);
     assert.match(declarations("[data-ui-id]") ?? "", /visibility var\(--ui-visibility-motion, 200ms\) allow-discrete/);
     assert.match(declarations("[data-ui-region][data-ui-drawer-moving]") ?? "", /--ui-visibility-motion: 0s !important;/);
+    assert.match(css, /\[data-ui-region="right-side"\] \{[^}]*visibility: hidden;\s*pointer-events: none;/);
+    assert.match(css, /\[data-ui-drawer-open="right-side"\] > \[data-ui-region="right-side"\] \{[^}]*visibility: visible;\s*transform: none;\s*pointer-events: auto;/);
 });

@@ -38,6 +38,7 @@
 
   <ItemGroup>
     <Compile Include="$(NEStandardUITestShared)RepositoryPaths.cs" Link="RepositoryPaths.cs" />
+    <Compile Include="$(NEStandardUITestShared)VisualQaScripts.cs" Link="VisualQaScripts.cs" />
     <Using Include="NE.Test.Standard.UI.Shared" />
   </ItemGroup>
 

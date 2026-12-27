@@ -3,11 +3,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { installFakeDom } from "./fake-dom.ts";
+import { FakeElement, FakeEvent, fakeDocument, installFakeDom, real } from "./fake-dom.ts";
 
 installFakeDom();
 
-const { foldKeyframes } = await import("../src/interactions/collapsible-engine.ts");
+const { CollapsibleEngine, foldKeyframes } = await import("../src/interactions/collapsible-engine.ts");
 
 const open = { component: 336, componentAcross: 650, content: 334, contentAcross: 612, bar: 0, toggleX: 0, toggleY: 0 };
 const box = { component: 71, componentAcross: 38, content: 0, contentAcross: 0, bar: 0, toggleX: 0, toggleY: 0 };
@@ -57,4 +57,55 @@ test("a sidebar's search keeps its open width and fades, and its switch slides t
 
 test("nothing moves, nothing plays", () => {
     assert.equal(foldKeyframes("height", open, open, true), null);
+});
+
+test("collapsing an in-flow side menu holds its side region width only during collapsed measurement and skips inline visibility-motion", () => {
+    const toggle = FakeElement.of("ui-collapsible__toggle", { "data-ui-collapse-toggle": "" }, "button");
+    const content = FakeElement.of("ui-collapsible__content");
+    const menu = FakeElement.of("ui-menu ui-collapsible ui-side--left").append(toggle, content);
+    const region = FakeElement.of("", { "data-ui-region": "left-side" }).append(menu);
+    const regionWidthsDuringMeasure: string[] = [];
+    const inlineVisibilityWrites: string[] = [];
+
+    const noopAnimate = () => ({
+        finished: new Promise<void>(() => {}),
+        cancel: () => {}
+    });
+
+    const regionStyle = real<CSSStyleDeclaration>(region.style);
+    const menuStyle = real<CSSStyleDeclaration>(menu.style);
+
+    Object.assign(region, {
+        getBoundingClientRect: () => ({ left: 0, top: 0, right: 242, bottom: 800, width: 242, height: 800 })
+    });
+    Object.assign(content, { animate: noopAnimate });
+    Object.assign(toggle, { animate: noopAnimate });
+    Object.assign(menu, {
+        getBoundingClientRect: () => {
+            regionWidthsDuringMeasure.push(regionStyle.getPropertyValue("width"));
+            const collapsed = menu.hasAttribute("data-ui-collapsed") && !menu.hasAttribute("data-ui-folding");
+
+            return { left: 0, top: 0, right: collapsed ? 36 : 210, bottom: 600, width: collapsed ? 36 : 210, height: 600 };
+        },
+        animate: noopAnimate
+    });
+    const origSetProperty = menuStyle.setProperty.bind(menuStyle);
+    menuStyle.setProperty = (name: string, value: string | null): void => {
+        if (name === "--ui-visibility-motion" && value !== null)
+            inlineVisibilityWrites.push(value);
+
+        origSetProperty(name, value);
+    };
+
+    fakeDocument.body.children.length = 0;
+    fakeDocument.body.append(region);
+    new CollapsibleEngine({ root: real<ParentNode>(fakeDocument.body) });
+
+    toggle.dispatchEvent(new FakeEvent("click"));
+
+    assert.deepEqual(regionWidthsDuringMeasure, ["", "242px"]);
+    assert.equal(regionStyle.getPropertyValue("width"), "");
+    assert.deepEqual(inlineVisibilityWrites, []);
+    assert.equal(menu.hasAttribute("data-ui-collapsed"), true);
+    assert.equal(menu.hasAttribute("data-ui-folding"), true);
 });
