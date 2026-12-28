@@ -103,10 +103,16 @@ public class TableComponentRenderer : ItemsCollectionRendererBase
         if (HasPinnedColumn(columns))
             _ = root.Class(PinnedClassName);
 
+        var grip = DrawsRowGrip(context);
+        var more = DrawsRowContextMenuButton(context);
+
+        if (more)
+            _ = root.Class(WebClassNames.TableRowMore);
+
         RenderTracks(root, columns);
         RenderHiddenColumns(root, columns);
         RenderTemplates(context, root);
-        RegisterItemsTemplateMetadata(context, composite: composite, rowDecorator: DrawsRowGrip(context) ? RowGripDecorator : null, announcesSelection: selectable);
+        RegisterItemsTemplateMetadata(context, composite: composite, rowDecorator: CombineRowDecorators(grip, more), announcesSelection: selectable);
         RegisterItemsFilterSortMetadata(context);
 
         RenderOverTable(context, root, columns);
@@ -616,10 +622,13 @@ public class TableComponentRenderer : ItemsCollectionRendererBase
                 RenderNamedTemplateSlot(context, row, item, slot.VariantKey, slot.WrapperClassName, slot.VariantKeyPropertyName, slot.WrapperRole, slot.WrapperAttributes);
             }
 
-            // Past the cells, in a track the stylesheet adds before or after the columns' while the grip shows: a cell would be a column
-            // the columns engine counts, and the grip, hidden from a reader, is no child of the row to it.
+            // Past the cells, in tracks the stylesheet adds before or after the columns' while the grip or the row's `⋮` button shows:
+            // a cell would be a column the columns engine counts, and these controls sit outside the authored columns.
             if (grip)
                 RenderRowGrip(context, row);
+
+            if (DrawsRowContextMenuButton(context))
+                RenderRowContextMenuButton(context, row);
         });
     }
 

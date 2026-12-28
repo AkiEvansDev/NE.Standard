@@ -10,7 +10,9 @@ using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.BuiltIns.Models;
 using NE.Standard.UI.Components.BuiltIns.Navigation;
 using NE.Standard.UI.Primitives.Binding;
+using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Web.Abstractions.Rendering;
+using NE.Standard.UI.Web.Abstractions.Theming;
 using Xunit;
 
 namespace NE.Test.Standard.UI.Web.Rendering;
@@ -96,6 +98,29 @@ public sealed class RowMenuRenderTests
         Assert.Equal(3, Count(html, $"<template {WebAttributes.SplitMenuTemplate}=\""));
     }
 
+    [Fact]
+    public async Task MenuAndTreeRowsRenderInlineContextMenuTriggerButtonsOnlyOnInteractiveRows()
+    {
+        var html = await RenderedView.RenderAsync<InlineTriggerRowMenuView>();
+        var menuSection = RenderedView.From(html, "ui-menu");
+        var treeSection = RenderedView.From(html, "ui-tree");
+
+        Assert.Contains("ui-menu__item--more", menuSection, StringComparison.Ordinal);
+        Assert.Contains("ui-menu__item-more", menuSection, StringComparison.Ordinal);
+        Assert.Contains(WebAttributes.ContextMenuTrigger, menuSection, StringComparison.Ordinal);
+
+        var groupRowStart = menuSection.IndexOf("data-ui-key=\"builds\"", StringComparison.Ordinal);
+        var moreAt = menuSection.IndexOf("ui-menu__item-more", groupRowStart, StringComparison.Ordinal);
+        var submenuAt = menuSection.IndexOf("ui-menu__submenu", groupRowStart, StringComparison.Ordinal);
+        Assert.True(moreAt > groupRowStart && submenuAt > moreAt);
+
+        // Header and separator rows do not get an inline context-menu trigger button: only "builds" and its child "b1" do.
+        Assert.Equal(2, Count(menuSection, "ui-menu__item-more"));
+
+        Assert.Contains(WebClassNames.TreeNodeMore, treeSection, StringComparison.Ordinal);
+        Assert.Contains(WebAttributes.ContextMenuTrigger, treeSection, StringComparison.Ordinal);
+    }
+
     /// <summary>Where each context menu's host starts.</summary>
     private static List<int> MenuHosts(string html)
     {
@@ -179,5 +204,35 @@ public sealed class RowMenuRenderTests
                     .SetItems([new TextItem { Id = "one", Title = "One" }, new TextItem { Id = "two", Title = "Two" }])
                     .SetTemplate(new SplitButtonComponent().SetTitle("More").SetItems([new MenuItem { Id = "branch", Title = "Branch" }]))
                 );
+    }
+
+    internal sealed class InlineTriggerRowMenuView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.render-inline-trigger-row-menu";
+
+        protected override IVisualComponent CreateContent()
+            => new StackPanelComponent()
+                .AddChild(new MenuComponent("nav")
+                    .ConfigureDefaultTemplate(item => item.SetShowContextMenuButton(true).SetContextMenu(CreateMenu("New")))
+                    .ConfigureSubmenu(sub => sub.ConfigureDefaultTemplate(item => item.SetShowContextMenuButton(true).SetContextMenu(CreateMenu("Rename"))))
+                    .SetItems(
+                        new MenuItem { Id = "hdr", Title = "Section", Kind = UIMenuItemKind.Header },
+                        new MenuItem
+                        {
+                            Id = "builds",
+                            Title = "Builds",
+                            Expanded = true,
+                            Items = { new MenuItem { Id = "b1", Title = "Build A" } }
+                        },
+                        new MenuItem { Id = "sep", Kind = UIMenuItemKind.Separator }
+                    )
+                )
+                .AddChild(new TreeComponent("tree")
+                    .ConfigureDefaultNode(node => node.SetShowContextMenuButton(true).SetContextMenu(CreateMenu("Delete")))
+                    .SetItems(new TreeNode { Id = "n1", Title = "Node 1" })
+                );
+
+        private static MenuComponent CreateMenu(string title)
+            => new MenuComponent().AddItems([new MenuItem { Id = title.ToLowerInvariant(), Title = title }]);
     }
 }

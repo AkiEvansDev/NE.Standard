@@ -32,6 +32,18 @@ public static class DefaultTemplateBindings
             .Bind(IItemAbilitiesComponent.CanShowContextMenuProperty, nameof(IItemAbilitiesModel.CanShowContextMenu), UIBindingScope.Relative, optional: true);
 
     /// <summary>
+    /// Binds every <see cref="ITooltipModel"/> property relative to the bound item.
+    /// </summary>
+    public static TComponent BindTooltip<TComponent>(this VisualComponentBase<TComponent> component)
+        where TComponent : VisualComponentBase<TComponent>, ITooltipComponent, IUIComponentDefinition
+        => component
+            .Bind(ITooltipComponent.TooltipProperty, nameof(ITooltipModel.Tooltip), UIBindingScope.Relative, optional: true)
+            .Bind(ITooltipComponent.TooltipTitleProperty, nameof(ITooltipModel.TooltipTitle), UIBindingScope.Relative, optional: true)
+            .Bind(ITooltipComponent.TooltipImageProperty, nameof(ITooltipModel.TooltipImage), UIBindingScope.Relative, optional: true)
+            .Bind(ITooltipComponent.TooltipImagePlacementProperty, nameof(ITooltipModel.TooltipImagePlacement), UIBindingScope.Relative, optional: true)
+            .Bind(ITooltipComponent.TooltipPlacementProperty, nameof(ITooltipModel.TooltipPlacement), UIBindingScope.Relative, optional: true);
+
+    /// <summary>
     /// Binds every <see cref="ITextBaseModel"/> property — icon, title and badge — relative to the bound item.
     /// </summary>
     public static TComponent BindTextBase<TComponent>(this VisualComponentBase<TComponent> component)
@@ -59,8 +71,7 @@ public static class DefaultTemplateBindings
             .Bind(ITextBaseComponent.BadgeTooltipProperty, nameof(IBadgeModel.BadgeTooltip), UIBindingScope.Relative, optional: true)
             .Bind(ITextBaseComponent.BadgeTooltipPlacementProperty, nameof(IBadgeModel.BadgeTooltipPlacement), UIBindingScope.Relative, optional: true)
 
-            .Bind(ITooltipComponent.TooltipProperty, nameof(ITooltipModel.Tooltip), UIBindingScope.Relative, optional: true)
-            .Bind(ITooltipComponent.TooltipPlacementProperty, nameof(ITooltipModel.TooltipPlacement), UIBindingScope.Relative, optional: true);
+            .BindTooltip();
 
     /// <summary>
     /// Binds what <see cref="ITextModel"/> adds on top of <see cref="BindTextBase"/> — the description and its layout.

@@ -27,6 +27,24 @@ public static class WebClassNames
     /// </summary>
     public const string ContentText = "ui-content-text";
 
+    /// <summary>On a menu's root drawing a dividing line before its pinned footer (<c>MenuComponent.ShowFooterSeparator</c>).</summary>
+    public const string MenuFooterSeparator = "ui-menu--footer-separator";
+
+    /// <summary>Modifier on a table reserving a trailing track for per-row inline <c>⋮</c> buttons (<c>ShowContextMenuButton</c>).</summary>
+    public const string TableRowMore = "ui-table--row-more";
+
+    /// <summary>Modifier on a key-value-action list reserving a trailing track for per-row inline <c>⋮</c> buttons (<c>ShowContextMenuButton</c>).</summary>
+    public const string KeyValueActionRowMore = "ui-key-value-action--row-more";
+
+    /// <summary>Modifier on a text row carrying an inline trailing <c>⋮</c> button (<c>ShowContextMenuButton</c>).</summary>
+    public const string TextWithMore = "ui-text--more";
+
+    /// <summary>The trailing <c>⋮</c> button a <c>DefaultTextTemplate</c> draws when <c>ShowContextMenuButton</c> is on.</summary>
+    public const string TextMore = "ui-text__more";
+
+    /// <summary>The trailing <c>⋮</c> button a <c>TreeNodeComponent</c> draws when <c>ShowContextMenuButton</c> is on.</summary>
+    public const string TreeNodeMore = "ui-tree-node__more";
+
     // The classes below are read by the client too (dom-attributes.ts); WebClassNamesSyncTests holds the two spellings to one.
 
     /// <summary>A button's root, and the root of every control drawn as one: a menu entry, a tab's caption, a breadcrumb, an action, a switcher.</summary>
@@ -79,6 +97,9 @@ public static class WebClassNames
 
     /// <summary>A menu's root.</summary>
     public const string Menu = "ui-menu";
+
+    /// <summary>On a menu's root drawing a dividing line along its content-facing edge (<c>MenuComponent.ShowDivider</c>).</summary>
+    public const string MenuDivider = "ui-menu--divider";
 
     /// <summary>On a menu's root drawn as a navigation rail (<c>UIMenuDisplay.Rail</c>).</summary>
     public const string MenuRail = "ui-menu--rail";
@@ -139,6 +160,9 @@ public static class WebClassNames
 
     /// <summary>The grip a row of a draggable items view or table is dragged by (<c>DragHandle</c>).</summary>
     public const string RowGrip = "ui-row__grip";
+
+    /// <summary>The trailing <c>⋮</c> button a composite row draws when its row template turns <c>ShowContextMenuButton</c> on.</summary>
+    public const string RowMore = "ui-row__more";
 
     /// <summary>A dialog's card, inside its backdrop.</summary>
     public const string DialogSurface = "ui-dialog__surface";
@@ -320,9 +344,15 @@ public static class WebClassNames
     public const string LanguageSwitcherTrigger = "ui-language-switcher__trigger";
 
     /// <summary>The menu classes the client finds elements by too.</summary>
+    public const string MenuFooter = "ui-menu__footer";
+
     public const string MenuHost = "ui-menu__host";
 
     public const string MenuItemWrapper = "ui-menu__item";
+
+    public const string MenuItemWithMore = "ui-menu__item--more";
+
+    public const string MenuItemMore = "ui-menu__item-more";
 
     public const string MenuSubmenu = "ui-menu__submenu";
 
@@ -1048,6 +1078,15 @@ public static class WebClassNames
 
     public static string FlyoutPlacement(UIPopupPlacement value)
         => "ui-flyout--" + PopupPlacement(value);
+
+    /// <summary>The token a card tooltip's image placement is written as.</summary>
+    public static string TooltipImagePlacement(UITooltipImagePlacement value)
+        => value switch
+        {
+            UITooltipImagePlacement.Start => "start",
+            UITooltipImagePlacement.Top => "top",
+            _ => "start"
+        };
 
     /// <summary>A tab menu's chosen entries as the space-separated tokens <c>data-ui-tabs-menu</c> carries, in flag order; empty for none.</summary>
     public static string TabMenuEntries(UITabMenuEntries value)

@@ -108,6 +108,9 @@ internal sealed partial class UIViewCompilationContext
     {
         if (component.ActionBar is not null && component.ContextMenu is null)
             throw new InvalidOperationException($"'{component.Id}' has an action bar and no context menu; the bar shows the menu's entries marked InActionBar, so set the menu with SetContextMenu.");
+
+        if (component is IContextMenuButtonComponent { ShowContextMenuButton: true } && component.ContextMenu is null)
+            throw new InvalidOperationException($"'{component.Id}' enables ShowContextMenuButton without a context menu; set the menu with SetContextMenu.");
     }
 
     private void AddComponentContent(IVisualComponent component)

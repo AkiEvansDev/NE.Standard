@@ -41,6 +41,16 @@ public abstract partial class BreadcrumbsComponent<T> : ItemsComponentBase<T, IB
     }
 
     /// <summary>
+    /// Configures the built-in default breadcrumb step template, throwing if a different template has been set.
+    /// </summary>
+    public T ConfigureDefaultTemplate(Action<DefaultBreadcrumbItemTemplate> configure)
+    {
+        T result = Self.ConfigureTemplate(Template as DefaultBreadcrumbItemTemplate, configure, "template");
+        MarkTemplateAuthored();
+        return result;
+    }
+
+    /// <summary>
     /// Writes a click registration on the item template, now and on every one set later.
     /// </summary>
     public void OnClickableItemTemplates(Action<IVisualComponent> register)

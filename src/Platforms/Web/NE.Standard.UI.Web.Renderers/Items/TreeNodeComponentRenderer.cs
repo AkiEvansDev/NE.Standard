@@ -1,4 +1,5 @@
 using System;
+using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.BuiltIns.Items;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Web.Abstractions.Html;
@@ -15,6 +16,7 @@ public sealed class TreeNodeComponentRenderer : TextContentRendererBase
 {
     private const string ToggleClassName = WebClassNames.TreeNodeToggle;
     private const string TextClassName = WebClassNames.TreeNodeText;
+    private const string MoreClassName = WebClassNames.TreeNodeMore;
 
     private static readonly WebDomOperation[] ParentIdOperations = [WebDomOperation.Attribute(WebAttributes.TreeParent, converter: WebDomConverters.NonEmptyText)];
     private static readonly WebDomOperation[] FolderOperations = [WebDomOperation.Attribute(WebAttributes.TreeFolder)];
@@ -85,5 +87,8 @@ public sealed class TreeNodeComponentRenderer : TextContentRendererBase
                 AlwaysRenderIcon = true
             });
         });
+
+        if (ReadRenderValue(context, IContextMenuButtonComponent.ShowContextMenuButtonProperty, false))
+            RenderContextMenuTriggerButton(context, root, MoreClassName);
     }
 }

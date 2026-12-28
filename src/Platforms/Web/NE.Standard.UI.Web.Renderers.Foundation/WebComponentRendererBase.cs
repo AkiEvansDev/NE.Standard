@@ -114,7 +114,7 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
     public static WebDomOperation TooltipOperation { get; } = WebDomOperation.Attribute(WebAttributes.Tooltip, converter: WebDomConverters.NonBlankText);
 
     private static readonly WebDomOperation[] TooltipOperations = [TooltipOperation];
-    private static readonly WebDomOperation[] TooltipPlacementOperations = [WebDomOperation.Attribute(WebAttributes.TooltipPlacement, converter: WebDomConverters.TooltipPlacementAttribute)];
+    private static readonly WebDomOperation[] TooltipPlacementOperations = [WebDomOperation.Attribute(WebAttributes.TooltipPlacement, converter: WebDomConverters.PopupPlacementAttribute)];
     private static readonly WebDomOperation[] DataOperations = [WebDomOperation.Data()];
     private static readonly WebDomOperation[] LinkAddressOperations = [WebDomOperation.Attribute(WebAttributes.Href, converter: WebDomConverters.SafeUrl)];
     private static readonly WebDomOperation[] AccessibleNameOperations = [WebDomOperation.Attribute("aria-label", converter: WebDomConverters.NonBlankText)];
@@ -218,13 +218,7 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
         }, LoadingStyleOperations);
 
         RenderFlagAttribute(context, html, IVisualComponent.SurfaceLoadingProperty, WebAttributes.SurfaceBusy, propertyOwnerTypeKey: VisualComponentPropertyOwnerTypeKey);
-
-        // Off, the menu stays in the tree and the engine refuses the right-click; on a host with rows, every row's.
-        _ = RenderProperty<bool?>(context, html, VisualComponentPropertyOwnerTypeKey, IVisualComponent.ShowContextMenuProperty, static (target, value) =>
-        {
-            if (value == false)
-                _ = target.Attribute(WebAttributes.NoContextMenu);
-        }, ShowContextMenuOperations);
+        RenderShowContextMenu(context, html);
 
         _ = RenderProperty<string?>(context, html, VisualComponentPropertyOwnerTypeKey, IVisualComponent.ScrollGroupProperty, static (target, value) =>
         {
@@ -479,6 +473,16 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
         _ = RenderProperty<string?>(context, root, ISelectedKeyComponent.SelectedKeyProperty, write, operations);
     }
 
+    private static void RenderShowContextMenu(WebRenderContext context, IHtmlElementBuilder html)
+    {
+        // Off, the menu stays in the tree and the engine refuses the right-click; on a host with rows, every row's.
+        _ = RenderProperty<bool?>(context, html, VisualComponentPropertyOwnerTypeKey, IVisualComponent.ShowContextMenuProperty, static (target, value) =>
+        {
+            if (value == false)
+                _ = target.Attribute(WebAttributes.NoContextMenu);
+        }, ShowContextMenuOperations);
+    }
+
     /// <summary>Writes the tooltip markup and placement attributes <c>tooltip-engine.ts</c> reads.</summary>
     public static void RenderTooltip(WebRenderContext context, IHtmlElementBuilder target)
         => RenderTooltip(context, target, ITooltipComponent.TooltipProperty, ITooltipComponent.TooltipPlacementProperty);
@@ -492,13 +496,16 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
     /// operations, so the name follows a push and a language switch (<see cref="TextContentRendererBase.TooltipNameOperation"/>).
     /// </summary>
     protected static void RenderTooltip(WebRenderContext context, IHtmlElementBuilder target, WebDomOperation nameOperation)
-        => RenderTooltip(context, target, ITooltipComponent.TooltipProperty, ITooltipComponent.TooltipPlacementProperty, [TooltipOperation, nameOperation]);
+        => RenderTooltip(context, target, ITooltipComponent.TooltipProperty, ITooltipComponent.TooltipPlacementProperty, [TooltipOperation, nameOperation], nameOperation);
 
     /// <summary>
     /// The tooltip whose words drive <paramref name="operations"/> — <see cref="TooltipOperation"/> first, then what else follows the
     /// words, as a caption badge's name and tab stop do.
     /// </summary>
     public static void RenderTooltip(WebRenderContext context, IHtmlElementBuilder target, UIProperty property, UIProperty placementProperty, ReadOnlySpan<WebDomOperation> operations)
+        => RenderTooltip(context, target, property, placementProperty, operations, nameOperation: null);
+
+    private static void RenderTooltip(WebRenderContext context, IHtmlElementBuilder target, UIProperty property, UIProperty placementProperty, ReadOnlySpan<WebDomOperation> operations, WebDomOperation? nameOperation)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(target);
@@ -518,12 +525,15 @@ public abstract partial class WebComponentRendererBase : IWebComponentRenderer
                 _ = element.Attribute(WebAttributes.Tooltip, value);
         }, operations);
 
-        // Omitted at the default (Top), which tooltip-engine.ts falls back to when the attribute is absent.
+        // Omitted when unset (null), which tooltip-engine.ts resolves per surface (top-start on rows, top elsewhere).
         _ = RenderProperty<UIPopupPlacement?>(context, target, placementProperty, static (element, value) =>
         {
-            if (value is UIPopupPlacement placement && placement != UIPopupPlacement.Top)
+            if (value is UIPopupPlacement placement)
                 _ = element.Attribute(WebAttributes.TooltipPlacement, WebClassNames.PopupPlacement(placement));
         }, TooltipPlacementOperations);
+
+        if (property.Equals(ITooltipComponent.TooltipProperty))
+            RenderTooltipCard(context, target, nameOperation);
     }
 
     /// <summary>

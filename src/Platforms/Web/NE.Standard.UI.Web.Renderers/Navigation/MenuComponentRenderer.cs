@@ -30,6 +30,9 @@ public sealed class MenuComponentRenderer : ItemsCollectionRendererBase
     // The client's own half of RenderSubmenu, for a row it builds (`menu-row-decorator.ts`).
     private const string RowDecoratorKind = "menu";
 
+    /// <summary>On a menu's root drawing a dividing line before its pinned footer (<c>MenuComponent.ShowFooterSeparator</c>).</summary>
+    public const string FooterSeparatorClassName = WebClassNames.MenuFooterSeparator;
+
     /// <summary>
     /// The operation that keeps the popup a menu fills — a right-click menu's host, a split button's list — marked with the menu's
     /// Surface (<see cref="WebAttributes.MenuSurface"/>, <c>menu-surface.ts</c>), run after the Surface's class.
@@ -44,10 +47,36 @@ public sealed class MenuComponentRenderer : ItemsCollectionRendererBase
 
     protected override string ClassName => WebClassNames.Menu;
 
+    protected override (string ElementName, string ClassName) ResolveRoot(WebRenderContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        _ = ResolveRenderValue(context, MenuComponent.IsFooterProperty, out bool? isFooter, out _);
+        return isFooter == true ? ("div", WebClassNames.MenuFooter) : base.ResolveRoot(context);
+    }
+
     protected override void RenderComponent(WebRenderContext context, IHtmlElementBuilder root)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(root);
+
+        _ = ResolveRenderValue(context, MenuComponent.IsFooterProperty, out bool? isFooter, out _);
+
+        if (isFooter == true)
+        {
+            _ = root.Class(CollapsibleChromeRenderer.ContentClassName);
+            RenderEmptyStateSwitch(context, root);
+
+            if (RequiresClientTemplates(context))
+            {
+                RenderTemplates(context, root);
+                RegisterItemsTemplateMetadata(context, itemWrapperElementName: "div", itemWrapperClassName: ItemClassName, rowDecorator: RowDecoratorKind);
+            }
+
+            RegisterItemsFilterSortMetadata(context);
+            RenderItems(context, root, collapsibleContent: false);
+            return;
+        }
 
         OrientationStyleRenderer.RenderOrientation(context, root, IOrientationComponent.OrientationProperty);
 
@@ -81,6 +110,10 @@ public sealed class MenuComponentRenderer : ItemsCollectionRendererBase
         if (search == true)
             _ = root.Attribute(WebAttributes.MenuSearch);
 
+        RenderFlagClass(context, root, MenuComponent.ShowDividerProperty, WebClassNames.MenuDivider);
+        RenderFlagClass(context, root, MenuComponent.ShowFooterSeparatorProperty, FooterSeparatorClassName);
+
+        ResponsiveRenderer.ApplyResponsivePadding(context, root, MenuComponent.PaddingProperty, WebResponsiveCss.PaddingVariable);
         ResponsiveRenderer.ApplyResponsiveSpacing(context, root, ISpacingComponent.SpacingProperty, "--ui-menu-spacing");
 
         RenderMenuRole(context, root);
@@ -109,7 +142,10 @@ public sealed class MenuComponentRenderer : ItemsCollectionRendererBase
 
         RegisterItemsFilterSortMetadata(context);
 
-        RenderItems(context, root);
+        RenderItems(context, root, collapsibleContent: true);
+
+        if (context.ViewResolution.View.Graph.TryGetSlot(context.Node.ComponentId, UIComponentSlotKind.Region, out _, RegionNames.Footer))
+            RenderRegion(context, root, RegionNames.Footer);
     }
 
     private static bool RequiresClientTemplates(WebRenderContext context)
@@ -192,7 +228,8 @@ public sealed class MenuComponentRenderer : ItemsCollectionRendererBase
             return false;
 
         return IsSplitButtonRegion(owner, slot)
-            || (slot.Kind == UIComponentSlotKind.TemplateVariant && owner.TypeKey == MenuComponent.ComponentTypeKey && IsSplitButtonList(view, owner));
+            || (slot.Kind == UIComponentSlotKind.TemplateVariant && owner.TypeKey == MenuComponent.ComponentTypeKey && IsSplitButtonList(view, owner))
+            || (slot.Kind == UIComponentSlotKind.Region && slot.Key == RegionNames.Footer && owner.TypeKey == MenuComponent.ComponentTypeKey && IsSplitButtonList(view, owner));
     }
 
     private static bool IsSplitButtonRegion(UIComponentNode owner, UIComponentSlot slot)
@@ -259,7 +296,7 @@ public sealed class MenuComponentRenderer : ItemsCollectionRendererBase
     }
 
     /// <summary>Renders the entries into an inner host element, which the client's descendant-only host lookup requires.</summary>
-    private static void RenderItems(WebRenderContext context, IHtmlElementBuilder root)
+    private static void RenderItems(WebRenderContext context, IHtmlElementBuilder root, bool collapsibleContent)
     {
         (IReadOnlyList<object?> items, var isBound) = ResolveItems(context);
         var icons = CarriesIcon(items);
@@ -267,14 +304,34 @@ public sealed class MenuComponentRenderer : ItemsCollectionRendererBase
         RenderItemsHost(context, root, WebClassNames.MenuHost, items, isBound, ItemClassName,
             configureHost: host =>
             {
-                _ = host.Class(CollapsibleChromeRenderer.ContentClassName);
+                if (collapsibleContent)
+                    _ = host.Class(CollapsibleChromeRenderer.ContentClassName);
 
                 if (icons)
                     _ = host.Attribute(WebAttributes.MenuIcons);
             },
-            appendItem: (itemRoot, item, _) => RenderSubmenu(context, itemRoot, item)
+            decorateItem: (itemRoot, item, _) => DecorateRow(context, itemRoot, item),
+            appendItem: (itemRoot, item, _) => RenderRowTrailing(context, itemRoot, item)
         );
     }
+
+    private static void DecorateRow(WebRenderContext context, IHtmlElementBuilder itemRoot, object? item)
+    {
+        if (HasContextMenuButton(context, itemRoot, item))
+            _ = itemRoot.Class(WebClassNames.MenuItemWithMore);
+    }
+
+    private static void RenderRowTrailing(WebRenderContext context, IHtmlElementBuilder itemRoot, object? item)
+    {
+        if (HasContextMenuButton(context, itemRoot, item))
+            RenderContextMenuTriggerButton(context, itemRoot, WebClassNames.MenuItemMore);
+
+        RenderSubmenu(context, itemRoot, item);
+    }
+
+    private static bool HasContextMenuButton(WebRenderContext context, IHtmlElementBuilder itemRoot, object? item)
+        => item is IMenuItemModel { Kind: not (UIMenuItemKind.Header or UIMenuItemKind.Separator) }
+            && ReadItemRootValue<bool?>(context, itemRoot, item, IContextMenuButtonComponent.ShowContextMenuButtonProperty) == true;
 
     /// <summary>Whether an entry of these, not a caption or a rule, carries an icon: the others keep its room (<c>menu-icons.ts</c>).</summary>
     private static bool CarriesIcon(IReadOnlyList<object?> items)

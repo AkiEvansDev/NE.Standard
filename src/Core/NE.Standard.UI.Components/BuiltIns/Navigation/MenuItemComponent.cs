@@ -21,7 +21,8 @@ namespace NE.Standard.UI.Components.BuiltIns.Navigation;
 [UIComponentPropertyDefault(nameof(IButtonComponent.Variant), nameof(DefaultVariant))]
 [UIComponentPropertyDefault(nameof(ITextComponent.TextAlignment), nameof(DefaultTextAlignment))]
 [UIComponentPropertyBlock(typeof(ILinkableComponent))]
-public abstract partial class MenuItemComponent<T>(string? id = null) : ButtonComponent<T>(id), IEntryLinkComponent
+[UIComponentPropertyBlock(typeof(IContextMenuButtonComponent))]
+public abstract partial class MenuItemComponent<T>(string? id = null) : ButtonComponent<T>(id), IEntryLinkComponent, IContextMenuButtonComponent
     where T : MenuItemComponent<T>, IUIComponentDefinition
 {
     // Both axes: a vertical menu lays out with flexbox, so the entry's width comes from align-self.

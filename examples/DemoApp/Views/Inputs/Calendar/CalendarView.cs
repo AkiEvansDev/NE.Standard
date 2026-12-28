@@ -7,7 +7,7 @@ using DemoApp.Views.Base;
 namespace DemoApp.Views.Inputs.Calendar;
 
 /// <summary>
-/// One month's calendar and every property that can be bound to it; then the grid a date input opens, drawn in place: a day or a
+/// The three-level scrollable calendar (`days`, `months`, `years`) and every property that can be bound to it, drawn in place: a day or a
 /// period, a window with the week from Sunday, marked days, and a press that is the command.
 /// </summary>
 /// <remarks><c>IsRange</c> and <c>FirstDayOfWeek</c> are read once at render and have no rows; the period is a second pane. Read-only

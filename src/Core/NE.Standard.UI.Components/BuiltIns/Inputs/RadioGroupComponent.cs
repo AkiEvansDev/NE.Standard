@@ -37,6 +37,16 @@ public abstract partial class RadioGroupComponent<T> : OptionsInputComponentBase
     }
 
     /// <summary>
+    /// Configures the built-in default option template, throwing if a different template has been set.
+    /// </summary>
+    public T ConfigureDefaultTemplate(Action<DefaultTextTemplate> configure)
+    {
+        T result = Self.ConfigureTemplate(Template as DefaultTextTemplate, configure, "template");
+        MarkTemplateAuthored();
+        return result;
+    }
+
+    /// <summary>
     /// Configures the built-in default group template, throwing if a different template has been set.
     /// </summary>
     public T ConfigureDefaultGroupTemplate(Action<DefaultGroupTemplate> configure)

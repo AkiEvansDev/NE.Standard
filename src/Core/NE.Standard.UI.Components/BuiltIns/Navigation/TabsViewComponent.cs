@@ -68,6 +68,16 @@ public abstract partial class TabsViewComponent<T> : ItemsComponentBase<T, ITabI
     }
 
     /// <summary>
+    /// Configures the built-in default tab item template, throwing if a different template has been set.
+    /// </summary>
+    public T ConfigureDefaultTemplate(Action<DefaultTabItemTemplate> configure)
+    {
+        T result = Self.ConfigureTemplate(Template as DefaultTabItemTemplate, configure, "template");
+        MarkTemplateAuthored();
+        return result;
+    }
+
+    /// <summary>
     /// Lays the tab menu out afresh. Every built-in entry is in it; the client leaves out what the strip did not choose or the tab
     /// it was opened on does not allow, and a rule left with nothing shown on one side.
     /// </summary>

@@ -1,7 +1,9 @@
 using System;
+using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.BuiltIns.Templates;
 using NE.Standard.UI.Web.Abstractions.Html;
 using NE.Standard.UI.Web.Abstractions.Rendering;
+using NE.Standard.UI.Web.Abstractions.Theming;
 using NE.Standard.UI.Web.Renderers.Foundation;
 
 namespace NE.Standard.UI.Web.Renderers.Contents;
@@ -18,5 +20,11 @@ public sealed class DefaultTextTemplateRenderer : TextComponentRenderer
 
         base.RenderComponent(context, root);
         ItemAbilitiesRenderer.RenderItemAbilities(context, root);
+
+        if (ReadRenderValue(context, IContextMenuButtonComponent.ShowContextMenuButtonProperty, false))
+        {
+            _ = root.Class(WebClassNames.TextWithMore);
+            RenderContextMenuTriggerButton(context, root, WebClassNames.TextMore);
+        }
     }
 }

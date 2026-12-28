@@ -17,7 +17,7 @@ Full guide: https://akievansdev.github.io/NE.Standard/items.html
       )
   ```
 - Polymorphic templates: `.SetTemplateKeyProperty<OrderItem>(x => x.Kind)` + `.AddTemplateVariant("invoice", ...)` (every variant must be non-null).
-- Empty & group states: `.SetEmptyTemplate(UIPage.Empty(UIGlyphs.Inbox, "No orders", "Create an order to get started"))`, `.ConfigureDefaultEmptyTemplate(...)`, `.ConfigureDefaultGroupTemplate(...)`, `.SetAccessibleName(...)`, `.SetDisplay(UIMenuDisplay.Rail, xl: UIMenuDisplay.List)` on navigation menus, or `.SetShowEmptyTemplate(false)` (collapses the host root when empty so nested tag/attachment lists leave no parent gap).
+- Empty & group states: `.SetEmptyTemplate(UIPage.Empty(UIGlyphs.Folder, "No orders", "Create an order to get started"))`, `.ConfigureDefaultEmptyTemplate(...)`, `.ConfigureDefaultGroupTemplate(...)`, `.SetAccessibleName(...)`, `.SetDisplay(UIMenuDisplay.Rail, xl: UIMenuDisplay.List)` on navigation menus, or `.SetShowEmptyTemplate(false)` (collapses the host root when empty so nested tag/attachment lists leave no parent gap).
 - Accordion over a dynamic collection: `.SetLayoutType(UIItemsLayoutType.Accordion)` on `ItemsViewComponent` with an `ExpanderComponent` row template coordinates single-expand and connected borders/corners across visible rows on the client without controller `Expanded`/`BorderThickness`/`BorderRadius` state.
 
 ## Filtering, Sorting, Selection, and Row Events
@@ -38,6 +38,7 @@ Full guide: https://akievansdev.github.io/NE.Standard/items.html
 ## Tables (`TableComponent`)
 
 - Add columns with `.AddColumn(caption, template, width, alignment, key)` or the typed shorthand `.AddTextColumn<OrderItem>("Customer", x => x.CustomerName, width: UIGridUnit.Star(1))`.
+- Row-level tooltips (`64 × 64 px` rounded-square card tooltips aligned `top-start` to the hovered cell or row content by default), context menus, action bars, and inline `⋮` triggers: configure `DefaultRowTemplate` via `.ConfigureDefaultRow(row => row.BindTooltipTitle<OrderItem>(x => x.Name, UIBindingScope.Relative).BindTooltipImage<OrderItem>(x => x.PreviewUrl, UIBindingScope.Relative).SetTooltipImagePlacement(UITooltipImagePlacement.Start).BindTooltip<OrderItem>(x => x.Summary, UIBindingScope.Relative).SetContextMenu(rowMenu).SetShowContextMenuButton(true))` (every `ItemsComponentBase` host also offers `.ConfigureDefaultTemplate(...)`).
 - Accessibility: every row is named by its first captioned column or `.SetRowHeaderColumn(columnKey)`.
 - Row reordering & drag handle placement (`ItemsViewComponent`, `TableComponent`, `DataGridComponent`): `.SetDraggable(true)` + `.OnItemMoveWithItemKey(nameof(MoveRow))` drags whole rows by default; `.SetDragHandle(true)` restricts dragging to a trailing grip (`UIDragHandlePlacement.End`), and `.SetDragHandle(UIDragHandlePlacement.Start | End)` (or `.BindDragHandlePlacement(...)`) chooses which side the grip stands on (in tables/grids, `Start` adds a narrow leading grip track before column 1 and pins it sticky at `left: 0` alongside a pinned first column).
 

@@ -90,6 +90,11 @@ internal sealed class TableView : DemoComponentView, IUIViewDefinition
             new TableComponent("fleet-columns")
                 .SetHorizontalScroll(UIScrollMode.Auto)
                 .SetItems(DemoDeploymentRow.CreateDeployments())
+                .ConfigureDefaultRow(row => row
+                    .BindTooltipTitle<DemoDeploymentRow>(static x => x.Service, UIBindingScope.Relative)
+                    .BindTooltipImage<DemoDeploymentRow>(static x => x.PreviewImage, UIBindingScope.Relative)
+                    .BindTooltip<DemoDeploymentRow>(static x => x.Summary, UIBindingScope.Relative)
+                )
                 .AddColumn("", new TextComponent()
                     .BindIcon<DemoDeploymentRow>(static x => x.Icon, UIBindingScope.Relative)
                     .SetIconColor(UIThemeColor.Default),

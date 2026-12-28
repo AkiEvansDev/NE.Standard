@@ -90,15 +90,20 @@ public sealed class KeyValueActionComponentRenderer : ItemsCollectionRendererBas
         if (editable == true)
             _ = root.Class(EditableClassName);
 
+        var more = DrawsRowContextMenuButton(context);
+
+        if (more)
+            _ = root.Class(WebClassNames.KeyValueActionRowMore);
+
         RenderTemplates(context, root);
-        RegisterItemsTemplateMetadata(context, composite: editable == true ? EditableCompositeItem : CompositeItem);
+        RegisterItemsTemplateMetadata(context, composite: editable == true ? EditableCompositeItem : CompositeItem, rowDecorator: more ? RowMoreDecorator : null);
         RegisterItemsFilterSortMetadata(context);
 
-        RenderRows(context, root, editable == true);
+        RenderRows(context, root, editable == true, more);
     }
 
     /// <summary>Renders the rows into an inner host; the client's lookup searches descendants only, so the root cannot be it.</summary>
-    private static void RenderRows(WebRenderContext context, IHtmlElementBuilder root, bool editable)
+    private static void RenderRows(WebRenderContext context, IHtmlElementBuilder root, bool editable, bool more)
     {
         (IReadOnlyList<object?> items, var isBound) = ResolveItems(context);
 
@@ -107,11 +112,11 @@ public sealed class KeyValueActionComponentRenderer : ItemsCollectionRendererBas
             RegisterServerRenderedItemValues(context, items);
 
             for (var i = 0; i < items.Count; i++)
-                RenderRow(context, host, items[i], editable);
+                RenderRow(context, host, items[i], editable, more);
         });
     }
 
-    private static void RenderRow(WebRenderContext context, IHtmlElementBuilder host, object? item, bool editable)
+    private static void RenderRow(WebRenderContext context, IHtmlElementBuilder host, object? item, bool editable, bool more)
     {
         _ = host.Element("div", row =>
         {
@@ -135,6 +140,9 @@ public sealed class KeyValueActionComponentRenderer : ItemsCollectionRendererBas
 
             if (editable)
                 RenderNamedTemplateSlot(context, row, item, TemplateNames.EditAction, EditActionClassName);
+
+            if (more)
+                RenderRowContextMenuButton(context, row);
         });
     }
 }

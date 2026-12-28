@@ -69,33 +69,35 @@ test("a period typed the wrong way round is put right", () => {
     assert.equal(ordered.end?.getDate(), 14);
 });
 
-test("a new start short of the old end tints no chosen span until the end is chosen", () => {
+test("a new start on an already chosen period clears the previous end until the next end is chosen", () => {
     const started = chooseDay({ start: day(1), end: day(20) }, "start", day(9));
 
-    // The old end stands as the value, but the reader is choosing a new one: only the preview up to the pointer is drawn.
-    assert.equal(started.end?.getDate(), 20);
-    assert.equal(isWithinChosenPeriod(day(15), started, !started.complete), false);
+    assert.equal(started.start?.getDate(), 9);
+    assert.equal(started.end, null);
+    assert.equal(started.complete, false);
+    assert.equal(isWithinChosenPeriod(day(15), started), false);
+    assert.equal(isChosenPeriodSpanning(started), false);
 
     const ended = chooseDay(started, started.active, day(12));
 
-    assert.equal(isWithinChosenPeriod(day(11), ended, !ended.complete), true);
-    assert.equal(isWithinChosenPeriod(day(15), ended, !ended.complete), false);
+    assert.equal(isWithinChosenPeriod(day(11), ended), true);
+    assert.equal(isWithinChosenPeriod(day(15), ended), false);
+    assert.equal(isChosenPeriodSpanning(ended), true);
 });
 
-test("a band joins a period's ends once it runs past its first day, and not while its end is being chosen", () => {
-    assert.equal(isChosenPeriodSpanning({ start: day(10), end: day(11) }, false), true, "two days side by side are one band");
-    assert.equal(isChosenPeriodSpanning({ start: day(10), end: day(10) }, false), false);
-    assert.equal(isChosenPeriodSpanning({ start: day(10), end: null }, false), false);
-    assert.equal(isChosenPeriodSpanning({ start: day(10), end: day(14) }, true), false);
+test("a band joins a period's ends once both ends exist and run past the first day", () => {
+    assert.equal(isChosenPeriodSpanning({ start: day(10), end: day(11) }), true, "two days side by side are one band");
+    assert.equal(isChosenPeriodSpanning({ start: day(10), end: day(10) }), false);
+    assert.equal(isChosenPeriodSpanning({ start: day(10), end: null }), false);
 });
 
 const Hour = 3_600_000;
 const Days = (count: number) => ({ distance: count * 24 * Hour, days: true });
 const Hours = (count: number) => ({ distance: count * Hour, days: false });
 
-test("under a least distance a new start drops an end nearer than it, and keeps one far enough", () => {
+test("starting a new period under a least distance clears any previous end regardless of distance", () => {
     assert.equal(chooseDay({ start: day(1), end: day(12) }, "start", day(11), Days(2)).end, null);
-    assert.equal(chooseDay({ start: day(1), end: day(12) }, "start", day(10), Days(2)).end?.getDate(), 12);
+    assert.equal(chooseDay({ start: day(1), end: day(12) }, "start", day(10), Days(2)).end, null);
 });
 
 test("under a least distance an end is held that far past the start, on the day it was chosen on", () => {

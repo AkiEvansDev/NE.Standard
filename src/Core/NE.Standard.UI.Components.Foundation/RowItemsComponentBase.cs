@@ -26,6 +26,16 @@ public abstract class RowItemsComponentBase<TComponent, TItem, TRow>(string? id 
         => SetTemplateVariantCore(TemplateNames.Row, template);
 
     /// <summary>
+    /// Configures the current row template, throwing if none is installed.
+    /// </summary>
+    public TComponent ConfigureDefaultRow(Action<TRow> configure)
+    {
+        TComponent result = Self.ConfigureTemplate(RowTemplate, configure, "row template");
+        MarkTemplateVariantAuthored(TemplateNames.Row);
+        return result;
+    }
+
+    /// <summary>
     /// Writes a row event on the row template and on every one <see cref="SetRowTemplate"/> sets later.
     /// </summary>
     protected TComponent OnRowTemplate(Action<TRow> register)

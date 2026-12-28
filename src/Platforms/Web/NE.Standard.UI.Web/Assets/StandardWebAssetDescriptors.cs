@@ -68,8 +68,9 @@ internal static class StandardWebAssetDescriptors
     };
 
     /// <summary>
-    /// The framework's own glyph font — chrome marks, standard icons, and the <c>ne-</c> pack (<c>UIGlyphs</c>) — cut from Material
-    /// Symbols Rounded, so a host needs no icon pack. Apache 2.0 license in <c>Client/fonts/LICENSE-material-symbols.txt</c>.
+    /// The framework's own static glyph font — chrome marks, standard icons, and the <c>ne-</c> pack (<c>UIGlyphs</c>) — compiled from
+    /// Lucide, framework SVGs, and retained Material Symbols Rounded glyphs, so a host needs no icon pack. Licences in
+    /// <c>Client/fonts/LICENSE-lucide.txt</c> and <c>Client/fonts/LICENSE-material-symbols.txt</c>.
     /// </summary>
     public static WebAssetDescriptor GlyphFont { get; } = new()
     {

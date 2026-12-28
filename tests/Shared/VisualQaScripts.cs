@@ -337,7 +337,7 @@ internal static class VisualQaScripts
             ".ui-breadcrumb:not(.ui-disabled):not([aria-current='page'])",
             ".ui-expander:not(.ui-disabled) > .ui-expander__header",
             ".ui-surface--clickable:not(.ui-disabled)",
-            ".ui-select:not(.ui-disabled):not(.ui-readonly) > .ui-select__trigger",
+            ".ui-select:not(.ui-disabled):not(.ui-readonly):not([data-ui-select-locked]):not(.ui-multi-select[data-ui-select-free-text]) > .ui-select__trigger",
             ".ui-checkbox:not(.ui-disabled):not(.ui-readonly)",
             ".ui-switch:not(.ui-disabled):not(.ui-readonly)",
             ".ui-graph__plan-table tbody tr[tabindex='0']",
@@ -367,7 +367,7 @@ internal static class VisualQaScripts
             ".ui-breadcrumb:not(.ui-disabled):not([aria-current='page'])",
             ".ui-expander:not(.ui-disabled) > .ui-expander__header",
             ".ui-surface--clickable:not(.ui-disabled)",
-            ".ui-select:not(.ui-disabled):not(.ui-readonly) > .ui-select__trigger",
+            ".ui-select:not(.ui-disabled):not(.ui-readonly):not([data-ui-select-locked]) > .ui-select__trigger",
             ".ui-input--ghost:not(.ui-disabled):not(.ui-readonly) .ui-input__row",
             ".ui-input--ghost:not(.ui-disabled):not(.ui-readonly) .ui-text-input__row",
             ".ui-graph__plan-table tbody tr[tabindex='0']",
@@ -560,8 +560,11 @@ internal static class VisualQaScripts
             };
 
             const problems = [];
-            if (hov.cursor !== "pointer" && !el.classList.contains("ui-input__row") && !el.classList.contains("ui-text-input__row"))
-                problems.push(`[hover-cursor] ${t.desc} cursor on hover is '${hov.cursor}' (expected 'pointer')`);
+            const expectedCursor = el.classList.contains("ui-select__trigger") && el.parentElement?.matches(".ui-multi-select[data-ui-select-free-text]")
+                ? "text"
+                : "pointer";
+            if (hov.cursor !== expectedCursor && !el.classList.contains("ui-input__row") && !el.classList.contains("ui-text-input__row"))
+                problems.push(`[hover-cursor] ${t.desc} cursor on hover is '${hov.cursor}' (expected '${expectedCursor}')`);
 
             const visualChanged =
                 hov.bg !== t.rest.bg

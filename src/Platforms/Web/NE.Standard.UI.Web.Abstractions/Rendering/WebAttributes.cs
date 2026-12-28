@@ -118,6 +118,12 @@ public static class WebAttributes
     /// <summary>On a part inside a menu's owner: the name of the owner's menu a right press there opens, rather than its unnamed one.</summary>
     public const string ContextMenuUse = "data-ui-context-menu-use";
 
+    /// <summary>On a menu entry template opting into an inline trailing <c>⋮</c> button that opens its context menu on click.</summary>
+    public const string ContextMenuButton = "data-ui-context-menu-button";
+
+    /// <summary>On the inline trailing <c>⋮</c> button that opens its row's or entry's context menu on click.</summary>
+    public const string ContextMenuTrigger = "data-ui-context-menu-trigger";
+
     /// <summary>On a context menu's owner, or a part of it naming one of its menus: the action bar's alignment above it (<c>SetActionBar</c>).</summary>
     public const string ActionBar = "data-ui-action-bar";
 
@@ -845,6 +851,12 @@ public static class WebAttributes
     public const string ThemeChoice = "data-ui-theme-choice";
 
     public const string Tooltip = "data-ui-tooltip";
+
+    public const string TooltipTitle = "data-ui-tooltip-title";
+
+    public const string TooltipImage = "data-ui-tooltip-image";
+
+    public const string TooltipImagePlacement = "data-ui-tooltip-image-placement";
 
     public const string TooltipPlacement = "data-ui-tooltip-placement";
 

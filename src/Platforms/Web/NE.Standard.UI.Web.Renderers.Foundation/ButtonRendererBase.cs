@@ -197,12 +197,14 @@ public abstract class ButtonRendererBase : WebComponentRendererBase
             _ = host.Attribute(TextContentRendererBase.TooltipNamedAttribute);
 
             // The words a reader sees, not the Markdown source; unmarked, since a switch writes it through the tooltip's own name
-            // operation, which the tooltip's recorded word or binding drives.
+            // operation, which the tooltip's recorded word or binding drives. TooltipTitle leads when present.
+            WebRenderValueKind tooltipTitleKind = ResolveRenderValue(context, ITooltipComponent.TooltipTitleProperty, out string? tooltipTitle, out _);
             WebRenderValueKind tooltipKind = ResolveRenderValue(context, ITooltipComponent.TooltipProperty, out string? tooltip, out _, markup: true);
+            var derivedName = !string.IsNullOrWhiteSpace(tooltipTitle) ? tooltipTitle.Trim() : !string.IsNullOrWhiteSpace(tooltip) ? UIInlineMarkup.ToPlainText(tooltip) : null;
 
-            if (untitled && !string.IsNullOrWhiteSpace(tooltip))
-                _ = host.Attribute("aria-label", UIInlineMarkup.ToPlainText(tooltip));
-            else if (untitled && fallbackWordKey is not null && tooltipKind != WebRenderValueKind.Binding)
+            if (untitled && !string.IsNullOrWhiteSpace(derivedName))
+                _ = host.Attribute("aria-label", derivedName);
+            else if (untitled && fallbackWordKey is not null && tooltipTitleKind != WebRenderValueKind.Binding && tooltipKind != WebRenderValueKind.Binding)
                 WebWords.Write(context, host, "aria-label", fallbackWordKey);
         }
 

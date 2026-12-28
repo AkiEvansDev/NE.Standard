@@ -29,6 +29,7 @@ public sealed class DefaultRowTemplateRenderer : WebComponentRendererBase
         ResponsiveRenderer.ApplyResponsiveSpacing(context, root, ContainerComponent.ScrollbarAirProperty, ContainerComponentRenderer.ScrollbarAirVariable);
         RenderEditing(context, root);
         ItemAbilitiesRenderer.RenderItemAbilities(context, root);
+        RenderTooltip(context, root);
         RenderChildren(context, root);
     }
 

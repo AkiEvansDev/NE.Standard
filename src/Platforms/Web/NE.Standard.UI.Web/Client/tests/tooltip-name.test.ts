@@ -34,3 +34,19 @@ test("with no tooltip the stale name comes off", () => {
 
     assert.equal(button.hasAttribute("aria-label"), false);
 });
+
+test("TooltipTitle leads over Tooltip body when naming an icon-only button, and serves alone when Tooltip is absent", () => {
+    const titleOnly = FakeElement.of("ui-button", { "data-ui-tooltip-title": "Ferrium Ore", "data-ui-tooltip-named": "" }, "button");
+
+    writeTooltipName(real(titleOnly), real(titleOnly), "aria-label");
+    assert.equal(titleOnly.getAttribute("aria-label"), "Ferrium Ore");
+
+    const card = FakeElement.of("ui-button", {
+        "data-ui-tooltip-title": "Bold",
+        "data-ui-tooltip": "Press **Ctrl+B**",
+        "data-ui-tooltip-named": ""
+    }, "button");
+
+    writeTooltipName(real(card), real(card), "aria-label");
+    assert.equal(card.getAttribute("aria-label"), "Bold");
+});

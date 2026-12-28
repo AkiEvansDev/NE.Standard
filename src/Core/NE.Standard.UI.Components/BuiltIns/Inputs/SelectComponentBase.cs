@@ -67,6 +67,16 @@ public abstract partial class SelectComponentBase<T, TItem, TValue> : OptionsInp
         => new DefaultTextTemplate(binds: true).SetIconAlignment(UITextIconAlignment.Content);
 
     /// <summary>
+    /// Configures the built-in default option template, throwing if a different template has been set.
+    /// </summary>
+    public T ConfigureDefaultTemplate(Action<DefaultTextTemplate> configure)
+    {
+        T result = Self.ConfigureTemplate(Template as DefaultTextTemplate, configure, "template");
+        MarkTemplateAuthored();
+        return result;
+    }
+
+    /// <summary>
     /// Puts a button at the end of the field, in place of any there before; the field lays it in and dresses it as an adornment.
     /// </summary>
     public T SetTrailingAction(IButtonComponent action)

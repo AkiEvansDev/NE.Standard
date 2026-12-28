@@ -19,6 +19,16 @@ namespace NE.Standard.UI.Web.Renderers.Foundation;
 
 public abstract partial class WebComponentRendererBase
 {
+    /// <summary>Renders <c>ShowContextMenu</c>, <c>ContextMenu</c>, and <c>ActionBar</c> onto a stamped composite row element.</summary>
+    protected static void RenderStampedContextMenu(WebRenderContext context, IHtmlElementBuilder root)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(root);
+
+        RenderShowContextMenu(context, root);
+        RenderContextMenu(context, root, rootIsLink: false);
+    }
+
     /// <summary>Renders the right-click menu inside its owner rather than portaled, so <c>closest()</c> paths keep working.</summary>
     private static void RenderContextMenu(WebRenderContext context, IHtmlElementBuilder root, bool rootIsLink)
     {
@@ -202,6 +212,25 @@ public abstract partial class WebComponentRendererBase
 
             if (!tabStop)
                 _ = button.Attribute("tabindex", "-1");
+        });
+    }
+
+    /// <summary>Renders an always-visible trailing <c>⋮</c> button that opens the row's <c>ContextMenu</c> on click.</summary>
+    public static void RenderContextMenuTriggerButton(WebRenderContext context, IHtmlElementBuilder parent, string className)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(parent);
+        ArgumentException.ThrowIfNullOrWhiteSpace(className);
+
+        _ = parent.Element("button", button =>
+        {
+            _ = button.Class($"{className} {WebClassNames.Button} {WebClassNames.ButtonVariant(UIButtonVariant.Ghost)} {WebClassNames.ButtonSize(UISize.Small)}");
+            _ = button.Attribute("type", "button");
+            _ = button.Attribute(WebAttributes.ContextMenuTrigger);
+            _ = button.Attribute(WebAttributes.EventBoundary);
+            _ = button.Attribute("tabindex", "-1");
+            WebWords.Write(context, button, "aria-label", UIStrings.ActionBarMore);
+            RenderPopupTrigger(button, "menu");
         });
     }
 

@@ -21,7 +21,8 @@ namespace NE.Standard.UI.Components.BuiltIns.Templates;
 [UIComponentPropertyDefault(nameof(ITextComponent.DescriptionType), nameof(DefaultDescriptionType))]
 [UIComponentPropertyDefault(nameof(ITextComponent.DescriptionColor), nameof(DefaultDescriptionColor))]
 [UIComponentPropertyBlock(typeof(IItemAbilitiesComponent))]
-public abstract partial class DefaultTextTemplate<TTemplate> : TextComponent<TTemplate>, IItemAbilitiesComponent
+[UIComponentPropertyBlock(typeof(IContextMenuButtonComponent))]
+public abstract partial class DefaultTextTemplate<TTemplate> : TextComponent<TTemplate>, IItemAbilitiesComponent, IContextMenuButtonComponent
     where TTemplate : DefaultTextTemplate<TTemplate>, IUIComponentDefinition
 {
     private static readonly UIThemeColor DefaultIconColor = UIThemeColor.Default;

@@ -122,6 +122,9 @@ public sealed class MenuItemComponentRenderer : ButtonRendererBase
             RenderFlagAttribute(context, root, MenuItemComponent.InActionBarProperty, WebAttributes.InActionBar);
         }
 
+        if (ReadRenderValue(context, MenuItemComponent.ShowContextMenuButtonProperty, false))
+            _ = root.Attribute(WebAttributes.ContextMenuButton);
+
         RenderButtonLabel(context, root, root, MenuIconsOperation);
 
         if (resolvedKind is UIMenuItemKind.Item or UIMenuItemKind.Check)

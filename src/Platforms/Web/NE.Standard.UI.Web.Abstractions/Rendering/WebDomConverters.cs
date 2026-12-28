@@ -228,8 +228,8 @@ public static class WebDomConverters
 
     public const string PopupPlacementAttribute = "popupPlacementAttribute";
 
-    /// <summary>A tooltip's popup placement as its attribute, or nothing for <c>Top</c> (the default).</summary>
-    public const string TooltipPlacementAttribute = "tooltipPlacementAttribute";
+    /// <summary>A card tooltip's image placement as its attribute, or nothing for <c>Start</c> (the default).</summary>
+    public const string TooltipImagePlacementAttribute = "tooltipImagePlacementAttribute";
 
     /// <summary>A select's popup placement as its attribute, or nothing for <c>BottomStart</c> (the default).</summary>
     public const string SelectPlacementAttribute = "selectPlacementAttribute";

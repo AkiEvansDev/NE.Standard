@@ -352,7 +352,7 @@ public sealed class WordsRenderTests
         WebRenderWordMetadata word = metadata.Words.First(static word => Equals(word.Key, "page.cards"));
         WebRenderPropertyDefinitionMetadata tooltip = metadata.PropertyDefinitions.Single(definition => definition.PropertyId == word.PropertyId);
 
-        Assert.Contains(tooltip.Operations, static operation => operation.Name == "aria-label" && operation.Converter == WebDomConverters.InlineMarkupPlainText);
+        Assert.Contains(tooltip.Operations, static operation => operation.Kind == TextContentRendererBase.TooltipNameOperationKind && operation.Name == "aria-label");
 
         Assert.Contains("aria-label=\"Close\"", named, StringComparison.Ordinal);
         Assert.DoesNotContain("data-ui-words", named, StringComparison.Ordinal);

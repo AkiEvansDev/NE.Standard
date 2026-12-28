@@ -108,6 +108,7 @@ internal sealed class TreeView : DemoComponentView, IUIViewDefinition
                     // Offered to the attachments below as well, which take a copy of what is dropped on them.
                     .SetDragKind(TreeFilesGroupContext.ObjectKind)
                     .AddNodeKind(DemoStorageTree.FolderKind, node => node
+                        .SetShowContextMenuButton(true)
                         // The menu's entry names the action; the node the menu was opened on is the entry's parent scope.
                         .SetContextMenu(new MenuComponent()
                             .SetItems(
@@ -120,6 +121,7 @@ internal sealed class TreeView : DemoComponentView, IUIViewDefinition
                         )
                     )
                     .AddNodeKind(DemoStorageTree.FileKind, node => node
+                        .SetShowContextMenuButton(true)
                         .SetContextMenu(new MenuComponent()
                             .SetItems(
                             [

@@ -47,9 +47,8 @@ public sealed class IconOnlyControlNameTests
         // A bound tooltip names the button at first paint and marks it, so every push and a language switch rename it.
         Assert.Contains(TextContentRendererBase.TooltipNamedAttribute, buttons[0], StringComparison.Ordinal);
         Assert.Contains("aria-label=\"Add a row\"", buttons[0], StringComparison.Ordinal);
-        Assert.Contains(tooltip, static operation => operation.Kind == nameof(WebDomOperationKind.Attribute) && operation.Name == "aria-label" && operation.Optional
-            && operation.Target!.Contains(TextContentRendererBase.TooltipNamedAttribute, StringComparison.Ordinal) && operation.Target.Contains(":not([data-ui-text-title])", StringComparison.Ordinal)
-            && operation.Converter == WebDomConverters.InlineMarkupPlainText);
+        Assert.Contains(tooltip, static operation => operation.Kind == TextContentRendererBase.TooltipNameOperationKind && operation.Name == "aria-label" && operation.Optional
+            && operation.Target!.Contains(TextContentRendererBase.TooltipNamedAttribute, StringComparison.Ordinal) && operation.Target.Contains(":not([data-ui-text-title])", StringComparison.Ordinal));
 
         // A title bound and empty at render: named by the tooltip until the title shows, which takes that name off.
         Assert.Contains(TextContentRendererBase.TooltipNamedAttribute, buttons[1], StringComparison.Ordinal);

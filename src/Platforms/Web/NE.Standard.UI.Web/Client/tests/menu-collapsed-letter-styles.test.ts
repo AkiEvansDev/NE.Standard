@@ -30,7 +30,7 @@ test("an entry with an icon hides its title to the eye, and one without shows th
     const letter = declarations(`${entry}:not([data-ui-text-icon]) ${title}`);
 
     assert.match(letter, /font-size: 0;/);
-    assert.match(letter, /inline-size: var\(--ui-text-body-font-size\);/);
+    assert.match(letter, /inline-size: 1rem;/);
 
     const first = declarations(`${entry}:not([data-ui-text-icon]) ${title}::first-letter`);
 

@@ -27,25 +27,41 @@ namespace NE.Standard.UI.Client;
 
 public partial class UIClientPage
 {
-    private static readonly UIProperty[] NameProperties = [ITextBaseComponent.TitleProperty, IAccessibleNameComponent.AccessibleNameProperty, ITooltipComponent.TooltipProperty];
+    private static readonly UIProperty[] NameProperties = [ITextBaseComponent.TitleProperty, IAccessibleNameComponent.AccessibleNameProperty, ITooltipComponent.TooltipTitleProperty, ITooltipComponent.TooltipProperty];
 
     /// <summary>The sub-entries a menu row shows now; empty where its host opens no submenus.</summary>
     internal IReadOnlyList<UIClientRow> SubmenuRows(UIComponentId hostId, object?[] rowKeys)
         => SubmenuOf(hostId) is UIComponentNode submenu ? RowList(submenu, rowKeys) : [];
 
-    private UIComponentNode? SubmenuOf(UIComponentId hostId)
+    internal UIComponentNode? SubmenuOf(UIComponentId hostId)
         => View.Graph.TryGetSlot(hostId, UIComponentSlotKind.TemplateVariant, out UIComponentSlot? slot, MenuComponent.SubmenuTemplateKey)
             ? View.Graph.GetRequired(slot.RootComponentId)
+            : null;
+
+    private UIComponentNode? FooterOf(UIComponentId hostId)
+        => View.Graph.GetRequired(hostId).TypeKey == MenuComponent.ComponentTypeKey
+            && View.Graph.TryGetSlot(hostId, UIComponentSlotKind.Region, out UIComponentSlot? slot, RegionNames.Footer)
+            && View.Graph.GetRequired(slot.RootComponentId) is UIComponentNode footer
+            && footer.TypeKey == MenuComponent.ComponentTypeKey
+            ? footer
             : null;
 
     /// <summary>The rows a host shows now, wrapped as handles.</summary>
     internal IReadOnlyList<UIClientRow> RowList(UIComponentNode host, object?[] rowKeys)
     {
         IReadOnlyList<UIClientRowEntry> entries = Rows(host.ComponentId, rowKeys);
-        UIClientRow[] rows = new UIClientRow[entries.Count];
+        UIComponentNode? footer = FooterOf(host.ComponentId);
+        IReadOnlyList<UIClientRowEntry> footerEntries = footer is not null ? Rows(footer.ComponentId, rowKeys) : [];
+        UIClientRow[] rows = new UIClientRow[entries.Count + footerEntries.Count];
 
-        for (var i = 0; i < rows.Length; i++)
+        for (var i = 0; i < entries.Count; i++)
             rows[i] = new UIClientRow(this, host, rowKeys, entries[i]);
+
+        if (footer is not null)
+        {
+            for (var i = 0; i < footerEntries.Count; i++)
+                rows[entries.Count + i] = new UIClientRow(this, footer, rowKeys, footerEntries[i]);
+        }
 
         return rows;
     }
@@ -81,9 +97,21 @@ public partial class UIClientPage
                 return new UIClientRow(this, host, rowKeys, entry);
         }
 
+        UIComponentNode? footer = FooterOf(host.ComponentId);
+        if (footer is not null)
+        {
+            foreach (UIClientRowEntry entry in Rows(footer.ComponentId, rowKeys))
+            {
+                if (string.Equals(entry.Key, key, StringComparison.Ordinal))
+                    return new UIClientRow(this, footer, rowKeys, entry);
+            }
+        }
+
         List<UIClientRow> descendants = [];
 
         CollectSubmenuRows(host.ComponentId, rowKeys, key, descendants);
+        if (footer is not null)
+            CollectSubmenuRows(footer.ComponentId, rowKeys, key, descendants);
 
         if (descendants.Count == 1)
             return descendants[0];

@@ -83,6 +83,6 @@ public interface IBadgeModel : IBindableItem
     /// <summary>
     /// Gets the side the badge's own tooltip prefers, placed against the badge rather than against the row.
     /// </summary>
-    [UIComponentProperty(Contract = typeof(ITextBaseComponent), DefaultValue = UIPopupPlacement.Top)]
+    [UIComponentProperty(Contract = typeof(ITextBaseComponent), DefaultValue = null)]
     UIPopupPlacement? BadgeTooltipPlacement { get; set; }
 }

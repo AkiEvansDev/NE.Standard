@@ -20,6 +20,7 @@ function declarations(selector: string): string | null {
 
 const collapsedEntry = ".ui-menu[data-ui-collapsed]:not([data-ui-folding], .ui-menu--rail) .ui-menu-item:not([data-ui-menu-flyout] *)";
 const railEntry = ".ui-menu--rail > .ui-menu__host > .ui-menu__item > .ui-menu-item";
+const railAnyEntry = ":is(.ui-menu--rail > .ui-menu__host, .ui-menu--rail > .ui-menu__footer > .ui-menu__host) > .ui-menu__item > .ui-menu-item";
 const header = " > .ui-button__content > .ui-text__body > .ui-text__header";
 const dot = ".ui-text__badge[data-ui-badge-set]:not([data-ui-badge-title], [data-ui-badge-icon])";
 
@@ -28,18 +29,19 @@ test("a folded entry's words leave the eye but not a screen reader, and its body
     // An entry with an icon; one without stands its title's first letter there (menu-collapsed-letter-styles.test.ts).
     assert.match(declarations(`${collapsedEntry}[data-ui-text-icon]${header} > .ui-text__title`) ?? "", /clip: rect\(0, 0, 0, 0\);/, "the title is not visually hidden");
     assert.match(declarations(`${collapsedEntry} > .ui-button__content > .ui-text__body > .ui-text__description`) ?? "", /display: none;/);
-    assert.match(declarations(`${collapsedEntry} > .ui-button__content.ui-text > .ui-text__body`) ?? "", /width: 0;/, "the empty body's header gap pushes the glyph aside");
-    assert.match(declarations(`${collapsedEntry} > .ui-text`) ?? "", /min-block-size: 1lh;/, "a folded entry is shorter than open, so the rail's icons move up at the end of the fold");
+    assert.match(declarations(`${collapsedEntry}.ui-button > .ui-button__content.ui-text > .ui-text__body`) ?? "", /width: 0;/, "the empty body's header gap pushes the glyph aside");
+    assert.match(declarations(`${collapsedEntry}.ui-button > .ui-button__content.ui-text > .ui-text__body > .ui-text__header`) ?? "", /display: flex;\s*column-gap: 0;/, "trailing-badge button grid widens a collapsed entry by its 0.5em column gap");
+    assert.match(declarations(".ui-menu[data-ui-collapsed]:not([data-ui-folding], .ui-menu--rail) .ui-menu__item > .ui-menu-item.ui-button:not([data-ui-menu-flyout] *) > .ui-text") ?? "", /min-block-size: 1lh;/, "a folded entry is shorter than open, so the rail's icons move up at the end of the fold");
 });
 
 test("a folded entry's and a rail entry's badge stands on the icon's corner, an empty text as a dot", () => {
-    const corner = `:is(${collapsedEntry}, ${railEntry})${header} > .ui-text__badge`;
+    const corner = `:is(${collapsedEntry}, ${railAnyEntry})${header} > .ui-text__badge`;
 
     assert.match(declarations(corner) ?? "", /position: absolute;[\s\S]*max-width: none;/);
     assert.match(declarations(`${collapsedEntry}${header} > .ui-text__badge`) ?? "", /inset-inline-end: 0;/, "a folded entry clips, so its badge is held to its end");
     assert.match(declarations(`${railEntry}${header} > .ui-text__badge`) ?? "", /inset-inline-start: calc\(50% \+ var\(--ui-menu-rail-glyph\) \/ 2 - 0\.5rem\);/);
-    assert.match(declarations(`:is(${collapsedEntry}, ${railEntry})${header} > ${dot}`) ?? "", /display: inline-flex;[\s\S]*width: 0\.5rem;/);
-    assert.match(declarations(`:where(:is(${collapsedEntry}, ${railEntry})${header} > ${dot})`) ?? "", /background-color: var\(--ui-color-primary\);/, "a dot with no style has no ground");
+    assert.match(declarations(`:is(${collapsedEntry}, ${railAnyEntry})${header} > ${dot}`) ?? "", /display: inline-flex;[\s\S]*width: 0\.5rem;/);
+    assert.match(declarations(`:where(:is(${collapsedEntry}, ${railAnyEntry})${header} > ${dot})`) ?? "", /background-color: var\(--ui-color-primary\);/, "a dot with no style has no ground");
 });
 
 test("a rail's groups never unfold inline and its captions are rules, as a folded menu's", () => {

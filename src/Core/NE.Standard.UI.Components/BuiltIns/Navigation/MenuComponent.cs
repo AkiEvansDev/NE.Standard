@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq.Expressions;
 using NE.Standard.UI.Abstractions.Binding.Properties;
+using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.BuiltIns.Models;
 using NE.Standard.UI.Authoring.Components;
@@ -40,8 +42,10 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
     private const string DefaultTemplateKeyProperty = nameof(IMenuItemModel.Kind);
 
     private readonly Dictionary<string, IVisualComponent> _regions = [with(StringComparer.Ordinal)];
+    private List<Action<IVisualComponent>>? _clickableItemRegistrations;
     private int _submenuDepth;
     private bool _submenuDepthAuthored;
+    private bool _submenuDepthInherited;
     private bool _readsSubmenus;
 
     // Unset, rather than the block's Background, which would paint every menu: a sidebar menu draws no ground, while a popup menu
@@ -129,6 +133,30 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
     public bool? Nested { get; private set; }
 
     /// <summary>
+    /// Gets whether this menu is the pinned footer section of an outer menu.
+    /// </summary>
+    [UIComponentProperty(IsBindable = false, GenerateSetter = false, DefaultValue = false)]
+    public bool? IsFooter { get; private set; }
+
+    /// <summary>
+    /// Gets or sets the inner padding around the menu's toggle, search, entries and footer, optionally overridden per breakpoint.
+    /// </summary>
+    [UIComponentProperty(DefaultValue = null)]
+    public UIResponsive<UIThickness>? Padding { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the menu draws a dividing line along its content-facing edge when standing in a column or bar.
+    /// </summary>
+    [UIComponentProperty(DefaultValue = false)]
+    public bool? ShowDivider { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the menu draws a dividing line before its <see cref="Footer"/> section.
+    /// </summary>
+    [UIComponentProperty(DefaultValue = false)]
+    public bool? ShowFooterSeparator { get; set; }
+
+    /// <summary>
     /// Gets whether the menu carries a search beside its switch, which narrows the entries in the browser as it is typed into.
     /// </summary>
     /// <remarks>Render-time only: <see cref="SetSearch"/> puts the field in and turns this on.</remarks>
@@ -140,6 +168,162 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
 
     /// <inheritdoc/>
     public bool HasRegions => _regions.Count > 0;
+
+    /// <summary>
+    /// Gets the pinned footer menu rendered at the menu's far end, outside main-list search and filtering.
+    /// </summary>
+    public MenuComponent? Footer => _regions.GetValueOrDefault(RegionNames.Footer) as MenuComponent;
+
+    /// <summary>
+    /// Adds one entry to the menu's pinned <see cref="Footer"/> section.
+    /// </summary>
+    public T AddFooterItem(IMenuItemModel item)
+    {
+        _ = EnsureFooter().AddItem(item);
+        return Self;
+    }
+
+    /// <summary>
+    /// Adds entries to the menu's pinned <see cref="Footer"/> section.
+    /// </summary>
+    public T AddFooterItems(params IMenuItemModel[] items)
+        => AddFooterItems((IEnumerable<IMenuItemModel>)items);
+
+    /// <summary>
+    /// Adds entries to the menu's pinned <see cref="Footer"/> section.
+    /// </summary>
+    public T AddFooterItems(IEnumerable<IMenuItemModel> items)
+    {
+        _ = EnsureFooter().AddItems(items);
+        return Self;
+    }
+
+    /// <summary>
+    /// Replaces the entries in the menu's pinned <see cref="Footer"/> section.
+    /// </summary>
+    public T SetFooterItems(params IMenuItemModel[] items)
+        => SetFooterItems((IEnumerable<IMenuItemModel>)items);
+
+    /// <summary>
+    /// Replaces the entries in the menu's pinned <see cref="Footer"/> section.
+    /// </summary>
+    public T SetFooterItems(IEnumerable<IMenuItemModel> items)
+    {
+        _ = EnsureFooter().SetItems(items);
+        return Self;
+    }
+
+    /// <summary>
+    /// Binds the menu's pinned <see cref="Footer"/> entries to a collection on the controller.
+    /// </summary>
+    public T BindFooterItems(string path, UIBindingScope scope = UIBindingScope.Root)
+    {
+        _ = EnsureFooter().BindItems(path, scope);
+        return Self;
+    }
+
+    /// <summary>
+    /// Binds the menu's pinned <see cref="Footer"/> entries to a collection on the controller.
+    /// </summary>
+    public T BindFooterItems(RecursivePath path, UIBindingScope scope = UIBindingScope.Root)
+    {
+        _ = EnsureFooter().BindItems(path, scope);
+        return Self;
+    }
+
+    /// <summary>
+    /// Binds the menu's pinned <see cref="Footer"/> entries to a collection on the controller.
+    /// </summary>
+    public T BindFooterItems<TSource>(Expression<Func<TSource, object?>> path, UIBindingScope scope = UIBindingScope.Root)
+    {
+        _ = EnsureFooter().BindItems(RecursivePath.FromExpression(path), scope);
+        return Self;
+    }
+
+    /// <summary>
+    /// Configures the menu's pinned <see cref="Footer"/> section — its item template, submenu, or commands.
+    /// </summary>
+    public T ConfigureFooter(Action<MenuComponent> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+
+        configure(EnsureFooter());
+        return Self;
+    }
+
+    private MenuComponent EnsureFooter()
+    {
+        if (Nested == true || IsFooter == true)
+            throw new InvalidOperationException("A nested or footer menu cannot own a footer of its own.");
+
+        if (_regions.TryGetValue(RegionNames.Footer, out IVisualComponent? existing) && existing is MenuComponent current)
+            return current;
+
+        var footerDepth = _submenuDepthAuthored ? _submenuDepth : 0;
+        MenuComponent footer = MenuComponent.CreateFooter(footerDepth, submenuDepthInherited: _submenuDepthAuthored);
+        _regions[RegionNames.Footer] = footer;
+
+        if (_clickableItemRegistrations is { Count: > 0 })
+        {
+            for (var i = 0; i < _clickableItemRegistrations.Count; i++)
+                footer.OnClickableItemTemplates(_clickableItemRegistrations[i]);
+        }
+
+        return footer;
+    }
+
+    /// <summary>
+    /// Configures the built-in default menu entry template, throwing if a different template has been set.
+    /// </summary>
+    public T ConfigureDefaultTemplate(Action<DefaultMenuItemTemplate> configure)
+    {
+        T result = Self.ConfigureTemplate(Template as DefaultMenuItemTemplate, configure, "template");
+        MarkTemplateAuthored();
+        return result;
+    }
+
+    /// <summary>
+    /// Configures the built-in <see cref="UIMenuItemKind.Check"/> entry template, throwing if a different template has been set.
+    /// </summary>
+    public T ConfigureDefaultCheckTemplate(Action<DefaultMenuItemTemplate> configure)
+    {
+        T result = Self.ConfigureTemplate(GetTemplateVariant(CheckTemplateKey) as DefaultMenuItemTemplate, configure, "check template");
+        MarkTemplateVariantAuthored(CheckTemplateKey);
+        return result;
+    }
+
+    /// <summary>
+    /// Configures the built-in <see cref="UIMenuItemKind.Select"/> entry template, throwing if a different template has been set.
+    /// </summary>
+    public T ConfigureDefaultSelectTemplate(Action<DefaultMenuItemTemplate> configure)
+    {
+        if (GetTemplateVariant(SelectTemplateKey) is null)
+            SetDefaultTemplateVariant(SelectTemplateKey, DefaultMenuItemTemplate.ForKind(UIMenuItemKind.Select));
+
+        T result = Self.ConfigureTemplate(GetTemplateVariant(SelectTemplateKey) as DefaultMenuItemTemplate, configure, "select template");
+        MarkTemplateVariantAuthored(SelectTemplateKey);
+        return result;
+    }
+
+    /// <summary>
+    /// Configures the built-in <see cref="UIMenuItemKind.Header"/> entry template, throwing if a different template has been set.
+    /// </summary>
+    public T ConfigureDefaultHeaderTemplate(Action<DefaultMenuItemTemplate> configure)
+    {
+        T result = Self.ConfigureTemplate(GetTemplateVariant(HeaderTemplateKey) as DefaultMenuItemTemplate, configure, "header template");
+        MarkTemplateVariantAuthored(HeaderTemplateKey);
+        return result;
+    }
+
+    /// <summary>
+    /// Configures the nested submenu <see cref="MenuComponent"/> now and whenever submenu depth is rebuilt.
+    /// </summary>
+    public T ConfigureSubmenu(Action<MenuComponent> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+
+        return OnTemplate(SubmenuTemplateKey, configure);
+    }
 
     /// <summary>
     /// Gets what the menu carries beside its switch.
@@ -204,6 +388,13 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
 
         _submenuDepthAuthored = true;
         ConfigureSubmenuDepth(depth);
+
+        if (Footer is { _submenuDepthAuthored: false } footer)
+        {
+            footer._submenuDepthInherited = true;
+            footer.ConfigureSubmenuDepth(depth);
+        }
+
         return Self;
     }
 
@@ -258,6 +449,12 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
     private protected void MarkNested()
         => Nested = true;
 
+    private protected void MarkFooter(bool submenuDepthInherited)
+    {
+        IsFooter = true;
+        _submenuDepthInherited = submenuDepthInherited;
+    }
+
     /// <inheritdoc/>
     protected override void OnItemsChanged()
     {
@@ -265,14 +462,14 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
         if (depth == 0 && HasSelectMenuItem(Items))
             depth = 1;
 
-        if (depth > _submenuDepth || (!_submenuDepthAuthored && Nested != true && !HasBinding(ItemsProperty)))
+        if (depth > _submenuDepth || (!_submenuDepthAuthored && !_submenuDepthInherited && Nested != true && !HasBinding(ItemsProperty)))
             ConfigureSubmenuDepth(depth);
     }
 
     /// <inheritdoc/>
     protected override void OnPropertyBound(UIProperty property)
     {
-        if (property == ItemsProperty && !_submenuDepthAuthored && Nested != true && _submenuDepth < DefaultSubmenuDepth)
+        if (property == ItemsProperty && !_submenuDepthAuthored && !_submenuDepthInherited && Nested != true && _submenuDepth < DefaultSubmenuDepth)
             ConfigureSubmenuDepth(DefaultSubmenuDepth);
     }
 
@@ -333,6 +530,10 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
     /// </summary>
     public void OnClickableItemTemplates(Action<IVisualComponent> register)
     {
+        ArgumentNullException.ThrowIfNull(register);
+
+        (_clickableItemRegistrations ??= []).Add(register);
+
         _ = OnItemTemplate(register);
         _ = OnTemplate<IButtonComponent>(CheckTemplateKey, register);
 
@@ -342,23 +543,33 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
             if (template is IItemClickComponent submenu)
                 submenu.OnClickableItemTemplates(register);
         });
+
+        Footer?.OnClickableItemTemplates(register);
     }
 
     /// <inheritdoc/>
     protected override Action? SnapshotAuthoredState()
     {
+        IVisualComponent? defaultSubmenu = !IsTemplateVariantAuthored(SubmenuTemplateKey) ? GetTemplateVariant(SubmenuTemplateKey) : null;
+        Action? restoreDefaultSubmenu = SnapshotChildComponentState(defaultSubmenu);
         Action? restoreBase = base.SnapshotAuthoredState();
-        var defaultDepth = Nested == true ? 0 : DefaultSubmenuDepth;
-        var hadOwnDepth = _submenuDepth != defaultDepth || _submenuDepthAuthored;
+        var defaultDepth = Nested == true || IsFooter == true ? 0 : DefaultSubmenuDepth;
+        var hadOwnDepth = _submenuDepth != defaultDepth || _submenuDepthAuthored || _submenuDepthInherited;
         var ownSubmenuDepth = _submenuDepth;
         var ownSubmenuDepthAuthored = _submenuDepthAuthored;
+        var ownSubmenuDepthInherited = _submenuDepthInherited;
         var hadToggleContent = _regions.TryGetValue(RegionNames.ToggleContent, out IVisualComponent? ownToggleContent);
+        var hadFooter = _regions.TryGetValue(RegionNames.Footer, out IVisualComponent? ownFooter);
+        Action<IVisualComponent>[]? ownClickableRegistrations = _clickableItemRegistrations is { Count: > 0 } ? [.. _clickableItemRegistrations] : null;
         var ownShowSearch = ShowSearch;
 
-        if (!hadToggleContent && !hadOwnDepth)
+        _clickableItemRegistrations?.Clear();
+
+        if (!hadToggleContent && !hadFooter && !hadOwnDepth && restoreDefaultSubmenu is null && ownClickableRegistrations is null)
             return restoreBase;
 
         Action? restoreToggleContent = SnapshotChildComponentState(ownToggleContent);
+        Action? restoreFooter = SnapshotChildComponentState(ownFooter);
 
         if (hadToggleContent)
         {
@@ -366,19 +577,31 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
             ShowSearch = null;
         }
 
+        if (hadFooter)
+            _ = _regions.Remove(RegionNames.Footer);
+
         if (hadOwnDepth)
         {
             _submenuDepthAuthored = false;
+            _submenuDepthInherited = false;
             ConfigureSubmenuDepth(defaultDepth);
         }
 
         return () =>
         {
+            restoreDefaultSubmenu?.Invoke();
             restoreBase?.Invoke();
+
+            if (ownClickableRegistrations is not null)
+            {
+                (_clickableItemRegistrations ??= []).Clear();
+                _clickableItemRegistrations.AddRange(ownClickableRegistrations);
+            }
 
             if (hadOwnDepth)
             {
                 _submenuDepthAuthored = ownSubmenuDepthAuthored;
+                _submenuDepthInherited = ownSubmenuDepthInherited;
                 ConfigureSubmenuDepth(ownSubmenuDepth);
             }
 
@@ -387,6 +610,12 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
                 _regions[RegionNames.ToggleContent] = ownToggleContent!;
                 ShowSearch = ownShowSearch;
                 restoreToggleContent?.Invoke();
+            }
+
+            if (hadFooter)
+            {
+                _regions[RegionNames.Footer] = ownFooter!;
+                restoreFooter?.Invoke();
             }
         };
     }
@@ -405,11 +634,17 @@ public sealed class MenuComponent : MenuComponent<MenuComponent>, IUIComponentDe
     {
     }
 
-    private MenuComponent(string? id, int submenuDepth) : base(id, submenuDepth, nested: true)
+    private MenuComponent(string? id, int submenuDepth, bool footer, bool submenuDepthInherited = false) : base(id, submenuDepth, nested: !footer)
     {
+        if (footer)
+            MarkFooter(submenuDepthInherited);
     }
 
     /// <summary>The menu an entry's sub-entries are shown through.</summary>
     internal static MenuComponent CreateNested(int submenuDepth = 0)
-        => new(id: null, submenuDepth: submenuDepth);
+        => new(id: null, submenuDepth: submenuDepth, footer: false);
+
+    /// <summary>The menu an outer menu's pinned footer entries are shown through.</summary>
+    internal static MenuComponent CreateFooter(int submenuDepth = 0, bool submenuDepthInherited = false)
+        => new(id: null, submenuDepth: submenuDepth, footer: true, submenuDepthInherited: submenuDepthInherited);
 }

@@ -37,6 +37,19 @@ test("the table grip's hit-area uses :where(...) and the drop-line rule resets i
     assert.match(dropBase, /height: 2px;/);
     assert.match(dropBefore, /top: 0;/);
     assert.match(dropAfter, /bottom: 0;/);
+
+    const moreRow = ".ui-table--row-more > .ui-table__scroll > [data-ui-items-host] > .ui-table__row";
+    const moreBase = declarations(`${moreRow}[data-ui-row-drop]::before`);
+    const moreBefore = declarations(`${moreRow}[data-ui-row-drop="before"]::before`);
+    const moreAfter = declarations(`${moreRow}[data-ui-row-drop="after"]::before`);
+
+    assert.match(moreBase, /grid-row: 1;/);
+    assert.match(moreBase, /grid-column: -2;/);
+    assert.match(moreBase, /justify-self: stretch;/);
+    assert.match(moreBase, /height: 2px;/);
+    assert.match(moreBefore, /align-self: start;/);
+    assert.match(moreAfter, /align-self: end;/);
+    assert.match(css, /\.ui-table--row-more\[data-ui-table-scrollbar\] > \.ui-table__scroll > \[data-ui-items-host\] > \.ui-table__row\[data-ui-row-drop\]::before\s*\{\s*margin-inline-end:\s*var\(--ui-scrollbar-room\);\s*\}/);
 });
 
 test("drag picture isolates layout and style and promotes compositing without clipping its elevation shadow", () => {

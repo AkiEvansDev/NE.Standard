@@ -209,7 +209,7 @@ public partial class UIClientPage
                 writes.Add(new UIClientWrite(selectedAddress, clickedTabKey));
         }
 
-        if (_openDrawer is UISide activeDrawer && ShouldCloseOpenDrawerAfterClickNoLock(componentId, activeDrawer))
+        if (_openDrawer is UISide activeDrawer && ShouldCloseOpenDrawerAfterClickNoLock(componentId, rowKeys, activeDrawer))
             closeDrawerAfter = true;
     }
 
@@ -322,7 +322,7 @@ public partial class UIClientPage
         return false;
     }
 
-    private bool ShouldCloseOpenDrawerAfterClickNoLock(UIComponentId componentId, UISide openSide)
+    private bool ShouldCloseOpenDrawerAfterClickNoLock(UIComponentId componentId, object?[] rowKeys, UISide openSide)
     {
         var regionKey = openSide == UISide.Right ? RegionNames.RightSide : RegionNames.LeftSide;
         if (View.FindRegion(regionKey) is not CompiledRegion drawerRegion || !StandsUnder(componentId, drawerRegion.RootComponentId))
@@ -355,7 +355,12 @@ public partial class UIClientPage
             }
         }
 
-        return SubmenuOf(hostId) is null;
+        UIMenuItemKind kind = ReadNoLock(componentId, rowKeys, MenuItemComponent.KindProperty) as UIMenuItemKind? ?? UIMenuItemKind.Item;
+        if (kind != UIMenuItemKind.Item)
+            return false;
+
+        return SubmenuOf(hostId) is not UIComponentNode submenu
+            || ReadVisibleRowsNoLock(new UIComponentAddress(submenu.ComponentId, rowKeys)).Count == 0;
     }
 
     private void FinishClickDismissals(bool closeContextMenu, bool closeDrawer)

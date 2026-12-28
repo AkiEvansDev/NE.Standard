@@ -48,3 +48,22 @@ test("the calendar's navigation buttons are at least as wide as a row is tall, a
     assert.match(declarations(".ui-temporal-input__popup-footer") ?? "", /padding-top: 0\.5rem;/);
     assert.match(declarations('.ui-temporal-input__popup-footer > .ui-temporal-input__nav[data-ui-temporal-nav="now"]') ?? "", /margin-inline-end: auto;/);
 });
+
+test("the Win11-style calendar header aligns its title flush-left ahead of the shared nav rule, shares one pane height across days/months/years, accents Today, and uses a borderless segmented period switcher", () => {
+    const label = declarations(".ui-temporal-input__nav.ui-temporal-input__calendar-label") ?? "";
+
+    assert.match(label, /justify-content: flex-start;/);
+    assert.match(label, /padding-inline: 0\.5rem;/);
+    assert.match(label, /font-weight: var\(--ui-text-title-font-weight\);/);
+    assert.ok(position(".ui-temporal-input__nav.ui-temporal-input__calendar-label") > position(".ui-temporal-input__nav"));
+    assert.match(declarations(".ui-temporal-input__calendar-pane") ?? "", /height: calc\(/);
+    assert.match(declarations(".ui-temporal-input__calendar-scroll") ?? "", /scroll-snap-type: y mandatory;/);
+    assert.match(declarations(".ui-temporal-input__years") ?? "", /grid-template-columns: repeat\(4, 1fr\);/);
+    const today = declarations(".ui-temporal-input__day--today:not(.ui-temporal-input__day--selected)") ?? "";
+
+    assert.match(today, /box-shadow: inset 0 0 0 1px var\(--ui-color-primary\);/);
+    assert.doesNotMatch(today, /color:/);
+    assert.doesNotMatch(today, /font-weight:/);
+    assert.match(declarations(".ui-temporal-input__period-ends") ?? "", /border: 0;/);
+    assert.match(declarations(".ui-temporal-input__period-ends") ?? "", /background-color: var\(--ui-field-rest\);/);
+});

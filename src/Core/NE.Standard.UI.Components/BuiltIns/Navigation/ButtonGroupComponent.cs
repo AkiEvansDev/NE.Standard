@@ -46,6 +46,16 @@ public abstract partial class ButtonGroupComponent<T> : ItemsComponentBase<T, IB
     }
 
     /// <summary>
+    /// Configures the built-in default segment button template, throwing if a different template has been set.
+    /// </summary>
+    public T ConfigureDefaultTemplate(Action<DefaultButtonTemplate> configure)
+    {
+        T result = Self.ConfigureTemplate(Template as DefaultButtonTemplate, configure, "template");
+        MarkTemplateAuthored();
+        return result;
+    }
+
+    /// <summary>
     /// Writes a click registration on the item template, now and on every one set later.
     /// </summary>
     public void OnClickableItemTemplates(Action<IVisualComponent> register)

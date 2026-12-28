@@ -82,6 +82,20 @@ public partial class TextBaseItem : BadgeItem, ITextBaseModel, IItemAbilitiesMod
     public partial UIPhrase? Tooltip { get; set; }
 
     /// <inheritdoc />
+    [Translatable]
+    [RecursiveMember]
+    [JsonConverter(typeof(UIPhraseValueJsonConverter))]
+    public partial UIPhrase? TooltipTitle { get; set; }
+
+    /// <inheritdoc />
+    [RecursiveMember]
+    public partial string? TooltipImage { get; set; }
+
+    /// <inheritdoc />
+    [RecursiveMember]
+    public partial UITooltipImagePlacement? TooltipImagePlacement { get; set; }
+
+    /// <inheritdoc />
     [RecursiveMember]
     public partial UIPopupPlacement? TooltipPlacement { get; set; }
 

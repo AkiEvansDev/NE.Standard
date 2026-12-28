@@ -2,6 +2,7 @@ using System;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
 using NE.Standard.UI.Compilation;
+using NE.Standard.UI.Components.BuiltIns.Items;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.BuiltIns.Models;
 using NE.Standard.UI.Components.BuiltIns.Navigation;
@@ -24,6 +25,52 @@ public sealed class UIActionBarCompileTests
     [Fact]
     public void ABarOverAContextMenuCompilesInEitherOrder()
         => Assert.NotNull(UIViewCompiler.Compile(new UITestActionBarView(withMenu: true), null));
+
+    [Fact]
+    public void AContextMenuButtonWithoutAContextMenuIsRefused()
+    {
+        InvalidOperationException menuException = Assert.Throws<InvalidOperationException>(() => UIViewCompiler.Compile(new UITestContextMenuButtonView(withMenu: false, tree: false), null));
+        Assert.Contains("enables ShowContextMenuButton without a context menu", menuException.Message, StringComparison.Ordinal);
+
+        InvalidOperationException treeException = Assert.Throws<InvalidOperationException>(() => UIViewCompiler.Compile(new UITestContextMenuButtonView(withMenu: false, tree: true), null));
+        Assert.Contains("enables ShowContextMenuButton without a context menu", treeException.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AContextMenuButtonWithAContextMenuCompiles()
+    {
+        Assert.NotNull(UIViewCompiler.Compile(new UITestContextMenuButtonView(withMenu: true, tree: false), null));
+        Assert.NotNull(UIViewCompiler.Compile(new UITestContextMenuButtonView(withMenu: true, tree: true), null));
+    }
+}
+
+internal sealed class UITestContextMenuButtonView(bool withMenu, bool tree) : UIViewBase, IUIViewDefinition
+{
+    public static string ViewKey => "test.context-menu-button";
+
+    protected override IVisualComponent CreateContent()
+    {
+        MenuComponent popup = new MenuComponent().AddItems([new MenuItem { Id = "rename", Title = "Rename" }]);
+
+        if (tree)
+        {
+            return new TreeComponent("files").ConfigureDefaultNode(node =>
+            {
+                _ = node.SetShowContextMenuButton(true);
+
+                if (withMenu)
+                    _ = node.SetContextMenu(popup);
+            });
+        }
+
+        return new MenuComponent("nav").ConfigureDefaultTemplate(item =>
+        {
+            _ = item.SetShowContextMenuButton(true);
+
+            if (withMenu)
+                _ = item.SetContextMenu(popup);
+        });
+    }
 }
 
 internal sealed class UITestActionBarView(bool withMenu) : UIViewBase, IUIViewDefinition

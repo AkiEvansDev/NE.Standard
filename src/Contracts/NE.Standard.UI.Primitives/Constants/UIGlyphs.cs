@@ -155,8 +155,9 @@ public static class UIGlyphs
     public const string Error = "ne-error";
     public const string Help = "ne-help";
 
-    /// <summary>What a control's chrome offers: copy, undo, redo, refresh, settings, links, files sent and fetched, a secret shown, zoom, the whole screen, a drag handle, a fold, what came before, a share, a send, a rename.</summary>
+    /// <summary>What a control's chrome offers: copy, paste, undo, redo, refresh, settings, links, files sent and fetched, a secret shown, zoom, the whole screen, a drag handle, a fold, what came before, a share, a send, a rename.</summary>
     public const string Copy = "ne-copy";
+    public const string Paste = "ne-paste";
     public const string Undo = "ne-undo";
     public const string Redo = "ne-redo";
     public const string Refresh = "ne-refresh";
@@ -212,4 +213,90 @@ public static class UIGlyphs
     public const string Strikethrough = "ne-strikethrough";
     public const string Heading = "ne-heading";
     public const string ListBulleted = "ne-list-bulleted";
+
+    /// <summary>Version control and diff marks: branches, pull requests, merges, commits, comparisons, forks, history graphs, and file diffs.</summary>
+    public const string GitBranch = "ne-git-branch";
+    public const string GitPullRequest = "ne-git-pull-request";
+    public const string GitPullRequestDraft = "ne-git-pull-request-draft";
+    public const string GitPullRequestClosed = "ne-git-pull-request-closed";
+    public const string GitPullRequestCreate = "ne-git-pull-request-create";
+    public const string GitMerge = "ne-git-merge";
+    public const string GitCommit = "ne-git-commit";
+    public const string GitCompare = "ne-git-compare";
+    public const string GitFork = "ne-git-fork";
+    public const string GitGraph = "ne-git-graph";
+    public const string FileDiff = "ne-file-diff";
+
+    /// <summary>Charts, telemetry, and trend marks.</summary>
+    public const string Activity = "ne-activity";
+    public const string ChartLine = "ne-chart-line";
+    public const string ChartBar = "ne-chart-bar";
+    public const string ChartColumn = "ne-chart-column";
+    public const string ChartArea = "ne-chart-area";
+    public const string ChartPie = "ne-chart-pie";
+    public const string ChartScatter = "ne-chart-scatter";
+    public const string ChartSpline = "ne-chart-spline";
+    public const string ChartCandlestick = "ne-chart-candlestick";
+    public const string ChartRadar = "ne-chart-radar";
+    public const string ChartNetwork = "ne-chart-network";
+    public const string ChartGantt = "ne-chart-gantt";
+    public const string Gauge = "ne-gauge";
+    public const string TrendingUp = "ne-trending-up";
+    public const string TrendingDown = "ne-trending-down";
+
+    /// <summary>Integrations, plugins, workflows, and network topology marks.</summary>
+    public const string Unplug = "ne-unplug";
+    public const string Plug = "ne-plug";
+    public const string PlugZap = "ne-plug-zap";
+    public const string Puzzle = "ne-puzzle";
+    public const string Webhook = "ne-webhook";
+    public const string Workflow = "ne-workflow";
+    public const string Blocks = "ne-blocks";
+    public const string Cable = "ne-cable";
+    public const string Component = "ne-component";
+    public const string Network = "ne-network";
+
+    /// <summary>AI, agent, and reasoning marks.</summary>
+    public const string Sparkles = "ne-sparkles";
+    public const string Sparkle = "ne-sparkle";
+    public const string WandSparkles = "ne-wand-sparkles";
+    public const string Bot = "ne-bot";
+    public const string BotMessage = "ne-bot-message";
+    public const string Brain = "ne-brain";
+    public const string BrainCircuit = "ne-brain-circuit";
+
+    /// <summary>General application navigation, media, messaging, system, and layout marks.</summary>
+    public const string ArrowRight = "ne-arrow-right";
+    public const string EditSquare = "ne-edit-square";
+    public const string Pause = "ne-pause";
+    public const string Login = "ne-login";
+    public const string Funnel = "ne-funnel";
+    public const string Sliders = "ne-sliders";
+    public const string Bell = "ne-bell";
+    public const string Mail = "ne-mail";
+    public const string MessageSquare = "ne-message-square";
+    public const string MessagesSquare = "ne-messages-square";
+    public const string Users = "ne-users";
+    public const string Shield = "ne-shield";
+    public const string ShieldCheck = "ne-shield-check";
+    public const string Key = "ne-key";
+    public const string Clock = "ne-clock";
+    public const string Database = "ne-database";
+    public const string HardDrive = "ne-hard-drive";
+    public const string Cpu = "ne-cpu";
+    public const string Globe = "ne-globe";
+    public const string Layers = "ne-layers";
+    public const string Zap = "ne-zap";
+    public const string Lightbulb = "ne-lightbulb";
+    public const string BookOpen = "ne-book-open";
+    public const string Tag = "ne-tag";
+    public const string Bookmark = "ne-bookmark";
+    public const string Heart = "ne-heart";
+    public const string Palette = "ne-palette";
+    public const string Bug = "ne-bug";
+    public const string Wrench = "ne-wrench";
+    public const string LayoutDashboard = "ne-layout-dashboard";
+    public const string LayoutGrid = "ne-layout-grid";
+    public const string PanelLeft = "ne-panel-left";
+    public const string PanelRight = "ne-panel-right";
 }

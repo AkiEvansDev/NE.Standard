@@ -181,21 +181,33 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
     /// </summary>
     private static ContainerComponent CreateSidebarGroup()
     {
-        return DemoUI.CreateExample("A sidebar with sections",
+        return DemoUI.CreateExample("A sidebar with sections, footer & divider",
             new SurfaceComponent()
                 .SetSurface(UISurfaceStyle.Surface)
-                .SetPadding(UIThickness.Uniform(4))
-                .SetHorizontalAlignment(UIAlignment.Start)
-                .SetContent(new MenuComponent(SidebarId)
-                    .SetShowCollapseToggle(true)
-                    .OnExpand(nameof(MenuController.SidebarExpanded))
-                    .OnCollapse(nameof(MenuController.SidebarCollapsed))
-                    .SetSearch()
-                    .SetMinWidth(UILayoutLength.Absolute(200))
-                    .SetSubmenuDepth(2)
-                    .BindItems<SidebarGroupContext>(static x => x.Entries, UIBindingScope.Relative)
+                .SetPadding(UIThickness.Uniform(0))
+                .SetContent(UILayout.Row(0)
+                    .AddChild(new MenuComponent(SidebarId)
+                        .SetShowCollapseToggle(true)
+                        .SetShowDivider(true)
+                        .SetShowFooterSeparator(true)
+                        .OnExpand(nameof(MenuController.SidebarExpanded))
+                        .OnCollapse(nameof(MenuController.SidebarCollapsed))
+                        .SetSearch()
+                        .SetMinWidth(UILayoutLength.Absolute(200))
+                        .SetMinHeight(UILayoutLength.Absolute(320))
+                        .SetSubmenuDepth(2)
+                        .BindItems<SidebarGroupContext>(static x => x.Entries, UIBindingScope.Relative)
+                        .AddFooterItem(new MenuItem { Id = "/screens/settings", Title = "Settings", Icon = DemoIcons.Outline(DemoIcons.Settings), Url = "/screens/settings" })
+                    )
+                    .AddChild(new ContainerComponent()
+                        .SetPadding(UIThickness.Uniform(12))
+                        .AddChild(new ParagraphComponent()
+                            .SetTitle("Workspace frame")
+                            .SetDescription("`SetShowDivider` separates the sidebar from the workspace with symmetrical 8 px padding; `AddFooterItem` + `SetShowFooterSeparator` keep Settings pinned below the search-filtered list.")
+                        )
+                    )
                 ),
-            note: "Type to filter sections live. The collapse toggle folds the sidebar to icons and fires Collapse / Expand.",
+            note: "Type to filter sections live (footer entries stay pinned). The collapse toggle folds the sidebar to icons on a fixed 25 px glyph center axis.",
             context: SidebarGroup,
             initControls: controls => DemoUI.InitControls(controls, new Dictionary<string, string>
             {
@@ -376,7 +388,7 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
             .OnItemClickWithItemKey(nameof(MenuController.SelectRailEntry));
 
     private static ContainerComponent CreateRichDescriptionsAndToggleGroup()
-        => DemoUI.CreateExample("Two-line MenuItem.Description, SetToggleContent & live context menu",
+        => DemoUI.CreateExample("Two-line MenuItem.Description, SetToggleContent, inline ⋮ & live context menu",
             UILayout.Columns(24,
                 new SurfaceComponent()
                     .SetSurface(UISurfaceStyle.Surface)
@@ -384,6 +396,18 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
                     .SetContent(new MenuComponent("demo-menu-custom-toggle")
                         .SetShowCollapseToggle(true)
                         .SetToggleContent(new BadgeComponent().SetTitle("Orvane Fleet").SetVariant(UIBadgeVariant.Primary))
+                        .SetSubmenuDepth(0)
+                        .ConfigureDefaultTemplate(item => item
+                            .SetShowContextMenuButton(true)
+                            .SetContextMenu(new MenuComponent()
+                                .SetItems(
+                                [
+                                    new MenuItem { Id = "inspect", Title = "Inspect logs", Icon = DemoIcons.Outline(DemoIcons.FileText) },
+                                    new MenuItem { Id = "restart", Title = "Restart replicas", Icon = DemoIcons.Outline(DemoIcons.Refresh) }
+                                ])
+                                .OnItemClick(nameof(MenuController.RunRichEntryAction), UIAction.ArgCurrentItemKey("action"), UIAction.ArgParent("id", nameof(MenuItem.Id)))
+                            )
+                        )
                         .BindItems<RichMenuGroupContext>(static x => x.Environments, UIBindingScope.Relative)
                         .OnItemClickWithItemKey(nameof(MenuController.ChooseRichEntry))
                     ),
@@ -400,6 +424,6 @@ internal sealed class MenuView : DemoComponentView, IUIViewDefinition
             ),
             columns: 24,
             context: RichGroup,
-            note: "`MenuItem.Description` renders a secondary caption under each item; `SetToggleContent` places custom branding beside the collapse switch."
+            note: "`MenuItem.Description` renders a secondary caption under each item; `SetShowContextMenuButton(true)` adds a trailing `⋮` trigger for each row's `SetContextMenu`."
         );
 }

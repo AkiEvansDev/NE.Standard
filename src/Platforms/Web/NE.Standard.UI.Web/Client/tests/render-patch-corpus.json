@@ -5461,13 +5461,21 @@
         {
           "kind": "Attribute",
           "name": "data-ui-tooltip-placement",
-          "converter": "tooltipPlacementAttribute"
+          "converter": "popupPlacementAttribute"
         }
       ],
       "states": [
         {
-          "value": "Top",
+          "value": null,
           "attributes": {},
+          "classes": [],
+          "styles": {}
+        },
+        {
+          "value": "Top",
+          "attributes": {
+            "data-ui-tooltip-placement": "top"
+          },
           "classes": [],
           "styles": {}
         },
@@ -9928,6 +9936,135 @@
           "value": "Docs",
           "attributes": {
             "data-ui-text-renamed-title": "Docs"
+          },
+          "classes": [],
+          "styles": {}
+        }
+      ]
+    },
+    {
+      "name": "WebComponentRendererBase.Tooltip.cs#1: TooltipTitle",
+      "site": "WebComponentRendererBase.Tooltip.cs#1",
+      "component": "patch-tooltip-title",
+      "property": "TooltipTitle",
+      "element": "root",
+      "targets": [
+        null,
+        "root"
+      ],
+      "attributes": [
+        "data-ui-tooltip-title"
+      ],
+      "classes": [],
+      "styles": [],
+      "operations": [
+        {
+          "kind": "Attribute",
+          "name": "data-ui-tooltip-title",
+          "converter": "nonBlankText"
+        }
+      ],
+      "states": [
+        {
+          "value": null,
+          "attributes": {},
+          "classes": [],
+          "styles": {}
+        },
+        {
+          "value": "   ",
+          "attributes": {},
+          "classes": [],
+          "styles": {}
+        },
+        {
+          "value": "Ferrium Ore",
+          "attributes": {
+            "data-ui-tooltip-title": "Ferrium Ore"
+          },
+          "classes": [],
+          "styles": {}
+        }
+      ]
+    },
+    {
+      "name": "WebComponentRendererBase.Tooltip.cs#2: TooltipImage",
+      "site": "WebComponentRendererBase.Tooltip.cs#2",
+      "component": "patch-tooltip-image",
+      "property": "TooltipImage",
+      "element": "root",
+      "targets": [
+        null,
+        "root"
+      ],
+      "attributes": [
+        "data-ui-tooltip-image"
+      ],
+      "classes": [],
+      "styles": [],
+      "operations": [
+        {
+          "kind": "Attribute",
+          "name": "data-ui-tooltip-image",
+          "converter": "safeImageSource"
+        }
+      ],
+      "states": [
+        {
+          "value": null,
+          "attributes": {},
+          "classes": [],
+          "styles": {}
+        },
+        {
+          "value": "javascript:alert(1)",
+          "attributes": {},
+          "classes": [],
+          "styles": {}
+        },
+        {
+          "value": "/images/ferrium.png",
+          "attributes": {
+            "data-ui-tooltip-image": "/images/ferrium.png"
+          },
+          "classes": [],
+          "styles": {}
+        }
+      ]
+    },
+    {
+      "name": "WebComponentRendererBase.Tooltip.cs#3: TooltipImagePlacement",
+      "site": "WebComponentRendererBase.Tooltip.cs#3",
+      "component": "patch-tooltip-image-placement",
+      "property": "TooltipImagePlacement",
+      "element": "root",
+      "targets": [
+        null,
+        "root"
+      ],
+      "attributes": [
+        "data-ui-tooltip-image-placement"
+      ],
+      "classes": [],
+      "styles": [],
+      "operations": [
+        {
+          "kind": "Attribute",
+          "name": "data-ui-tooltip-image-placement",
+          "converter": "tooltipImagePlacementAttribute"
+        }
+      ],
+      "states": [
+        {
+          "value": "Start",
+          "attributes": {},
+          "classes": [],
+          "styles": {}
+        },
+        {
+          "value": "Top",
+          "attributes": {
+            "data-ui-tooltip-image-placement": "top"
           },
           "classes": [],
           "styles": {}

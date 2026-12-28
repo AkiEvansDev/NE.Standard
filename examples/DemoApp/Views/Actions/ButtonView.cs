@@ -322,6 +322,30 @@ internal sealed class ButtonView : DemoComponentView, IUIViewDefinition
                         new ButtonComponent().SetVariant(UIButtonVariant.Primary).SetEnabled(false).SetTitle("Disabled")
                     ).SetWrap(true)
                 ),
+                DemoUI.CreateLabelled("Card tooltips (TooltipImagePlacement.Start vs Top)",
+                    UILayout.Row(8,
+                        new ButtonComponent("card-tooltip-start")
+                            .SetVariant(UIButtonVariant.Outline)
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Server))
+                            .SetTitle("Card · Start")
+                            .SetTooltipTitle("Harbour Gateway")
+                            .SetTooltipImage(DemoImages.SunsetRuins)
+                            .SetTooltip("64 × 64 px rounded square beside heading and **inline markup**."),
+                        new ButtonComponent("card-tooltip-top")
+                            .SetVariant(UIButtonVariant.Outline)
+                            .SetIcon(DemoIcons.Outline(DemoIcons.Region))
+                            .SetTitle("Card · Top")
+                            .SetTooltipTitle("Night Relay")
+                            .SetTooltipImage(DemoImages.NightStreet)
+                            .SetTooltipImagePlacement(UITooltipImagePlacement.Top)
+                            .SetTooltip("Centered 64 × 64 px square above centered heading and summary."),
+                        new ButtonComponent("card-tooltip-title")
+                            .SetVariant(UIButtonVariant.Ghost)
+                            .SetTitle("Heading + body")
+                            .SetTooltipTitle("Scheduled window")
+                            .SetTooltip("Starts at **02:00 UTC** across secondary replicas.")
+                    ).SetWrap(true)
+                ),
                 DemoUI.CreateDarkIsland(UILayout.Row(8,
                     new ButtonComponent().SetVariant(UIButtonVariant.Primary).SetIcon(DemoIcons.Outline(DemoIcons.Upload)).SetTitle("Dark Primary"),
                     new ButtonComponent().SetVariant(UIButtonVariant.Outline).SetTitle("Dark Outline"),

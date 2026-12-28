@@ -11,7 +11,9 @@ namespace NE.Standard.UI.Components.BuiltIns.Templates;
 /// the item's abilities (<see cref="IItemAbilitiesComponent"/>).
 /// </summary>
 [UIComponentPropertyBlock(typeof(IItemAbilitiesComponent))]
-public abstract partial class DefaultRowTemplate<TTemplate> : ContainerComponent<TTemplate>, IItemAbilitiesComponent, IPressableComponent
+[UIComponentPropertyBlock(typeof(ITooltipComponent))]
+[UIComponentPropertyBlock(typeof(IContextMenuButtonComponent))]
+public abstract partial class DefaultRowTemplate<TTemplate> : ContainerComponent<TTemplate>, IItemAbilitiesComponent, ITooltipComponent, IContextMenuButtonComponent, IPressableComponent
     where TTemplate : DefaultRowTemplate<TTemplate>, IUIComponentDefinition
 {
     /// <summary>
@@ -21,11 +23,12 @@ public abstract partial class DefaultRowTemplate<TTemplate> : ContainerComponent
     public bool? Editing { get; set; }
 
     /// <summary>
-    /// Initializes a row bound to its item's abilities; an item without them leaves every flag unset.
+    /// Initializes a row bound to its item's abilities and tooltip; an item without them leaves every property unset.
     /// </summary>
     protected DefaultRowTemplate() : base()
     {
         _ = this.BindItemAbilities();
+        _ = this.BindTooltip();
     }
 }
 

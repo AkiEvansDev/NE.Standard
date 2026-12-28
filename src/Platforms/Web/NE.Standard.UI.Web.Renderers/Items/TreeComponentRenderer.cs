@@ -79,15 +79,16 @@ public sealed class TreeComponentRenderer : ItemsCollectionRendererBase
         // The tree takes the focus whatever it chooses: the arrows fold and walk its rows.
         RenderSelection(context, root);
         var selectable = RenderSelectableRole(context, root);
+        var more = DrawsRowContextMenuButton(context);
         SelectionStyleRenderer.RenderSelectionStyle(context, root);
         RenderTemplates(context, root);
-        RegisterItemsTemplateMetadata(context, composite: CompositeItem, announcesSelection: selectable);
+        RegisterItemsTemplateMetadata(context, composite: CompositeItem, rowDecorator: more ? RowMoreDecorator : null, announcesSelection: selectable);
         RegisterItemsFilterSortMetadata(context);
-        RenderRows(context, root, selectable);
+        RenderRows(context, root, selectable, more);
     }
 
     /// <summary>Renders the rows into an inner host, the element that scrolls; the client's lookup searches descendants only, so the root cannot be it.</summary>
-    private static void RenderRows(WebRenderContext context, IHtmlElementBuilder root, bool selectable)
+    private static void RenderRows(WebRenderContext context, IHtmlElementBuilder root, bool selectable, bool more)
     {
         (IReadOnlyList<object?> items, var isBound) = ResolveItems(context);
 
@@ -107,7 +108,7 @@ public sealed class TreeComponentRenderer : ItemsCollectionRendererBase
             Dictionary<string, TreePlacement> placed = [with(StringComparer.Ordinal)];
 
             for (var i = 0; i < items.Count; i++)
-                RenderRow(context, host, items[i], placed, selected, selectable);
+                RenderRow(context, host, items[i], placed, selected, selectable, more);
         });
 
         RenderScrollFadeOverlay(context, root, FadeYClassName);
@@ -116,7 +117,7 @@ public sealed class TreeComponentRenderer : ItemsCollectionRendererBase
     /// <summary>Where a placed node stands: its level, whether it is on screen, and whether it is unfolded as authored.</summary>
     private readonly record struct TreePlacement(int Depth, bool Shown, bool Expanded);
 
-    private static void RenderRow(WebRenderContext context, IHtmlElementBuilder host, object? item, Dictionary<string, TreePlacement> placed, HashSet<string> selected, bool selectable)
+    private static void RenderRow(WebRenderContext context, IHtmlElementBuilder host, object? item, Dictionary<string, TreePlacement> placed, HashSet<string> selected, bool selectable, bool more)
     {
         ITreeNodeModel? node = item as ITreeNodeModel;
         var expanded = node?.Expanded == true;
@@ -151,6 +152,9 @@ public sealed class TreeComponentRenderer : ItemsCollectionRendererBase
             MarkSelected(row, item, selected, announce: selectable);
 
             RenderNamedTemplateSlot(context, row, item, TemplateNames.Node, NodeClassName, nameof(ITreeNodeModel.Kind));
+
+            if (more)
+                RenderRowContextMenuButton(context, row);
         });
     }
 }

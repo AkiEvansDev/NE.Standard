@@ -82,8 +82,8 @@ test("the page has no brand glow, and the bands over it repeat its plain ground"
     assert.match(declarations("[data-ui-region=\"header\"][data-ui-sticky]") ?? "", /background: var\(--ui-color-background\);/);
 });
 
-test("a disabled day reads at more than half its muted ink, and a month or an arrow past a bound reads the same at rest", () => {
-    assert.match(css, /\.ui-temporal-input__day:is\(:disabled, \[aria-disabled="true"\]\),\s*\.ui-temporal-input__month:is\(:disabled, \[aria-disabled="true"\]\),\s*\.ui-temporal-input__time-cell:is\(:disabled, \[aria-disabled="true"\]\),\s*\.ui-temporal-input__nav:is\(:disabled, \[aria-disabled="true"\]\) \{[^}]*color: var\(--ui-text-muted\);[^}]*opacity: var\(--ui-disabled-opacity\);/);
+test("a disabled day reads at more than half its muted ink, and a month, year or an arrow past a bound reads the same at rest", () => {
+    assert.match(css, /\.ui-temporal-input__day:is\(:disabled, \[aria-disabled="true"\]\),\s*\.ui-temporal-input__month:is\(:disabled, \[aria-disabled="true"\]\),\s*\.ui-temporal-input__year:is\(:disabled, \[aria-disabled="true"\]\),\s*\.ui-temporal-input__time-cell:is\(:disabled, \[aria-disabled="true"\]\),\s*\.ui-temporal-input__nav:is\(:disabled, \[aria-disabled="true"\]\) \{[^}]*color: var\(--ui-text-muted\);[^}]*opacity: var\(--ui-disabled-opacity\);/);
 });
 
 test("a period with its caption inside reads from the trailing edge, the spare width between the caption and the period", () => {

@@ -38,6 +38,9 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
     /// <summary>The client's row decorator that gives a row it builds its grip (<see cref="RenderRowGrip"/>).</summary>
     protected const string RowGripDecorator = "grip";
 
+    /// <summary>The client's row decorator that gives a composite row its trailing <c>⋮</c> button (<see cref="RenderRowContextMenuButton"/>).</summary>
+    protected const string RowMoreDecorator = "more";
+
     /// <summary>What a virtualized static host paints before the client runs; the client takes over from these rows and holds the rest as values.</summary>
     protected const int VirtualizedFirstPaintRows = 40;
 
@@ -200,7 +203,11 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
     protected static void RenderStampedRowAbilities(WebRenderContext context, IHtmlElementBuilder row, object? item)
     {
         if (ForStampedSlot(context, row, item, TemplateNames.Row) is WebRenderContext rowContext)
+        {
             ItemAbilitiesRenderer.RenderItemAbilities(rowContext, row);
+            RenderTooltip(rowContext, row);
+            RenderStampedContextMenu(rowContext, row);
+        }
     }
 
     /// <summary>Writes the chosen keys onto the host — JSON, so a pushed list and a chosen one are the same text.</summary>
@@ -563,6 +570,26 @@ public abstract class ItemsCollectionRendererBase : WebComponentRendererBase
             _ = grip.Attribute("aria-hidden", "true");
         });
     }
+
+    /// <summary>Whether the composite's <c>row</c> template slot requests an always-visible trailing <c>⋮</c> button (<see cref="IContextMenuButtonComponent.ShowContextMenuButton"/>).</summary>
+    protected static bool DrawsRowContextMenuButton(WebRenderContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        CompiledView view = context.ViewResolution.View;
+
+        return view.Graph.TryGetSlot(context.Node.ComponentId, UIComponentSlotKind.TemplateVariant, out UIComponentSlot? rowSlot, TemplateNames.Row)
+            && view.State.TryGetValue(rowSlot.RootComponentId, IContextMenuButtonComponent.ShowContextMenuButtonProperty, out CompiledUIPropertyValue? value)
+            && value?.Value is true;
+    }
+
+    /// <summary>Renders the trailing <c>⋮</c> button of a composite row whose <c>row</c> template turns <c>ShowContextMenuButton</c> on.</summary>
+    protected static void RenderRowContextMenuButton(WebRenderContext context, IHtmlElementBuilder row)
+        => RenderContextMenuTriggerButton(context, row, WebClassNames.RowMore);
+
+    /// <summary>Joins the active client row decorators for a composite row (<see cref="RowGripDecorator"/>, <see cref="RowMoreDecorator"/>).</summary>
+    protected static string? CombineRowDecorators(bool grip, bool more)
+        => grip && more ? $"{RowGripDecorator} {RowMoreDecorator}" : grip ? RowGripDecorator : more ? RowMoreDecorator : null;
 
     /// <summary>
     /// The inner element the items go in, not the root, since the client resolves it with <c>querySelector</c>, which searches

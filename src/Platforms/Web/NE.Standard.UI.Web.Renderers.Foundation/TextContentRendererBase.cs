@@ -117,10 +117,10 @@ public abstract class TextContentRendererBase : WebComponentRendererBase
     ];
 
     /// <summary>
-    /// The operation a control's tooltip names it by: the tooltip's words as the <c>aria-label</c> of the element
-    /// <see cref="TooltipNamedAttribute"/> marks, while the control shows no title — its plain text, never the Markdown source.
+    /// The operation a control's tooltip or tooltip card title names it by: the plain text as the <c>aria-label</c> of the element
+    /// <see cref="TooltipNamedAttribute"/> marks, while the control shows no title.
     /// </summary>
-    public static WebDomOperation TooltipNameOperation { get; } = WebDomOperation.Attribute("aria-label", TooltipNamedUntitledTarget, WebDomConverters.InlineMarkupPlainText, optional: true);
+    public static WebDomOperation TooltipNameOperation { get; } = WebDomOperation.Custom(TooltipNameOperationKind, "aria-label", TooltipNamedUntitledTarget, optional: true);
     private static readonly WebDomOperation[] DescriptionOperations = [WebDomOperation.Markup(), WebDomOperation.ToggleAttribute(WebAttributes.TextDescription, target: "root", condition: WebValueCondition.HasText)];
     private static readonly WebBadgeRenderOptions TextBadgeOptions = new()
     {

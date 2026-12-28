@@ -439,6 +439,10 @@ internal sealed partial class MenuController() : DemoStandardController
         => RichGroup.Select(id);
 
     [UICommand]
+    public void RunRichEntryAction(string action, string id)
+        => RichGroup.RecordAction(action, id);
+
+    [UICommand]
     public void TogglePinnedServerContext()
         => RichGroup.TogglePin();
 }
@@ -470,6 +474,9 @@ internal sealed partial class RichMenuGroupContext : DemoGroupContext
 
         LogEvent($"Selected environment '{id}'");
     }
+
+    public void RecordAction(string action, string id)
+        => LogEvent($"Ran '{action}' on '{id}'");
 
     public void TogglePin()
     {

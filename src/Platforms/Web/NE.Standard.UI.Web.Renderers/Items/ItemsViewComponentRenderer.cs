@@ -119,6 +119,12 @@ public sealed class ItemsViewComponentRenderer : ItemsCollectionRendererBase
         if (!PassiveTypeKeys.Contains(node.TypeKey))
             return true;
 
+        if (view.State.TryGetValue(componentId, IContextMenuButtonComponent.ShowContextMenuButtonProperty, out CompiledUIPropertyValue? moreButton)
+            && moreButton?.Value is true)
+        {
+            return true;
+        }
+
         foreach (UIComponentId child in node.Children)
         {
             if (HoldsControl(view, child))

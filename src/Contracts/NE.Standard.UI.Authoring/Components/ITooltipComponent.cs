@@ -15,6 +15,21 @@ public interface ITooltipComponent : ITooltipModel, IVisualComponent
     static UIProperty TooltipProperty { get; } = new(nameof(Tooltip));
 
     /// <summary>
+    /// Gets the registered property key for <see cref="ITooltipModel.TooltipTitle"/>.
+    /// </summary>
+    static UIProperty TooltipTitleProperty { get; } = new(nameof(TooltipTitle));
+
+    /// <summary>
+    /// Gets the registered property key for <see cref="ITooltipModel.TooltipImage"/>.
+    /// </summary>
+    static UIProperty TooltipImageProperty { get; } = new(nameof(TooltipImage));
+
+    /// <summary>
+    /// Gets the registered property key for <see cref="ITooltipModel.TooltipImagePlacement"/>.
+    /// </summary>
+    static UIProperty TooltipImagePlacementProperty { get; } = new(nameof(TooltipImagePlacement));
+
+    /// <summary>
     /// Gets the registered property key for <see cref="ITooltipModel.TooltipPlacement"/>.
     /// </summary>
     static UIProperty TooltipPlacementProperty { get; } = new(nameof(TooltipPlacement));

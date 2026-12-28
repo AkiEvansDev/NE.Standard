@@ -17,7 +17,8 @@ namespace NE.Standard.UI.Components.BuiltIns.Items;
 [UIComponentPropertyDefault(nameof(ITextComponent.TitleType), nameof(DefaultTitleType))]
 [UIComponentPropertyDefault(nameof(ITextComponent.TitleColor), nameof(DefaultTitleColor))]
 [UIComponentPropertyDefault(nameof(ITextComponent.BadgePlacement), nameof(DefaultBadgePlacement))]
-public abstract partial class TreeNodeComponent<T> : TextComponent<T>
+[UIComponentPropertyBlock(typeof(IContextMenuButtonComponent))]
+public abstract partial class TreeNodeComponent<T> : TextComponent<T>, IContextMenuButtonComponent
     where T : TreeNodeComponent<T>, IUIComponentDefinition
 {
     private static readonly UIThemeColor DefaultIconColor = UIThemeColor.Default;

@@ -41,7 +41,13 @@ internal sealed partial class DemoDeploymentRow : RecursiveObservable, IBindable
     [RecursiveMember]
     public partial string? Icon { get; set; }
 
-    public static DemoDeploymentRow Create(string id, string service, string region, int replicas, string status, UIBadgeVariant statusVariant, string icon, string version = "v2.4.0", string latency = "18 ms", string updated = "12m ago")
+    [RecursiveMember]
+    public partial string? PreviewImage { get; set; }
+
+    [RecursiveMember]
+    public partial string? Summary { get; set; }
+
+    public static DemoDeploymentRow Create(string id, string service, string region, int replicas, string status, UIBadgeVariant statusVariant, string icon, string version = "v2.4.0", string latency = "18 ms", string updated = "12m ago", string? previewImage = null, string? summary = null)
         => new()
         {
             Id = id,
@@ -53,21 +59,23 @@ internal sealed partial class DemoDeploymentRow : RecursiveObservable, IBindable
             Status = status,
             Updated = updated,
             StatusVariant = statusVariant,
-            Icon = icon
+            Icon = icon,
+            PreviewImage = previewImage,
+            Summary = summary
         };
 
     /// <summary>The eight deployments every table page starts from.</summary>
     public static List<DemoDeploymentRow> CreateDeployments()
         =>
         [
-            Create("billing", "Billing", "eu-west", 12, "Healthy", UIBadgeVariant.Success, DemoIcons.Shield, "v2.5.0", "14 ms", "4m ago"),
-            Create("panel", "Panel", "eu-west", 4, "Healthy", UIBadgeVariant.Success, DemoIcons.LayoutDashboard, "v1.18.2", "22 ms", "18m ago"),
-            Create("dns", "DNS", "eu-west", 2, "Degraded", UIBadgeVariant.Warning, DemoIcons.Link, "v3.2.0", "184 ms", "2m ago"),
-            Create("mail-relay", "Mail Relay", "us-east", 1, "Paused", UIBadgeVariant.Surface, DemoIcons.Mail, "v2.1.4", "—", "3h ago"),
-            Create("metrics", "Metrics", "us-east", 3, "Healthy", UIBadgeVariant.Success, DemoIcons.FileText, "v4.0.2", "9 ms", "12m ago"),
-            Create("status-page", "Status Page", "us-east", 2, "Healthy", UIBadgeVariant.Success, DemoIcons.Bell, "v1.9.5", "18 ms", "41m ago"),
-            Create("scheduler", "Scheduler", "ap-south", 1, "Healthy", UIBadgeVariant.Success, DemoIcons.Clock, "v2.8.0", "31 ms", "1h ago"),
-            Create("audit-log", "Audit Log", "ap-south", 2, "Failing", UIBadgeVariant.Danger, DemoIcons.History, "v1.4.3", "Timeout", "Just now"),
+            Create("billing", "Billing", "eu-west", 12, "Healthy", UIBadgeVariant.Success, DemoIcons.Shield, "v2.5.0", "14 ms", "4m ago", DemoImages.HarbourSky, "Ledger & settlement workers across **12 replicas** in `eu-west`."),
+            Create("panel", "Panel", "eu-west", 4, "Healthy", UIBadgeVariant.Success, DemoIcons.LayoutDashboard, "v1.18.2", "22 ms", "18m ago", DemoImages.NightStreet, "Operator control console serving regional SignalR hubs."),
+            Create("dns", "DNS", "eu-west", 2, "Degraded", UIBadgeVariant.Warning, DemoIcons.Link, "v3.2.0", "184 ms", "2m ago", DemoImages.SunsetRuins, "Authoritative edge resolvers — **elevated p95** during zone sync."),
+            Create("mail-relay", "Mail Relay", "us-east", 1, "Paused", UIBadgeVariant.Surface, DemoIcons.Mail, "v2.1.4", "—", "3h ago", DemoImages.MeteorShore, "Transactional outbound queue held for maintenance window."),
+            Create("metrics", "Metrics", "us-east", 3, "Healthy", UIBadgeVariant.Success, DemoIcons.FileText, "v4.0.2", "9 ms", "12m ago", DemoImages.HarbourSky, "Time-series ingestion and roll-up store (`us-east`)."),
+            Create("status-page", "Status Page", "us-east", 2, "Healthy", UIBadgeVariant.Success, DemoIcons.Bell, "v1.9.5", "18 ms", "41m ago", DemoImages.Avatar, "Public health feed isolated from primary control plane."),
+            Create("scheduler", "Scheduler", "ap-south", 1, "Healthy", UIBadgeVariant.Success, DemoIcons.Clock, "v2.8.0", "31 ms", "1h ago", DemoImages.NightStreet, "Leader-elected cron coordinator in `ap-south`."),
+            Create("audit-log", "Audit Log", "ap-south", 2, "Failing", UIBadgeVariant.Danger, DemoIcons.History, "v1.4.3", "Timeout", "Just now", DemoImages.SunsetRuins, "Immutable append stream — **replica quorum lost** in `ap-south`."),
         ];
 }
 

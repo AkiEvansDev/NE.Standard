@@ -148,6 +148,38 @@ public sealed class UITestPageRegressionTests
         Assert.Equal((30m, 40m), (controller.BandStart, controller.BandEnd));
     }
 
+    [Fact]
+    public async Task MenuFooterRowsResolveAndDrawerClosesOnlyOnLeafItemChoices()
+    {
+        await using UITestApp app = CreateApp();
+        UITestPage page = await app.OpenAsync(Route, cancellationToken: TestContext.Current.CancellationToken);
+        UITestPageRegressionController controller = page.Controller<UITestPageRegressionController>();
+        UIClientComponent nav = page.Component("drawer-menu");
+
+        Assert.Equal(["run", "section", "divider", "pin-check", "account", "prefs"], [.. System.Linq.Enumerable.Select(nav.Rows, static r => r.Key)]);
+
+        page.SetViewportWidth(480);
+        _ = await page.OpenDrawerAsync(UISide.Left, TestContext.Current.CancellationToken);
+        Assert.True(page.IsDrawerOpen(UISide.Left));
+
+        // Check items and submenu group headers keep the drawer open.
+        _ = await nav.Row("pin-check").ClickAsync(TestContext.Current.CancellationToken);
+        Assert.True(page.IsDrawerOpen(UISide.Left));
+
+        _ = await nav.Row("account").ClickAsync(TestContext.Current.CancellationToken);
+        Assert.True(page.IsDrawerOpen(UISide.Left));
+
+        // A leaf item inside Footer (or under a Footer submenu) dispatches OnItemClick and closes the drawer.
+        _ = await nav.Row("profile").ClickAsync(TestContext.Current.CancellationToken);
+        Assert.False(page.IsDrawerOpen(UISide.Left));
+        Assert.Contains("profile", controller.ClickedRows);
+
+        _ = await page.OpenDrawerAsync(UISide.Left, TestContext.Current.CancellationToken);
+        _ = await nav.Row("prefs").ClickAsync(TestContext.Current.CancellationToken);
+        Assert.False(page.IsDrawerOpen(UISide.Left));
+        Assert.Contains("prefs", controller.ClickedRows);
+    }
+
     private static UITestApp CreateApp()
         => UITestApp.Create<UITestStartup>(
             static services => services.AddTransient(static _ => new UITestPageRegressionController()),
@@ -253,6 +285,23 @@ internal sealed partial class UITestPageRegressionController : UIControllerBase
 internal sealed class UITestPageRegressionView : UIViewBase, IUIViewDefinition
 {
     public static string ViewKey => "test.page-regressions";
+
+    public override UIViewOptions Options => new() { SideDrawers = UISideDrawers.BelowMd };
+
+    protected override IVisualComponent CreateLeftSide()
+        => new MenuComponent("drawer-menu")
+            .BindItems(nameof(UITestPageRegressionController.MenuEntries))
+            .OnItemClickWithItemKey(nameof(UITestPageRegressionController.RowClicked))
+            .AddFooterItems(
+                new MenuItem { Id = "pin-check", Title = "Pin", Kind = UIMenuItemKind.Check },
+                new MenuItem
+                {
+                    Id = "account",
+                    Title = "Account",
+                    Items = { new MenuItem { Id = "profile", Title = "Profile" } }
+                },
+                new MenuItem { Id = "prefs", Title = "Preferences" }
+            );
 
     protected override IVisualComponent CreateContent()
         => new StackPanelComponent()

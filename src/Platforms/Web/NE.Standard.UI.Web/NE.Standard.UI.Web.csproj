@@ -69,10 +69,11 @@
     <WebClientOutput Include="$(WebClientWorker)" />
   </ItemGroup>
 
-  <!-- OFL 1.1 asks that the licence travel with the font, so it does. -->
+  <!-- Font licences travel with the embedded faces in the package. -->
   <ItemGroup>
     <None Include="THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="\" />
     <None Include="Client\fonts\LICENSE-geist.txt" Pack="true" PackagePath="\LICENSE-geist.txt" />
+    <None Include="Client\fonts\LICENSE-lucide.txt" Pack="true" PackagePath="\LICENSE-lucide.txt" />
     <None Include="Client\fonts\LICENSE-material-symbols.txt" Pack="true" PackagePath="\LICENSE-material-symbols.txt" />
   </ItemGroup>
 

@@ -29,11 +29,13 @@ public static partial class UIStrings
     public const string SliderFrom = "ui.slider.from";
     public const string SliderTo = "ui.slider.to";
 
-    /// <summary>A calendar's arrows, by the page they turn: a month in the days, a year in the months.</summary>
+    /// <summary>A calendar's arrows, by the page they turn: a month in the days, a year in the months, a decade in the years.</summary>
     public const string PickerPreviousMonth = "ui.picker.month.previous";
     public const string PickerNextMonth = "ui.picker.month.next";
     public const string PickerPreviousYear = "ui.picker.year.previous";
     public const string PickerNextYear = "ui.picker.year.next";
+    public const string PickerPreviousDecade = "ui.picker.decade.previous";
+    public const string PickerNextDecade = "ui.picker.decade.next";
 
     /// <summary>The letter a year's digits read as in a date field's placeholder: <c>yyyy</c>, <c>гггг</c>.</summary>
     public const string PickerLetterYear = "ui.picker.letter.year";
@@ -298,6 +300,8 @@ public static partial class UIStrings
         [PickerNextMonth] = "Next month",
         [PickerPreviousYear] = "Previous year",
         [PickerNextYear] = "Next year",
+        [PickerPreviousDecade] = "Previous decade",
+        [PickerNextDecade] = "Next decade",
         [PickerHours] = "Hours",
         [PickerMinutes] = "Minutes",
         [PickerSeconds] = "Seconds",
