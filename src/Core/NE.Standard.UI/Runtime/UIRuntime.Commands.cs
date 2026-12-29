@@ -157,15 +157,10 @@ internal sealed partial class UIRuntime
         if (metadata.ConcurrencyMode == UICommandConcurrencyMode.Background)
             return await ProcessEventCoreAsync(invoker, request, metadata.Name, compiledEvent, offered, "ProcessBackgroundCommand", detach: request.RequestId is not null, maxRuns: metadata.MaxConcurrent, cancellationToken).ConfigureAwait(false);
 
-        await _exclusiveCommandLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            return await ProcessEventCoreAsync(invoker, request, metadata.Name, compiledEvent, offered, "ProcessExclusiveCommand", detach: false, maxRuns: 0, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = _exclusiveCommandLock.Release();
-        }
+        return await RunHoldingCommandTurnAsync(
+            () => ProcessEventCoreAsync(invoker, request, metadata.Name, compiledEvent, offered, "ProcessExclusiveCommand", detach: false, maxRuns: 0, cancellationToken),
+            cancellationToken
+        ).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -730,6 +725,7 @@ internal sealed partial class UIRuntime
 
             commandResult = WithFailureNotification(ResolveRuntimeCommandResult(commandResult), exception: null);
             commandResult.Validate();
+            RefreshInvokerNavigationFromEffects(invoker, commandResult.Effects);
 
             ServerChangeSet changes = await AnswerAsync(invoker.Instance.Id, cancellationToken).ConfigureAwait(false);
 
@@ -794,6 +790,7 @@ internal sealed partial class UIRuntime
                 _ = await FlushAsync(DrainTarget.Dispatched, cancellationToken).ConfigureAwait(false);
 
             invoker = reattached;
+            RefreshInvokerNavigationFromEffects(invoker, result.Command.Effects);
             result = result with { Changes = PageStateOf(result.Changes) };
         }
 
@@ -888,6 +885,9 @@ internal sealed partial class UIRuntime
 
         if (exception is UICommandBusyException)
             return _application.ErrorHandling.CommandBusyMessage;
+
+        if (exception is UICommandRateLimitedException)
+            return _application.ErrorHandling.CommandRateLimitedMessage;
 
         if (exception is UnauthorizedAccessException)
             return _application.ErrorHandling.CommandRefusedMessage;

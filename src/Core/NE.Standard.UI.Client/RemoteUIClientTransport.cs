@@ -456,8 +456,11 @@ public sealed partial class RemoteUIClientTransport : IUIClientTransport
             return _fatalFault is not null;
     }
 
-    private void RecordFatalFault(Exception exception)
+    internal void RecordFatalFault(Exception exception)
     {
+        if (_closed)
+            return;
+
         lock (_stateSync)
             _fatalFault ??= exception;
 
@@ -507,8 +510,8 @@ public sealed partial class RemoteUIClientTransport : IUIClientTransport
                 throw new InvalidOperationException($"The server requested a page reload for '{Route}' before the hub attached; reopen the page.");
 
             RecordAttached(firstAttach.Runtime);
-            ServerChangeSet hydrated = await ResolveStagedUpdatesAsync(_initialChanges, cancellationToken).ConfigureAwait(false);
-            ServerChangeSet delta = await ResolveStagedUpdatesAsync(firstAttach.InitialChanges, cancellationToken).ConfigureAwait(false);
+            ServerChangeSet hydrated = await ResolveStagedUpdatesAsync(_initialChanges, cancellationToken, allowResyncFallback: false).ConfigureAwait(false);
+            ServerChangeSet delta = await ResolveStagedUpdatesAsync(firstAttach.InitialChanges, cancellationToken, allowResyncFallback: false).ConfigureAwait(false);
             ServerChangeSet combined = delta.Updates.Length == 0
                 ? hydrated
                 : hydrated.Updates.Length == 0
@@ -530,7 +533,7 @@ public sealed partial class RemoteUIClientTransport : IUIClientTransport
         }
 
         RecordAttached(resyncAttach.Runtime ?? _runtimeStamp);
-        ServerChangeSet resynced = await ResolveStagedUpdatesAsync(resyncAttach.InitialChanges, cancellationToken).ConfigureAwait(false);
+        ServerChangeSet resynced = await ResolveStagedUpdatesAsync(resyncAttach.InitialChanges, cancellationToken, allowResyncFallback: false).ConfigureAwait(false);
         await PrefetchChangeSetWordsAsync(resynced, cancellationToken).ConfigureAwait(false);
         return resynced;
     }

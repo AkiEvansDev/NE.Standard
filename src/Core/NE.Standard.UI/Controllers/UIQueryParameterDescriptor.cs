@@ -154,9 +154,9 @@ internal sealed class UIQueryParameterDescriptor
         if (_isStringList)
             return CoerceStringList(raw, out var values) ? values : CloneDefault(defaultValue);
 
-        var candidate = raw is string[] { Length: > 0 } multi ? multi[^1] : raw;
+        var candidate = UnwrapFirstScalar(raw);
 
-        if (candidate is string { Length: 0 })
+        if (candidate is null or string { Length: 0 })
             return CloneDefault(defaultValue);
 
         return RecursiveValueCoercion.TryCoerce(candidate, PropertyType, out var coerced)
@@ -167,18 +167,27 @@ internal sealed class UIQueryParameterDescriptor
     private static object? CloneDefault(object? defaultValue)
         => defaultValue is string[] array ? (string[])array.Clone() : defaultValue;
 
+    private static object? UnwrapFirstScalar(object raw)
+        => raw switch
+        {
+            string text => text,
+            string[] strings => strings.Length == 0 ? null : strings[0],
+            IReadOnlyList<string> strings => strings.Count == 0 ? null : strings[0],
+            IReadOnlyList<object?> list => list.Count == 0 ? null : list[0],
+            Array array => array.Length == 0 ? null : array.GetValue(0),
+            _ => raw
+        };
+
     private static string? ExtractScalarString(object raw)
     {
-        if (raw is string text)
-            return text;
+        var scalar = UnwrapFirstScalar(raw);
 
-        if (raw is string[] strings)
-            return strings.Length == 0 ? null : strings[^1];
-
-        if (raw is IReadOnlyList<object?> list)
-            return list.Count == 0 || list[^1] is null ? null : FormatScalar(list[^1]!);
-
-        return FormatScalar(raw);
+        return scalar switch
+        {
+            null => null,
+            string text => text,
+            _ => FormatScalar(scalar)
+        };
     }
 
     private static bool CoerceStringList(object raw, out string[]? values)

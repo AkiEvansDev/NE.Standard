@@ -34,6 +34,7 @@ public static class TextLengthComponentExtensions
         ValidateMaxLength(maxLength);
 
         component.MaxLength = maxLength;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(ITextLengthComponent.MaxLengthProperty);
         return component;
     }
 

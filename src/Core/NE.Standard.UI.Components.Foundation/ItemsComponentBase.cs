@@ -106,6 +106,7 @@ public abstract partial class ItemsComponentBase<TComponent, TItem>(string? id =
 
         _itemsAuthored = true;
         _items.Add(item);
+        RemoveNonOptionalBinding(IItemsComponent.ItemsProperty);
         OnItemsChanged();
         return Self;
     }
@@ -130,6 +131,7 @@ public abstract partial class ItemsComponentBase<TComponent, TItem>(string? id =
 
         _itemsAuthored = true;
         _items.AddRange(buffer);
+        RemoveNonOptionalBinding(IItemsComponent.ItemsProperty);
         OnItemsChanged();
         return Self;
     }
@@ -155,6 +157,7 @@ public abstract partial class ItemsComponentBase<TComponent, TItem>(string? id =
         _itemsAuthored = true;
         _items.Clear();
         _items.AddRange(buffer);
+        RemoveNonOptionalBinding(IItemsComponent.ItemsProperty);
         OnItemsChanged();
 
         return Self;

@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
@@ -5,12 +7,15 @@ using NE.Standard.UI.Abstractions.Binding.Properties;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
+using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.Foundation;
 using NE.Standard.UI.Controllers;
 using NE.Standard.UI.Primitives.Annotations;
 using NE.Standard.UI.Primitives.Binding;
+using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Shell.Hosting;
 using NE.Standard.UI.Shell.Updates.Client;
 using NE.Standard.UI.Shell.Updates.Server;
@@ -34,6 +39,36 @@ internal sealed partial class UITestWriteCheckController : UIControllerBase
 
     [RecursiveMember]
     public partial double? Split { get; set; } = 0.4;
+
+    [RecursiveMember]
+    public partial string? AvatarUrl { get; set; } = "/img/avatar.png";
+
+    [RecursiveMember]
+    public partial string? AvatarSelectionId { get; set; }
+
+    [RecursiveMember]
+    public partial IReadOnlyList<string>? AvatarSelectionIds { get; set; }
+
+    [RecursiveMember]
+    public partial string? ShelfUrl { get; set; } = "/img/shelf.png";
+
+    [RecursiveMember]
+    public partial string? ShelfSelectionId { get; set; }
+
+    [RecursiveMember]
+    public partial IReadOnlyList<string>? ShelfSelectionIds { get; set; }
+
+    [RecursiveMember]
+    public partial string? PaneOrder { get; set; } = "chat,tasks";
+
+    [RecursiveMember]
+    public partial DateOnly? PickedDay { get; set; } = new DateOnly(2026, 9, 10);
+
+    [RecursiveMember]
+    public partial DateOnly? PickedEndDay { get; set; } = new DateOnly(2026, 9, 14);
+
+    [RecursiveMember]
+    public partial bool? Pinned { get; set; } = true;
 }
 
 /// <summary>A level the page may write from one to three, and a note it holds to nothing.</summary>
@@ -90,6 +125,32 @@ internal sealed class UITestWriteCheckView : UIViewBase, IUIViewDefinition
                 .AddChild(new TextComponent().SetTitle("left").SetPlacement(1, 1, 11, 1))
                 .AddChild(new GridSplitterComponent("splitter").SetPlacement(12, 1, 1, 1).BindPosition(nameof(UITestWriteCheckController.Split)))
                 .AddChild(new TextComponent().SetTitle("right").SetPlacement(13, 1, 12, 1))
+            )
+            .AddChild(new ImageInputComponent("single-avatar")
+                .SetVariant(UIImageInputVariant.Avatar)
+                .BindValue(nameof(UITestWriteCheckController.AvatarUrl))
+                .BindSelectionId(nameof(UITestWriteCheckController.AvatarSelectionId))
+                .BindSelectionIds(nameof(UITestWriteCheckController.AvatarSelectionIds))
+            )
+            .AddChild(new FileInputComponent("file-shelf")
+                .SetVariant(UIFileInputVariant.Tiles)
+                .BindValue(nameof(UITestWriteCheckController.ShelfUrl))
+                .BindSelectionId(nameof(UITestWriteCheckController.ShelfSelectionId))
+                .BindSelectionIds(nameof(UITestWriteCheckController.ShelfSelectionIds))
+            )
+            .AddChild(new PaneContainerComponent("panes")
+                .BindLayout(nameof(UITestWriteCheckController.PaneOrder))
+                .AddPane("chat", new UIGridPlacement(1, 1, 12, 1), new TextComponent().SetTitle("Chat"))
+                .AddPane("tasks", new UIGridPlacement(13, 1, 12, 1), new TextComponent().SetTitle("Tasks"))
+            )
+            .AddChild(new CalendarComponent("calendar")
+                .SetIsRange(true)
+                .BindValue(nameof(UITestWriteCheckController.PickedDay))
+                .BindEndValue(nameof(UITestWriteCheckController.PickedEndDay))
+            )
+            .AddChild(new ButtonComponent("toggle-btn")
+                .SetTitle("Pin")
+                .BindPressed(nameof(UITestWriteCheckController.Pinned))
             );
 }
 
@@ -100,6 +161,10 @@ internal sealed class UITestWriteCheckView : UIViewBase, IUIViewDefinition
 public sealed class UIClientWriteCheckTests
 {
     private const string Route = "/write-check";
+
+    private static readonly string[] SingleHandle = ["sel-1"];
+    private static readonly string[] BlankShelfHandles = ["sel-1", " "];
+    private static readonly string[] ValidShelfHandles = ["sel-1", "sel-2"];
 
     [Fact]
     public async Task AValueTheComponentDoesNotOfferIsRefused()
@@ -189,6 +254,77 @@ public sealed class UIClientWriteCheckTests
         _ = await WriteAsync(testHost, resolution, "splitter", GridSplitterComponent.PositionProperty, null);
 
         Assert.Null(controller.Split);
+    }
+
+    [Fact]
+    public async Task FileAndImagePickersRefuseDisplayValueAndVariantMismatchedSelectionHandles()
+    {
+        using UITestHost testHost = CreateHost();
+        (RuntimeResolution resolution, UITestWriteCheckController controller) = await AttachAsync(testHost);
+
+        ServerChangeSet forgedUrl = await WriteAsync(testHost, resolution, "single-avatar", IInputComponent.ValueProperty, "https://attacker.example/x.png");
+        Assert.Equal("/img/avatar.png", controller.AvatarUrl);
+        Assert.Equal("/img/avatar.png", Assert.Single(forgedUrl.Updates.OfType<ServerValueUIUpdate>()).Value);
+
+        ServerChangeSet wrongListHandle = await WriteAsync(testHost, resolution, "single-avatar", IFilePickerInputComponent.SelectionIdsProperty, SingleHandle);
+        Assert.Null(controller.AvatarSelectionIds);
+        _ = Assert.Single(wrongListHandle.Updates.OfType<ServerValueUIUpdate>());
+
+        _ = await WriteAsync(testHost, resolution, "single-avatar", IFilePickerInputComponent.SelectionIdProperty, "sel-1");
+        Assert.Equal("sel-1", controller.AvatarSelectionId);
+
+        ServerChangeSet forgedShelfValue = await WriteAsync(testHost, resolution, "file-shelf", IInputComponent.ValueProperty, "bundle.zip");
+        Assert.Equal("/img/shelf.png", controller.ShelfUrl);
+        _ = Assert.Single(forgedShelfValue.Updates.OfType<ServerValueUIUpdate>());
+
+        ServerChangeSet wrongSingleHandle = await WriteAsync(testHost, resolution, "file-shelf", IFilePickerInputComponent.SelectionIdProperty, "sel-1");
+        Assert.Null(controller.ShelfSelectionId);
+        _ = Assert.Single(wrongSingleHandle.Updates.OfType<ServerValueUIUpdate>());
+
+        ServerChangeSet blankShelfHandle = await WriteAsync(testHost, resolution, "file-shelf", IFilePickerInputComponent.SelectionIdsProperty, BlankShelfHandles);
+        Assert.Null(controller.ShelfSelectionIds);
+        _ = Assert.Single(blankShelfHandle.Updates.OfType<ServerValueUIUpdate>());
+
+        _ = await WriteAsync(testHost, resolution, "file-shelf", IFilePickerInputComponent.SelectionIdsProperty, ValidShelfHandles);
+        Assert.Equal(["sel-1", "sel-2"], controller.ShelfSelectionIds);
+    }
+
+    [Fact]
+    public async Task PaneContainerCalendarAndToggleButtonRefuseMalformedWrites()
+    {
+        using UITestHost testHost = CreateHost();
+        (RuntimeResolution resolution, UITestWriteCheckController controller) = await AttachAsync(testHost);
+
+        foreach (var badLayout in new[] { "", "chat", "chat,chat", "chat,unknown", "chat,tasks,extra" })
+        {
+            ServerChangeSet refusedLayout = await WriteAsync(testHost, resolution, "panes", PaneContainerComponent.LayoutProperty, badLayout);
+            Assert.Equal("chat,tasks", controller.PaneOrder);
+            Assert.Equal("chat,tasks", Assert.Single(refusedLayout.Updates.OfType<ServerValueUIUpdate>()).Value);
+        }
+
+        _ = await WriteAsync(testHost, resolution, "panes", PaneContainerComponent.LayoutProperty, "tasks,chat");
+        Assert.Equal("tasks,chat", controller.PaneOrder);
+
+        _ = await WriteAsync(testHost, resolution, "panes", PaneContainerComponent.LayoutProperty, null);
+        Assert.Null(controller.PaneOrder);
+
+        ServerChangeSet clearedCalendar = await WriteAsync(testHost, resolution, "calendar", IInputComponent.ValueProperty, null);
+        Assert.Equal(new DateOnly(2026, 9, 10), controller.PickedDay);
+        _ = Assert.Single(clearedCalendar.Updates.OfType<ServerValueUIUpdate>());
+
+        // Range calendar's first click legitimately clears EndValue while setting a valid start day.
+        _ = await WriteAsync(testHost, resolution, "calendar", IPeriodInputComponent.EndValueProperty, null);
+        Assert.Null(controller.PickedEndDay);
+
+        _ = await WriteAsync(testHost, resolution, "calendar", IInputComponent.ValueProperty, "2026-09-12");
+        Assert.Equal(new DateOnly(2026, 9, 12), controller.PickedDay);
+
+        ServerChangeSet clearedToggle = await WriteAsync(testHost, resolution, "toggle-btn", ButtonComponent.PressedProperty, null);
+        Assert.Equal(true, controller.Pinned);
+        Assert.Equal(true, Assert.Single(clearedToggle.Updates.OfType<ServerValueUIUpdate>()).Value);
+
+        _ = await WriteAsync(testHost, resolution, "toggle-btn", ButtonComponent.PressedProperty, false);
+        Assert.Equal(false, controller.Pinned);
     }
 
     private static UITestHost CreateHost()

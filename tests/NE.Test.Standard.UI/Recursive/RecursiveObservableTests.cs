@@ -414,6 +414,25 @@ public sealed class RecursiveObservableTests
         UnconstrainedWrapperModel<int> numberWrapper = new() { Value = 8 };
         Assert.False(numberWrapper.TrySetRecursiveValue("Value", null));
         Assert.Equal(8, numberWrapper.Value);
+
+        AnnotatedNullableWrapperModel<int> annotatedInt = new() { Value = 42 };
+        Assert.False(annotatedInt.TrySetRecursiveValue("Value", null));
+        Assert.Equal(42, annotatedInt.Value);
+
+        AnnotatedNullableWrapperModel<string> annotatedString = new() { Value = "hello" };
+        Assert.True(annotatedString.TrySetRecursiveValue("Value", null));
+        Assert.Null(annotatedString.Value);
+
+        ParameterNameCollisionModel collision = new();
+        Assert.True(collision.TrySetRecursiveValue("offset", 20));
+        Assert.True(collision.TrySetRecursiveValue("value", "ok"));
+        Assert.True(collision.TrySetRecursiveValue("event", 6));
+        Assert.Equal(20, collision.offset);
+        Assert.Equal("ok", collision.value);
+        Assert.Equal(6, collision.@event);
+        Assert.Equal(20, collision.GetRecursiveValue("offset"));
+        Assert.Equal("ok", collision.GetRecursiveValue("value"));
+        Assert.Equal(6, collision.GetRecursiveValue("event"));
     }
 
     [Fact]
@@ -437,5 +456,45 @@ public sealed class RecursiveObservableTests
         RecursiveChange[] countChanges = [.. root.Notifications.FindAll(static c => c.Path.ToString() == "Child.KeyedItems.Count")];
         Assert.Equal(4, countChanges.Length);
         Assert.Same(countChanges[2], countChanges[3]);
+    }
+
+    [Fact]
+    public void SelfAndAncestorCyclesAreRefusedBeforeMutatingOwners()
+    {
+        LinkedNodeModel first = new("a");
+        LinkedNodeModel second = new("b");
+        LinkedNodeModel third = new("c");
+
+        _ = Assert.Throws<InvalidOperationException>(() => first.Next = first);
+        Assert.Null(first.Next);
+
+        first.Next = second;
+        second.Next = third;
+
+        _ = Assert.Throws<InvalidOperationException>(() => second.Next = first);
+        Assert.Same(third, second.Next);
+
+        _ = Assert.Throws<InvalidOperationException>(() => third.Next = first);
+        Assert.Null(third.Next);
+    }
+
+    [Fact]
+    public void MultiItemCollectionBatchesRejectChildlessLeafSharedWithFollowingItemAtomically()
+    {
+        RecursiveCollection<ManualChildItem> items = [new ManualChildItem("seed")];
+        ManualChildItem sharedLeaf = new("leaf");
+        ManualChildItem holder = new("holder", sharedLeaf);
+
+        _ = Assert.Throws<InvalidOperationException>(() => items.AddRange([sharedLeaf, holder]));
+        Assert.Equal("seed", Assert.Single(items).Id);
+
+        _ = Assert.Throws<InvalidOperationException>(() => items.ReplaceAll([sharedLeaf, holder]));
+        Assert.Equal("seed", Assert.Single(items).Id);
+
+        _ = Assert.Throws<InvalidOperationException>(() => items.Sync([sharedLeaf, holder]));
+        Assert.Equal("seed", Assert.Single(items).Id);
+
+        _ = Assert.Throws<InvalidOperationException>(() => items.Sync(["leaf", "holder"], static key => key, key => key == "leaf" ? sharedLeaf : holder));
+        Assert.Equal("seed", Assert.Single(items).Id);
     }
 }

@@ -32,9 +32,19 @@ public static class DebounceInputComponentExtensions
     /// </summary>
     public static T SetDebounceMilliseconds<T>(this T component, int debounceMilliseconds) where T : IDebounceInputComponent
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(debounceMilliseconds);
+        ValidateDebounceMilliseconds(debounceMilliseconds);
 
         component.DebounceMilliseconds = debounceMilliseconds;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(IDebounceInputComponent.DebounceMillisecondsProperty);
         return component;
+    }
+
+    /// <summary>
+    /// Throws when the debounce delay is negative: the setter's rule, which the compiler applies to one written past it.
+    /// </summary>
+    public static void ValidateDebounceMilliseconds(int? debounceMilliseconds)
+    {
+        if (debounceMilliseconds is int delay)
+            ArgumentOutOfRangeException.ThrowIfNegative(delay, nameof(debounceMilliseconds));
     }
 }

@@ -71,6 +71,7 @@ public abstract partial class GridSplitterComponent<T>(string? id = null) : Visu
             throw new ArgumentOutOfRangeException(nameof(step), step, "Step must be a finite number greater than zero.");
 
         Step = step;
+        RemoveNonOptionalBinding(StepProperty);
         return Self;
     }
 
@@ -83,16 +84,17 @@ public abstract partial class GridSplitterComponent<T>(string? id = null) : Visu
             throw new ArgumentOutOfRangeException(nameof(position), position, "Position must be a share from 0 to 1.");
 
         Position = position;
+        RemoveNonOptionalBinding(PositionProperty);
         return Self;
     }
 
     /// <inheritdoc/>
     public void ValidateConfiguration()
     {
-        if (Step is double step && (step <= 0 || !double.IsFinite(step)))
+        if (!HasBinding(StepProperty) && Step is double step && (step <= 0 || !double.IsFinite(step)))
             throw new ArgumentOutOfRangeException(nameof(Step), Step, "Step must be a finite number greater than zero.");
 
-        if (Position is double position && (position is < 0 or > 1 || !double.IsFinite(position)))
+        if (!HasBinding(PositionProperty) && Position is double position && (position is < 0 or > 1 || !double.IsFinite(position)))
             throw new ArgumentOutOfRangeException(nameof(Position), Position, "Position must be a share from 0 to 1.");
     }
 }

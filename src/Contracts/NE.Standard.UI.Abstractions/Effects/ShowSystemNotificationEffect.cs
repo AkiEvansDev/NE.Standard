@@ -134,4 +134,12 @@ public sealed class ShowSystemNotificationEffect : ClientEffect
 
         return resolved;
     }
+
+    internal ShowSystemNotificationEffect WithoutAction()
+    {
+        ShowSystemNotificationEffect copy = (ShowSystemNotificationEffect)MemberwiseClone();
+        copy._tag = Tag ?? Guid.NewGuid().ToString("N");
+        copy._action = null;
+        return copy;
+    }
 }

@@ -1,13 +1,19 @@
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using NE.Standard.UI.Abstractions.Binding;
 using NE.Standard.UI.Abstractions.Data;
 using NE.Standard.UI.Abstractions.Recursive;
+using NE.Standard.UI.Compiled.Models;
+using NE.Standard.UI.Compiled.Resolution;
 using NE.Standard.UI.Data;
 using NE.Standard.UI.Primitives.Annotations;
+using NE.Standard.UI.Primitives.Interaction;
 using NE.Standard.UI.Primitives.Recursive;
 using Xunit;
 
@@ -666,6 +672,75 @@ public sealed class UIItemSourceTests
         _ = await Assert.ThrowsAsync<InvalidOperationException>(
             () => source.LoadWindowAsync(new UIItemWindowRequest(UIItemAnchor.Start, 4), Token)
         );
+    }
+
+    private static readonly object[] MixedNumericFilterArray = [1, 0.5m];
+    private static readonly double[] DoubleFilterArray = [1.0, 0.5];
+
+    [Fact]
+    public void FilterTermMaintainsEqualsAndGetHashCodeAcrossFractionalNumbersJsonArraysAndObjects()
+    {
+        using JsonDocument fractionDoc = JsonDocument.Parse("0.5");
+        using JsonDocument arrayDoc = JsonDocument.Parse("[1, 0.5]");
+        using JsonDocument objectDocA = JsonDocument.Parse("{\"a\":1,\"b\":0.5}");
+        using JsonDocument objectDocB = JsonDocument.Parse("{\"b\":0.5,\"a\":1}");
+        using JsonDocument emptyObjectDoc = JsonDocument.Parse("{}");
+
+        UIItemFilterTerm fromDecimal = new("Ratio", UIComparisonOperator.Equal, 0.5m);
+        UIItemFilterTerm fromDouble = new("Ratio", UIComparisonOperator.Equal, 0.5d);
+        UIItemFilterTerm fromJsonNumber = new("Ratio", UIComparisonOperator.Equal, fractionDoc.RootElement);
+
+        Assert.Equal(fromDecimal, fromDouble);
+        Assert.Equal(fromDecimal, fromJsonNumber);
+        Assert.Equal(fromDecimal.GetHashCode(), fromDouble.GetHashCode());
+        Assert.Equal(fromDecimal.GetHashCode(), fromJsonNumber.GetHashCode());
+
+        UIItemFilterTerm fromNegativeZero = new("Ratio", UIComparisonOperator.Equal, -0.0d);
+        UIItemFilterTerm fromZeroDecimal = new("Ratio", UIComparisonOperator.Equal, 0m);
+        Assert.Equal(fromNegativeZero, fromZeroDecimal);
+        Assert.Equal(fromNegativeZero.GetHashCode(), fromZeroDecimal.GetHashCode());
+
+        UIItemFilterTerm fromJsonArray = new("List", UIComparisonOperator.In, arrayDoc.RootElement);
+        UIItemFilterTerm fromClrMixed = new("List", UIComparisonOperator.In, MixedNumericFilterArray);
+        UIItemFilterTerm fromClrDoubles = new("List", UIComparisonOperator.In, DoubleFilterArray);
+        Assert.Equal(fromJsonArray, fromClrMixed);
+        Assert.Equal(fromJsonArray, fromClrDoubles);
+        Assert.Equal(fromJsonArray.GetHashCode(), fromClrMixed.GetHashCode());
+        Assert.Equal(fromJsonArray.GetHashCode(), fromClrDoubles.GetHashCode());
+
+        UIItemFilterTerm jsonObjFirst = new("Meta", UIComparisonOperator.Equal, objectDocA.RootElement);
+        UIItemFilterTerm jsonObjSecond = new("Meta", UIComparisonOperator.Equal, objectDocB.RootElement);
+        Assert.Equal(jsonObjFirst, jsonObjSecond);
+        Assert.Equal(jsonObjFirst.GetHashCode(), jsonObjSecond.GetHashCode());
+
+        UIItemFilterTerm emptyJsonObject = new("Meta", UIComparisonOperator.Equal, emptyObjectDoc.RootElement);
+        UIItemFilterTerm bracesText = new("Meta", UIComparisonOperator.Equal, "{}");
+        Assert.NotEqual(emptyJsonObject, bracesText);
+    }
+
+    [Fact]
+    public void ItemContextReadsTypedFrozenAndConcurrentDictionariesByKey()
+    {
+        TypedDictionaryCarrier carrier = new()
+        {
+            FrozenScores = new Dictionary<string, int> { ["alpha"] = 42 }.ToFrozenDictionary(),
+            LiveNames = new ConcurrentDictionary<string, string> { ["beta"] = "ok" }
+        };
+
+        ItemContext context = new(carrier);
+        Assert.True(context.TryResolveBindingTemplate("FrozenScores[]", [CompiledUIBindingParameter.Fixed("alpha")], [], out var score));
+        Assert.Equal(42, score);
+        Assert.False(context.TryResolveBindingTemplate("FrozenScores[]", [CompiledUIBindingParameter.Fixed("missing")], [], out _));
+
+        Assert.True(context.TryResolveBindingTemplate("LiveNames[]", [CompiledUIBindingParameter.Fixed("beta")], [], out var liveName));
+        Assert.Equal("ok", liveName);
+    }
+
+    private sealed class TypedDictionaryCarrier
+    {
+        public required FrozenDictionary<string, int> FrozenScores { get; init; }
+
+        public required ConcurrentDictionary<string, string> LiveNames { get; init; }
     }
 
     /// <summary>A source whose window is capped low enough to see a trim in a test.</summary>

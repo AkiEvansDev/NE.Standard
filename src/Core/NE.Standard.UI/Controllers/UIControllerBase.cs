@@ -45,9 +45,6 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
 
     private static readonly ConcurrentDictionary<Type, FrozenDictionary<string, UICommandDescriptor>> CommandCache = new();
 
-    // The filters each controller type declares on itself, for the framework's own commands, which no method declares.
-    private static readonly ConcurrentDictionary<Type, IUICommandFilter[]> ControllerFilterCache = new();
-
     private readonly Lock _changesLock = new();
     private readonly List<RecursiveChange> _changes = [];
 
@@ -382,24 +379,25 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
         UICommandDescriptor descriptor = GetRequiredDescriptor(command);
 
         IUICommandFilter[] globalFilters = Context.Services.GetRequiredService<UIApplication>().CommandFilters;
+        IUICommandFilter[] routeFilters = Context.Route.CommandFilters;
 
         // Fast path when there are no filters at all; authorization still runs through the same check either way.
-        if (globalFilters.Length == 0 && descriptor.Filters.Length == 0)
+        if (globalFilters.Length == 0 && routeFilters.Length == 0 && descriptor.Filters.Length == 0)
         {
             await EnsureCommandAuthorizedAsync(descriptor, cancellationToken).ConfigureAwait(false);
 
             return await descriptor.Invoker.Invoke(this, parameters, cancellationToken).ConfigureAwait(false);
         }
 
-        return await ExecuteFilteredCommandAsync(descriptor, descriptor.OrderedFilters(globalFilters), parameters, token => descriptor.Invoker.Invoke(this, parameters, token), cancellationToken).ConfigureAwait(false);
+        return await ExecuteFilteredCommandAsync(descriptor, descriptor.OrderedFilters(globalFilters, routeFilters), parameters, token => descriptor.Invoker.Invoke(this, parameters, token), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Runs a command the framework raises for itself (<c>UIBuiltInCommands</c>: a tab's move or pin) as a declared command runs: its
-    /// session checked against the route, through the application's command filters and the controller's own; its body is the
+    /// session checked against the route, through the application's command filters and the route's own; its body is the
     /// framework's.
     /// </summary>
-    /// <remarks>No method declares it, so no method's filter holds; one the controller declares holds for every command it runs.</remarks>
+    /// <remarks>No method declares it, so no method's filter holds; filters the view, controller or route declares hold for every command it runs.</remarks>
     internal async Task<UICommandResult> ExecuteBuiltInCommandAsync(IUICommandMetadata command, IReadOnlyDictionary<string, object?> parameters, Func<CancellationToken, Task<UICommandResult>> body, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
@@ -409,29 +407,17 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
         ArgumentNullException.ThrowIfNull(body);
 
         IUICommandFilter[] globalFilters = Context.Services.GetRequiredService<UIApplication>().CommandFilters;
-        IUICommandFilter[] controllerFilters = ControllerFilterCache.GetOrAdd(GetType(), ReadControllerFilters);
+        IUICommandFilter[] routeFilters = Context.Route.CommandFilters;
 
-        if (globalFilters.Length == 0 && controllerFilters.Length == 0)
+        if (globalFilters.Length == 0 && routeFilters.Length == 0)
         {
             await EnsureCommandAuthorizedAsync(command, cancellationToken).ConfigureAwait(false);
 
             return await body(cancellationToken).ConfigureAwait(false);
         }
 
-        // A stable sort, as a declared command's run orders them: filters of one order keep global then controller.
-        return await ExecuteFilteredCommandAsync(command, [.. globalFilters.Concat(controllerFilters).OrderBy(static filter => filter.Order)], parameters, body, cancellationToken).ConfigureAwait(false);
-    }
-
-    /// <summary>The filters a controller type declares on itself, ordered: the ones every command of it passes.</summary>
-    private static IUICommandFilter[] ReadControllerFilters(Type controllerType)
-    {
-        List<IUICommandFilter> filters = [];
-
-        AddCommandFilters(filters, controllerType.GetCustomAttributes(inherit: true));
-
-        return filters.Count == 0
-            ? []
-            : [.. filters.OrderBy(static filter => filter.Order)];
+        // A stable sort, as a declared command's run orders them: filters of one order keep global then route.
+        return await ExecuteFilteredCommandAsync(command, [.. globalFilters.Concat(routeFilters).OrderBy(static filter => filter.Order)], parameters, body, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -512,13 +498,15 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
                     throw new InvalidOperationException($"Command '{commandName}' is declared more than once on controller '{current.Name}'.");
                 }
 
+                var allowAnonymous = ResolveAllowAnonymous(method, commandName);
+
                 commands.Add(commandName, new UICommandDescriptor
                 {
                     Name = commandName,
                     Invoker = UICommandInvoker.Create(controllerType, method, commandName),
-                    AllowAnonymous = ResolveAllowAnonymous(method, commandName),
+                    AllowAnonymous = allowAnonymous,
                     AccessRules = BuildAccessRules(method),
-                    Filters = ReadCommandFilters(controllerType, method),
+                    Filters = ReadMethodCommandFilters(method, allowAnonymous),
                     ConcurrencyMode = attribute.ConcurrencyMode,
                     ShowsPending = attribute.ShowsPending,
                     MaxConcurrent = attribute.MaxConcurrent >= 1
@@ -547,25 +535,26 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
         if (method.IsDefined(typeof(UIAllowAnonymousAttribute), inherit: true))
             return true;
 
-        if (method.IsDefined(typeof(UIAuthorizeAttribute), inherit: true))
+        if (UIAuthorizeOpening.ClosesAnonymous(method, inherit: true))
             return false;
 
         return null;
     }
 
     /// <summary>
-    /// Refuses a command whose <c>[UIAuthorize]</c> a <c>[UIAllowAnonymous]</c> of its own declaration or of one it overrides would
-    /// quietly open: the anonymous one wins, so it would run for anyone. One an override declares above a base's <c>[UIAuthorize]</c>
-    /// opens it on purpose and stands.
+    /// Refuses a command whose <c>[UIAuthorize]</c> or closed <see cref="UIResourceAuthorizeAttribute"/> a <c>[UIAllowAnonymous]</c> of
+    /// its own declaration or of one it overrides would quietly open: the anonymous one wins, so it would run for anyone. One an
+    /// override declares above a base's closing attribute opens it on purpose and stands.
     /// </summary>
     private static void EnsureAuthorizeNotOpened(MethodInfo method, string commandName)
     {
         if (!UIAuthorizeOpening.TryFind(method, OverriddenMethod, out MethodInfo? authorizing, out MethodInfo? level))
             return;
 
+        var attributeName = UIAuthorizeOpening.ClosingAttributeName(authorizing, inherit: false);
         var message = ReferenceEquals(authorizing, level)
-            ? $"Command '{commandName}' on '{level.DeclaringType?.FullName}' carries both [UIAuthorize] and [UIAllowAnonymous]; the anonymous one wins and it would run for anyone. Keep one."
-            : $"Command '{commandName}' carries [UIAuthorize] on '{authorizing.DeclaringType?.FullName}.{authorizing.Name}', but [UIAllowAnonymous] on the declaration it overrides, '{level.DeclaringType?.FullName}.{level.Name}', wins and it would run for anyone. Remove one, or declare [UIAllowAnonymous] on the override that means it.";
+            ? $"Command '{commandName}' on '{level.DeclaringType?.FullName}' carries both {attributeName} and [UIAllowAnonymous]; the anonymous one wins and it would run for anyone. Keep one."
+            : $"Command '{commandName}' carries {attributeName} on '{authorizing.DeclaringType?.FullName}.{authorizing.Name}', but [UIAllowAnonymous] on the declaration it overrides, '{level.DeclaringType?.FullName}.{level.Name}', wins and it would run for anyone. Remove one, or declare [UIAllowAnonymous] on the override that means it.";
 
         throw new InvalidOperationException(message);
     }
@@ -590,24 +579,27 @@ public abstract partial class UIControllerBase : RecursiveObservable, IUIControl
     }
 
     /// <summary>
-    /// Collects the filters attached to the command, controller first then method, ordered by <see cref="IUIFilter{TContext}.Order"/>.
+    /// Collects the command's own method filters, ordered by <see cref="IUIFilter{TContext}.Order"/>; route-level filters from the view
+    /// and controller come through <c>Context.Route.CommandFilters</c>.
     /// </summary>
-    private static IUICommandFilter[] ReadCommandFilters(Type controllerType, MethodInfo method)
+    private static IUICommandFilter[] ReadMethodCommandFilters(MethodInfo method, bool? allowAnonymous)
     {
         List<IUICommandFilter> filters = [];
 
-        AddCommandFilters(filters, controllerType.GetCustomAttributes(inherit: true));
-        AddCommandFilters(filters, method.GetCustomAttributes(inherit: true));
+        AddCommandFilters(filters, method.GetCustomAttributes(inherit: true), allowAnonymous == true);
 
         return filters.Count == 0
             ? []
             : [.. filters.OrderBy(static filter => filter.Order)];
     }
 
-    private static void AddCommandFilters(List<IUICommandFilter> filters, object[] attributes)
+    private static void AddCommandFilters(List<IUICommandFilter> filters, object[] attributes, bool openedAnonymously)
     {
         for (var i = 0; i < attributes.Length; i++)
         {
+            if (openedAnonymously && attributes[i] is UIResourceAuthorizeAttribute { AllowAnonymous: false })
+                continue;
+
             if (attributes[i] is IUICommandFilter filter)
                 filters.Add(filter);
             else if (attributes[i] is IUICommandFilterFactory factory)

@@ -45,6 +45,7 @@ internal enum UIComponentGateKind
     HostRenamable,
     TabPin,
     ShowClearButton,
+    EventSwitch,
 
     /// <summary>Not a closing value: one a check reads through the gate's binding — an input's bound, its marked days.</summary>
     Read
@@ -156,14 +157,15 @@ internal sealed record UIRowAbilities(int RowParameterCount, UIComponentGate?[] 
 /// stands for, none for the default template, read off the row's item by its key where the host's rows are read. In a menu, a disabled or
 /// hidden entry is closed, an entry opening sub-entries is no plain entry, and a submenu slot requires an open parent entry holding sub-entries.
 /// </summary>
-internal sealed record UIRowVariant(UIComponentId HostId, string KeyProperty, string? FallbackKey, string? VariantKey, int RowParameterCount, UIRowItems Items, bool OpensSubmenus, string? CompositeBaseKey = null, bool IsMenu = false, bool IsSubmenuSlot = false);
+internal sealed record UIRowVariant(UIComponentId RootId, UIComponentId HostId, string KeyProperty, string? FallbackKey, string? VariantKey, int RowParameterCount, UIRowItems Items, bool OpensSubmenus, string? CompositeBaseKey = null, bool IsMenu = false, bool IsSubmenuSlot = false);
 
 /// <summary>
-/// An items host's rows: the template root every row is drawn from, where every row wears one, and what a row allows; for an input
-/// drawing its options, that its <c>Value</c> is a choice of rows, whether it picks one option and offers a clear button, and whether the
-/// reader may type keys no option holds; for a selectable host, the <see cref="SelectionMode"/> that decides which selection property is open.
+/// An items host's rows: the template root every row is drawn from, where every row wears one, any variant roots that draw a row's own
+/// face, and what a row allows; for an input drawing its options, that its <c>Value</c> is a choice of rows, whether it picks one option
+/// and offers a clear button, and whether the reader may type keys no option holds; for a selectable host, the <see cref="SelectionMode"/>
+/// that decides which selection property is open.
 /// </summary>
-internal readonly record struct UIRowGates(UIComponentId? TemplateRootId, UIRowAbilities Abilities, bool ChoosesByValue, bool TakesFreeText, bool IsSingleValueInput = false, UIComponentGate? ClearGate = null, UIGateValue? SelectionMode = null);
+internal readonly record struct UIRowGates(UIComponentId? TemplateRootId, UIRowAbilities Abilities, bool ChoosesByValue, bool TakesFreeText, bool IsSingleValueInput = false, UIComponentGate? ClearGate = null, UIGateValue? SelectionMode = null, UIRowVariant[]? FaceVariants = null);
 
 /// <summary>
 /// The server's half of what closes a component — <c>Enabled</c>, <c>Loading</c> and <c>Visibility</c> up the ancestors,
@@ -194,6 +196,7 @@ internal sealed class UIComponentGateIndex
     private readonly FrozenDictionary<UIComponentId, UIRowGates> _rows;
     private readonly FrozenDictionary<UIComponentId, UIRowAbilities> _rowRoots;
     private readonly FrozenDictionary<UIComponentId, UIRowVariant> _rowVariants;
+    private readonly FrozenDictionary<UIEventId, UIComponentGate> _eventGates;
 
     private UIComponentGateIndex(CompiledView view)
     {
@@ -202,6 +205,7 @@ internal sealed class UIComponentGateIndex
         Dictionary<UIComponentId, UIRowGates> rows = [];
         Dictionary<UIComponentId, UIRowAbilities> rowRoots = [];
         Dictionary<UIComponentId, UIRowVariant> rowVariants = [];
+        Dictionary<UIEventId, UIComponentGate> eventGates = [];
 
         foreach (UIComponentNode node in view.Graph.All)
         {
@@ -211,7 +215,7 @@ internal sealed class UIComponentGateIndex
 
         foreach (UIComponentNode node in view.Graph.All)
         {
-            UIComponentGate[] chain = GetChain(view, node, chains);
+            UIComponentGate[] chain = GetChain(view, node, rows, chains);
             UIComponentGate? readOnly = CreateGate(view, node.ComponentId, IInputComponent.IsReadOnlyProperty, UIComponentGateKind.ReadOnly);
             UIValueChecks? values = CreateValueChecks(view, node.ComponentId);
             UIClientWriteCheck? writeCheck = ReadWriteCheck(view, node.ComponentId);
@@ -221,10 +225,20 @@ internal sealed class UIComponentGateIndex
                 components.Add(node.ComponentId, new UIComponentGates(chain, readOnly, values, writeCheck, textRename));
         }
 
+        foreach (CompiledUIEvent compiledEvent in view.Events.All)
+        {
+            if (compiledEvent.GateProperty is UIProperty gateProperty
+                && CreateGate(view, compiledEvent.Address.ComponentId, gateProperty, UIComponentGateKind.EventSwitch) is UIComponentGate eventGate)
+            {
+                eventGates.Add(compiledEvent.Id, eventGate);
+            }
+        }
+
         _components = components.ToFrozenDictionary();
         _rows = rows.ToFrozenDictionary();
         _rowRoots = rowRoots.ToFrozenDictionary();
         _rowVariants = rowVariants.ToFrozenDictionary();
+        _eventGates = eventGates.ToFrozenDictionary();
     }
 
     /// <summary>The index of a compiled view, built on first use and shared by every runtime of the view.</summary>
@@ -232,10 +246,13 @@ internal sealed class UIComponentGateIndex
         => Indexes.GetValue(view, static view => new UIComponentGateIndex(view));
 
     /// <summary>Whether nothing in the view can close a component or refuse a row, so a check has nothing to read.</summary>
-    public bool IsEmpty => _components.Count == 0 && _rows.Count == 0 && _rowRoots.Count == 0 && _rowVariants.Count == 0;
+    public bool IsEmpty => _components.Count == 0 && _rows.Count == 0 && _rowRoots.Count == 0 && _rowVariants.Count == 0 && _eventGates.Count == 0;
 
     public bool TryGet(UIComponentId componentId, out UIComponentGates? gates)
         => _components.TryGetValue(componentId, out gates);
+
+    public bool TryGetEventGate(UIEventId eventId, out UIComponentGate? gate)
+        => _eventGates.TryGetValue(eventId, out gate);
 
     public bool TryGetRows(UIComponentId hostId, out UIRowGates rows)
         => _rows.TryGetValue(hostId, out rows);
@@ -248,8 +265,8 @@ internal sealed class UIComponentGateIndex
     public bool TryGetRowVariant(UIComponentId rootId, out UIRowVariant? variant)
         => _rowVariants.TryGetValue(rootId, out variant);
 
-    /// <summary>The component's own closing gates followed by its parent's chain, each chain built once.</summary>
-    private static UIComponentGate[] GetChain(CompiledView view, UIComponentNode node, Dictionary<UIComponentId, UIComponentGate[]> chains)
+    /// <summary>The component's own closing gates followed by its enclosing row root's and parent's chain, each chain built once.</summary>
+    private static UIComponentGate[] GetChain(CompiledView view, UIComponentNode node, Dictionary<UIComponentId, UIRowGates> rows, Dictionary<UIComponentId, UIComponentGate[]> chains)
     {
         if (chains.TryGetValue(node.ComponentId, out UIComponentGate[]? known))
             return known;
@@ -261,7 +278,18 @@ internal sealed class UIComponentGateIndex
         AddGate(chain, CreateGate(view, node.ComponentId, IVisualComponent.VisibilityProperty, UIComponentGateKind.Visibility));
 
         if (node.ParentId is UIComponentId parentId && view.Graph.TryGet(parentId, out UIComponentNode? parent))
-            chain.AddRange(GetChain(view, parent, chains));
+        {
+            UIComponentNode ancestor = node.ContextParameterCount > parent.ContextParameterCount
+                && rows.TryGetValue(parentId, out UIRowGates parentRows)
+                && parentRows.TemplateRootId is UIComponentId rowRootId
+                && rowRootId != node.ComponentId
+                && view.Graph.TryGet(rowRootId, out UIComponentNode? rowRoot)
+                && rowRoot.ContextParameterCount == node.ContextParameterCount
+                    ? rowRoot
+                    : parent;
+
+            chain.AddRange(GetChain(view, ancestor, rows, chains));
+        }
 
         UIComponentGate[] built = chain.Count == 0 ? [] : [.. chain];
 
@@ -574,8 +602,7 @@ internal sealed class UIComponentGateIndex
                 rowRoots[root.ComponentId] = abilities;
         }
 
-        if (items is not null)
-            AddRowVariants(view, host, items, includeHostVariants: fixedRoot is null, rowVariants);
+        UIRowVariant[]? faceVariants = items is not null ? AddRowVariants(view, host, items, includeHostVariants: fixedRoot is null, rowVariants) : null;
 
         // An input drawing rows draws its options: what it writes to its value is a choice of them.
         var choosesByValue = view.State.TryGetValue(host.ComponentId, IInputComponent.IsReadOnlyProperty, out _);
@@ -593,7 +620,7 @@ internal sealed class UIComponentGateIndex
                 ? CreateGate(view, host.ComponentId, IClearableInputComponent.ShowClearButtonProperty, UIComponentGateKind.ShowClearButton)
                 : new UIComponentGate(UIComponentGateKind.ShowClearButton, Binding: null, FixedPath: null, DynamicCount: 0);
 
-        return new UIRowGates(fixedRoot?.ComponentId, fixedAbilities ?? new UIRowAbilities((fixedRoot ?? roots[0]).ContextParameterCount, [], items, hostGates), choosesByValue, takesFreeText, isSingleValueInput, clearGate, selectionMode);
+        return new UIRowGates(fixedRoot?.ComponentId, fixedAbilities ?? new UIRowAbilities((fixedRoot ?? roots[0]).ContextParameterCount, [], items, hostGates), choosesByValue, takesFreeText, isSingleValueInput, clearGate, selectionMode, faceVariants);
     }
 
     /// <summary>
@@ -691,12 +718,13 @@ internal sealed class UIComponentGateIndex
     /// Enters the template roots of a host picking a row's template by its item — either a composite slot's typed variants or the host's own
     /// <c>TemplateKeyProperty</c> variants — plus a menu's submenu slot so events inside nested submenus check their parent entry.
     /// </summary>
-    private static void AddRowVariants(CompiledView view, UIComponentNode host, UIRowItems items, bool includeHostVariants, Dictionary<UIComponentId, UIRowVariant> rowVariants)
+    private static UIRowVariant[]? AddRowVariants(CompiledView view, UIComponentNode host, UIRowItems items, bool includeHostVariants, Dictionary<UIComponentId, UIRowVariant> rowVariants)
     {
         var keyProperty = includeHostVariants ? view.State.GetStaticString(host.ComponentId, ITemplatedComponent.TemplateKeyPropertyProperty) : null;
         var fallbackKey = keyProperty is null ? null : view.State.GetStaticString(host.ComponentId, ITemplatedComponent.FallbackTemplateKeyProperty);
         var isMenu = keyProperty is not null && view.State.TryGetValue(host.ComponentId, MenuComponent.NestedProperty, out _);
         var opensSubmenus = keyProperty is not null && view.Graph.TryGetSlot(host.ComponentId, UIComponentSlotKind.TemplateVariant, out _, MenuComponent.SubmenuTemplateKey);
+        List<UIRowVariant>? faceVariants = null;
 
         foreach (UIComponentSlot slot in host.Slots)
         {
@@ -712,8 +740,13 @@ internal sealed class UIComponentGateIndex
             {
                 var colon = slotKey.IndexOf(':', StringComparison.Ordinal);
                 var baseKey = colon < 0 ? slotKey : slotKey[..colon];
+                UIRowVariant compositeVariant = new(root.ComponentId, host.ComponentId, slotKeyProperty, FallbackKey: null, slotKey, root.ContextParameterCount, items, OpensSubmenus: false, CompositeBaseKey: baseKey);
 
-                rowVariants[root.ComponentId] = new UIRowVariant(host.ComponentId, slotKeyProperty, FallbackKey: null, slotKey, root.ContextParameterCount, items, OpensSubmenus: false, CompositeBaseKey: baseKey);
+                rowVariants[root.ComponentId] = compositeVariant;
+
+                if (string.Equals(baseKey, TemplateNames.Node, StringComparison.Ordinal))
+                    (faceVariants ??= []).Add(compositeVariant);
+
                 continue;
             }
 
@@ -723,15 +756,19 @@ internal sealed class UIComponentGateIndex
             if (slot.Key == MenuComponent.SubmenuTemplateKey)
             {
                 if (isMenu)
-                    rowVariants[root.ComponentId] = new UIRowVariant(host.ComponentId, keyProperty, fallbackKey, MenuComponent.SubmenuTemplateKey, root.ContextParameterCount, items, OpensSubmenus: true, IsMenu: true, IsSubmenuSlot: true);
+                    rowVariants[root.ComponentId] = new UIRowVariant(root.ComponentId, host.ComponentId, keyProperty, fallbackKey, MenuComponent.SubmenuTemplateKey, root.ContextParameterCount, items, OpensSubmenus: true, IsMenu: true, IsSubmenuSlot: true);
 
                 continue;
             }
 
             var variantKey = slot.Kind == UIComponentSlotKind.TemplateVariant ? slot.Key : null;
+            UIRowVariant hostVariant = new(root.ComponentId, host.ComponentId, keyProperty, fallbackKey, variantKey, root.ContextParameterCount, items, opensSubmenus, IsMenu: isMenu);
 
-            rowVariants[root.ComponentId] = new UIRowVariant(host.ComponentId, keyProperty, fallbackKey, variantKey, root.ContextParameterCount, items, opensSubmenus, IsMenu: isMenu);
+            rowVariants[root.ComponentId] = hostVariant;
+            (faceVariants ??= []).Add(hostVariant);
         }
+
+        return faceVariants is { Count: > 0 } ? [.. faceVariants] : null;
     }
 
     /// <summary>
@@ -747,7 +784,7 @@ internal sealed class UIComponentGateIndex
             UIComponentGateKind.CanSelect or UIComponentGateKind.CanDrag or UIComponentGateKind.CanRemove or UIComponentGateKind.CanRename => value is false,
             UIComponentGateKind.MarkedDaysOnly => value is true,
             UIComponentGateKind.AllowNegative or UIComponentGateKind.AllowDecimals or UIComponentGateKind.ShowOpacity or UIComponentGateKind.ShowPalette => value is false,
-            UIComponentGateKind.HostDraggable or UIComponentGateKind.HostRenamable or UIComponentGateKind.ShowClearButton => value is not true,
+            UIComponentGateKind.HostDraggable or UIComponentGateKind.HostRenamable or UIComponentGateKind.ShowClearButton or UIComponentGateKind.EventSwitch => value is not true,
             UIComponentGateKind.TabPin => value is not UITabMenuEntries entries || !entries.HasFlag(UITabMenuEntries.Pin),
             UIComponentGateKind.Visibility => IsHiddenEverywhere(value),
             _ => false

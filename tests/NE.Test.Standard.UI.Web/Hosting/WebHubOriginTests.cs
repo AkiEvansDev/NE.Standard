@@ -70,6 +70,7 @@ public sealed class WebHubOriginTests : IAsyncDisposable
         using WebSocket socket = await ConnectWebSocketAsync(fetchSite, origin);
 
         Assert.Equal(WebSocketState.Open, socket.State);
+        await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
 
         // Long polling end to end: every poll and send carries the same headers.
         await using HubConnection connection = WebTestHostStart.CreateConnection(_app, headers =>
@@ -143,5 +144,5 @@ public sealed class WebHubOriginTests : IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync()
-        => await _app.DisposeAsync().ConfigureAwait(false);
+        => await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
 }

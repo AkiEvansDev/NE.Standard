@@ -32,6 +32,7 @@ public static class ClearableInputComponentExtensions
     public static T SetShowClearButton<T>(this T component) where T : IClearableInputComponent
     {
         component.ShowClearButton = true;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(IClearableInputComponent.ShowClearButtonProperty);
         return component;
     }
 }

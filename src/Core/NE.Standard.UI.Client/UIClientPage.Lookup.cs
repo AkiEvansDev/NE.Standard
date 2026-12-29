@@ -299,24 +299,21 @@ public partial class UIClientPage
             return true;
 
         UIComponentNode hostNode = View.Graph.GetRequired(root);
-        var isTableOrGrid = hostNode.TypeKey == TableComponent.ComponentTypeKey || hostNode.TypeKey == "datagrid.grid";
 
         foreach (UIComponentSlot slot in hostNode.Slots)
         {
             if (slot.RootComponentId != directChild)
                 continue;
 
-            if (slot.Kind is not (UIComponentSlotKind.Template or UIComponentSlotKind.TemplateVariant))
+            if (slot.Kind is not (UIComponentSlotKind.Template or UIComponentSlotKind.TemplateVariant) || slot.IsOnDemand)
                 return false;
 
-            if (isTableOrGrid && slot.Key is { Length: > 0 } tableSlotKey)
+            const string columnPrefix = UITableColumn.TemplatePrefix + ":";
+            if (slot.Key is { Length: > 0 } tableSlotKey
+                && tableSlotKey.StartsWith(columnPrefix, StringComparison.Ordinal)
+                && IsTableColumnHidden(root, rowKeys[..^1], tableSlotKey[columnPrefix.Length..]))
             {
-                if (string.Equals(tableSlotKey, "detail", StringComparison.Ordinal) || tableSlotKey.StartsWith("edit:", StringComparison.Ordinal))
-                    return false;
-
-                const string columnPrefix = UITableColumn.TemplatePrefix + ":";
-                if (tableSlotKey.StartsWith(columnPrefix, StringComparison.Ordinal) && IsTableColumnHidden(root, rowKeys[..^1], tableSlotKey[columnPrefix.Length..]))
-                    return false;
+                return false;
             }
 
             if (slot.KeyProperty is not { Length: > 0 } keyProperty || slot.Key is not { Length: > 0 } slotKey)

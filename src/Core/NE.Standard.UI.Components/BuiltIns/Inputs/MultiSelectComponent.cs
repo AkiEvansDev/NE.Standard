@@ -30,6 +30,7 @@ public abstract partial class MultiSelectComponent<T, TItem> : SelectComponentBa
 {
     // The option template the component installed for its variant: SetVariant replaces this one alone, never a template of the author's.
     private ITextComponent? _variantTemplate;
+    private bool _preservingVariantTemplate;
 
     /// <summary>
     /// Initializes the input with the select's default item, empty and group templates; the item template follows the variant.
@@ -50,6 +51,9 @@ public abstract partial class MultiSelectComponent<T, TItem> : SelectComponentBa
         set
         {
             field = value;
+
+            if (_preservingVariantTemplate && value is null)
+                return;
 
             if (!HasAuthoredTemplate && ReferenceEquals(Template, _variantTemplate))
             {
@@ -173,6 +177,7 @@ public abstract partial class MultiSelectComponent<T, TItem> : SelectComponentBa
             ThrowIfFreeTextRefused(Variant, nameof(allowFreeText));
 
         AllowFreeText = allowFreeText;
+        RemoveNonOptionalBinding(new(nameof(AllowFreeText)));
         return Self;
     }
 
@@ -182,7 +187,7 @@ public abstract partial class MultiSelectComponent<T, TItem> : SelectComponentBa
     /// </summary>
     public new T SetValue(IReadOnlyList<string>? value)
     {
-        ValidateSelectedCount(value, MaxSelected);
+        ValidateSelectedCount(value, HasBinding(MaxSelectedProperty) ? null : MaxSelected);
 
         Value = value;
         RemoveNonOptionalBinding(IInputComponent.ValueProperty);
@@ -210,7 +215,7 @@ public abstract partial class MultiSelectComponent<T, TItem> : SelectComponentBa
     /// </summary>
     public T SetMaxSelected(int maxSelected)
     {
-        ValidateSelectedCount(Value, maxSelected);
+        ValidateSelectedCount(HasBinding(IInputComponent.ValueProperty) ? null : Value, maxSelected);
 
         MaxSelected = maxSelected;
         RemoveNonOptionalBinding(MaxSelectedProperty);
@@ -222,7 +227,10 @@ public abstract partial class MultiSelectComponent<T, TItem> : SelectComponentBa
     /// </summary>
     public void ValidateConfiguration()
     {
-        ValidateSelectedCount(Value, MaxSelected);
+        ValidateSelectedCount(
+            HasBinding(IInputComponent.ValueProperty) ? null : Value,
+            HasBinding(MaxSelectedProperty) ? null : MaxSelected
+        );
 
         if (AllowFreeText == true)
             ThrowIfFreeTextRefused(Variant, nameof(AllowFreeText));
@@ -232,6 +240,35 @@ public abstract partial class MultiSelectComponent<T, TItem> : SelectComponentBa
 
         if (HeaderAction is not null)
             ThrowIfHeaderActionRefused(Variant, nameof(Variant));
+    }
+
+    /// <inheritdoc/>
+    protected override Action? SnapshotAuthoredState()
+    {
+        UIMultiSelectVariant? ownVariant = Variant;
+        var ownHadAuthoredTemplate = HasAuthoredTemplate;
+
+        if (ownVariant is not null && !ownHadAuthoredTemplate)
+            _preservingVariantTemplate = true;
+
+        Action? restoreBase = base.SnapshotAuthoredState();
+
+        return () =>
+        {
+            _preservingVariantTemplate = false;
+            var inheritedVariantChanged = ownVariant is not null
+                && !ownHadAuthoredTemplate
+                && Variant != ownVariant
+                && ReferenceEquals(Template, _variantTemplate);
+
+            restoreBase?.Invoke();
+
+            if (inheritedVariantChanged && ownVariant is UIMultiSelectVariant chosen)
+            {
+                _variantTemplate = CreateVariantTemplate(chosen);
+                SetDefaultTemplate(_variantTemplate);
+            }
+        };
     }
 
     /// <summary>The checkboxes keep their caption on top whatever <c>TitlePlacement</c> asks, as their renderer draws it; the field honours it; a button has no caption row.</summary>

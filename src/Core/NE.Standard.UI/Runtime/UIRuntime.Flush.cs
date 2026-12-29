@@ -120,8 +120,63 @@ internal sealed partial class UIRuntime
     /// <summary>The state-lock hold an action runs in, on the action's flow, so a call back in is refused rather than left waiting.</summary>
     private static readonly AsyncLocal<StateLockHold?> HeldStateLock = new();
 
+    /// <summary>The exclusive command-turn hold a command, lifecycle turn or posted callback runs in on its flow.</summary>
+    private static readonly AsyncLocal<CommandTurnHold?> HeldCommandTurn = new();
+
+    private void ThrowIfHoldingCommandTurn(string call)
+    {
+        for (CommandTurnHold? current = HeldCommandTurn.Value; current is not null; current = current.Parent)
+        {
+            if (!current.Released && ReferenceEquals(current.Runtime, this))
+                throw new InvalidOperationException($"{call} was called from inside an exclusive command turn or posted work on the same runtime, which holds the command turn until it returns and would wait on itself; await it after the turn returns or from a background command.");
+        }
+    }
+
+    private async Task RunHoldingCommandTurnAsync(Func<Task> action, CancellationToken cancellationToken)
+    {
+        await _exclusiveCommandLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        CommandTurnHold hold = new(this) { Parent = HeldCommandTurn.Value };
+        HeldCommandTurn.Value = hold;
+
+        try
+        {
+            await action().ConfigureAwait(false);
+        }
+        finally
+        {
+            hold.Released = true;
+            _ = _exclusiveCommandLock.Release();
+        }
+    }
+
+    private async Task<T> RunHoldingCommandTurnAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken)
+    {
+        await _exclusiveCommandLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        CommandTurnHold hold = new(this) { Parent = HeldCommandTurn.Value };
+        HeldCommandTurn.Value = hold;
+
+        try
+        {
+            return await action().ConfigureAwait(false);
+        }
+        finally
+        {
+            hold.Released = true;
+            _ = _exclusiveCommandLock.Release();
+        }
+    }
+
     private sealed class StateLockHold
     {
+        public bool Released { get; set; }
+    }
+
+    private sealed class CommandTurnHold(UIRuntime runtime)
+    {
+        public UIRuntime Runtime { get; } = runtime;
+
+        public CommandTurnHold? Parent { get; init; }
+
         public bool Released { get; set; }
     }
 

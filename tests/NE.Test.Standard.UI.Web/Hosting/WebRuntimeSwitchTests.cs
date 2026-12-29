@@ -353,8 +353,7 @@ public sealed partial class WebRuntimeSwitchTests : IAsyncDisposable
         foreach (HubConnection connection in _connections)
             await connection.DisposeAsync().ConfigureAwait(false);
 
-        if (_app is not null)
-            await _app.DisposeAsync().ConfigureAwait(false);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
     }
 
     [GeneratedRegex("<script type=\"application/json\" data-ui-hydration>(?<json>.*?)</script>", RegexOptions.Singleline)]

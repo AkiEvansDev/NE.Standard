@@ -20,6 +20,8 @@ public readonly struct ItemContext(object? item) : IEquatable<ItemContext>
     private readonly record struct CachedProperty(PropertyInfo Property, Func<object, object?> Getter);
 
     private static readonly ConcurrentDictionary<(Type Type, string Name), CachedProperty?> PropertyCache = new();
+    private static readonly ConcurrentDictionary<Type, Func<object, string, (bool Found, object? Value)>?> StringDictionaryReaderCache = new();
+    private static readonly ConcurrentDictionary<Type, Func<object, int, (bool Found, object? Value)>?> IndexedListReaderCache = new();
 
     /// <summary>
     /// Gets the item templates are resolved against.
@@ -183,20 +185,54 @@ public readonly struct ItemContext(object? item) : IEquatable<ItemContext>
                 return true;
             }
 
+            if (index < 0)
+                return false;
+
+            if (IndexedListReaderCache.GetOrAdd(source.GetType(), BuildIndexedListReader) is { } listReader)
+            {
+                (var found, value) = listReader(source, index);
+                return found;
+            }
+
+            if (source is IEnumerable sequence and not string and not IDictionary)
+            {
+                var current = 0;
+
+                foreach (var element in sequence)
+                {
+                    if (current == index)
+                    {
+                        value = element;
+                        return true;
+                    }
+
+                    current++;
+                }
+            }
+
             return false;
         }
 
         if (parameter is string key)
         {
-            if (source is IReadOnlyDictionary<string, object?> readOnlyDictionary && readOnlyDictionary.TryGetValue(key, out var readOnlyValue))
+            if (source is IReadOnlyDictionary<string, object?> readOnlyDictionary)
+                return readOnlyDictionary.TryGetValue(key, out value);
+
+            if (source is IDictionary<string, object?> dictionary)
+                return dictionary.TryGetValue(key, out value);
+
+            if (StringDictionaryReaderCache.GetOrAdd(source.GetType(), BuildStringDictionaryReader) is { } dictReader)
             {
-                value = readOnlyValue;
-                return true;
+                (var found, value) = dictReader(source, key);
+                return found;
             }
 
-            if (source is IDictionary<string, object?> dictionary && dictionary.TryGetValue(key, out var dictionaryValue))
+            if (source is IDictionary nonGenericDictionary)
             {
-                value = dictionaryValue;
+                if (!nonGenericDictionary.Contains(key))
+                    return false;
+
+                value = nonGenericDictionary[key];
                 return true;
             }
 
@@ -224,6 +260,88 @@ public readonly struct ItemContext(object? item) : IEquatable<ItemContext>
         }
 
         return false;
+    }
+
+    private static Func<object, string, (bool Found, object? Value)>? BuildStringDictionaryReader(Type sourceType)
+    {
+        foreach (Type contract in sourceType.GetInterfaces())
+        {
+            if (!contract.IsGenericType)
+                continue;
+
+            Type generic = contract.GetGenericTypeDefinition();
+
+            if ((generic != typeof(IReadOnlyDictionary<,>) && generic != typeof(IDictionary<,>)) || contract.GetGenericArguments()[0] != typeof(string))
+                continue;
+
+            Type valueType = contract.GetGenericArguments()[1];
+            MethodInfo? tryGetValue = contract.GetMethod("TryGetValue", [typeof(string), valueType.MakeByRefType()]);
+
+            if (tryGetValue is null)
+                continue;
+
+            ParameterExpression sourceParam = Expression.Parameter(typeof(object), "source");
+            ParameterExpression keyParam = Expression.Parameter(typeof(string), "key");
+            ParameterExpression outValue = Expression.Variable(valueType, "foundValue");
+            ParameterExpression foundFlag = Expression.Variable(typeof(bool), "found");
+            ConstructorInfo tupleCtor = typeof((bool, object?)).GetConstructor([typeof(bool), typeof(object)])!;
+
+            BlockExpression body = Expression.Block(
+                [outValue, foundFlag],
+                Expression.Assign(foundFlag, Expression.Call(Expression.Convert(sourceParam, contract), tryGetValue, keyParam, outValue)),
+                Expression.New(
+                    tupleCtor,
+                    foundFlag,
+                    Expression.Condition(foundFlag, Expression.Convert(outValue, typeof(object)), Expression.Constant(null, typeof(object)))
+                )
+            );
+
+            return Expression.Lambda<Func<object, string, (bool Found, object? Value)>>(body, sourceParam, keyParam).Compile();
+        }
+
+        return null;
+    }
+
+    private static Func<object, int, (bool Found, object? Value)>? BuildIndexedListReader(Type sourceType)
+    {
+        foreach (Type contract in sourceType.GetInterfaces())
+        {
+            if (!contract.IsGenericType || contract.GetGenericTypeDefinition() != typeof(IReadOnlyList<>))
+                continue;
+
+            PropertyInfo? countProp = typeof(IReadOnlyCollection<>).MakeGenericType(contract.GetGenericArguments()[0]).GetProperty(nameof(IReadOnlyCollection<>.Count));
+            PropertyInfo? indexer = contract.GetProperty("Item", [typeof(int)]);
+
+            if (countProp?.GetMethod is null || indexer?.GetMethod is null)
+                continue;
+
+            ParameterExpression sourceParam = Expression.Parameter(typeof(object), "source");
+            ParameterExpression indexParam = Expression.Parameter(typeof(int), "index");
+            ParameterExpression typedSource = Expression.Variable(contract, "typed");
+            ParameterExpression inRange = Expression.Variable(typeof(bool), "inRange");
+            ConstructorInfo tupleCtor = typeof((bool, object?)).GetConstructor([typeof(bool), typeof(object)])!;
+
+            BlockExpression body = Expression.Block(
+                [typedSource, inRange],
+                Expression.Assign(typedSource, Expression.Convert(sourceParam, contract)),
+                Expression.Assign(
+                    inRange,
+                    Expression.AndAlso(
+                        Expression.GreaterThanOrEqual(indexParam, Expression.Constant(0)),
+                        Expression.LessThan(indexParam, Expression.Property(typedSource, countProp))
+                    )
+                ),
+                Expression.New(
+                    tupleCtor,
+                    inRange,
+                    Expression.Condition(inRange, Expression.Convert(Expression.Call(typedSource, indexer.GetMethod, indexParam), typeof(object)), Expression.Constant(null, typeof(object)))
+                )
+            );
+
+            return Expression.Lambda<Func<object, int, (bool Found, object? Value)>>(body, sourceParam, indexParam).Compile();
+        }
+
+        return null;
     }
 
     /// <summary>

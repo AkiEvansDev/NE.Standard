@@ -1,11 +1,9 @@
 using System;
 using System.Linq.Expressions;
-using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Regions;
-using NE.Standard.UI.Components.BuiltIns.Templates;
 using NE.Standard.UI.Components.Foundation;
 using NE.Standard.UI.Primitives.Binding;
 
@@ -53,12 +51,6 @@ public static class TextPresetExtensions
         => RenamableComponentExtensions.Editable(text, titlePath, scope, renameCommand);
 
     /// <summary>
-    /// Makes the text template's title editable in place without changing its rest look or layout.
-    /// </summary>
-    public static DefaultTextTemplate Editable<TSource>(this DefaultTextTemplate text, Expression<Func<TSource, object?>> titlePath, UIBindingScope scope = UIBindingScope.Relative, string? renameCommand = null)
-        => RenamableComponentExtensions.Editable(text, titlePath, scope, renameCommand);
-
-    /// <summary>
     /// Makes the expander header's title editable in place without changing its rest look or layout.
     /// </summary>
     public static ExpanderHeaderRegion Editable<TSource>(this ExpanderHeaderRegion text, Expression<Func<TSource, object?>> titlePath, UIBindingScope scope = UIBindingScope.Root, string? renameCommand = null)
@@ -68,23 +60,5 @@ public static class TextPresetExtensions
     /// Makes the card header's title editable in place without changing its rest look or layout.
     /// </summary>
     public static CardHeaderRegion Editable<TSource>(this CardHeaderRegion text, Expression<Func<TSource, object?>> titlePath, UIBindingScope scope = UIBindingScope.Root, string? renameCommand = null)
-        => RenamableComponentExtensions.Editable(text, titlePath, scope, renameCommand);
-
-    /// <summary>
-    /// Makes the tab caption's title editable in place without changing its rest look or layout.
-    /// </summary>
-    public static TabCaptionRegion Editable<TSource>(this TabCaptionRegion text, Expression<Func<TSource, object?>> titlePath, UIBindingScope scope = UIBindingScope.Relative, string? renameCommand = null)
-        => RenamableComponentExtensions.Editable(text, titlePath, scope, renameCommand);
-
-    /// <summary>
-    /// Makes the tab caption's title editable in place without changing its rest look or layout.
-    /// </summary>
-    public static TabCaptionRegion Editable(this TabCaptionRegion text, string titlePath, UIBindingScope scope = UIBindingScope.Relative, string? renameCommand = null)
-        => RenamableComponentExtensions.Editable(text, titlePath, scope, renameCommand);
-
-    /// <summary>
-    /// Makes the tab caption's title editable in place without changing its rest look or layout.
-    /// </summary>
-    public static TabCaptionRegion Editable(this TabCaptionRegion text, RecursivePath titlePath, UIBindingScope scope = UIBindingScope.Relative, string? renameCommand = null)
         => RenamableComponentExtensions.Editable(text, titlePath, scope, renameCommand);
 }

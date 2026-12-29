@@ -132,4 +132,7 @@ public sealed class ScrollToEffect : TargetedClientEffect
         ArgumentNullException.ThrowIfNull(resolver);
         return ResolvedTarget is not null ? this : new ScrollToEffect(resolver.ResolveComponent(Target), Target, Behavior, Block);
     }
+
+    internal override ClientEffect WithResolvedComponentAddress(UIComponentAddress address)
+        => new ScrollToEffect(address, Target, Behavior, Block);
 }

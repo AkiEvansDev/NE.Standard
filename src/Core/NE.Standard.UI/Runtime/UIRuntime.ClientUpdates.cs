@@ -409,11 +409,13 @@ internal sealed partial class UIRuntime
                 NoteRefusedWriteNoLock(invoker.Instance.Id, valueUpdate.Address);
                 _ = (refusedIndices ??= []).Add(i);
                 _host.Metrics.ValueRefused("refused");
-                (refusals ??= []).Add(AnswerRefusedWriteNoLock(valueUpdate, resolution));
+
+                if (resolution.Binding.Mode != UIBindingMode.OneWayToSource)
+                    (refusals ??= []).Add(AnswerRefusedWriteNoLock(valueUpdate, resolution));
 
                 // The field goes back to the server's value, so a refusal of an earlier text no longer speaks for what it shows.
                 if (ClearRejectionNoLock(valueUpdate) is { } cleared)
-                    refusals.Add(cleared);
+                    (refusals ??= []).Add(cleared);
 
                 continue;
             }
@@ -497,7 +499,7 @@ internal sealed partial class UIRuntime
 
         for (var i = 0; i < node.ContextParameterCount; i++)
         {
-            if (component.DynamicParameters[i] is not (string { Length: > 0 } or >= 0))
+            if (component.DynamicParameters[i] is not string { Length: > 0 })
             {
                 _host.Metrics.ValueRefused("forged");
 

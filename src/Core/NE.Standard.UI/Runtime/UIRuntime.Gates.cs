@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using Microsoft.Extensions.Logging;
@@ -32,14 +31,51 @@ internal sealed partial class UIRuntime
 
     private const byte OpenedRenameWrite = UIComponentGateIndex.RenameWriteStep;
     private const byte OpenedRenameCommand = UIComponentGateIndex.RenameCommandStep;
+    private const int MaxOpenedRenames = 32;
 
     // Items on which the server dispatched RenameItemEffect, reopening one inline rename on a host whose Renamable is closed.
-    private ConcurrentDictionary<(UIComponentAddress Host, string Key), byte>? _openedRenames;
+    private readonly Lock _openedRenamesLock = new();
+    private OrderedDictionary<(UIComponentAddress Host, string Key), byte>? _openedRenames;
 
     private UIComponentGateIndex Gates => field ??= UIComponentGateIndex.For(View);
 
+    private bool HasOpenedRenames
+    {
+        get
+        {
+            lock (_openedRenamesLock)
+                return _openedRenames is { Count: > 0 };
+        }
+    }
+
     private void NoteOpenedRename(UIComponentAddress host, string key)
-        => LazyInitializer.EnsureInitialized(ref _openedRenames, static () => new())[(host, key)] = OpenedRenameWrite | OpenedRenameCommand;
+    {
+        lock (_openedRenamesLock)
+        {
+            OrderedDictionary<(UIComponentAddress Host, string Key), byte> opened = _openedRenames ??= [];
+            (UIComponentAddress Host, string Key) entry = (host, key);
+
+            if (!opened.Remove(entry) && opened.Count >= MaxOpenedRenames)
+                opened.RemoveAt(0);
+
+            opened.Add(entry, OpenedRenameWrite | OpenedRenameCommand);
+        }
+    }
+
+    private void ForgetOpenedRenamesWhere(Func<(UIComponentAddress Host, string Key), bool> predicate)
+    {
+        lock (_openedRenamesLock)
+        {
+            if (_openedRenames is not { Count: > 0 } opened)
+                return;
+
+            for (var i = opened.Count - 1; i >= 0; i--)
+            {
+                if (predicate(opened.GetAt(i).Key))
+                    opened.RemoveAt(i);
+            }
+        }
+    }
 
     /// <summary>
     /// Refuses a command raised on a component the server knows is disabled, loading or hidden — by a static value or the
@@ -71,6 +107,8 @@ internal sealed partial class UIRuntime
 
         // The row's template root stands under the host, so its chain answers for the host too. Past the host's own keys stands a row's
         // key, unless the event reads a value of its own there (a row's index, a drop).
+        RowLookup? hostRowLookup = null;
+
         if (gates.TryGetRows(componentId, out UIRowGates rows)
             && dynamicParameters.Length >= rows.Abilities.RowParameterCount
             && !ReadsEventValueAt(compiledEvent, rows.Abilities.RowParameterCount - 1))
@@ -80,21 +118,43 @@ internal sealed partial class UIRuntime
 
             var rowParameters = TakeDynamicParameters(dynamicParameters, rows.Abilities.RowParameterCount);
 
-            if (rows.Abilities.Items is { } items && LookUpRowNoLock(items, rowParameters, key).Missing)
-                throw new UnauthorizedAccessException($"Command '{compiledEvent.Command}' names a row its host does not hold.");
+            if (rows.Abilities.Items is { } items)
+            {
+                RowLookup lookedUp = LookUpRowNoLock(items, rowParameters, key);
+
+                if (lookedUp.Missing)
+                    throw new UnauthorizedAccessException($"Command '{compiledEvent.Command}' names a row its host does not hold.");
+
+                hostRowLookup = lookedUp;
+            }
 
             if (rows.TemplateRootId is UIComponentId rootId)
                 componentId = rootId;
+
+            if (hostRowLookup is { } foundHostRow && IsRowFaceVariantsClosedNoLock(gates, rows.FaceVariants, foundHostRow.Item, rowParameters))
+                throw new UnauthorizedAccessException($"Command '{compiledEvent.Command}' was raised on a component that is disabled, loading or hidden.");
         }
 
         RowLookup? ownRow = EnsureRowsHeldNoLock(gates, compiledEvent, dynamicParameters);
+
+        if (ownRow is { Missing: false } heldOwnRow
+            && node?.ParentId is UIComponentId parentHostId
+            && gates.TryGetRows(parentHostId, out UIRowGates parentRows)
+            && parentRows.TemplateRootId == compiledEvent.Address.ComponentId
+            && IsRowFaceVariantsClosedNoLock(gates, parentRows.FaceVariants, heldOwnRow.Item, TakeDynamicParameters(dynamicParameters, parentRows.Abilities.RowParameterCount)))
+        {
+            throw new UnauthorizedAccessException($"Command '{compiledEvent.Command}' was raised on a component that is disabled, loading or hidden.");
+        }
+
+        if (gates.TryGetEventGate(compiledEvent.Id, out UIComponentGate? eventGate) && IsClosedNoLock(eventGate!, dynamicParameters))
+            throw new UnauthorizedAccessException($"Command '{compiledEvent.Command}' was raised for an event whose component switch is off.");
 
         if (gates.TryGet(componentId, out UIComponentGates? target))
         {
             if (ClosingGateNoLock(target!.Chain, dynamicParameters) is not null)
                 throw new UnauthorizedAccessException($"Command '{compiledEvent.Command}' was raised on a component that is disabled, loading or hidden.");
 
-            if (target.ReadOnly is { } readOnly && ClosesOnReadOnly(compiledEvent.Address.EventName) && IsClosedNoLock(readOnly, dynamicParameters))
+            if (target.ReadOnly is { } readOnly && ClosesOnReadOnly(compiledEvent, node?.ContextParameterCount ?? 0, dynamicParameters) && IsClosedNoLock(readOnly, dynamicParameters))
                 throw new UnauthorizedAccessException($"Command '{compiledEvent.Command}' was raised on a component that is read-only.");
 
             if (target.TextRename is { } textRename && compiledEvent.Address.EventName == EventNames.Rename && IsTextRenameRefusedNoLock(textRename, dynamicParameters, OpenedRenameCommand))
@@ -157,11 +217,31 @@ internal sealed partial class UIRuntime
     }
 
     /// <summary>
-    /// Whether a read-only input refuses the event: any edit, submit, search, trigger or upload of its own; focus, pointer and a
-    /// read-only graph's node press or run stop stay open.
+    /// Whether a read-only input refuses the event: any edit, submit, search, trigger or upload of its own; focus, pointer,
+    /// inline text rename, and events declared through <c>IReadOnlyInteractiveComponent</c> stay open.
     /// </summary>
-    private static bool ClosesOnReadOnly(string eventName)
-        => eventName is not (EventNames.Focus or EventNames.Blur or EventNames.HoverStart or EventNames.HoverEnd or EventNames.Rename or "graph-node-click" or "graph-run-stop");
+    private static bool ClosesOnReadOnly(CompiledUIEvent compiledEvent, int contextParameterCount, object?[] dynamicParameters)
+    {
+        if (compiledEvent.Address.EventName is EventNames.Focus or EventNames.Blur or EventNames.HoverStart or EventNames.HoverEnd or EventNames.Rename)
+            return false;
+
+        if (!compiledEvent.AllowsWhenReadOnly)
+            return true;
+
+        if (compiledEvent.ReadOnlyAllowedValues.Length == 0)
+            return false;
+
+        if (dynamicParameters.Length <= contextParameterCount || dynamicParameters[contextParameterCount] is not string firstValue)
+            return true;
+
+        for (var i = 0; i < compiledEvent.ReadOnlyAllowedValues.Length; i++)
+        {
+            if (string.Equals(compiledEvent.ReadOnlyAllowedValues[i], firstValue, StringComparison.Ordinal))
+                return false;
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Whether a standalone text component refuses a rename: closed unless <c>Renamable</c> is true or an interaction or
@@ -175,7 +255,7 @@ internal sealed partial class UIRuntime
         if (textRename.HasUnscopedInteraction)
             return false;
 
-        if (textRename.ScopedInteractions is null && _openedRenames is null)
+        if (textRename.ScopedInteractions is null && !HasOpenedRenames)
             return true;
 
         var parameters = View.Graph.TryGet(textRename.ComponentId, out UIComponentNode? node)
@@ -208,11 +288,14 @@ internal sealed partial class UIRuntime
 
     private bool TryConsumeOpenedRename((UIComponentAddress Host, string Key) entry, byte availableSteps, byte step)
     {
-        if (step == 0 || _openedRenames is not { } opened)
+        if (step == 0)
             return false;
 
-        while (opened.TryGetValue(entry, out var mask))
+        lock (_openedRenamesLock)
         {
+            if (_openedRenames is not { } opened || !opened.TryGetValue(entry, out var mask))
+                return false;
+
             var effective = (byte)(mask & availableSteps);
 
             if ((effective & step) == 0)
@@ -220,11 +303,13 @@ internal sealed partial class UIRuntime
 
             var next = step == OpenedRenameCommand ? (byte)0 : (byte)(effective & ~step);
 
-            if (next == 0 ? opened.TryRemove(KeyValuePair.Create(entry, mask)) : opened.TryUpdate(entry, next, mask))
-                return true;
-        }
+            if (next == 0)
+                _ = opened.Remove(entry);
+            else
+                opened[entry] = next;
 
-        return false;
+            return true;
+        }
     }
 
     /// <summary>
@@ -260,6 +345,16 @@ internal sealed partial class UIRuntime
             if (variant is not null && IsOtherTemplatesRow(variant, lookup.Item))
                 throw new UnauthorizedAccessException($"Command '{compiledEvent.Command}' names a row its template does not draw.");
 
+            if (variant is not null && IsMenuEntryClosed(variant, lookup.Item))
+                throw new UnauthorizedAccessException($"Command '{compiledEvent.Command}' was raised on a component that is disabled, loading or hidden.");
+
+            if (variant is not null
+                && scopes[i] == compiledEvent.Address.ComponentId
+                && IsPassiveMenuRootEvent(variant, lookup.Item))
+            {
+                throw new UnauthorizedAccessException($"Command '{compiledEvent.Command}' names a row its template does not draw.");
+            }
+
             if (row?.Items is not null && scopes[i] == compiledEvent.Address.ComponentId)
                 own = lookup;
         }
@@ -269,8 +364,8 @@ internal sealed partial class UIRuntime
 
     /// <summary>
     /// Whether a row's item is drawn by another of its host's templates than <paramref name="variant"/>'s, by its key property as the
-    /// renderer picks it; in a menu, also a disabled or hidden entry, an entry opening sub-entries, or a submenu slot whose parent entry
-    /// is closed or holds no sub-entries. A row the server cannot read refuses nothing.
+    /// renderer picks it, or for a menu's submenu slot whose parent entry is passive or holds no sub-entries. A row the server cannot read
+    /// refuses nothing.
     /// </summary>
     private bool IsOtherTemplatesRow(UIRowVariant variant, object? item)
     {
@@ -278,17 +373,25 @@ internal sealed partial class UIRuntime
             return false;
 
         if (variant.IsSubmenuSlot)
-            return item is IMenuItemModel submenuOwner && (IsEntryClosed(submenuOwner) || !HasEntries(submenuOwner) || submenuOwner.Kind is UIMenuItemKind.Header or UIMenuItemKind.Separator);
+            return item is IMenuItemModel submenuOwner && (!HasEntries(submenuOwner) || submenuOwner.Kind is UIMenuItemKind.Header or UIMenuItemKind.Separator);
 
         var resolved = variant.CompositeBaseKey is string baseKey
             ? ItemTemplateSelection.ResolveCompositeVariant(View.Graph, variant.HostId, baseKey, variant.KeyProperty, item)
             : ItemTemplateSelection.ResolveVariant(View.Graph, variant.HostId, variant.KeyProperty, variant.FallbackKey, item);
 
-        if (!string.Equals(resolved, variant.VariantKey, StringComparison.Ordinal))
-            return true;
-
-        return variant.IsMenu && item is IMenuItemModel entry && (IsEntryClosed(entry) || entry.Kind is UIMenuItemKind.Header or UIMenuItemKind.Separator || (variant.OpensSubmenus && HasEntries(entry)));
+        return !string.Equals(resolved, variant.VariantKey, StringComparison.Ordinal);
     }
+
+    /// <summary>Whether an enclosing menu entry (or submenu owner) is disabled or hidden at every breakpoint.</summary>
+    private static bool IsMenuEntryClosed(UIRowVariant variant, object? item)
+        => variant.IsMenu && item is IMenuItemModel entry && IsEntryClosed(entry);
+
+    /// <summary>Whether an event declared directly on a menu entry's own template root is refused because the entry is a header, separator or submenu group.</summary>
+    private static bool IsPassiveMenuRootEvent(UIRowVariant variant, object? item)
+        => variant.IsMenu
+            && !variant.IsSubmenuSlot
+            && item is IMenuItemModel entry
+            && (entry.Kind is UIMenuItemKind.Header or UIMenuItemKind.Separator || (variant.OpensSubmenus && HasEntries(entry)));
 
     /// <summary>
     /// Whether a tab menu's entry event names an entry the strip's menu does not offer the application: none of its entries by that key,
@@ -443,7 +546,7 @@ internal sealed partial class UIRuntime
         if (host.InteractionKeys is not null && host.InteractionKeys.Contains(key))
             return false;
 
-        if (host.ScopedInteractionKeys is null && _openedRenames is null)
+        if (host.ScopedInteractionKeys is null && !HasOpenedRenames)
             return true;
 
         var hostParameters = TakeDynamicParameters(rowParameters, rowParameterCount - 1);
@@ -530,14 +633,6 @@ internal sealed partial class UIRuntime
         if (property == TabItemComponent.OrderProperty || property == TabItemComponent.PinnedProperty)
             return true;
 
-        if (property == IItemsComponent.QueryProperty && IsQueryWriteRefused(update, resolution, ref read))
-            return true;
-
-        // Any component's IsOpen, a package's popup included, not the flyout's alone: a popup's close arrives from an outside click or
-        // Escape, which nothing on the client refuses, so it is never answered with a reopening.
-        if (property == IOpenableComponent.IsOpenProperty && update.Value is false)
-            return false;
-
         UIComponentId componentId = update.Address.Component.Id;
         var dynamicParameters = update.Address.Component.DynamicParameters;
 
@@ -550,6 +645,9 @@ internal sealed partial class UIRuntime
             }
         }
 
+        if (property == IItemsComponent.QueryProperty && IsQueryWriteRefused(update, resolution, ref read))
+            return true;
+
         if (property == ISelectedKeyComponent.SelectedKeyProperty
             && componentNode is not null
             && componentNode.TypeKey == TabsComponent.ComponentTypeKey
@@ -558,8 +656,25 @@ internal sealed partial class UIRuntime
             return true;
         }
 
+        if ((property == ItemsViewComponent.FirstVisibleKeyProperty || property == ItemsViewComponent.LastVisibleKeyProperty)
+            && IsVisibleKeyWriteRefusedNoLock(gates, componentId, property, dynamicParameters, update.Value))
+        {
+            return true;
+        }
+
         if (gates.IsEmpty)
             return false;
+
+        if (IsRowVariantWriteRefusedNoLock(gates, componentId, dynamicParameters))
+            return true;
+
+        // Any component's IsOpen, a package's popup included, not the flyout's alone: a popup's close arrives from an outside click or
+        // Escape, which nothing on the client refuses, so it is never answered with a reopening once its row and template are valid.
+        if (property == IOpenableComponent.IsOpenProperty && update.Value is false)
+            return false;
+
+        if (IsMenuScopeWriteClosedNoLock(gates, componentId, dynamicParameters))
+            return true;
 
         if (gates.TryGet(componentId, out UIComponentGates? target))
         {
@@ -575,15 +690,12 @@ internal sealed partial class UIRuntime
 
             if ((target.ReadOnly is { } readOnly && property != IRenamableComponent.RenamedTitleProperty && IsClosedNoLock(readOnly, dynamicParameters))
                 || (target.Values is { } checks && IsValueRefusedNoLock(checks, target.WriteCheck, update, resolution, ref read, changeSet, currentIndex, refusedIndices))
-                || (target.WriteCheck is { } writeCheck && IsCheckRefusedNoLock(writeCheck, update, resolution, ref read))
+                || (target.WriteCheck is { } writeCheck && !UIComponentGateIndex.IsInteractionTarget(View, componentId, property) && IsCheckRefusedNoLock(writeCheck, update, resolution, ref read))
                 || (target.TextRename is { } textRename && property == IRenamableComponent.RenamedTitleProperty && !UIComponentGateIndex.IsInteractionTarget(View, componentId, property) && IsTextRenameRefusedNoLock(textRename, dynamicParameters, OpenedRenameWrite)))
             {
                 return true;
             }
         }
-
-        if (IsRowVariantWriteRefusedNoLock(gates, componentId, dynamicParameters))
-            return true;
 
         if (gates.TryGetRows(componentId, out UIRowGates rows) && IsChoice(property, rows))
             return IsChoiceRefusedNoLock(gates, rows, update, resolution, ref read);
@@ -614,14 +726,28 @@ internal sealed partial class UIRuntime
             return false;
 
         if (read.Value.Value is null)
-            return IsViewerQueryRefusedNoLock(update.Address.Component.Id, UIItemsQuery.Empty);
+            return IsViewerQueryRefusedNoLock(update.Address.Component.Id, update.Address.Component.DynamicParameters, resolution, UIItemsQuery.Empty);
 
         if (!RecursiveValueCoercion.TryCoerce(read.Value.Value, typeof(UIItemsQuery), out var coerced) || coerced is not UIItemsQuery query)
             return false;
 
         read = new ClientValueRead(read.Value.Normalization, query);
 
-        return IsViewerQueryRefusedNoLock(update.Address.Component.Id, query);
+        return IsViewerQueryRefusedNoLock(update.Address.Component.Id, update.Address.Component.DynamicParameters, resolution, query);
+    }
+
+    private bool IsVisibleKeyWriteRefusedNoLock(UIComponentGateIndex gates, UIComponentId componentId, UIProperty property, object?[] dynamicParameters, object? value)
+    {
+        if (UIComponentGateIndex.IsInteractionTarget(View, componentId, property) || value is null)
+            return false;
+
+        if (value is not string { Length: > 0 } key)
+            return true;
+
+        return gates.TryGetRows(componentId, out UIRowGates rows)
+            && rows.Abilities.Items is { } items
+            && dynamicParameters.Length == rows.Abilities.RowParameterCount - 1
+            && LookUpRowNoLock(items, AppendDynamicParameter(dynamicParameters, key), key).Missing;
     }
 
     /// <summary>
@@ -729,8 +855,26 @@ internal sealed partial class UIRuntime
     {
         value = null;
 
-        if (gate.Binding is not CompiledUIBinding binding || !TryResolveGatePath(gate, dynamicParameters, out RecursivePath path) || !TryReadGatePathNoLock(gate, path, out var read))
+        if (gate.Binding is not CompiledUIBinding binding || !TryResolveGatePath(gate, dynamicParameters, out RecursivePath path))
             return false;
+
+        if (!TryReadGatePathNoLock(gate, path, out var read))
+        {
+            if (!binding.Optional)
+                return false;
+
+            if (path.Count > 1 && (!TryReadGatePathNoLock(gate, path.Take(path.Count - 1), out var parent) || parent is null))
+                return false;
+
+            read = null;
+        }
+
+        if (read is null
+            && binding.TargetFallbackValue is not null
+            && !UIComponentGateIndex.IsInteractionTarget(View, binding.Address.Component.Id, binding.Address.Property))
+        {
+            read = binding.TargetFallbackValue;
+        }
 
         value = UIBoundValueConverter.Convert(read, binding.TargetValueType);
         return true;

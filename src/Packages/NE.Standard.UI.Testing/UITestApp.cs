@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -71,11 +73,55 @@ public sealed class UITestApp : IAsyncDisposable, IDisposable
                 AddClient(services, client);
 
                 configureServices?.Invoke(services);
+                ObserveSessionStore(services);
             },
             configureApplication
         );
 
         return new UITestApp(built, client);
+    }
+
+    private static void ObserveSessionStore(IServiceCollection services)
+    {
+        ServiceDescriptor? existing = services.LastOrDefault(static descriptor => descriptor.ServiceType == typeof(IUserSessionStore));
+
+        if (existing is null || existing.ImplementationType == typeof(UserSessionMemoryStore))
+            return;
+
+        _ = services.RemoveAll<IUserSessionStore>();
+        services.Add(new ServiceDescriptor(
+            typeof(IUserSessionStore),
+            provider =>
+            {
+                IUserSessionStore resolved = ResolveDescriptorInstance(provider, existing, out var ownsInstance);
+                return new UITestSessionStoreObserver(resolved, ownsInstance);
+            },
+            existing.Lifetime
+        ));
+    }
+
+    private static IUserSessionStore ResolveDescriptorInstance(IServiceProvider provider, ServiceDescriptor descriptor, out bool ownsInstance)
+    {
+        if (descriptor.ImplementationInstance is IUserSessionStore instance)
+        {
+            ownsInstance = false;
+            return instance;
+        }
+
+        if (descriptor.ImplementationFactory is { } factory)
+        {
+            ownsInstance = true;
+            return (IUserSessionStore)factory(provider);
+        }
+
+        if (provider.GetService(descriptor.ImplementationType!) is IUserSessionStore existingService)
+        {
+            ownsInstance = false;
+            return existingService;
+        }
+
+        ownsInstance = true;
+        return (IUserSessionStore)ActivatorUtilities.CreateInstance(provider, descriptor.ImplementationType!);
     }
 
     private static void AddClient(IServiceCollection services, UITestClient client)
@@ -128,10 +174,18 @@ public sealed class UITestApp : IAsyncDisposable, IDisposable
     {
         var claimsIdentity = Application.Security.IdentitySource == UIIdentitySource.Claims;
 
-        if (Services.GetRequiredService<IUserSessionStore>() is UserSessionMemoryStore memory)
+        IUserSessionStore store = Services.GetRequiredService<IUserSessionStore>();
+
+        if (store is UserSessionMemoryStore memory)
         {
             _ = memory.TryGet(transport.SessionId, out UserSessionState? stored);
             return UITestSession.FromCurrent(stored, initialSession, notificationPermission, claimsIdentity);
+        }
+
+        if (store is UITestSessionStoreObserver observer)
+        {
+            _ = observer.TryGetObserved(transport.SessionId, out UserSessionState? observed);
+            return UITestSession.FromCurrent(observed, initialSession, notificationPermission, claimsIdentity);
         }
 
         return UITestSession.FromContext(transport.Session, initialSession, notificationPermission, claimsIdentity);
@@ -217,4 +271,101 @@ public sealed class UITestApp : IAsyncDisposable, IDisposable
     /// <summary>Stops the host and every runtime it holds.</summary>
     public void Dispose()
         => _built.Services.Dispose();
+}
+
+internal sealed class UITestSessionStoreObserver(IUserSessionStore inner, bool ownsInner) : IUserSessionStore, IAsyncDisposable, IDisposable
+{
+    private readonly ConcurrentDictionary<string, UserSessionState> _observed = new(StringComparer.Ordinal);
+
+    public bool TryGetObserved(string sessionId, out UserSessionState? session)
+        => _observed.TryGetValue(sessionId, out session);
+
+    public async ValueTask<UserSessionState?> TryGetAsync(string sessionId, CancellationToken cancellationToken = default)
+    {
+        UserSessionState? loaded = await inner.TryGetAsync(sessionId, cancellationToken).ConfigureAwait(false);
+
+        if (loaded is not null)
+            _observed[sessionId] = loaded;
+        else
+            _ = _observed.TryRemove(sessionId, out _);
+
+        return loaded;
+    }
+
+    public async ValueTask SaveAsync(UserSessionState session, CancellationToken cancellationToken = default)
+    {
+        await inner.SaveAsync(session, cancellationToken).ConfigureAwait(false);
+        _observed[session.SessionId] = session;
+    }
+
+    public async ValueTask<bool> TryUpdateAsync(string sessionId, Func<UserSessionState, UserSessionState> update, CancellationToken cancellationToken = default)
+    {
+        UserSessionState? captured = null;
+        var updated = await inner.TryUpdateAsync(
+            sessionId,
+            current =>
+            {
+                UserSessionState next = update(current);
+                captured = next;
+                return next;
+            },
+            cancellationToken
+        ).ConfigureAwait(false);
+
+        if (updated && captured is not null)
+            _observed[sessionId] = captured;
+        else if (!updated)
+            _ = _observed.TryRemove(sessionId, out _);
+
+        return updated;
+    }
+
+    public async ValueTask<bool> TouchAsync(string sessionId, DateTime utcNow, CancellationToken cancellationToken = default)
+    {
+        var touched = await inner.TouchAsync(sessionId, utcNow, cancellationToken).ConfigureAwait(false);
+
+        if (!touched)
+            _ = _observed.TryRemove(sessionId, out _);
+
+        return touched;
+    }
+
+    public async ValueTask RemoveAsync(string sessionId, CancellationToken cancellationToken = default)
+    {
+        await inner.RemoveAsync(sessionId, cancellationToken).ConfigureAwait(false);
+        _ = _observed.TryRemove(sessionId, out _);
+    }
+
+    public ValueTask<IReadOnlyList<string>> FindByUserAsync(string userId, CancellationToken cancellationToken = default)
+        => inner.FindByUserAsync(userId, cancellationToken);
+
+    public async ValueTask<IReadOnlyList<string>> CleanupAsync(DateTime utcNow, UISessionOptions options, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<string> removed = await inner.CleanupAsync(utcNow, options, cancellationToken).ConfigureAwait(false);
+
+        for (var i = 0; i < removed.Count; i++)
+            _ = _observed.TryRemove(removed[i], out _);
+
+        return removed;
+    }
+
+    public void Dispose()
+    {
+        if (ownsInner && inner is IDisposable disposable)
+            disposable.Dispose();
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        if (!ownsInner)
+            return ValueTask.CompletedTask;
+
+        if (inner is IAsyncDisposable asyncDisposable)
+            return asyncDisposable.DisposeAsync();
+
+        if (inner is IDisposable disposable)
+            disposable.Dispose();
+
+        return ValueTask.CompletedTask;
+    }
 }

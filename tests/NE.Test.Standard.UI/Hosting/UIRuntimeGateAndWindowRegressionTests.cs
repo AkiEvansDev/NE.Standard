@@ -320,7 +320,7 @@ public sealed class UIRuntimeGateAndWindowRegressionTests
         UIComponentId nestedTagInputId = resolution.CompiledView.Graph.GetRequiredComponentId("nested-tag-input");
 
         ServerChangeSet indexedWrite = await WritePropertyAsync(testHost, resolution, new UIPropertyAddress(defaultEditorId, IInputComponent.ValueProperty, [0]), "forged-host");
-        _ = Assert.Single(indexedWrite.Updates.OfType<ServerValueUIUpdate>());
+        Assert.Empty(indexedWrite.Updates);
         Assert.Equal("localhost", controller.Settings[0].EditValue);
 
         ServerChangeSet negativeWrite = await WritePropertyAsync(testHost, resolution, new UIPropertyAddress(defaultEditorId, IInputComponent.ValueProperty, [-1]), "forged-host");

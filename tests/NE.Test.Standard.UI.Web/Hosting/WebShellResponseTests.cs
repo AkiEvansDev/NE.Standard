@@ -338,7 +338,7 @@ public sealed partial class WebShellResponseTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await _app.DisposeAsync().ConfigureAwait(false);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
 
         _folder.Dispose();
     }

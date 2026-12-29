@@ -42,19 +42,12 @@ public static class UIViewValidation
         }
         else
         {
-            HashSet<string> existingKeys = [with(StringComparer.Ordinal)];
-
-            for (var i = 0; i < dialogs.Count; i++)
-            {
-                if (!string.IsNullOrWhiteSpace(dialogs[i].Key))
-                    _ = existingKeys.Add(dialogs[i].Key);
-            }
-
+            HashSet<UIDialog> seen = new(dialogs, ReferenceEqualityComparer.Instance);
             List<UIDialog> combined = [.. dialogs];
 
             for (var i = 0; i < owned.Count; i++)
             {
-                if (!existingKeys.Contains(owned[i].Key))
+                if (seen.Add(owned[i]))
                     combined.Add(owned[i]);
             }
 

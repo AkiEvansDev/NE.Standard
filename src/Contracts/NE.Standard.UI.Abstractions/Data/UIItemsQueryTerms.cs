@@ -101,7 +101,7 @@ public sealed class UIItemsQueryTerms
     /// </summary>
     public bool Allows(UIItemFilterTerm term)
     {
-        if (term.Operator is UIComparisonOperator.Regex or UIComparisonOperator.RegexEach)
+        if (string.IsNullOrEmpty(term.ItemProperty) || term.Operator is UIComparisonOperator.Regex or UIComparisonOperator.RegexEach)
             return false;
 
         if (_operatorsByProperty is not null)
@@ -114,7 +114,7 @@ public sealed class UIItemsQueryTerms
     /// Whether a viewer may send the sort term: its property is offered.
     /// </summary>
     public bool Allows(UIItemSortTerm term)
-        => SortProperties.Contains(term.ItemProperty);
+        => !string.IsNullOrEmpty(term.ItemProperty) && SortProperties.Contains(term.ItemProperty);
 }
 
 /// <summary>

@@ -9,4 +9,8 @@ public interface IFormSubmittingComponent : IInputComponent
 {
     /// <summary>Whether the event <paramref name="eventName"/> submits the input's form.</summary>
     bool SubmitsForm(string eventName);
+
+    /// <summary>Whether the event <paramref name="eventName"/> submits only this component's own buffered value without validating or submitting sibling fields in its form.</summary>
+    bool SubmitsComponent(string eventName)
+        => false;
 }

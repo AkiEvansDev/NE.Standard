@@ -53,4 +53,7 @@ public sealed class ExpandFieldEffect : TargetedClientEffect
         ArgumentNullException.ThrowIfNull(resolver);
         return ResolvedTarget is not null ? this : new ExpandFieldEffect(resolver.ResolveComponent(Target), Target);
     }
+
+    internal override ClientEffect WithResolvedComponentAddress(UIComponentAddress address)
+        => new ExpandFieldEffect(address, Target);
 }

@@ -159,6 +159,7 @@ internal sealed partial class UIRuntime
         }
 
         _queryParametersDirty = false;
+        RefreshViewerNavigationsFromQueryPatch(patch);
 
         return patch;
     }

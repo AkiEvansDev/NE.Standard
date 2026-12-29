@@ -252,7 +252,7 @@ public sealed class PhaseOneReviewRegressionTests
         UITestPage page = await app.OpenAsync("/phase-one", cancellationToken: ct);
 
         UIClientCommandResult invalidOffer = await page.Component("offer-missing-arg").ClickAsync(ct);
-        Assert.Null(Assert.Single(invalidOffer.Effects.OfType<ShowNotificationEffect>()).Action!.Id);
+        Assert.Null(Assert.Single(invalidOffer.Effects.OfType<ShowNotificationEffect>()).Action);
 
         UIClientCommandResult optionalOffer = await page.Component("offer-optional-arg").ClickAsync(ct);
         Assert.NotNull(Assert.Single(optionalOffer.Effects.OfType<ShowNotificationEffect>()).Action?.Id);

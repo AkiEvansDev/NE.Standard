@@ -80,3 +80,84 @@ test("a server-rendered menu row registers its submenu slot scope even without c
         { scopeComponentId: SubmenuComponentId, item }
     ]);
 });
+
+test("PropertyPatchEngine.rowsOf deduplicates composite cell and submenu [data-ui-key] wrappers so inner forgetRows evicts nested state", async () => {
+    const { DomRegistry } = await import("../src/addressing/dom-registry.ts");
+    const { AddressResolver } = await import("../src/addressing/address-resolver.ts");
+    const { ConverterRegistry } = await import("../src/extensions/converters.ts");
+    const { DomOperationRegistry } = await import("../src/updates/dom-operation-registry.ts");
+    const { PropertyPatchEngine } = await import("../src/updates/property-patch-engine.ts");
+    const { MetadataIndex } = await import("../src/metadata/metadata-index.ts");
+
+    const SubEntryTextId = 135;
+    const TableId = 200;
+    const InnerListId = 210;
+    const InnerTextId = 215;
+
+    const subText = FakeElement.of("ui-text", { "data-ui-id": String(SubEntryTextId), "data-ui-pc": "2" });
+    const subRow = FakeElement.of("ui-menu__item", { "data-ui-key": "sub1" }).append(subText);
+    const subHost = FakeElement.of("ui-menu__list", { "data-ui-items-host": "true" }).append(subRow);
+    const subMenu = FakeElement.of("ui-menu", { "data-ui-id": String(SubmenuComponentId), "data-ui-pc": "1" }).append(subHost);
+    const outerMenuRow = FakeElement.of("ui-menu__item", { "data-ui-key": "g1" }).append(
+        FakeElement.of("ui-menu__entry", { "data-ui-id": String(MenuRowTemplateId), "data-ui-pc": "1" }),
+        FakeElement.of("ui-menu__submenu", { "data-ui-key": "g1" }).append(subMenu)
+    );
+    const outerMenu = FakeElement.of("ui-menu", { "data-ui-id": String(MenuComponentId) }).append(
+        FakeElement.of("ui-menu__list", { "data-ui-items-host": "true" }).append(outerMenuRow)
+    );
+
+    const innerText = FakeElement.of("ui-text", { "data-ui-id": String(InnerTextId), "data-ui-pc": "2" });
+    const innerRow = FakeElement.of("ui-items-view__item", { "data-ui-key": "inner1" }).append(innerText);
+    const innerList = FakeElement.of("ui-items-view", { "data-ui-id": String(InnerListId), "data-ui-pc": "1" }).append(
+        FakeElement.of("ui-items-view__host", { "data-ui-items-host": "true" }).append(innerRow)
+    );
+    const tableRow = FakeElement.of("ui-table__row", { "data-ui-id": String(RowTemplateId), "data-ui-key": "r1" }).append(
+        FakeElement.of("ui-table__cell", { "data-ui-key": "r1" }).append(innerList)
+    );
+    const table = FakeElement.of("ui-table", { "data-ui-id": String(TableId) }).append(
+        FakeElement.of("ui-table__body", { "data-ui-items-host": "true" }).append(tableRow)
+    );
+
+    const pageRoot = FakeElement.of("page").append(outerMenu, table);
+    const metadata = new MetadataIndex({
+        propertyDefinitions: [{ componentTypeKey: "ui.text", propertyId: "title", propertyName: "Title", operations: [] }],
+        bindings: [],
+        events: [],
+        items: [],
+        itemsFilterSort: [],
+        interactions: [],
+        validations: []
+    });
+    const dom = new DomRegistry(real<ParentNode>(pageRoot));
+    const state = new PropertyStateStore();
+    const patcher = new PropertyPatchEngine(new AddressResolver(dom, metadata), new DomOperationRegistry(), { converters: new ConverterRegistry() }, state);
+
+    let subNotifications = 0;
+    let innerNotifications = 0;
+    patcher.addValueChangeHandler(change => {
+        if (change.reference.componentId === SubEntryTextId)
+            subNotifications++;
+        if (change.reference.componentId === InnerTextId)
+            innerNotifications++;
+    });
+
+    patcher.applyPropertyValue({ componentId: SubEntryTextId, propertyId: "title" }, ["g1", "sub1"], "Overview", false);
+    patcher.applyPropertyValue({ componentId: InnerTextId, propertyId: "title" }, ["r1", "inner1"], "Cell Item", false);
+    assert.equal(subNotifications, 1);
+    assert.equal(innerNotifications, 1);
+
+    // Re-applying identical confirmed values does not re-notify while still held in PropertyStateStore.
+    patcher.applyPropertyValue({ componentId: SubEntryTextId, propertyId: "title" }, ["g1", "sub1"], "Overview", false);
+    patcher.applyPropertyValue({ componentId: InnerTextId, propertyId: "title" }, ["r1", "inner1"], "Cell Item", false);
+    assert.equal(subNotifications, 1);
+    assert.equal(innerNotifications, 1);
+
+    // Removing the inner submenu entry and the inner cell list row must evict their confirmed values from PropertyStateStore.
+    state.forgetRows(SubmenuComponentId, ["g1"], ["sub1"]);
+    state.forgetRows(InnerListId, ["r1"], ["inner1"]);
+
+    patcher.applyPropertyValue({ componentId: SubEntryTextId, propertyId: "title" }, ["g1", "sub1"], "Overview", false);
+    patcher.applyPropertyValue({ componentId: InnerTextId, propertyId: "title" }, ["r1", "inner1"], "Cell Item", false);
+    assert.equal(subNotifications, 2);
+    assert.equal(innerNotifications, 2);
+});

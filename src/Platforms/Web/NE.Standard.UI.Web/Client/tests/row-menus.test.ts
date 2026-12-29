@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FakeElement, installFakeDom, real } from "./fake-dom.ts";
+import { fakeDocument, FakeElement, installFakeDom, real } from "./fake-dom.ts";
 
 installFakeDom({ window: { addEventListener: () => undefined, setTimeout } });
 
@@ -254,4 +254,55 @@ test("a row's split button menu waits in its own template beside any context men
     assert.equal(rowSplit.hasAttribute("data-ui-context-menu-later"), true);
     assert.deepEqual(rendered, [rowSplit]);
     assert.deepEqual(drawn, [real<FakeElement>(drawnSplit)]);
+});
+
+test("a context menu template inside an SSR submenu row is hoisted outside [data-ui-key] rows so removing the SSR group keeps it connected", () => {
+    const submenuRowTemplate = new FakeTemplate({ "data-ui-template": "default" });
+    const submenuItemOwner = FakeElement.of("ui-menu-item", {
+        "data-ui-id": "55",
+        "data-ui-context-menu-owner": "",
+        "data-ui-context-menu-later": ""
+    }).append(menuTemplate("55"));
+    submenuRowTemplate.content.append(submenuItemOwner);
+
+    const submenuHost = FakeElement.of("ui-menu__list", { "data-ui-items-host": "" });
+    const submenu = FakeElement.of("ui-menu", { "data-ui-id": "50" }).append(submenuRowTemplate, submenuHost);
+    const groupA = FakeElement.of("ui-menu__item", { "data-ui-key": "group-a" }).append(
+        FakeElement.of("ui-menu__submenu", { "data-ui-key": "group-a" }).append(submenu)
+    );
+    const outerHost = FakeElement.of("ui-menu__list", { "data-ui-items-host": "" }).append(groupA);
+    const outerMenu = FakeElement.of("ui-menu", { "data-ui-id": "40" }).append(outerHost);
+    const view = FakeElement.of("page").append(outerMenu);
+    fakeDocument.body.replaceChildren(view);
+
+    const rendered: FakeElement[] = [];
+    const menus = new RowMenus({
+        root: real<ParentNode>(view),
+        render: (template, target) => {
+            rendered.push(real<FakeElement>(target));
+            return real<Element>(template.content.children[0]);
+        },
+        drawn: () => undefined,
+        heldRows: () => [] as readonly HeldRow[]
+    });
+
+    menus.scan();
+
+    // Removing the initial SSR groupA must not detach the shared context-menu template for owner 55.
+    groupA.remove();
+
+    const hoisted = view.querySelector("[data-ui-context-menu-template=\"55\"]");
+    assert.notEqual(hoisted, null);
+    assert.equal(hoisted?.closest("[data-ui-key]"), null);
+
+    const laterEntry = FakeElement.of("ui-menu-item", {
+        "data-ui-id": "55",
+        "data-ui-context-menu-owner": "",
+        "data-ui-context-menu-later": ""
+    });
+    outerHost.append(FakeElement.of("ui-menu__item", { "data-ui-key": "group-b" }).append(laterEntry));
+
+    const drawn = menus.draw(real<HTMLElement>(laterEntry));
+    assert.notEqual(drawn, null);
+    assert.deepEqual(rendered, [laterEntry]);
 });

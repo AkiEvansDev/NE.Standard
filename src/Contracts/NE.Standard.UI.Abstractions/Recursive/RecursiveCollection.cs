@@ -46,6 +46,8 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
         ? [with(StringComparer.Ordinal)]
         : null;
 
+    private int _version;
+
     /// <summary>
     /// Gets the number of items in the collection.
     /// </summary>
@@ -103,13 +105,15 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
 
             EnsureItemCanBeAttachedNoLock(value, replacingIndex: index);
             EnsureIdCanBeAttachedNoLock(value, replacingItem: oldItem);
-            value.EnsureCanAttach(this, this);
+            Dictionary<RecursiveObservable, (RecursiveObservable Owner, object Slot)>? claimed = null;
+            value.EnsureSubtreeCanAttach(this, this, ref claimed);
 
             var oldItemIds = GetItemIdsNoLock(index, count: 1);
 
             RemoveMapsNoLock(oldItem);
 
             _items[index] = value;
+            _version++;
 
             AddMapsNoLock(value, index);
 
@@ -159,11 +163,11 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
     }
 
     /// <summary>Every check an incoming item must pass, run before the collection changes so a refused item leaves it as it was.</summary>
-    private void EnsureCanAddNoLock(T item)
+    private void EnsureCanAddNoLock(T item, ref Dictionary<RecursiveObservable, (RecursiveObservable Owner, object Slot)>? claimed)
     {
         EnsureItemCanBeAttachedNoLock(item);
         EnsureIdCanBeAttachedNoLock(item);
-        item.EnsureCanAttach(this, this);
+        item.EnsureSubtreeCanAttach(this, this, ref claimed);
     }
 
     private void EnsureIdCanBeAttachedNoLock(T item, T? replacingItem = null)
@@ -266,11 +270,13 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
 
         lock (_sync)
         {
-            EnsureCanAddNoLock(item);
+            Dictionary<RecursiveObservable, (RecursiveObservable Owner, object Slot)>? claimed = null;
+            EnsureCanAddNoLock(item, ref claimed);
 
             at = index ?? _items.Count;
 
             _items.Insert(at, item);
+            _version++;
 
             ReindexRangeNoLock(at);
             AddIdNoLock(item);
@@ -341,12 +347,17 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
             if (buffer.Length == 0)
                 return;
 
+            Dictionary<RecursiveObservable, (RecursiveObservable Owner, object Slot)>? claimed = buffer.Length > 1
+                ? new(ReferenceEqualityComparer.Instance)
+                : null;
+
             for (var i = 0; i < buffer.Length; i++)
-                EnsureCanAddNoLock(buffer[i]);
+                EnsureCanAddNoLock(buffer[i], ref claimed);
 
             forwarders = new ItemForwarder[buffer.Length];
 
             _items.InsertRange(startIndex, buffer);
+            _version++;
             ReindexRangeNoLock(startIndex);
 
             var capturedItems = new object[buffer.Length];
@@ -403,6 +414,7 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
             _indicesByItem.Clear();
             _itemsById?.Clear();
             _forwardersByItem.Clear();
+            _version++;
 
             change = RecursiveChange.Reset(RecursivePath.Empty);
         }
@@ -530,6 +542,7 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
         var oldItemIds = GetItemIdsNoLock(index, count: 1);
 
         _items.RemoveAt(index);
+        _version++;
 
         RemoveMapsNoLock(removedItem);
         ReindexRangeNoLock(index);
@@ -595,6 +608,7 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
             var oldItemIds = GetItemIdsNoLock(index, count);
 
             _items.RemoveRange(index, count);
+            _version++;
 
             for (var i = 0; i < removedItems.Length; i++)
                 RemoveMapsNoLock(removedItems[i]);
@@ -672,6 +686,7 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
 
             // The maps no longer hold the removed items, so the ones the list holds that the maps do not are exactly those.
             _ = _items.RemoveAll(item => !_indicesByItem.ContainsKey(item));
+            _version++;
 
             ReindexRangeNoLock(runs[0].Start);
         }
@@ -746,6 +761,7 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
 
         _items.RemoveAt(oldIndex);
         _items.Insert(newIndex, movedItem);
+        _version++;
 
         // Only the items between the two places moved; past the farther one each stands where it stood.
         ReindexRangeNoLock(Math.Min(oldIndex, newIndex), Math.Max(oldIndex, newIndex));
@@ -799,8 +815,12 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
             if (oldCount == 0 && buffer.Length == 0)
                 return;
 
+            Dictionary<RecursiveObservable, (RecursiveObservable Owner, object Slot)>? claimed = buffer.Length > 1
+                ? new(ReferenceEqualityComparer.Instance)
+                : null;
+
             for (var i = 0; i < buffer.Length; i++)
-                buffer[i].EnsureCanAttach(this, this);
+                buffer[i].EnsureSubtreeCanAttach(this, this, ref claimed);
 
             if (buffer.Length == 0)
             {
@@ -809,6 +829,7 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
                 _indicesByItem.Clear();
                 _itemsById?.Clear();
                 _forwardersByItem.Clear();
+                _version++;
                 firstChange = RecursiveChange.Reset(RecursivePath.Empty);
             }
             else
@@ -851,6 +872,7 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
                 _items.AddRange(buffer);
                 _indicesByItem.Clear();
                 _itemsById?.Clear();
+                _version++;
 
                 for (var i = 0; i < buffer.Length; i++)
                 {
@@ -945,17 +967,21 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
             if (oldCount == 0 && targetCount == 0)
                 return;
 
+            Dictionary<RecursiveObservable, (RecursiveObservable Owner, object Slot)>? claimed = targetCount > 1
+                ? new(ReferenceEqualityComparer.Instance)
+                : null;
+
             for (var i = 0; i < targetCount; i++)
             {
                 if (!itemsById.TryGetValue(targetIds[i], out T? existing))
                 {
                     EnsureItemCanBeAttachedNoLock(target[i]);
-                    target[i].EnsureCanAttach(this, this);
+                    target[i].EnsureSubtreeCanAttach(this, this, ref claimed);
                 }
                 else if (update is null && !ReferenceEquals(existing, target[i]))
                 {
                     EnsureItemCanBeAttachedNoLock(target[i]);
-                    target[i].EnsureCanAttach(this, this);
+                    target[i].EnsureSubtreeCanAttach(this, this, ref claimed);
                 }
             }
 
@@ -1072,6 +1098,7 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
                 _items.AddRange(finalItems);
                 _indicesByItem.Clear();
                 itemsById.Clear();
+                _version++;
 
                 for (var i = 0; i < targetCount; i++)
                 {
@@ -1161,12 +1188,16 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
         lock (_sync)
         {
             oldCount = _items.Count;
+            var startVersion = _version;
 
             if (oldCount == 0 && targetCount == 0)
                 return;
 
             T?[] createdByTarget = new T?[targetCount];
             HashSet<T>? uniqueCreated = null;
+            Dictionary<RecursiveObservable, (RecursiveObservable Owner, object Slot)>? claimed = targetCount > 1
+                ? new(ReferenceEqualityComparer.Instance)
+                : null;
 
             for (var i = 0; i < targetCount; i++)
             {
@@ -1174,6 +1205,9 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
                     continue;
 
                 T created = create(targetSources[i]);
+
+                if (_version != startVersion)
+                    throw new InvalidOperationException("The collection cannot be modified while creating items during Sync.");
 
                 ArgumentNullException.ThrowIfNull(created);
 
@@ -1186,11 +1220,11 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
                     throw new InvalidOperationException("The same recursive node instance cannot appear more than once in the same collection.");
 
                 EnsureItemCanBeAttachedNoLock(created);
-                created.EnsureCanAttach(this, this);
+                created.EnsureSubtreeCanAttach(this, this, ref claimed);
                 createdByTarget[i] = created;
             }
 
-            if (_items.Count != oldCount)
+            if (_version != startVersion)
                 throw new InvalidOperationException("The collection cannot be modified while creating items during Sync.");
 
             List<(int Start, int Count)>? removeRuns = null;
@@ -1281,6 +1315,7 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
                 _items.AddRange(finalItems);
                 _indicesByItem.Clear();
                 itemsById.Clear();
+                _version++;
 
                 for (var i = 0; i < targetCount; i++)
                 {
@@ -1544,6 +1579,28 @@ public class RecursiveCollection<T> : RecursiveObservable, IList<T>, IReadOnlyLi
     {
         lock (_sync)
             return [.. _items];
+    }
+
+    /// <inheritdoc />
+    protected override void EnsureChildrenCanAttach(
+        RecursiveObservable ownOwner,
+        object ownSlot,
+        ref Dictionary<RecursiveObservable, (RecursiveObservable Owner, object Slot)>? claimed)
+    {
+        T[] snapshot;
+
+        lock (_sync)
+        {
+            if (_items.Count == 0)
+                return;
+
+            snapshot = [.. _items];
+        }
+
+        claimed ??= CreateClaimed(ownOwner, ownSlot);
+
+        for (var i = 0; i < snapshot.Length; i++)
+            snapshot[i].EnsureSubtreeCanAttach(this, this, ref claimed);
     }
 
     /// <inheritdoc />

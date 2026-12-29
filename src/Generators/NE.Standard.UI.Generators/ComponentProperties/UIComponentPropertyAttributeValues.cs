@@ -7,7 +7,7 @@ namespace NE.Standard.UI.Generators.ComponentProperties;
 /// <summary>
 /// What one <c>[UIComponentProperty]</c> says, read inside a pipeline's transform; it holds symbols, so it never leaves it.
 /// </summary>
-internal sealed record UIComponentPropertyAttributeValues(INamedTypeSymbol? Contract, string? ContractPropertyName, bool IsBindable, string? BindingCapabilities, bool HasDefaultValue, string? DefaultValueSource, string? DefaultValueMember, bool GenerateSetter, bool GenerateBinder, string? DefaultBindingScope, string? DefaultBindingMode, ITypeSymbol? DefaultValueType = null)
+internal sealed record UIComponentPropertyAttributeValues(INamedTypeSymbol? Contract, string? ContractPropertyName, bool IsBindable, string? BindingCapabilities, bool HasDefaultValue, string? DefaultValueSource, string? DefaultValueMember, bool GenerateSetter, bool GenerateBinder, string? DefaultBindingScope, string? DefaultBindingMode, ITypeSymbol? DefaultValueType = null, object? DefaultValueRaw = null)
 {
     public static UIComponentPropertyAttributeValues From(AttributeData attribute)
     {
@@ -18,6 +18,7 @@ internal sealed record UIComponentPropertyAttributeValues(INamedTypeSymbol? Cont
         var hasDefaultValue = false;
         string? defaultValueSource = null;
         ITypeSymbol? defaultValueType = null;
+        object? defaultValueRaw = null;
         string? defaultValueMember = null;
         var generateSetter = true;
         bool? generateBinder = null;
@@ -44,6 +45,7 @@ internal sealed record UIComponentPropertyAttributeValues(INamedTypeSymbol? Cont
                     hasDefaultValue = true;
                     defaultValueSource = TypedConstantRenderer.Render(pair.Value);
                     defaultValueType = pair.Value.IsNull ? null : pair.Value.Type;
+                    defaultValueRaw = pair.Value.Kind == TypedConstantKind.Array ? null : pair.Value.Value;
                     break;
                 case UIComponentPropertyNames.DefaultValueMember:
                     defaultValueMember = pair.Value.Value as string;
@@ -78,7 +80,8 @@ internal sealed record UIComponentPropertyAttributeValues(INamedTypeSymbol? Cont
             GenerateBinder: generateBinder ?? isBindable,
             DefaultBindingScope: defaultBindingScope,
             DefaultBindingMode: defaultBindingMode,
-            DefaultValueType: defaultValueType
+            DefaultValueType: defaultValueType,
+            DefaultValueRaw: defaultValueRaw
         );
     }
 }

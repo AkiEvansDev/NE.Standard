@@ -15,7 +15,6 @@ using NE.Standard.UI.Compiled.Resolution;
 using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
-using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.Foundation.Items;
 using NE.Standard.UI.Controllers;
 using NE.Standard.UI.Primitives.Binding;
@@ -44,6 +43,13 @@ internal sealed partial class UIViewCompilationContext
                 EnsureEventFits(component, sourceEvent.Name);
                 EnsureCommandFits(component, sourceEvent);
 
+                IReadOnlyList<string> allowedValues = [];
+                var allowsWhenReadOnly = component is IReadOnlyInteractiveComponent readOnlyInteractive
+                    && readOnlyInteractive.AllowsWhenReadOnly(sourceEvent.Name, out allowedValues);
+                string[] readOnlyAllowedValues = allowsWhenReadOnly && allowedValues.Count > 0
+                    ? [.. allowedValues]
+                    : [];
+
                 events.Add(new CompiledUIEvent
                 {
                     Id = CreateEventId(),
@@ -51,7 +57,11 @@ internal sealed partial class UIViewCompilationContext
                     Command = sourceEvent.Action.Command,
                     Arguments = BuildActionArguments(component, sourceEvent.Action, templatesByKey, componentContexts, rootPath),
                     SubmitsForm = component is IFormSubmittingComponent submitting && submitting.SubmitsForm(sourceEvent.Name),
-                    ShowsPending = CommandShowsPending(sourceEvent.Action.Command)
+                    SubmitsComponent = component is IFormSubmittingComponent componentSubmitting && componentSubmitting.SubmitsComponent(sourceEvent.Name),
+                    GateProperty = component is IEventGateComponent eventGated ? eventGated.GetEventGateProperty(sourceEvent.Name) : null,
+                    ShowsPending = CommandShowsPending(sourceEvent.Action.Command),
+                    AllowsWhenReadOnly = allowsWhenReadOnly,
+                    ReadOnlyAllowedValues = readOnlyAllowedValues
                 });
             }
         }
@@ -141,8 +151,8 @@ internal sealed partial class UIViewCompilationContext
             EventNames.Rename when !UIEffectTargets.TakesInlineRename(component.TypeKey) && component is not ITabItemComponent && !IsItemsTemplateRootOf<IItemRenameComponent>(component) => "a component that renames its own title in place (TextComponent, CodeInputComponent), a tab item, or an item template of a host that renames its items (IItemRenameComponent: a tree, a tabs view)",
             EventNames.Move when component is not ITabItemComponent && !IsItemsTemplateRootOf<IItemMoveComponent>(component) => "a tab item or an item template of a host that moves its items (IItemMoveComponent)",
             EventNames.Remove when component is not ITabItemComponent && !IsItemsTemplateRootOf<IItemRemoveComponent>(component) => "a tab item or an item template of a host that removes its items (IItemRemoveComponent)",
-            EventNames.Open when component.TypeKey != FlyoutComponent.ComponentTypeKey && !IsDialogContentRoot(component) && !IsItemsTemplateRootOf<IItemOpenComponent>(component) && !IsSideDrawerRoot(component) => "a flyout, a dialog's content root (UIDialog.OnOpen), a side drawer's root (OnDrawerOpen), or an item template of a host that opens its items (IItemOpenComponent)",
-            EventNames.Close when component.TypeKey != FlyoutComponent.ComponentTypeKey && !IsDialogContentRoot(component) => "a flyout or a dialog's content root (UIDialog.OnClose)",
+            EventNames.Open when component is not IOpenableComponent && !IsDialogContentRoot(component) && !IsItemsTemplateRootOf<IItemOpenComponent>(component) && !IsSideDrawerRoot(component) => "a flyout (IOpenableComponent), a dialog's content root (UIDialog.OnOpen), a side drawer's root (OnDrawerOpen), or an item template of a host that opens its items (IItemOpenComponent)",
+            EventNames.Close when component is not IOpenableComponent && !IsDialogContentRoot(component) => "a flyout (IOpenableComponent) or a dialog's content root (UIDialog.OnClose)",
             _ => null
         };
 

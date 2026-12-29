@@ -63,14 +63,8 @@ public abstract class DefaultMenuItemTemplate<TTemplate> : MenuItemComponent<TTe
 
     private void BindEntryLabel(bool description)
     {
-        _ = BindIcon(nameof(ITextBaseModel.Icon), UIBindingScope.Relative, optional: true);
-        _ = BindIconColor(nameof(ITextBaseModel.IconColor), UIBindingScope.Relative, optional: true);
-        _ = BindIconSize(nameof(ITextBaseModel.IconSize), UIBindingScope.Relative, optional: true);
-        _ = BindTitle(nameof(ITextBaseModel.Title), UIBindingScope.Relative, optional: true);
-        _ = BindTitleType(nameof(ITextBaseModel.TitleType), UIBindingScope.Relative, optional: true);
-        _ = BindTitleColor(nameof(ITextBaseModel.TitleColor), UIBindingScope.Relative, optional: true);
+        _ = this.BindIconAndTitle();
         _ = BindTextAlignment(nameof(ITextModel.TextAlignment), UIBindingScope.Relative, optional: true);
-
         _ = this.BindTooltip();
 
         if (!description)

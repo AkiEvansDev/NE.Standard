@@ -73,55 +73,28 @@ public interface IUIFileStore
     Task<UIStagedDownload?> TakeDownloadAsync(string sessionId, string token, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Claims a staged download so its metadata can be inspected (for example, to populate a save dialog) while holding it out of TTL
+    /// sweeps until it is either delivered to disk via <see cref="UIClaimedDownload.DeliverToAsync"/> or cleaned up on disposal.
+    /// </summary>
+    async Task<UIClaimedDownload?> ClaimDownloadAsync(string sessionId, string token, CancellationToken cancellationToken = default)
+    {
+        UIStagedDownload? staged = await TakeDownloadAsync(sessionId, token, cancellationToken).ConfigureAwait(false);
+        return staged is null ? null : UIClaimedDownload.FromStagedDownload(staged);
+    }
+
+    /// <summary>
     /// Takes a staged download and delivers it directly to <paramref name="destinationPath"/> on disk (moving a staged temp file or invoking its producer in place).
     /// </summary>
     async Task<bool> TryDeliverDownloadAsync(string sessionId, string token, string destinationPath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
 
-        UIStagedDownload? staged = await TakeDownloadAsync(sessionId, token, cancellationToken).ConfigureAwait(false);
-        if (staged is null)
+        UIClaimedDownload? claimed = await ClaimDownloadAsync(sessionId, token, cancellationToken).ConfigureAwait(false);
+        if (claimed is null)
             return false;
 
-        await using (staged.ConfigureAwait(false))
-        {
-            var fullDestination = Path.GetFullPath(destinationPath);
-            var directory = Path.GetDirectoryName(fullDestination);
-            if (!string.IsNullOrEmpty(directory))
-                _ = Directory.CreateDirectory(directory);
-
-            var tempDirectory = string.IsNullOrEmpty(directory) ? "." : directory;
-            var tempPath = Path.Combine(tempDirectory, $".{Path.GetFileName(fullDestination)}.{Guid.NewGuid():N}.tmp");
-
-            try
-            {
-                FileStream destination = new(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-                await using (destination.ConfigureAwait(false))
-                {
-                    if (staged.WriteToAsync is not null)
-                        _ = await staged.WriteBoundedToAsync(destination, cancellationToken).ConfigureAwait(false);
-                    else
-                        await staged.Content.CopyToAsync(destination, cancellationToken).ConfigureAwait(false);
-                }
-
-                File.Move(tempPath, fullDestination, overwrite: true);
-            }
-            catch
-            {
-                try
-                {
-                    if (File.Exists(tempPath))
-                        File.Delete(tempPath);
-                }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                {
-                }
-
-                throw;
-            }
-        }
-
-        return true;
+        await using (claimed.ConfigureAwait(false))
+            return (await claimed.DeliverToAsync(destinationPath, cancellationToken).ConfigureAwait(false)).Delivered;
     }
 
     /// <summary>
@@ -143,6 +116,117 @@ public interface IUIFileStore
     /// Removes staged content older than the given retention, returning how many entries went.
     /// </summary>
     Task<int> CleanupAsync(DateTime utcNow, TimeSpan uploadRetention, TimeSpan downloadRetention, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// A staged download claimed from an <see cref="IUIFileStore"/> for direct delivery to disk or deterministic cleanup if cancelled.
+/// </summary>
+public sealed class UIClaimedDownload : IAsyncDisposable, IDisposable
+{
+    private readonly Func<string, CancellationToken, Task<(bool Delivered, long BytesWritten)>> _deliverAsync;
+    private readonly Func<ValueTask> _discardAsync;
+    private int _completed;
+
+    /// <summary>Initializes a claimed download handle.</summary>
+    public UIClaimedDownload(string fileName, string contentType, Func<string, CancellationToken, Task<(bool Delivered, long BytesWritten)>> deliverAsync, Func<ValueTask> discardAsync)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
+        ArgumentNullException.ThrowIfNull(deliverAsync);
+        ArgumentNullException.ThrowIfNull(discardAsync);
+
+        FileName = fileName;
+        ContentType = contentType;
+        _deliverAsync = deliverAsync;
+        _discardAsync = discardAsync;
+    }
+
+    /// <summary>Gets the file name offered to the client.</summary>
+    public string FileName { get; }
+
+    /// <summary>Gets the content type served.</summary>
+    public string ContentType { get; }
+
+    /// <summary>Delivers the claimed download to <paramref name="destinationPath"/> once.</summary>
+    public Task<(bool Delivered, long BytesWritten)> DeliverToAsync(string destinationPath, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
+
+        if (Interlocked.Exchange(ref _completed, 1) != 0)
+            throw new InvalidOperationException("Claimed download has already been delivered or disposed.");
+
+        return _deliverAsync(destinationPath, cancellationToken);
+    }
+
+    /// <summary>Wraps a stream-based <see cref="UIStagedDownload"/> into a <see cref="UIClaimedDownload"/> fallback.</summary>
+    public static UIClaimedDownload FromStagedDownload(UIStagedDownload staged)
+    {
+        ArgumentNullException.ThrowIfNull(staged);
+
+        return new UIClaimedDownload(
+            staged.FileName,
+            staged.ContentType,
+            async (destinationPath, ct) =>
+            {
+                await using (staged.ConfigureAwait(false))
+                {
+                    var fullDestination = Path.GetFullPath(destinationPath);
+                    var directory = Path.GetDirectoryName(fullDestination);
+                    if (!string.IsNullOrEmpty(directory))
+                        _ = Directory.CreateDirectory(directory);
+
+                    var tempDirectory = string.IsNullOrEmpty(directory) ? "." : directory;
+                    var tempPath = Path.Combine(tempDirectory, $".{Path.GetFileName(fullDestination)}.{Guid.NewGuid():N}.tmp");
+
+                    try
+                    {
+                        long bytesWritten;
+                        FileStream destination = new(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                        await using (destination.ConfigureAwait(false))
+                        {
+                            if (staged.WriteToAsync is not null)
+                            {
+                                bytesWritten = await staged.WriteBoundedToAsync(destination, ct).ConfigureAwait(false);
+                            }
+                            else
+                            {
+                                await staged.Content.CopyToAsync(destination, ct).ConfigureAwait(false);
+                                bytesWritten = destination.Length;
+                            }
+                        }
+
+                        File.Move(tempPath, fullDestination, overwrite: true);
+                        return (true, bytesWritten);
+                    }
+                    catch
+                    {
+                        try
+                        {
+                            if (File.Exists(tempPath))
+                                File.Delete(tempPath);
+                        }
+                        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                        {
+                        }
+
+                        throw;
+                    }
+                }
+            },
+            staged.DisposeAsync
+        );
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _completed, 1) == 0)
+            _discardAsync().AsTask().GetAwaiter().GetResult();
+    }
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync()
+        => Interlocked.Exchange(ref _completed, 1) == 0 ? _discardAsync() : ValueTask.CompletedTask;
 }
 
 /// <summary>

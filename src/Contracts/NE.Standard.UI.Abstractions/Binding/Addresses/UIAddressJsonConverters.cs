@@ -49,11 +49,20 @@ public sealed class UIComponentAddressJsonConverter : JsonConverter<UIComponentA
             _ = reader.Read();
 
             if (isId)
+            {
                 id = JsonSerializer.Deserialize<UIComponentId>(ref reader, options);
-            else if (isParameters && reader.TokenType == JsonTokenType.StartArray)
-                parameters = UIDynamicParametersJsonConverter.ReadParameters(ref reader, _maxParameters);
+            }
+            else if (isParameters)
+            {
+                if (reader.TokenType == JsonTokenType.StartArray)
+                    parameters = UIDynamicParametersJsonConverter.ReadParameters(ref reader, _maxParameters);
+                else if (reader.TokenType != JsonTokenType.Null)
+                    throw new JsonException("Component dynamic parameters must be a JSON array.");
+            }
             else if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray)
+            {
                 reader.Skip();
+            }
         }
 
         if (id.IsEmpty)

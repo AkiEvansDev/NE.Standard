@@ -107,6 +107,7 @@ public static partial class CompiledViewWireSerializer
                         RootComponentId = new UIComponentId(slotItem.GetProperty("rootComponentId").GetInt32()),
                         Key = slotItem.TryGetProperty("key", out JsonElement keyElement) ? keyElement.GetString() : null,
                         KeyProperty = slotItem.TryGetProperty("keyProperty", out JsonElement keyPropElement) ? keyPropElement.GetString() : null,
+                        IsOnDemand = slotItem.TryGetProperty("isOnDemand", out JsonElement onDemandElement) && onDemandElement.GetBoolean(),
                     };
                 }
             }
@@ -435,6 +436,15 @@ public static partial class CompiledViewWireSerializer
                 }
             }
 
+            string[] readOnlyAllowedValues = [];
+            if (item.TryGetProperty("readOnlyAllowedValues", out JsonElement allowedElement) && allowedElement.ValueKind == JsonValueKind.Array)
+            {
+                readOnlyAllowedValues = new string[allowedElement.GetArrayLength()];
+                var allowedIndex = 0;
+                foreach (JsonElement valueElement in allowedElement.EnumerateArray())
+                    readOnlyAllowedValues[allowedIndex++] = valueElement.GetString()!;
+            }
+
             events[index++] = new CompiledUIEvent
             {
                 Id = new UIEventId(item.GetProperty("id").GetInt32()),
@@ -442,7 +452,11 @@ public static partial class CompiledViewWireSerializer
                 Command = item.GetProperty("command").GetString()!,
                 Arguments = arguments,
                 SubmitsForm = item.TryGetProperty("submitsForm", out JsonElement submitsElement) && submitsElement.GetBoolean(),
+                SubmitsComponent = item.TryGetProperty("submitsComponent", out JsonElement submitsComponentElement) && submitsComponentElement.GetBoolean(),
+                GateProperty = item.TryGetProperty("gateProperty", out JsonElement gatePropertyElement) && gatePropertyElement.ValueKind == JsonValueKind.String ? new UIProperty(gatePropertyElement.GetString()!) : null,
                 ShowsPending = !item.TryGetProperty("showsPending", out JsonElement pendingElement) || pendingElement.GetBoolean(),
+                AllowsWhenReadOnly = item.TryGetProperty("allowsWhenReadOnly", out JsonElement readOnlyElement) && readOnlyElement.GetBoolean(),
+                ReadOnlyAllowedValues = readOnlyAllowedValues
             };
         }
 

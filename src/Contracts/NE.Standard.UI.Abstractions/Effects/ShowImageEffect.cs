@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization;
+using NE.Standard.UI.Abstractions.Binding;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Primitives.Localization;
 
@@ -66,6 +67,13 @@ public sealed class ShowImageEffect : ClientEffect
     public static ShowImageEffect Of(string componentId, params object?[]? dynamicParameters)
         => Of(new UIComponentReference(componentId, dynamicParameters));
 
+    /// <summary>
+    /// Shows the picture <paramref name="targetComponent"/> shows when the effect runs — an image, or the first picture inside a surface
+    /// that holds one.
+    /// </summary>
+    public static ShowImageEffect Of(IBindableComponent targetComponent, params object?[]? dynamicParameters)
+        => Of(new UIComponentReference(targetComponent, dynamicParameters));
+
     /// <summary>Shows the picture the given component shows when the effect runs.</summary>
     public static ShowImageEffect Of(UIComponentReference component)
     {
@@ -81,6 +89,10 @@ public sealed class ShowImageEffect : ClientEffect
         => AmongRows(new UIComponentReference(componentId));
 
     /// <inheritdoc cref="AmongRows(string)"/>
+    public static ShowImageEffect AmongRows(IBindableComponent targetComponent)
+        => AmongRows(new UIComponentReference(targetComponent));
+
+    /// <inheritdoc cref="AmongRows(string)"/>
     public static ShowImageEffect AmongRows(UIComponentReference component)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(component.Id);
@@ -93,6 +105,14 @@ public sealed class ShowImageEffect : ClientEffect
     /// <inheritdoc />
     [JsonIgnore]
     public override bool CanRunInInteraction => true;
+
+    /// <inheritdoc />
+    [JsonIgnore]
+    internal override bool RequiresPressedRow => IncludesRows;
+
+    /// <inheritdoc />
+    [JsonIgnore]
+    internal override UIComponentAddress? ResolvedComponentAddress => ResolvedTarget;
 
     /// <summary>Gets the pictures given; empty when they are read off <see cref="Target"/>.</summary>
     public IReadOnlyList<UILightboxImage> Images { get; }
@@ -123,6 +143,9 @@ public sealed class ShowImageEffect : ClientEffect
 
         return new ShowImageEffect(Images, StartIndex, Target, IncludesRows, resolver.ResolveComponent(Target.Value));
     }
+
+    internal override ClientEffect WithResolvedComponentAddress(UIComponentAddress address)
+        => Target is null && ResolvedTarget is null ? this : new ShowImageEffect(Images, StartIndex, Target, IncludesRows, address);
 
     private static UILightboxImage[] ToImages(IEnumerable<string> sources)
     {

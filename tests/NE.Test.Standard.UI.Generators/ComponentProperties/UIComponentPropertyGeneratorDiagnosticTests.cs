@@ -331,6 +331,86 @@ public sealed class UIComponentPropertyGeneratorDiagnosticTests
         Assert.True(output.HasDiagnostic("NEUI012"));
     }
 
+    [Theory]
+    [InlineData("private set;", "")]
+    [InlineData("protected set;", "")]
+    [InlineData("internal set;", "")]
+    [InlineData("private set;", "GenerateSetter = false, IsBindable = true, ")]
+    public void NonPublicSetterWithGenerateSetterOrIsBindableReportsNEUI007(string setter, string flags)
+    {
+        GeneratorOutput output = Run($$"""
+            using NE.Standard.UI.Primitives.Annotations;
+
+            namespace Test;
+
+            public partial class FakeComponent
+            {
+                [UIComponentProperty({{flags}}DefaultValue = false)]
+                public bool? Flag { get; {{setter}} }
+            }
+            """);
+
+        Assert.True(output.HasDiagnostic("NEUI007"));
+        Assert.DoesNotContain("SetFlag", output.Source, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("double.NaN")]
+    [InlineData("double.PositiveInfinity")]
+    [InlineData("1e30")]
+    [InlineData("float.NaN")]
+    public void NonFiniteOrOverflowFloatingPointDefaultOnDecimalReportsNEUI004(string defaultLiteral)
+    {
+        GeneratorOutput output = Run($$"""
+            using NE.Standard.UI.Primitives.Annotations;
+
+            namespace Test;
+
+            public partial class FakeComponent
+            {
+                [UIComponentProperty(DefaultValue = {{defaultLiteral}})]
+                public decimal? Amount { get; set; }
+            }
+            """);
+
+        Assert.True(output.HasDiagnostic("NEUI004"));
+    }
+
+    [Fact]
+    public void GenericDefaultValueMethodReportsNEUI009AndRefStructPropertyReportsNEUI020()
+    {
+        GeneratorOutput genericDefault = Run("""
+            using NE.Standard.UI.Primitives.Annotations;
+
+            namespace Test;
+
+            public partial class FakeComponent
+            {
+                private static int CreateDefault<T>() => 4;
+
+                [UIComponentProperty(DefaultValueMember = nameof(CreateDefault))]
+                public int Count { get; set; }
+            }
+            """);
+
+        Assert.True(genericDefault.HasDiagnostic("NEUI009"));
+
+        GeneratorOutput refStruct = Run("""
+            using System;
+            using NE.Standard.UI.Primitives.Annotations;
+
+            namespace Test;
+
+            public partial class FakeComponent
+            {
+                [UIComponentProperty(IsBindable = false, GenerateSetter = false)]
+                public ReadOnlySpan<char> Slice => default;
+            }
+            """);
+
+        Assert.True(refStruct.HasDiagnostic("NEUI020"));
+    }
+
     private static GeneratorOutput Run(string source)
         => GeneratorTestHarness.Run(new UIComponentPropertyGenerator(), source);
 }

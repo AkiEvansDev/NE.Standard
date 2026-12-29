@@ -61,7 +61,7 @@ internal static class UIComponentPropertyDiagnostics
     public static readonly DiagnosticDescriptor PropertyMustBeSettable = new(
         id: "NEUI007",
         title: "Property must be settable",
-        messageFormat: "Property '{0}' must have a set accessor, not an init one, to generate Set{0}",
+        messageFormat: "Property '{0}' must have a public set accessor, not an init one, when GenerateSetter or IsBindable is enabled",
         category: "NE.Standard.UI",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true
@@ -161,6 +161,15 @@ internal static class UIComponentPropertyDiagnostics
         id: "NEUI018",
         title: "Component constructor assigns a UI component property",
         messageFormat: "Constructor of '{0}' assigns component property '{1}'; declare the default with [UIComponentProperty] or [UIComponentPropertyDefault] so SetDefaults can override it",
+        category: "NE.Standard.UI",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true
+    );
+
+    public static readonly DiagnosticDescriptor UnsupportedPropertyType = new(
+        id: "NEUI020",
+        title: "Component property type is not supported",
+        messageFormat: "Property '{0}' has unsupported type '{1}'; ref structs and pointer types cannot be registered as UI properties",
         category: "NE.Standard.UI",
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true

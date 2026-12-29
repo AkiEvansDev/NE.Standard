@@ -33,11 +33,19 @@ public static class UIDialogs
 
     /// <summary>Builds a dialog with a header title bound as content at <paramref name="titlePath"/> above scrollable <paramref name="content"/>.</summary>
     public static UIDialog BoundCreate<TSource>(string key, Expression<Func<TSource, object?>> titlePath, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
-        => BoundCreate(key, PresetBindings.Path(titlePath), content, icon, width, trailing);
+        => BoundCreate(key, PresetBindings.Path(titlePath), UIBindingScope.Root, content, icon, width, trailing);
+
+    /// <summary>Builds a dialog with a header title bound as content in <paramref name="scope"/> above scrollable <paramref name="content"/>.</summary>
+    public static UIDialog BoundCreate<TSource>(string key, Expression<Func<TSource, object?>> titlePath, UIBindingScope scope, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
+        => BoundCreate(key, PresetBindings.Path(titlePath), scope, content, icon, width, trailing);
 
     /// <summary>Builds a dialog with a header title bound as content at <paramref name="titlePath"/> above scrollable <paramref name="content"/>.</summary>
     public static UIDialog BoundCreate(string key, string titlePath, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
-        => Dialog(key, TitleId(key), BoundContent(key, titlePath, content, icon, trailing), width);
+        => BoundCreate(key, titlePath, UIBindingScope.Root, content, icon, width, trailing);
+
+    /// <summary>Builds a dialog with a header title bound as content in <paramref name="scope"/> above scrollable <paramref name="content"/>.</summary>
+    public static UIDialog BoundCreate(string key, string titlePath, UIBindingScope scope, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
+        => Dialog(key, TitleId(key), BoundContent(key, titlePath, scope, content, icon, trailing), width);
 
     /// <summary>The dialog around its content, named by its header's title where one stands inside it, its content in a column where one is named.</summary>
     private static UIDialog Dialog(string key, string? titleId, StackPanelComponent content, UIColumnWidth? width)
@@ -125,11 +133,19 @@ public static class UIDialogs
 
     /// <summary>Builds a dialog header over scrollable <paramref name="content"/> with a title bound as content at <paramref name="titlePath"/>.</summary>
     public static StackPanelComponent BoundContent<TSource>(string key, Expression<Func<TSource, object?>> titlePath, IVisualComponent content, string? icon = null, params IVisualComponent[] trailing)
-        => BoundContent(key, PresetBindings.Path(titlePath), content, icon, trailing);
+        => BoundContent(key, PresetBindings.Path(titlePath), UIBindingScope.Root, content, icon, trailing);
+
+    /// <summary>Builds a dialog header over scrollable <paramref name="content"/> with a title bound as content in <paramref name="scope"/>.</summary>
+    public static StackPanelComponent BoundContent<TSource>(string key, Expression<Func<TSource, object?>> titlePath, UIBindingScope scope, IVisualComponent content, string? icon = null, params IVisualComponent[] trailing)
+        => BoundContent(key, PresetBindings.Path(titlePath), scope, content, icon, trailing);
 
     /// <summary>Builds a dialog header over scrollable <paramref name="content"/> with a title bound as content at <paramref name="titlePath"/>.</summary>
     public static StackPanelComponent BoundContent(string key, string titlePath, IVisualComponent content, string? icon = null, params IVisualComponent[] trailing)
-        => Body(BoundHeader(key, titlePath, icon, trailing), content);
+        => BoundContent(key, titlePath, UIBindingScope.Root, content, icon, trailing);
+
+    /// <summary>Builds a dialog header over scrollable <paramref name="content"/> with a title bound as content in <paramref name="scope"/>.</summary>
+    public static StackPanelComponent BoundContent(string key, string titlePath, UIBindingScope scope, IVisualComponent content, string? icon = null, params IVisualComponent[] trailing)
+        => Body(BoundHeader(key, titlePath, scope, icon, trailing), content);
 
     private static StackPanelComponent Body(ContainerComponent header, IVisualComponent content)
     {
@@ -155,11 +171,19 @@ public static class UIDialogs
 
     /// <summary>Builds a full-height dialog with its header title bound as content at <paramref name="titlePath"/> above self-scrolling <paramref name="content"/>.</summary>
     public static UIDialog BoundFill<TSource>(string key, Expression<Func<TSource, object?>> titlePath, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
-        => BoundFill(key, PresetBindings.Path(titlePath), content, icon, width, trailing);
+        => BoundFill(key, PresetBindings.Path(titlePath), UIBindingScope.Root, content, icon, width, trailing);
+
+    /// <summary>Builds a full-height dialog with its header title bound as content in <paramref name="scope"/> above self-scrolling <paramref name="content"/>.</summary>
+    public static UIDialog BoundFill<TSource>(string key, Expression<Func<TSource, object?>> titlePath, UIBindingScope scope, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
+        => BoundFill(key, PresetBindings.Path(titlePath), scope, content, icon, width, trailing);
 
     /// <summary>Builds a full-height dialog with its header title bound as content at <paramref name="titlePath"/> above self-scrolling <paramref name="content"/>.</summary>
     public static UIDialog BoundFill(string key, string titlePath, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
-        => FillDialog(key, TitleId(key), BoundHeader(key, titlePath, icon, trailing), content, width);
+        => BoundFill(key, titlePath, UIBindingScope.Root, content, icon, width, trailing);
+
+    /// <summary>Builds a full-height dialog with its header title bound as content in <paramref name="scope"/> above self-scrolling <paramref name="content"/>.</summary>
+    public static UIDialog BoundFill(string key, string titlePath, UIBindingScope scope, IVisualComponent content, string? icon = null, UIColumnWidth? width = null, params IVisualComponent[] trailing)
+        => FillDialog(key, TitleId(key), BoundHeader(key, titlePath, scope, icon, trailing), content, width);
 
     private static UIDialog FillDialog(string key, string? titleId, ContainerComponent header, IVisualComponent content, UIColumnWidth? width)
     {
@@ -280,11 +304,19 @@ public static class UIDialogs
 
     /// <summary>The header with a title the controller holds at <paramref name="titlePath"/>, as its own words.</summary>
     public static ContainerComponent BoundHeader<TSource>(string key, Expression<Func<TSource, object?>> titlePath, string? icon = null, params IVisualComponent[] trailing)
-        => BoundHeader(key, PresetBindings.Path(titlePath), icon, trailing);
+        => BoundHeader(key, PresetBindings.Path(titlePath), UIBindingScope.Root, icon, trailing);
+
+    /// <summary>The header with a title bound in <paramref name="scope"/>, as its own words.</summary>
+    public static ContainerComponent BoundHeader<TSource>(string key, Expression<Func<TSource, object?>> titlePath, UIBindingScope scope, string? icon = null, params IVisualComponent[] trailing)
+        => BoundHeader(key, PresetBindings.Path(titlePath), scope, icon, trailing);
 
     /// <summary>The header with a title the controller holds at <paramref name="titlePath"/>, as its own words.</summary>
     public static ContainerComponent BoundHeader(string key, string titlePath, string? icon = null, params IVisualComponent[] trailing)
-        => Header(key, BoundTitle(key, titlePath, icon), trailing);
+        => BoundHeader(key, titlePath, UIBindingScope.Root, icon, trailing);
+
+    /// <summary>The header with a title bound in <paramref name="scope"/>, as its own words.</summary>
+    public static ContainerComponent BoundHeader(string key, string titlePath, UIBindingScope scope, string? icon = null, params IVisualComponent[] trailing)
+        => Header(key, BoundTitle(key, titlePath, icon, scope), trailing);
 
     /// <summary>
     /// The viewer's own close of the dialog: the form's held edits put back first, so a form opened again shows what the server holds,
@@ -305,19 +337,35 @@ public static class UIDialogs
 
     /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after a bound title.</summary>
     public static StackPanelComponent BoundHeading<TSource>(string key, Expression<Func<TSource, object?>> titlePath, params IVisualComponent[] beside)
-        => BoundHeading(key, PresetBindings.Path(titlePath), icon: null, beside);
+        => BoundHeading(key, PresetBindings.Path(titlePath), UIBindingScope.Root, icon: null, beside);
+
+    /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after a title bound in <paramref name="scope"/>.</summary>
+    public static StackPanelComponent BoundHeading<TSource>(string key, Expression<Func<TSource, object?>> titlePath, UIBindingScope scope, params IVisualComponent[] beside)
+        => BoundHeading(key, PresetBindings.Path(titlePath), scope, icon: null, beside);
 
     /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after an icon-marked bound title.</summary>
     public static StackPanelComponent BoundHeading<TSource>(string key, Expression<Func<TSource, object?>> titlePath, string? icon, params IVisualComponent[] beside)
-        => BoundHeading(key, PresetBindings.Path(titlePath), icon, beside);
+        => BoundHeading(key, PresetBindings.Path(titlePath), UIBindingScope.Root, icon, beside);
+
+    /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after an icon-marked title bound in <paramref name="scope"/>.</summary>
+    public static StackPanelComponent BoundHeading<TSource>(string key, Expression<Func<TSource, object?>> titlePath, UIBindingScope scope, string? icon, params IVisualComponent[] beside)
+        => BoundHeading(key, PresetBindings.Path(titlePath), scope, icon, beside);
 
     /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after a bound title.</summary>
     public static StackPanelComponent BoundHeading(string key, string titlePath, params IVisualComponent[] beside)
-        => BoundHeading(key, titlePath, icon: null, beside);
+        => BoundHeading(key, titlePath, UIBindingScope.Root, icon: null, beside);
+
+    /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after a title bound in <paramref name="scope"/>.</summary>
+    public static StackPanelComponent BoundHeading(string key, string titlePath, UIBindingScope scope, params IVisualComponent[] beside)
+        => BoundHeading(key, titlePath, scope, icon: null, beside);
 
     /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after an icon-marked bound title.</summary>
     public static StackPanelComponent BoundHeading(string key, string titlePath, string? icon, params IVisualComponent[] beside)
-        => HeadingRow(BoundTitle(key, titlePath, icon), beside);
+        => BoundHeading(key, titlePath, UIBindingScope.Root, icon, beside);
+
+    /// <summary>Builds a dialog header leading row placing <paramref name="beside"/> controls immediately after an icon-marked title bound in <paramref name="scope"/>.</summary>
+    public static StackPanelComponent BoundHeading(string key, string titlePath, UIBindingScope scope, string? icon, params IVisualComponent[] beside)
+        => HeadingRow(BoundTitle(key, titlePath, icon, scope), beside);
 
     private static StackPanelComponent HeadingRow(TextComponent title, IVisualComponent[] beside)
     {
@@ -344,12 +392,12 @@ public static class UIDialogs
         => StyleHeaderTitle(TitleText(key, title, null), icon);
 
     /// <summary>Builds a dialog's header title component carrying <see cref="TitleId"/> with its words bound as content at <paramref name="titlePath"/>.</summary>
-    public static TextComponent BoundTitle<TSource>(string key, Expression<Func<TSource, object?>> titlePath, string? icon = null)
-        => BoundTitle(key, PresetBindings.Path(titlePath), icon);
+    public static TextComponent BoundTitle<TSource>(string key, Expression<Func<TSource, object?>> titlePath, string? icon = null, UIBindingScope scope = UIBindingScope.Root)
+        => BoundTitle(key, PresetBindings.Path(titlePath), icon, scope);
 
     /// <summary>Builds a dialog's header title component carrying <see cref="TitleId"/> with its words bound as content at <paramref name="titlePath"/>.</summary>
-    public static TextComponent BoundTitle(string key, string titlePath, string? icon = null)
-        => StyleHeaderTitle(TitleText(key, null, titlePath), icon);
+    public static TextComponent BoundTitle(string key, string titlePath, string? icon = null, UIBindingScope scope = UIBindingScope.Root)
+        => StyleHeaderTitle(TitleText(key, null, titlePath, scope), icon);
 
     private static TextComponent StyleHeaderTitle(TextComponent title, string? icon)
     {
@@ -363,7 +411,7 @@ public static class UIDialogs
     /// A dialog's title, carrying the id that names the dialog: <paramref name="title"/> written, or bound at
     /// <paramref name="titlePath"/> as the controller's words (a path to a key still translates).
     /// </summary>
-    private static TextComponent TitleText(string key, UIPhrase? title, string? titlePath)
+    private static TextComponent TitleText(string key, UIPhrase? title, string? titlePath, UIBindingScope scope = UIBindingScope.Root)
     {
         TextComponent text = new(TitleId(key));
 
@@ -376,7 +424,7 @@ public static class UIDialogs
 
         ArgumentException.ThrowIfNullOrWhiteSpace(titlePath);
 
-        return text.BindTitle(titlePath).AsContent(TextComponent.TitleProperty);
+        return text.BindTitle(titlePath, scope).AsContent(TextComponent.TitleProperty);
     }
 
     /// <summary>
@@ -466,23 +514,23 @@ public static class UIDialogs
             or TabsComponent;
 
     /// <summary>Builds a form dialog whose title and optional description are bound as plain content at <paramref name="titlePath"/> and <paramref name="descriptionPath"/>.</summary>
-    public static UIDialog BoundForm<TSource>(string key, Expression<Func<TSource, object?>> titlePath, Expression<Func<TSource, object?>>? descriptionPath, IVisualComponent content, ButtonComponent primary)
-        => BoundForm(key, PresetBindings.Path(titlePath), PresetBindings.PathOrNull(descriptionPath), content, primary);
+    public static UIDialog BoundForm<TSource>(string key, Expression<Func<TSource, object?>> titlePath, Expression<Func<TSource, object?>>? descriptionPath, IVisualComponent content, ButtonComponent primary, UIBindingScope scope = UIBindingScope.Root)
+        => BoundForm(key, PresetBindings.Path(titlePath), PresetBindings.PathOrNull(descriptionPath), content, primary, scope);
 
     /// <summary>The bound form with a safe answer of the author's own in Cancel's place.</summary>
-    public static UIDialog BoundForm<TSource>(string key, Expression<Func<TSource, object?>> titlePath, Expression<Func<TSource, object?>>? descriptionPath, IVisualComponent content, ButtonComponent safe, ButtonComponent primary)
-        => BoundForm(key, PresetBindings.Path(titlePath), PresetBindings.PathOrNull(descriptionPath), content, safe, primary);
+    public static UIDialog BoundForm<TSource>(string key, Expression<Func<TSource, object?>> titlePath, Expression<Func<TSource, object?>>? descriptionPath, IVisualComponent content, ButtonComponent safe, ButtonComponent primary, UIBindingScope scope = UIBindingScope.Root)
+        => BoundForm(key, PresetBindings.Path(titlePath), PresetBindings.PathOrNull(descriptionPath), content, safe, primary, scope);
 
     /// <summary>A form dialog with a title and optional line bound at <paramref name="titlePath"/> and <paramref name="descriptionPath"/>.</summary>
-    public static UIDialog BoundForm(string key, string titlePath, string? descriptionPath, IVisualComponent content, ButtonComponent primary)
-        => BoundForm(key, titlePath, descriptionPath, content, CloseButton(key), primary);
+    public static UIDialog BoundForm(string key, string titlePath, string? descriptionPath, IVisualComponent content, ButtonComponent primary, UIBindingScope scope = UIBindingScope.Root)
+        => BoundForm(key, titlePath, descriptionPath, content, CloseButton(key), primary, scope);
 
     /// <summary>The bound form with a safe answer of the author's own in Cancel's place.</summary>
-    public static UIDialog BoundForm(string key, string titlePath, string? descriptionPath, IVisualComponent content, ButtonComponent safe, ButtonComponent primary)
-        => Form(key, TitleText(key, null, titlePath), BoundLine(descriptionPath), content, safe, primary);
+    public static UIDialog BoundForm(string key, string titlePath, string? descriptionPath, IVisualComponent content, ButtonComponent safe, ButtonComponent primary, UIBindingScope scope = UIBindingScope.Root)
+        => Form(key, TitleText(key, null, titlePath, scope), BoundLine(descriptionPath, scope), content, safe, primary);
 
     /// <summary>A dialog's line bound at <paramref name="path"/> where one is given: the controller's words, content and plain.</summary>
-    private static ParagraphComponent? BoundLine(string? path)
+    private static ParagraphComponent? BoundLine(string? path, UIBindingScope scope = UIBindingScope.Root)
     {
         if (path is null)
             return null;
@@ -490,7 +538,7 @@ public static class UIDialogs
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         // Bound words are data, never markup: a name with an asterisk in it is shown as typed.
-        return new ParagraphComponent().BindDescription(path).AsContent(ParagraphComponent.DescriptionProperty).SetDescriptionPlain(true);
+        return new ParagraphComponent().BindDescription(path, scope).AsContent(ParagraphComponent.DescriptionProperty).SetDescriptionPlain(true);
     }
 
     /// <summary>The question alone — "Sign out?" — with no words under it.</summary>
@@ -550,22 +598,15 @@ public static class UIDialogs
     }
 
     /// <summary>Builds a confirmation dialog whose detail text is bound as plain content at <paramref name="descriptionPath"/>.</summary>
-    public static UIDialog BoundConfirm<TSource>(string key, UIPhrase question, Expression<Func<TSource, object?>> descriptionPath, UIPhrase confirmTitle, string confirmCommand, UIButtonVariant confirmVariant = UIButtonVariant.Danger, string? cancelCommand = null, ButtonComponent? middle = null)
-        => BoundConfirm(key, question, PresetBindings.Path(descriptionPath), confirmTitle, confirmCommand, confirmVariant, cancelCommand, middle);
+    public static UIDialog BoundConfirm<TSource>(string key, UIPhrase question, Expression<Func<TSource, object?>> descriptionPath, UIPhrase confirmTitle, string confirmCommand, UIButtonVariant confirmVariant = UIButtonVariant.Danger, string? cancelCommand = null, ButtonComponent? middle = null, UIBindingScope scope = UIBindingScope.Root)
+        => BoundConfirm(key, question, PresetBindings.Path(descriptionPath), confirmTitle, confirmCommand, confirmVariant, cancelCommand, middle, scope);
 
     /// <summary>A confirmation dialog whose detail words are bound at <paramref name="descriptionPath"/>.</summary>
-    public static UIDialog BoundConfirm(string key, UIPhrase question, string descriptionPath, UIPhrase confirmTitle, string confirmCommand, UIButtonVariant confirmVariant = UIButtonVariant.Danger, string? cancelCommand = null, ButtonComponent? middle = null)
+    public static UIDialog BoundConfirm(string key, UIPhrase question, string descriptionPath, UIPhrase confirmTitle, string confirmCommand, UIButtonVariant confirmVariant = UIButtonVariant.Danger, string? cancelCommand = null, ButtonComponent? middle = null, UIBindingScope scope = UIBindingScope.Root)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(descriptionPath);
 
         // The question stays written: a path in its place would turn every written question into one naming nothing.
-        return Confirm(key, TitleText(key, question, null), BoundLine(descriptionPath), confirmTitle, confirmCommand, confirmVariant, cancelCommand, middle);
-    }
-
-    /// <summary>Binds a dialog surface's non-blocking top-center three-dot loading wave to a boolean expression on <typeparamref name="TSource"/>.</summary>
-    public static UIDialog BindSurfaceLoading<TSource>(this UIDialog dialog, Expression<Func<TSource, object?>> path, UIBindingScope scope = UIBindingScope.Root)
-    {
-        ArgumentNullException.ThrowIfNull(dialog);
-        return dialog.BindSurfaceLoading(PresetBindings.Path(path), scope);
+        return Confirm(key, TitleText(key, question, null), BoundLine(descriptionPath, scope), confirmTitle, confirmCommand, confirmVariant, cancelCommand, middle);
     }
 }

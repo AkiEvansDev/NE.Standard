@@ -15,51 +15,6 @@ internal static class RecursiveMemberModelFactory
 {
     private const string HintSuffix = "RecursiveMembers";
 
-    public static bool IsCandidateUnannotatedProperty(SyntaxNode node)
-        => node is PropertyDeclarationSyntax { Parent: ClassDeclarationSyntax parent } property
-            && (parent.BaseList is { Types.Count: > 0 } || parent.Modifiers.Any(SyntaxKind.PartialKeyword))
-            && property.Modifiers.Any(SyntaxKind.PublicKeyword)
-            && !property.Modifiers.Any(SyntaxKind.StaticKeyword)
-            && !property.Modifiers.Any(SyntaxKind.AbstractKeyword)
-            && HasPublicMutableSetter(property.AccessorList);
-
-    public static DiagnosticInfo? CreateUnannotatedDiagnostic(GeneratorSyntaxContext context, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-
-        Compilation compilation = context.SemanticModel.Compilation;
-
-        if (context.SemanticModel.GetDeclaredSymbol(context.Node, cancellationToken) is not IPropertySymbol property
-            || property.PartialDefinitionPart is not null
-            || property.PartialImplementationPart is not null
-            || property.ContainingType is not INamedTypeSymbol containingType
-            || property.FindAttribute(compilation, RecursiveMemberNames.AttributeMetadataName) is not null
-            || property.FindAttribute(compilation, ComponentProperties.UIComponentPropertyNames.AttributeMetadataName) is not null)
-        {
-            return null;
-        }
-
-        INamedTypeSymbol? recursiveObservableType = compilation.GetTypeByMetadataName(RecursiveMemberNames.RecursiveObservableMetadataName);
-
-        return recursiveObservableType is not null && containingType.InheritsFrom(recursiveObservableType)
-            ? DiagnosticInfo.Create(RecursiveMemberDiagnostics.UnannotatedMutableProperty, property, property.Name, containingType.ToDisplayString())
-            : null;
-    }
-
-    private static bool HasPublicMutableSetter(AccessorListSyntax? accessorList)
-    {
-        if (accessorList is null)
-            return false;
-
-        foreach (AccessorDeclarationSyntax accessor in accessorList.Accessors)
-        {
-            if (accessor.IsKind(SyntaxKind.SetAccessorDeclaration) && accessor.Modifiers.Count == 0)
-                return true;
-        }
-
-        return false;
-    }
-
     public static RecursiveMemberModel? CreateMemberModel(GeneratorAttributeSyntaxContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -82,18 +37,27 @@ internal static class RecursiveMemberModelFactory
             return null;
 
         INamedTypeSymbol? recursiveObservableType = compilation.GetTypeByMetadataName(RecursiveMemberNames.RecursiveObservableMetadataName);
+        INamedTypeSymbol? recursiveAttributeType = compilation.GetTypeByMetadataName(RecursiveMemberNames.AttributeMetadataName);
         RecursiveMemberAttributeValues values = RecursiveMemberAttributeValues.From(attribute);
         List<DiagnosticInfo> diagnostics = [];
+        var canHoldObservable = recursiveObservableType is not null
+            && !property.Type.IsUnsupportedValueCarrierType()
+            && CanHoldRecursiveObservable(property.Type, recursiveObservableType);
 
-        ValidateMember(propertySyntax, property, containingType, values, diagnostics);
+        ValidateMember(compilation, propertySyntax, property, containingType, values, recursiveObservableType, recursiveAttributeType, canHoldObservable, diagnostics);
+
+        var patternType = property.Type.IsUnsupportedValueCarrierType()
+            ? "object"
+            : property.Type.ToPatternTypeDisplayString();
 
         return new RecursiveMemberModel(
             Owner: CreateOwnerModel(containingType, recursiveObservableType),
             Name: property.Name,
             Type: property.Type.ToGlobalTypeDisplayString(),
-            PatternType: property.Type.ToPatternTypeDisplayString(),
-            NullAssignment: GetNullAssignment(property.Type),
-            CanHoldRecursiveObservable: recursiveObservableType is not null && CanHoldRecursiveObservable(property.Type, recursiveObservableType),
+            PatternType: patternType,
+            NullAssignment: property.Type.IsUnsupportedValueCarrierType() ? RecursiveNullAssignment.Reject : GetNullAssignment(property.Type),
+            CanHoldRecursiveObservable: canHoldObservable,
+            InheritedObservableChild: canHoldObservable && HasOverriddenObservableRecursiveMember(property, recursiveObservableType!, recursiveAttributeType),
             CanSet: property.SetMethod is not null && !property.SetMethod.IsInitOnly,
             Generate: values.Generate,
             IsFieldBacked: IsFieldBacked(propertySyntax, property, values),
@@ -105,7 +69,16 @@ internal static class RecursiveMemberModelFactory
         );
     }
 
-    private static void ValidateMember(BasePropertyDeclarationSyntax propertySyntax, IPropertySymbol property, INamedTypeSymbol containingType, RecursiveMemberAttributeValues values, List<DiagnosticInfo> diagnostics)
+    private static void ValidateMember(
+        Compilation compilation,
+        BasePropertyDeclarationSyntax propertySyntax,
+        IPropertySymbol property,
+        INamedTypeSymbol containingType,
+        RecursiveMemberAttributeValues values,
+        INamedTypeSymbol? recursiveObservableType,
+        INamedTypeSymbol? recursiveAttributeType,
+        bool canHoldObservable,
+        List<DiagnosticInfo> diagnostics)
     {
         if (property.IsStatic)
             diagnostics.Add(DiagnosticInfo.Create(RecursiveMemberDiagnostics.RecursiveMemberCannotBeStatic, property, property.Name));
@@ -113,19 +86,70 @@ internal static class RecursiveMemberModelFactory
         if (property.Parameters.Length != 0)
             diagnostics.Add(DiagnosticInfo.Create(RecursiveMemberDiagnostics.RecursiveMemberCannotBeIndexer, property, property.Name));
 
+        if (property.Type.IsUnsupportedValueCarrierType())
+            diagnostics.Add(DiagnosticInfo.Create(RecursiveMemberDiagnostics.UnsupportedMemberType, property, property.Name, property.Type.ToDisplayString()));
+
+        if (!property.IsStatic
+            && !property.IsOverride
+            && recursiveObservableType is not null
+            && HidesObservableRecursiveBaseMember(compilation, property, containingType, recursiveObservableType, recursiveAttributeType, canHoldObservable))
+        {
+            diagnostics.Add(DiagnosticInfo.Create(RecursiveMemberDiagnostics.CannotHideObservableBaseMember, property, property.Name, containingType.ToDisplayString()));
+        }
+
         ValidateGeneratedMemberConflict(property, containingType, RecursiveMemberNames.GetSegmentFieldName(property.Name), diagnostics);
 
         if (!values.Generate)
             return;
 
-        if (!propertySyntax.Modifiers.Any(SyntaxKind.PartialKeyword))
+        if (!propertySyntax.Modifiers.Any(SyntaxKind.PartialKeyword)
+            || !property.IsPartialDefinition
+            || property.PartialImplementationPart is not null)
+        {
             diagnostics.Add(DiagnosticInfo.Create(RecursiveMemberDiagnostics.GeneratedPropertyMustBePartial, property, property.Name));
+        }
 
         if (property.SetMethod is null)
             diagnostics.Add(DiagnosticInfo.Create(RecursiveMemberDiagnostics.GeneratedPropertyMustHaveSetter, property, property.Name));
         else if (property.SetMethod.IsInitOnly)
             diagnostics.Add(DiagnosticInfo.Create(RecursiveMemberDiagnostics.GeneratedPropertyCannotBeInitOnly, property, property.Name));
     }
+
+    private static bool HidesObservableRecursiveBaseMember(
+        Compilation compilation,
+        IPropertySymbol property,
+        INamedTypeSymbol containingType,
+        INamedTypeSymbol recursiveObservableType,
+        INamedTypeSymbol? recursiveAttributeType,
+        bool derivedCanHoldObservable)
+    {
+        for (INamedTypeSymbol? current = containingType.BaseType;
+            current is not null && current.SpecialType != SpecialType.System_Object && !SymbolEqualityComparer.Default.Equals(current, recursiveObservableType);
+            current = current.BaseType)
+        {
+            foreach (ISymbol member in current.GetMembers(property.Name))
+            {
+                if (member is not IPropertySymbol { IsStatic: false } baseProperty)
+                    continue;
+
+                if (!compilation.IsSymbolAccessibleWithin(baseProperty, containingType)
+                    || !HasRecursiveAttribute(baseProperty, recursiveAttributeType))
+                {
+                    continue;
+                }
+
+                if (derivedCanHoldObservable || CanHoldRecursiveObservable(baseProperty.Type, recursiveObservableType))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasRecursiveAttribute(IPropertySymbol property, INamedTypeSymbol? recursiveAttributeType)
+        => property.HasAttribute(recursiveAttributeType)
+            || property.OriginalDefinition.HasAttribute(recursiveAttributeType)
+            || (property.PartialDefinitionPart is { } definition && definition.HasAttribute(recursiveAttributeType));
 
     private static void ValidateGeneratedMemberConflict(IPropertySymbol property, INamedTypeSymbol containingType, string memberName, List<DiagnosticInfo> diagnostics)
     {
@@ -209,8 +233,11 @@ internal static class RecursiveMemberModelFactory
         if (type.IsNullable())
             return RecursiveNullAssignment.AssignDefault;
 
-        if (type is not ITypeParameterSymbol parameter || !AllowsNullTypeArgument(parameter))
+        if (type is not ITypeParameterSymbol parameter
+            || (!AllowsNullTypeArgument(parameter) && parameter.NullableAnnotation != NullableAnnotation.Annotated))
+        {
             return RecursiveNullAssignment.Reject;
+        }
 
         return parameter.IsReferenceType
             ? RecursiveNullAssignment.AssignForgivenDefault
@@ -232,6 +259,23 @@ internal static class RecursiveMemberModelFactory
         }
 
         return true;
+    }
+
+    private static bool HasOverriddenObservableRecursiveMember(
+        IPropertySymbol property,
+        INamedTypeSymbol recursiveObservableType,
+        INamedTypeSymbol? recursiveAttributeType)
+    {
+        for (IPropertySymbol? baseProperty = property.OverriddenProperty; baseProperty is not null; baseProperty = baseProperty.OverriddenProperty)
+        {
+            if (HasRecursiveAttribute(baseProperty, recursiveAttributeType)
+                && CanHoldRecursiveObservable(baseProperty.Type, recursiveObservableType))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Whether a declared type can hold a <c>RecursiveObservable</c> and needs generated descent; not "any reference type" — emitting the pattern against an unrelated class fails to compile (CS8121).</summary>

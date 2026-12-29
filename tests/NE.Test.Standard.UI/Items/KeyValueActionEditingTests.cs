@@ -92,4 +92,92 @@ public sealed class KeyValueActionEditingTests
         Assert.Equal("CustomKey", Assert.Single(boundName.Bindings, b => b.Target == IAccessibleNameComponent.AccessibleNameProperty).Source.ToString());
         Assert.DoesNotContain(titled.Bindings, b => b.Target == IAccessibleNameComponent.AccessibleNameProperty);
     }
+
+    [Fact]
+    public void EnableEditingSurvivesSubsequentSetRowTemplateAndBindsPencilActionState()
+    {
+        DefaultRowTemplate replacementRow = new();
+        KeyValueActionComponent list = new KeyValueActionComponent()
+            .EnableEditing("Save")
+            .SetRowTemplate(replacementRow);
+
+        Assert.Same(replacementRow, list.RowTemplate);
+        Assert.Contains(replacementRow.Bindings, binding =>
+            binding.Target == DefaultRowTemplate.EditingProperty && binding.Mode == UIBindingMode.TwoWay && binding.Scope == UIBindingScope.Relative);
+        Assert.Equal(2, replacementRow.Interactions.Count);
+
+        ButtonComponent pencil = Assert.IsType<ButtonComponent>(list.ActionTemplate);
+        Assert.Equal(nameof(IKeyValueActionModel.Action), pencil.Context?.Source.ToString());
+        Assert.Equal(UIBindingScope.Relative, pencil.Context?.Scope);
+        Assert.Contains(pencil.Bindings, static binding => binding.Target == IVisualComponent.EnabledProperty && binding.Optional);
+        Assert.Contains(pencil.Bindings, static binding => binding.Target == IVisualComponent.VisibilityProperty && binding.Optional);
+        Assert.Contains(pencil.Bindings, static binding => binding.Target == ITooltipComponent.TooltipProperty && binding.Optional);
+    }
+
+    [Fact]
+    public void SetDefaultsActionClickCanBeOverriddenByChildEnableEditingAndViceVersa()
+    {
+        KeyValueActionComponent childEditable = new KeyValueActionComponent("editable-child").EnableEditing(nameof(KeyValueEditingTestController.SaveRow));
+        NE.Standard.UI.Components.BuiltIns.Layouts.ContainerComponent hostWithActionDefault = new NE.Standard.UI.Components.BuiltIns.Layouts.ContainerComponent()
+            .SetDefaults<KeyValueActionComponent>(static kv => kv.OnActionClick(nameof(KeyValueEditingTestController.DefaultAction)))
+            .AddChild(childEditable);
+
+        _ = NE.Standard.UI.Compilation.UIViewCompiler.Compile(new KeyValueEditingTestView(hostWithActionDefault), typeof(KeyValueEditingTestController));
+
+        Assert.True(childEditable.Editable);
+        Assert.False(childEditable.HasActionClick);
+        Assert.DoesNotContain(childEditable.ActionTemplate!.Events, static e => e.Name == NE.Standard.UI.Primitives.Constants.EventNames.Click);
+
+        KeyValueActionComponent childAction = new KeyValueActionComponent("action-child").OnActionClick(nameof(KeyValueEditingTestController.CustomAction));
+        NE.Standard.UI.Components.BuiltIns.Layouts.ContainerComponent hostWithEditingDefault = new NE.Standard.UI.Components.BuiltIns.Layouts.ContainerComponent()
+            .SetDefaults<KeyValueActionComponent>(static kv => kv.EnableEditing(nameof(KeyValueEditingTestController.DefaultSave)))
+            .AddChild(childAction);
+
+        _ = NE.Standard.UI.Compilation.UIViewCompiler.Compile(new KeyValueEditingTestView(hostWithEditingDefault), typeof(KeyValueEditingTestController));
+
+        Assert.NotEqual(true, childAction.Editable);
+        Assert.True(childAction.HasActionClick);
+        Assert.Contains(childAction.ActionTemplate!.Events, static e => e.Action.Command == nameof(KeyValueEditingTestController.CustomAction));
+
+        ButtonComponent customButton = new ButtonComponent("custom-open").SetTitle("Open");
+        KeyValueActionComponent childCustomTemplate = new KeyValueActionComponent("template-child").SetActionTemplate(customButton);
+        NE.Standard.UI.Components.BuiltIns.Layouts.ContainerComponent hostWithTemplateOverride = new NE.Standard.UI.Components.BuiltIns.Layouts.ContainerComponent()
+            .SetDefaults<KeyValueActionComponent>(static kv => kv.EnableEditing(nameof(KeyValueEditingTestController.DefaultSave)))
+            .AddChild(childCustomTemplate);
+
+        _ = NE.Standard.UI.Compilation.UIViewCompiler.Compile(new KeyValueEditingTestView(hostWithTemplateOverride), typeof(KeyValueEditingTestController));
+
+        Assert.NotEqual(true, childCustomTemplate.Editable);
+        Assert.False(childCustomTemplate.HasActionClick);
+        Assert.Same(customButton, childCustomTemplate.ActionTemplate);
+        Assert.Null(childCustomTemplate.ValueInputTemplate);
+        Assert.Empty(childCustomTemplate.RowTemplate!.Interactions);
+    }
+
+    private sealed class KeyValueEditingTestView(IVisualComponent content) : NE.Standard.UI.Authoring.Views.UIViewBase, NE.Standard.UI.Authoring.Views.IUIViewDefinition
+    {
+        public static string ViewKey => "test.kv-editing-defaults";
+
+        protected override IVisualComponent CreateContent()
+            => content;
+    }
+
+    private sealed class KeyValueEditingTestController : NE.Standard.UI.Controllers.UIControllerBase
+    {
+        [NE.Standard.UI.Primitives.Annotations.UICommand]
+        public void SaveRow(string id) => _ = id;
+
+        [NE.Standard.UI.Primitives.Annotations.UICommand]
+        public void DefaultSave(string id) => _ = id;
+
+        [NE.Standard.UI.Primitives.Annotations.UICommand]
+        public void DefaultAction()
+        {
+        }
+
+        [NE.Standard.UI.Primitives.Annotations.UICommand]
+        public void CustomAction()
+        {
+        }
+    }
 }

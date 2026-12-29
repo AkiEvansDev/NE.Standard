@@ -59,15 +59,39 @@ internal static class TypedConstantRenderer
 
     private static string RenderArrayConstant(TypedConstant value)
     {
-        var elementType = value.Type is IArrayTypeSymbol array
-            ? array.ElementType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
-            : "object";
+        var elementType = "object?";
+
+        if (value.Type is IArrayTypeSymbol array)
+        {
+            ITypeSymbol elementSymbol = array.ElementType;
+
+            if (!elementSymbol.IsValueType
+                && elementSymbol.NullableAnnotation != NullableAnnotation.Annotated
+                && HasNullElement(value))
+            {
+                elementSymbol = elementSymbol.WithNullableAnnotation(NullableAnnotation.Annotated);
+            }
+
+            elementType = elementSymbol.ToGlobalTypeDisplayString();
+        }
+
         var elements = new string[value.Values.Length];
 
         for (var i = 0; i < elements.Length; i++)
             elements[i] = Render(value.Values[i]);
 
         return $"new {elementType}[] {{ {string.Join(", ", elements)} }}";
+    }
+
+    private static bool HasNullElement(TypedConstant arrayValue)
+    {
+        foreach (TypedConstant element in arrayValue.Values)
+        {
+            if (element.IsNull)
+                return true;
+        }
+
+        return false;
     }
 
     private static string RenderEnumConstant(TypedConstant value)
@@ -87,7 +111,7 @@ internal static class TypedConstantRenderer
                 continue;
 
             if (ToUInt64(field.ConstantValue) == rawValue)
-                return enumTypeName + "." + field.Name;
+                return enumTypeName + "." + CSharpIdentifier.Escape(field.Name);
         }
 
         return RenderEnumCast(enumTypeName, enumType, value.Value);

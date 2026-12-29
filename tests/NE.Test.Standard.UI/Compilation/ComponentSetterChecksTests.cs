@@ -26,12 +26,13 @@ public sealed class ComponentSetterChecksTests
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new SliderComponent().SetValue(-1).ValidateConfiguration());
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new SliderComponent().SetMin(150).SetValue(120));
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new SliderComponent().SetValue(50).SetMin(60));
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ProgressComponent().SetValue(250));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ProgressComponent().SetValue(250).ValidateConfiguration());
 
         Assert.Equal(500, new SliderComponent().SetMax(1000).SetValue(500).Value);
         Assert.Equal(500, new SliderComponent().SetValue(500).SetMax(1000).Value);
         Assert.Equal(-5, new SliderComponent().SetValue(-5).SetMin(-10).Value);
         Assert.Equal(250, new ProgressComponent().SetMax(300).SetValue(250).Value);
+        Assert.Equal(250, new ProgressComponent().SetValue(250).SetMax(300).Value);
     }
 
     /// <summary>The bounds hold each other in check only when both are set, so either may come first.</summary>

@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -378,51 +377,63 @@ public sealed class RecursivePath : IReadOnlyList<PathSegment>
         if (expression is null)
             return false;
 
-        if (ReferenceEquals(expression, parameter))
-            return true;
-
-        return expression switch
-        {
-            MemberExpression member => ReferencesParameter(member.Expression, parameter),
-            UnaryExpression unary => ReferencesParameter(unary.Operand, parameter),
-            BinaryExpression binary => ReferencesParameter(binary.Left, parameter) || ReferencesParameter(binary.Right, parameter),
-            MethodCallExpression call => ReferencesParameter(call.Object, parameter) || AnyReferencesParameter(call.Arguments, parameter),
-            IndexExpression index => ReferencesParameter(index.Object, parameter) || AnyReferencesParameter(index.Arguments, parameter),
-            ConditionalExpression conditional => ReferencesParameter(conditional.Test, parameter) || ReferencesParameter(conditional.IfTrue, parameter) || ReferencesParameter(conditional.IfFalse, parameter),
-            NewExpression newExpr => AnyReferencesParameter(newExpr.Arguments, parameter),
-            InvocationExpression invoke => ReferencesParameter(invoke.Expression, parameter) || AnyReferencesParameter(invoke.Arguments, parameter),
-            _ => false
-        };
+        ParameterReferenceFinder finder = new(parameter);
+        _ = finder.Visit(expression);
+        return finder.Found;
     }
 
-    private static bool AnyReferencesParameter(ReadOnlyCollection<Expression> arguments, ParameterExpression parameter)
+    private sealed class ParameterReferenceFinder(ParameterExpression parameter) : ExpressionVisitor
     {
-        for (var i = 0; i < arguments.Count; i++)
-        {
-            if (ReferencesParameter(arguments[i], parameter))
-                return true;
-        }
+        public bool Found { get; private set; }
 
-        return false;
+        public override Expression? Visit(Expression? node)
+            => Found || node is null ? node : base.Visit(node);
+
+        protected override Expression VisitParameter(ParameterExpression node)
+        {
+            if (ReferenceEquals(node, parameter))
+                Found = true;
+
+            return node;
+        }
     }
 
     private static object? EvaluateExpression(Expression expression)
     {
-        expression = UnwrapConversions(expression);
+        if (TryEvaluateDirectMemberChain(expression, out var direct))
+            return direct;
 
+        return Expression.Lambda(expression).Compile(preferInterpretation: true).DynamicInvoke();
+    }
+
+    private static bool TryEvaluateDirectMemberChain(Expression expression, out object? value)
+    {
         switch (expression)
         {
             case ConstantExpression constant:
-                return constant.Value;
+                value = constant.Value;
+                return true;
 
             case MemberExpression member:
-                var target = member.Expression is null ? null : EvaluateExpression(member.Expression);
+                object? target = null;
+
+                if (member.Expression is not null && (!TryEvaluateDirectMemberChain(member.Expression, out target) || target is null))
+                {
+                    value = null;
+                    return false;
+                }
 
                 if (member.Member is FieldInfo field)
-                    return field.GetValue(target);
+                {
+                    value = field.GetValue(target);
+                    return true;
+                }
 
                 if (member.Member is PropertyInfo property)
-                    return property.GetValue(target);
+                {
+                    value = property.GetValue(target);
+                    return true;
+                }
 
                 break;
 
@@ -430,7 +441,8 @@ public sealed class RecursivePath : IReadOnlyList<PathSegment>
                 break;
         }
 
-        return Expression.Lambda(expression).Compile().DynamicInvoke();
+        value = null;
+        return false;
     }
 
     private static bool IsIndexerGetter(MethodInfo method)

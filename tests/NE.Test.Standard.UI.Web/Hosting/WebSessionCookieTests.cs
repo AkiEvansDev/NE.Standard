@@ -123,7 +123,7 @@ public sealed class WebSessionCookieTests : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         foreach (WebApplication app in _apps)
-            await app.DisposeAsync().ConfigureAwait(false);
+            await WebTestHostStart.StopAndDisposeAsync(app).ConfigureAwait(false);
     }
 
     private class PlainUIStartup : UIStartupBase

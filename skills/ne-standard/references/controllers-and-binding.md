@@ -54,7 +54,7 @@ public sealed partial class OrdersController : UIControllerBase
   - `UIBindingScope.Relative` (required inside item templates for row properties, except row-owned properties like `CanSelect`/`CanDrag`/`CanRemove`/`CanRename`/`CanShowContextMenu`, tree node `ParentId`/`HasChildren`/`IsFolder`/`Expanded`/`DropTarget`, tab `Order`/`Pinned`, and `IRenamableComponent.RenamedTitle`, which default to `Relative`).
   - `UIBindingScope.Parent` (steps out one `BindContext` or item template level).
 - Modes: `OneWay`, `TwoWay` (default for input `Value`), `OneWayToSource`, `OnSubmit` (buffered in browser until form submit, or until the component's own `OnSave` event on self-submitting editors such as `CodeInputComponent` and `Graph` canvases even without `FormId`).
-- Inline rename (`.Editable()`, `.SetRenamable(true)` / `.BindRenamable(...)`, `OnRename*`, `OnItemRename*`, `UITabMenuEntries.Rename`, or `RenameItemEffect`) always requires a writable (`TwoWay`, `OneWayToSource`, or `OnSubmit`) `.BindRenamedTitle(...)` on the renamed component or item host, or view compilation fails.
+- Inline rename (`.Editable(titlePath)`, `.SetRenamable(true)` / `.BindRenamable(...)`, `OnRename*`, `OnItemRename*`, `UITabMenuEntries.Rename`, or `RenameItemEffect`) always requires a writable (`TwoWay`, `OneWayToSource`, or `OnSubmit`) `.BindRenamedTitle(...)` on the renamed component or item host, or view compilation fails.
 
 ## Validation and Forms
 
@@ -62,7 +62,7 @@ public sealed partial class OrdersController : UIControllerBase
   - `.Required(message)`, `.MinLength(min, message?)`, `.MaxLength(max, message?)`, `.Range(min, max, message?)`, `.Regex(pattern, message)`, `.RegexEach(pattern, message)`
   - `.Validate(UIValidationTrigger, UIComparisonOperator, value, message, UIValidationSeverity)`
   - `.ValidateAgainst(otherInputOrId, UIComparisonOperator.Equal, message)` (cross-field validation, e.g. password confirmation)
-  - `.ValidationInto(targetComponentOrId)` routes validation display to another component.
+  - `.ValidationInto(targetComponentOrId, ParagraphComponent.DescriptionProperty)` routes validation display to another component's text/description property.
   - `.BindValidation(c => c.FieldValidation)` pushes server-side `UIValidationMessage` state.
 - **Forms**:
   - Give inputs `.SetFormId("edit")` (or use `UIDialogs.Form("edit", ...)` which sets the form ID automatically); self-submitting editors (`CodeInputComponent`, `NodesComponent`, `LayeredGraphComponent`, `ProductionGraphComponent`) bound `UIBindingMode.OnSubmit` with `.OnSave(...)` may omit `FormId` when standalone.

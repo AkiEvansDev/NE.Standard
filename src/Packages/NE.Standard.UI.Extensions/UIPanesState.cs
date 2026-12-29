@@ -7,7 +7,7 @@ using NE.Standard.UI.Primitives.Styling;
 namespace NE.Standard.UI.Extensions;
 
 /// <summary>
-/// What <see cref="UILayout.Panes(Authoring.Components.IVisualComponent, Authoring.Components.IVisualComponent, string, Authoring.Components.IVisualComponent?, bool, bool)"/> shows: which side is in front below the medium breakpoint, whether something is chosen, and
+/// What <see cref="UILayout.Panes(Authoring.Components.IVisualComponent, Authoring.Components.IVisualComponent, string, Authoring.Components.IVisualComponent?, bool, bool, Primitives.Binding.UIBindingScope)"/> shows: which side is in front below the medium breakpoint, whether something is chosen, and
 /// the splitter's share. A controller holds one as an observable member and moves it by <see cref="ShowDetail"/>,
 /// <see cref="ShowList"/> and <see cref="ShowNothing"/>; the three visibilities follow together.
 /// </summary>

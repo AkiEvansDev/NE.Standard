@@ -80,10 +80,40 @@ public sealed class UIHostVisibleKeyTests
         Assert.Empty(changes.Updates.OfType<ServerValidationUIUpdate>());
     }
 
+    [Fact]
+    public async Task UnknownOrNonStringVisibleKeysOnHeldListAreRefusedWithoutEchoingOneWayToSourceValue()
+    {
+        using UITestHost testHost = CreateHost();
+        RuntimeResolution resolution = await UITestHostFactory.AttachRuntimeAsync(testHost.Host, Route, "tab-1");
+        UIVisibleKeyController controller = Assert.IsType<UIVisibleKeyController>(resolution.Runtime!.Controller);
+
+        _ = await WriteValueAsync(testHost, resolution, ItemsViewComponent.FirstVisibleKeyProperty, "m2");
+        Assert.Equal("m2", controller.TopKey);
+
+        ServerChangeSet forgedMissing = await WriteValueAsync(testHost, resolution, ItemsViewComponent.FirstVisibleKeyProperty, "forged-key");
+        Assert.Equal("m2", controller.TopKey);
+        Assert.Empty(forgedMissing.Updates);
+
+        ServerChangeSet forgedNumber = await WriteValueAsync(testHost, resolution, ItemsViewComponent.LastVisibleKeyProperty, 42);
+        Assert.Null(controller.BottomKey);
+        Assert.Empty(forgedNumber.Updates);
+
+        ServerChangeSet forgedEmpty = await WriteValueAsync(testHost, resolution, ItemsViewComponent.FirstVisibleKeyProperty, "");
+        Assert.Equal("m2", controller.TopKey);
+        Assert.Empty(forgedEmpty.Updates);
+
+        // Emptying a list removes the attribute on the page, sending null.
+        _ = await WriteValueAsync(testHost, resolution, ItemsViewComponent.FirstVisibleKeyProperty, null);
+        Assert.Null(controller.TopKey);
+    }
+
     private static UITestHost CreateHost()
         => UITestHostFactory.Create(configureApplication: application => _ = application.Route<UIVisibleKeyView, UIVisibleKeyController>(Route));
 
     private static Task<ServerChangeSet> WriteAsync(UITestHost testHost, RuntimeResolution resolution, UIProperty property, string key)
+        => WriteValueAsync(testHost, resolution, property, key);
+
+    private static Task<ServerChangeSet> WriteValueAsync(UITestHost testHost, RuntimeResolution resolution, UIProperty property, object? value)
         => testHost.Host.ProcessChangeSetAsync(
             resolution.Handle,
             new ClientChangeSet
@@ -93,7 +123,7 @@ public sealed class UIHostVisibleKeyTests
                     new ClientValueUIUpdate
                     {
                         Address = new UIPropertyAddress(resolution.CompiledView.Graph.GetRequiredComponentId(FeedId), property),
-                        Value = key
+                        Value = value
                     }
                 ]
             },
@@ -132,7 +162,13 @@ internal sealed class UIVisibleKeyView : UIViewBase, IUIViewDefinition
 
     protected override IVisualComponent CreateContent()
         => new ItemsViewComponent("feed")
-            .SetItems([new TextItem { Id = "m1", Title = "One" }, new TextItem { Id = "m2", Title = "Two" }])
+            .SetItems(
+            [
+                new TextItem { Id = "m1", Title = "One" },
+                new TextItem { Id = "m2", Title = "Two" },
+                new TextItem { Id = "m4", Title = "Four" },
+                new TextItem { Id = "m5", Title = "Five" }
+            ])
             .BindFirstVisibleKey(nameof(UIVisibleKeyController.TopKey))
             .BindLastVisibleKey(nameof(UIVisibleKeyController.BottomKey));
 }

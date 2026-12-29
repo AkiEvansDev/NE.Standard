@@ -82,6 +82,7 @@ public abstract partial class FlyoutComponent<T>(string? id = null) : RegionCont
     public T Open()
     {
         IsOpen = true;
+        RemoveNonOptionalBinding(IsOpenProperty);
         return Self;
     }
 
@@ -91,6 +92,7 @@ public abstract partial class FlyoutComponent<T>(string? id = null) : RegionCont
     public T Close()
     {
         IsOpen = false;
+        RemoveNonOptionalBinding(IsOpenProperty);
         return Self;
     }
 

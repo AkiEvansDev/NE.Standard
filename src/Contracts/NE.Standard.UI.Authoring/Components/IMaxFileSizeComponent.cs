@@ -35,6 +35,7 @@ public static class MaxFileSizeComponentExtensions
         ValidateMaxFileSize(maxFileSize);
 
         component.MaxFileSize = maxFileSize;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(IMaxFileSizeComponent.MaxFileSizeProperty);
         return component;
     }
 

@@ -35,6 +35,7 @@ public abstract partial class ParagraphComponent<T>(string? id = null) : TextCom
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxLines);
 
         MaxLines = maxLines;
+        RemoveNonOptionalBinding(IParagraphComponent.MaxLinesProperty);
         return Self;
     }
 }

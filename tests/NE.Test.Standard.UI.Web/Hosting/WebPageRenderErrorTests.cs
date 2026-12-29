@@ -83,7 +83,7 @@ public sealed partial class WebPageRenderErrorTests : IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync()
-        => await _app.DisposeAsync().ConfigureAwait(false);
+        => await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
 
     private sealed class TestUIStartup : UIStartupBase
     {

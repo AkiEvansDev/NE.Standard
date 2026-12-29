@@ -662,30 +662,54 @@ public static partial class UIPage
     /// A full-height side-drawer panel whose title is bound at <paramref name="titlePath"/> as content, with trailing actions, pin and close buttons.
     /// </summary>
     public static ContainerComponent BoundDrawer<TSource>(UISide side, Expression<Func<TSource, object?>> titlePath, IVisualComponent body, params IVisualComponent[] actions)
-        => BoundDrawer(DefaultDrawerId(side), side, PresetBindings.Path(titlePath), body, footer: null, pinnable: true, actions);
+        => BoundDrawer(DefaultDrawerId(side), side, PresetBindings.Path(titlePath), UIBindingScope.Root, body, footer: null, pinnable: true, actions);
+
+    /// <summary>
+    /// A full-height side-drawer panel whose title is bound in <paramref name="scope"/> as content, with trailing actions, pin and close buttons.
+    /// </summary>
+    public static ContainerComponent BoundDrawer<TSource>(UISide side, Expression<Func<TSource, object?>> titlePath, UIBindingScope scope, IVisualComponent body, params IVisualComponent[] actions)
+        => BoundDrawer(DefaultDrawerId(side), side, PresetBindings.Path(titlePath), scope, body, footer: null, pinnable: true, actions);
 
     /// <summary>
     /// A full-height side-drawer panel whose title is bound at <paramref name="titlePath"/> as content, with trailing actions, pin and close buttons.
     /// </summary>
     public static ContainerComponent BoundDrawer(UISide side, string titlePath, IVisualComponent body, params IVisualComponent[] actions)
-        => BoundDrawer(DefaultDrawerId(side), side, titlePath, body, footer: null, pinnable: true, actions);
+        => BoundDrawer(DefaultDrawerId(side), side, titlePath, UIBindingScope.Root, body, footer: null, pinnable: true, actions);
+
+    /// <summary>
+    /// A full-height side-drawer panel whose title is bound in <paramref name="scope"/> as content, with trailing actions, pin and close buttons.
+    /// </summary>
+    public static ContainerComponent BoundDrawer(UISide side, string titlePath, UIBindingScope scope, IVisualComponent body, params IVisualComponent[] actions)
+        => BoundDrawer(DefaultDrawerId(side), side, titlePath, scope, body, footer: null, pinnable: true, actions);
 
     /// <summary>
     /// A full-height side-drawer panel with a stable <paramref name="id"/> and a title bound at <paramref name="titlePath"/> as content.
     /// </summary>
     public static ContainerComponent BoundDrawer<TSource>(string id, UISide side, Expression<Func<TSource, object?>> titlePath, IVisualComponent body, IVisualComponent? footer = null, bool pinnable = true, params IVisualComponent[] actions)
-        => BoundDrawer(id, side, PresetBindings.Path(titlePath), body, footer, pinnable, actions);
+        => BoundDrawer(id, side, PresetBindings.Path(titlePath), UIBindingScope.Root, body, footer, pinnable, actions);
+
+    /// <summary>
+    /// A full-height side-drawer panel with a stable <paramref name="id"/> and a title bound in <paramref name="scope"/> as content.
+    /// </summary>
+    public static ContainerComponent BoundDrawer<TSource>(string id, UISide side, Expression<Func<TSource, object?>> titlePath, UIBindingScope scope, IVisualComponent body, IVisualComponent? footer = null, bool pinnable = true, params IVisualComponent[] actions)
+        => BoundDrawer(id, side, PresetBindings.Path(titlePath), scope, body, footer, pinnable, actions);
 
     /// <summary>
     /// A full-height side-drawer panel with a stable <paramref name="id"/> and a title bound at <paramref name="titlePath"/> as content.
     /// </summary>
     public static ContainerComponent BoundDrawer(string id, UISide side, string titlePath, IVisualComponent body, IVisualComponent? footer = null, bool pinnable = true, params IVisualComponent[] actions)
+        => BoundDrawer(id, side, titlePath, UIBindingScope.Root, body, footer, pinnable, actions);
+
+    /// <summary>
+    /// A full-height side-drawer panel with a stable <paramref name="id"/> and a title bound in <paramref name="scope"/> as content.
+    /// </summary>
+    public static ContainerComponent BoundDrawer(string id, UISide side, string titlePath, UIBindingScope scope, IVisualComponent body, IVisualComponent? footer = null, bool pinnable = true, params IVisualComponent[] actions)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(titlePath);
 
         TextComponent heading = new TextComponent()
-            .BindTitle(titlePath)
-            .BindTooltip(titlePath)
+            .BindTitle(titlePath, scope)
+            .BindTooltip(titlePath, scope)
             .SetTooltipPlain(true)
             .AsContent(TextComponent.TitleProperty, ITooltipComponent.TooltipProperty)
             .AsSubtitle()

@@ -46,7 +46,7 @@ public sealed class RecursiveMemberGeneratorTests
 
         Assert.Contains("__recursiveIdSegment", output.Source, StringComparison.Ordinal);
         Assert.Contains("case nameof(Id):", output.Source, StringComparison.Ordinal);
-        Assert.Contains("value = Id;", output.Source, StringComparison.Ordinal);
+        Assert.Contains("value = this.Id;", output.Source, StringComparison.Ordinal);
 
         Assert.DoesNotContain("SetRecursiveProperty(ref field, value, __recursiveIdSegment)", output.Source, StringComparison.Ordinal);
     }
@@ -69,7 +69,7 @@ public sealed class RecursiveMemberGeneratorTests
             """);
 
         Assert.Contains(
-            "if (value is not global::System.DateOnly typedValue && !global::NE.Standard.UI.Abstractions.Recursive.RecursiveValueCoercion.TryCoerce(value, out typedValue))",
+            "if (value is not global::System.DateOnly __typedValue && !global::NE.Standard.UI.Abstractions.Recursive.RecursiveValueCoercion.TryCoerce(value, out __typedValue))",
             output.Source,
             StringComparison.Ordinal);
     }
@@ -97,11 +97,11 @@ public sealed class RecursiveMemberGeneratorTests
             """);
 
         Assert.Contains(
-            "if (Contract is global::NE.Standard.UI.Abstractions.Recursive.RecursiveObservable recursive)\n                    return TryGetNestedValue(recursive, segments, offset + 1, out value);".ReplaceLineEndings(),
+            "if (this.Contract is global::NE.Standard.UI.Abstractions.Recursive.RecursiveObservable __recursive)\n                    return TryGetNestedValue(__recursive, segments, offset + 1, out value);".ReplaceLineEndings(),
             output.Source.ReplaceLineEndings(),
             StringComparison.Ordinal);
 
-        Assert.Contains("return TrySetNestedValue(recursive, segments, offset + 1, value);", output.Source, StringComparison.Ordinal);
+        Assert.Contains("return TrySetNestedValue(__recursive, segments, offset + 1, value);", output.Source, StringComparison.Ordinal);
         Assert.Contains("AttachChild(__recursiveContractSegment,", output.Source, StringComparison.Ordinal);
     }
 
@@ -122,8 +122,8 @@ public sealed class RecursiveMemberGeneratorTests
             }
             """);
 
-        Assert.DoesNotContain("TryGetNestedValue(recursive", output.Source, StringComparison.Ordinal);
-        Assert.DoesNotContain("TrySetNestedValue(recursive", output.Source, StringComparison.Ordinal);
+        Assert.DoesNotContain("TryGetNestedValue(__recursive", output.Source, StringComparison.Ordinal);
+        Assert.DoesNotContain("TrySetNestedValue(__recursive", output.Source, StringComparison.Ordinal);
     }
 
     /// <summary>A member typed by a type parameter is walked unless its constraints rule a <c>RecursiveObservable</c> out.</summary>
@@ -146,12 +146,12 @@ public sealed class RecursiveMemberGeneratorTests
                 {{constraint}}
             {
                 [RecursiveMember]
-                public partial T Child { get; set; }
+                public partial T Child { get; set; } = default!;
             }
             """);
 
         Assert.Equal(walked, output.Source.Contains("AttachChild(__recursiveChildSegment,", StringComparison.Ordinal));
-        Assert.Equal(walked, output.Source.Contains("TrySetNestedValue(recursive", StringComparison.Ordinal));
+        Assert.Equal(walked, output.Source.Contains("TrySetNestedValue(__recursive", StringComparison.Ordinal));
         Assert.Empty(output.CompilationErrors);
     }
 
@@ -174,7 +174,7 @@ public sealed class RecursiveMemberGeneratorTests
                     public partial class Line : RecursiveObservable
                     {
                         [RecursiveMember]
-                        public partial string Title { get; set; }
+                        public partial string? Title { get; set; }
                     }
                 }
 
@@ -183,7 +183,7 @@ public sealed class RecursiveMemberGeneratorTests
                     public partial class Line : RecursiveObservable
                     {
                         [RecursiveMember]
-                        public partial string Title { get; set; }
+                        public partial string? Title { get; set; }
                     }
                 }
                 """));
@@ -359,7 +359,7 @@ public sealed class RecursiveMemberGeneratorTests
         Assert.Empty(computed.Diagnostics);
         Assert.Empty(computed.CompilationErrors);
         Assert.Contains("public ComputedOwner()", computed.Source, StringComparison.Ordinal);
-        Assert.Contains("if (visited is not null && Current is ", computed.Source, StringComparison.Ordinal);
+        Assert.Contains("if (visited is not null && this.Current is ", computed.Source, StringComparison.Ordinal);
 
         GeneratorOutput virtualExplicit = Run("""
             #nullable enable
@@ -420,6 +420,93 @@ public sealed class RecursiveMemberGeneratorTests
         Assert.Equal(["Test.Box_1.RecursiveMembers.g.cs", "Test.Box`1.RecursiveMembers.g.cs"], output.HintNames.Order(StringComparer.Ordinal));
     }
 
+    [Theory]
+    [InlineData("", false, true)]
+    [InlineData("where T : System.IComparable<T>", false, true)]
+    [InlineData("where T : class", true, false)]
+    [InlineData("where T : struct", true, false)]
+    public void AnnotatedNullableTypeParameterShouldGuardUnconstrainedValueTypes(string constraint, bool assignsDefaultDirectly, bool guardsStructDefault)
+    {
+        GeneratorOutput output = Run($$"""
+            #nullable enable
+            using NE.Standard.UI.Abstractions.Recursive;
+            using NE.Standard.UI.Primitives.Annotations;
+
+            namespace Test;
+
+            public partial class AnnotatedBox<T> : RecursiveObservable
+                {{constraint}}
+            {
+                [RecursiveMember]
+                public partial T? Value { get; set; }
+            }
+            """);
+
+        Assert.Empty(output.Diagnostics);
+        Assert.Empty(output.CompilationErrors);
+        Assert.Equal(assignsDefaultDirectly, output.Source.Contains("this.Value = default;", StringComparison.Ordinal));
+        Assert.Equal(guardsStructDefault, output.Source.Contains("if (default(T) is not null)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void NestedNullabilityKeywordsParameterCollisionsDynamicAndObservableOverrideCompileCleanly()
+    {
+        GeneratorOutput output = Run("""
+            #nullable enable
+            using System.Collections.Generic;
+            using NE.Standard.UI.Abstractions.Recursive;
+            using NE.Standard.UI.Primitives.Annotations;
+
+            namespace Test;
+
+            public partial class @class<@in> : RecursiveObservable
+            {
+                [RecursiveMember]
+                public partial List<string?>? Items { get; set; }
+
+                [RecursiveMember]
+                public partial int offset { get; set; }
+
+                [RecursiveMember]
+                public partial string? value { get; set; }
+
+                [RecursiveMember]
+                public partial int visited { get; set; }
+
+                [RecursiveMember]
+                public partial int @event { get; set; }
+
+                [RecursiveMember]
+                public partial dynamic? Payload { get; set; }
+            }
+
+            public partial class ChildNode : RecursiveObservable
+            {
+                [RecursiveMember]
+                public partial int Count { get; set; }
+            }
+
+            public partial class BaseHolder : RecursiveObservable
+            {
+                [RecursiveMember]
+                public virtual partial ChildNode? Current { get; set; }
+            }
+
+            public partial class DerivedHolder : BaseHolder
+            {
+                [RecursiveMember]
+                public override partial ChildNode? Current { get; set; }
+            }
+            """);
+
+        Assert.Empty(output.Diagnostics);
+        Assert.Empty(output.CompilationErrors);
+        Assert.Contains("partial class @class<@in>", output.Source, StringComparison.Ordinal);
+        Assert.Contains("global::System.Collections.Generic.List<string?> __typedValue", output.Source, StringComparison.Ordinal);
+        Assert.Contains("this.offset = __typedValue;", output.Source, StringComparison.Ordinal);
+        Assert.Contains("this.@event = __typedValue;", output.Source, StringComparison.Ordinal);
+    }
+
     private static string Model(string ns, string name)
         => $$"""
             using NE.Standard.UI.Abstractions.Recursive;
@@ -430,7 +517,7 @@ public sealed class RecursiveMemberGeneratorTests
             public partial class {{name}} : RecursiveObservable
             {
                 [RecursiveMember]
-                public partial string Title { get; set; }
+                public partial string? Title { get; set; }
             }
             """;
 

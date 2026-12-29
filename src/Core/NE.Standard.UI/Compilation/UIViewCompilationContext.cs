@@ -177,6 +177,7 @@ internal sealed partial class UIViewCompilationContext(Type? controllerType = nu
         Dictionary<string, ResolvedComponentContext> componentContexts = BuildComponentContexts(sourcesByKey, templatesByKey, contextsByTemplateId, rootContext, rootPath);
 
         UIComponentNode[] nodes = BuildNodes(componentContexts);
+        UIComponentGraph graph = new(nodes);
 
         // Once every region and dialog is registered: a click interaction inside a link may be written anywhere in the view.
         ValidateLinks();
@@ -190,11 +191,11 @@ internal sealed partial class UIViewCompilationContext(Type? controllerType = nu
         ValidateShortcuts();
         EnsureFormsAreSubmitted();
 
-        CompiledUIInteraction[] interactions = BuildInteractions();
+        CompiledUIInteraction[] interactions = BuildInteractions(graph);
         ValidateInlineRenameBindings(interactions);
         CompiledUIEvent[] events = BuildEvents(templatesByKey, componentContexts, rootPath);
-        CompiledUIValidationRule[] validations = BuildValidations(componentContexts);
-        KeyValuePair<UIComponentId, UIPropertyAddress>[] validationMessageTargets = BuildValidationMessageTargets();
+        CompiledUIValidationRule[] validations = BuildValidations(graph);
+        KeyValuePair<UIComponentId, UIPropertyAddress>[] validationMessageTargets = BuildValidationMessageTargets(graph);
 
         return new UIViewCompilationResult(
             [.. _regions],

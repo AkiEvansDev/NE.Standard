@@ -265,8 +265,7 @@ public sealed partial class WebHubBoundsTests : IAsyncDisposable
         foreach (HubConnection connection in _connections)
             await connection.DisposeAsync().ConfigureAwait(false);
 
-        if (_app is not null)
-            await _app.DisposeAsync().ConfigureAwait(false);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
     }
 
     /// <summary>A clock that stands still until a test moves it.</summary>

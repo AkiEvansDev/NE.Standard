@@ -16,10 +16,12 @@
 
   <ItemGroup>
     <!-- Plain (non-Analyzer) references: this project drives the generator directly through the Roslyn
-         API, and its crafted in-memory test sources reference types from the other two projects. -->
+         API, and its crafted in-memory test sources reference types from the framework contracts and foundation. -->
     <ProjectReference Include="..\..\src\Generators\NE.Standard.UI.Generators\NE.Standard.UI.Generators.csproj" />
     <ProjectReference Include="..\..\src\Contracts\NE.Standard.UI.Primitives\NE.Standard.UI.Primitives.csproj" />
     <ProjectReference Include="..\..\src\Contracts\NE.Standard.UI.Abstractions\NE.Standard.UI.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\Contracts\NE.Standard.UI.Authoring\NE.Standard.UI.Authoring.csproj" />
+    <ProjectReference Include="..\..\src\Core\NE.Standard.UI.Components.Foundation\NE.Standard.UI.Components.Foundation.csproj" />
   </ItemGroup>
 
 </Project>

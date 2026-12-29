@@ -177,10 +177,7 @@ public sealed class WebShellFramingTests : IAsyncDisposable
         => response.Headers.TryGetValues(name, out IEnumerable<string>? values) ? string.Join(", ", values) : null;
 
     public async ValueTask DisposeAsync()
-    {
-        if (_app is not null)
-            await _app.DisposeAsync().ConfigureAwait(false);
-    }
+        => await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
 
     /// <summary>How many times the controller heard a navigation.</summary>
     internal sealed class FramingProbe

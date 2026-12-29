@@ -34,6 +34,10 @@ public abstract partial class PeriodInputComponentBase<TComponent, TValue>(strin
     [UIComponentProperty(Contract = typeof(IPeriodInputComponent), DefaultValue = null, GenerateSetter = false)]
     public TimeSpan? MinDistance { get; set; }
 
+    protected TValue? EffectiveEndValue => HasBinding(IPeriodInputComponent.EndValueProperty) ? default : EndValue;
+
+    protected TimeSpan? EffectiveMinDistance => HasBinding(IPeriodInputComponent.MinDistanceProperty) ? null : MinDistance;
+
     /// <summary>
     /// Makes the control edit a period.
     /// </summary>
@@ -46,7 +50,7 @@ public abstract partial class PeriodInputComponentBase<TComponent, TValue>(strin
     /// </summary>
     public new TComponent SetValue(TValue? value)
     {
-        ValidatePeriod(value, EndValue, MinDistance);
+        ValidatePeriod(value, EffectiveEndValue, EffectiveMinDistance);
 
         return base.SetValue(value);
     }
@@ -57,8 +61,8 @@ public abstract partial class PeriodInputComponentBase<TComponent, TValue>(strin
     /// </summary>
     public TComponent SetEndValue(TValue? endValue)
     {
-        ValidateRange(Min, Max, endValue);
-        ValidatePeriod(Value, endValue, MinDistance);
+        ValidateEnd(EffectiveMin, EffectiveMax, endValue);
+        ValidatePeriod(EffectiveValue, endValue, EffectiveMinDistance);
 
         EndValue = endValue;
         RemoveNonOptionalBinding(IPeriodInputComponent.EndValueProperty);
@@ -70,7 +74,7 @@ public abstract partial class PeriodInputComponentBase<TComponent, TValue>(strin
     /// </summary>
     public TComponent SetMinDistance(TimeSpan minDistance)
     {
-        ValidatePeriod(Value, EndValue, minDistance);
+        ValidatePeriod(EffectiveValue, EffectiveEndValue, minDistance);
 
         MinDistance = minDistance;
         RemoveNonOptionalBinding(IPeriodInputComponent.MinDistanceProperty);
@@ -82,8 +86,10 @@ public abstract partial class PeriodInputComponentBase<TComponent, TValue>(strin
     {
         ValidateEnd(min, max, value);
 
-        if (EndValue is not null && !EqualityComparer<TValue?>.Default.Equals(value, EndValue))
-            ValidateEnd(min, max, EndValue);
+        TValue? effectiveEnd = EffectiveEndValue;
+
+        if (effectiveEnd is not null && !EqualityComparer<TValue?>.Default.Equals(value, effectiveEnd))
+            ValidateEnd(min, max, effectiveEnd);
     }
 
     /// <summary>
@@ -103,6 +109,6 @@ public abstract partial class PeriodInputComponentBase<TComponent, TValue>(strin
     public override void ValidateConfiguration()
     {
         base.ValidateConfiguration();
-        ValidatePeriod(Value, EndValue, MinDistance);
+        ValidatePeriod(EffectiveValue, EffectiveEndValue, EffectiveMinDistance);
     }
 }

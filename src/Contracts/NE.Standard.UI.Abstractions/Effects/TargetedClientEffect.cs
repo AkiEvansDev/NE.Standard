@@ -39,4 +39,8 @@ public abstract class TargetedClientEffect : ClientEffect
     [JsonInclude]
     [JsonPropertyName("target")]
     public UIComponentAddress? ResolvedTarget { get; }
+
+    /// <inheritdoc />
+    [JsonIgnore]
+    internal override UIComponentAddress? ResolvedComponentAddress => ResolvedTarget;
 }

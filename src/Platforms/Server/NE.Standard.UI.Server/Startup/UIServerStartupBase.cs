@@ -108,6 +108,8 @@ internal static class UIServerRegistration
         services.TryAddSingleton<WebSessionAllowance>();
         services.TryAddSingleton<WebSessionCookie>();
         services.TryAddSingleton<WebValueStagingStore>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IUISessionStateListener, WebSessionAllowance>(static provider => provider.GetRequiredService<WebSessionAllowance>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IUISessionStateListener, WebValueStagingStore>(static provider => provider.GetRequiredService<WebValueStagingStore>()));
         services.TryAddSingleton<WebOutgoingValues>();
         services.TryAddSingleton<WebRuntimeStamps>();
         services.TryAddSingleton<WebHubCallLimiter>();

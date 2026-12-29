@@ -148,8 +148,15 @@ public static class InputComponentExtensions
     public static T MinLength<T>(this T component, int min, UIPhrase message, UIValidationTrigger trigger = UIValidationTrigger.Change, UIValidationSeverity severity = UIValidationSeverity.Error)
         where T : IInputComponent
     {
+        ArgumentNullException.ThrowIfNull(component);
         ArgumentOutOfRangeException.ThrowIfLessThan(min, 1);
-        return component.Validate(trigger, UIComparisonOperator.Regex, string.Create(CultureInfo.InvariantCulture, $"^[\\s\\S]{{{min},}}$"), message, severity);
+        ArgumentNullException.ThrowIfNull(message);
+
+        component.AddValidation(new UIValidationRule(trigger, UIComparisonOperator.Regex, string.Create(CultureInfo.InvariantCulture, $"^[\\s\\S]{{{min},}}$"), severity, message)
+        {
+            Kind = UIValidationRuleKind.MinLength
+        });
+        return component;
     }
 
     /// <summary>
@@ -179,8 +186,15 @@ public static class InputComponentExtensions
     public static T MaxLength<T>(this T component, int max, UIPhrase message, UIValidationTrigger trigger = UIValidationTrigger.Change, UIValidationSeverity severity = UIValidationSeverity.Error)
         where T : IInputComponent
     {
+        ArgumentNullException.ThrowIfNull(component);
         ArgumentOutOfRangeException.ThrowIfLessThan(max, 1);
-        return component.Validate(trigger, UIComparisonOperator.Regex, string.Create(CultureInfo.InvariantCulture, $"^[\\s\\S]{{0,{max}}}$"), message, severity);
+        ArgumentNullException.ThrowIfNull(message);
+
+        component.AddValidation(new UIValidationRule(trigger, UIComparisonOperator.Regex, string.Create(CultureInfo.InvariantCulture, $"^[\\s\\S]{{0,{max}}}$"), severity, message)
+        {
+            Kind = UIValidationRuleKind.MaxLength
+        });
+        return component;
     }
 
     /// <summary>

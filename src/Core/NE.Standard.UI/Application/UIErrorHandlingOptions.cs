@@ -41,6 +41,11 @@ public sealed class UIErrorHandlingOptions
     public string CommandBusyMessage { get; set; } = UIStrings.CommandBusy;
 
     /// <summary>
+    /// Gets or sets what a command refused by a <c>[UIRateLimit]</c> filter tells the user.
+    /// </summary>
+    public string CommandRateLimitedMessage { get; set; } = UIStrings.CommandRateLimited;
+
+    /// <summary>
     /// Gets or sets what a command that failed for any other reason tells the user.
     /// </summary>
     public string CommandFailedMessage { get; set; } = UIStrings.CommandFailed;

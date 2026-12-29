@@ -4,8 +4,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using NE.Standard.UI.Abstractions.Binding;
 using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Interaction;
+using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
 using NE.Standard.UI.Client;
@@ -13,11 +15,14 @@ using NE.Standard.UI.Compiled.Views;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
+using NE.Standard.UI.Components.BuiltIns.Items;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
+using NE.Standard.UI.Components.Foundation.Inputs;
 using NE.Standard.UI.Controllers;
 using NE.Standard.UI.Primitives.Annotations;
 using NE.Standard.UI.Primitives.Binding;
 using NE.Standard.UI.Primitives.Constants;
+using NE.Standard.UI.Primitives.Interaction;
 using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Testing;
 using NE.Test.Standard.UI.Hosting;
@@ -154,14 +159,70 @@ public sealed class UITestPageEffectsTests
         _ = Assert.NotNull(showImage.ResolvedTarget);
     }
 
+    [Fact]
+    public async Task RowInteractionsScopeOpenDialogFromValueAndTargetedEffectsToTheActingRow()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using UITestApp app = CreateApp();
+        UITestPage page = await OpenAsync(app);
+
+        UIClientRow secondRow = page.Component("effect-rows").Row("row-2");
+        UIClientCommandResult result = await secondRow.Component("row-act").ClickAsync(ct);
+
+        Assert.False(page.IsDialogOpen(UITestEffectsView.RowDialogAKey));
+        Assert.True(page.IsDialogOpen(UITestEffectsView.RowDialogBKey));
+
+        FocusEffect resultFocus = Assert.Single(result.Effects.OfType<FocusEffect>());
+        _ = Assert.NotNull(resultFocus.ResolvedTarget);
+        Assert.Equal<object?>(["row-2"], resultFocus.ResolvedTarget.Value.DynamicParameters);
+
+        FocusEffect recordedFocus = Assert.Single(page.EffectsOf<FocusEffect>());
+        _ = Assert.NotNull(recordedFocus.ResolvedTarget);
+        Assert.Equal<object?>(["row-2"], recordedFocus.ResolvedTarget.Value.DynamicParameters);
+    }
+
+    [Fact]
+    public async Task ServerCommandLanguageSwitchRaisesLanguageOrThemeChangedAndRetranslatesRedirectedValidation()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using UITestApp app = CreateApp();
+        UITestPage page = await OpenAsync(app);
+
+        _ = await page.Component("validated-input").SetValueAsync("", ct);
+        UIClientCommandResult blocked = await page.Component("submit-validated").ClickAsync(ct);
+        Assert.False(blocked.Sent);
+        Assert.Equal("Required value", page.Component("validated-error").Title);
+
+        var languageChangeNotified = false;
+        page.Changed += change =>
+        {
+            if (change.LanguageOrThemeChanged)
+                languageChangeNotified = true;
+        };
+
+        UIClientCommandResult switched = await page.Component("server-russian").ClickAsync(ct);
+        Assert.True(switched.Succeeded);
+        Assert.Equal("ru", page.Language);
+        Assert.True(languageChangeNotified);
+        Assert.Equal("Обязательное значение", page.Component("validated-error").Title);
+    }
+
     private static UITestApp CreateApp()
         => UITestApp.Create<UITestStartup>(
             services => services.AddTransient(_ => new UITestEffectsController()),
             application => application
                 .AddLocalizationSource(new Dictionary<string, IReadOnlyDictionary<string, string>>
                 {
-                    ["en"] = new Dictionary<string, string> { ["test.effects.title"] = "Effects" },
-                    ["ru"] = new Dictionary<string, string> { ["test.effects.title"] = "Эффекты" }
+                    ["en"] = new Dictionary<string, string>
+                    {
+                        ["test.effects.title"] = "Effects",
+                        ["test.effects.required"] = "Required value"
+                    },
+                    ["ru"] = new Dictionary<string, string>
+                    {
+                        ["test.effects.title"] = "Эффекты",
+                        ["test.effects.required"] = "Обязательное значение"
+                    }
                 })
                 .Route<UITestEffectsView, UITestEffectsController>(Route)
         );
@@ -173,6 +234,9 @@ public sealed class UITestPageEffectsTests
 internal sealed class UITestEffectsView : UIViewBase, IUIViewDefinition
 {
     public const string DialogKey = "test-effects-dialog";
+    public const string RowDialogAKey = "row-dialog-a";
+    public const string RowDialogBKey = "row-dialog-b";
+    public const string ValidatedFormId = "validated-effects-form";
 
     public static string ViewKey => "test.effects";
 
@@ -181,7 +245,34 @@ internal sealed class UITestEffectsView : UIViewBase, IUIViewDefinition
             .AddChild(new ButtonComponent("open").OnClick(nameof(UITestEffectsController.Open)))
             .AddChild(new ButtonComponent("targeted").OnClick(nameof(UITestEffectsController.Targeted)))
             .AddChild(new ImageComponent("photo").SetSource("/img/a.png"))
-            .AddChild(new ButtonComponent("russian").InteractOn(EventNames.Click, new SetLanguageEffect("ru")));
+            .AddChild(new ButtonComponent("russian").InteractOn(EventNames.Click, new SetLanguageEffect("ru")))
+            .AddChild(new ButtonComponent("server-russian").OnClick(nameof(UITestEffectsController.SwitchToRussianAsync)))
+            .AddChild(new TextComponent("validated-error"))
+            .AddChild(new TextInputComponent("validated-input")
+                .SetFormId(ValidatedFormId)
+                .BindValue(nameof(UITestEffectsController.RequiredField), mode: UIBindingMode.OnSubmit)
+                .Required("test.effects.required", UIValidationTrigger.Submit)
+                .ValidationInto("validated-error", ITextBaseComponent.TitleProperty)
+            )
+            .AddChild(new ButtonComponent("submit-validated").OnSubmit(ValidatedFormId, nameof(UITestEffectsController.Keep)))
+            .AddChild(new ItemsViewComponent("effect-rows")
+                .BindItems(nameof(UITestEffectsController.Rows))
+                .SetTemplate(new ContainerComponent()
+                    .AddChild(new TextInputComponent("row-choice").BindValue(nameof(UITestEffectRow.DialogChoice), UIBindingScope.Relative))
+                    .AddChild(new TextInputComponent("row-editor"))
+                    .AddChild(new ButtonComponent("row-act")
+                        .InteractOn(
+                            EventNames.Click,
+                            OpenDialogEffect.FromValue("row-choice", new Dictionary<string, string>(StringComparer.Ordinal)
+                            {
+                                ["a"] = RowDialogAKey,
+                                ["b"] = RowDialogBKey
+                            })
+                        )
+                        .InteractOn(EventNames.Click, new FocusEffect("row-editor"))
+                    )
+                )
+            );
 
     protected override IReadOnlyList<UIDialog> CreateDialogs()
         =>
@@ -194,7 +285,17 @@ internal sealed class UITestEffectsView : UIViewBase, IUIViewDefinition
                     .AddChild(new ButtonComponent("keep").OnSubmit(DialogKey, nameof(UITestEffectsController.Keep)))
                     .AddChild(new ButtonComponent("cross").InteractOn(EventNames.Click, new CloseDialogEffect(DialogKey) { RaisesClose = true }))
             }
-            .OnClose(nameof(UITestEffectsController.Closed))
+            .OnClose(nameof(UITestEffectsController.Closed)),
+            new UIDialog
+            {
+                Key = RowDialogAKey,
+                Content = new TextComponent().SetTitle("Row A Dialog")
+            },
+            new UIDialog
+            {
+                Key = RowDialogBKey,
+                Content = new TextComponent().SetTitle("Row B Dialog")
+            }
         ];
 }
 
@@ -214,6 +315,15 @@ internal sealed class UITestAdvisedView : UIViewBase, IUIViewDefinition
         => new ButtonComponent("advised").OnClick(nameof(UITestEffectsController.Closed), UIAction.Arg("unused", 1));
 }
 
+internal sealed partial class UITestEffectRow(string id, string dialogChoice) : RecursiveObservable, IBindableItem
+{
+    [RecursiveMember(false)]
+    public string Id { get; } = id;
+
+    [RecursiveMember]
+    public partial string DialogChoice { get; set; } = dialogChoice;
+}
+
 internal sealed partial class UITestEffectsController : UIControllerBase
 {
     public int Closes { get; private set; }
@@ -221,10 +331,24 @@ internal sealed partial class UITestEffectsController : UIControllerBase
     [RecursiveMember]
     public partial string Draft { get; set; } = "saved";
 
+    [RecursiveMember]
+    public partial string RequiredField { get; set; } = "present";
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<UITestEffectRow> Rows { get; } =
+    [
+        new("row-1", "a"),
+        new("row-2", "b")
+    ];
+
     [UICommand]
     internal static void Keep()
     {
     }
+
+    [UICommand]
+    internal Task SwitchToRussianAsync(CancellationToken cancellationToken)
+        => Context.UpdateSessionAsync(static s => s with { Language = "ru" }, cancellationToken).AsTask();
 
     public string? PreviousLanguage { get; private set; }
 

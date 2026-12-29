@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NE.Standard.UI.Abstractions.Binding.Properties;
 using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Primitives.Constants;
 
@@ -24,6 +25,8 @@ public interface IExpandableComponent : IVisualComponent
 /// <remarks>Raised by a person's fold alone, not by a bound <c>Expanded</c> the controller pushes; an inner fold raises no outer component's.</remarks>
 public static class ExpandableComponentExtensions
 {
+    private static readonly UIProperty ExpandedProperty = new(nameof(IExpandableComponent.Expanded));
+
     /// <summary>
     /// Sets <see cref="IExpandableComponent.Expanded"/> to <see langword="true"/>.
     /// </summary>
@@ -37,6 +40,7 @@ public static class ExpandableComponentExtensions
         ArgumentNullException.ThrowIfNull(component);
 
         component.Expanded = expanded;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(ExpandedProperty);
         return component;
     }
 

@@ -119,4 +119,11 @@ public sealed class ShowNotificationEffect : ClientEffect
 
         return resolved;
     }
+
+    internal ShowNotificationEffect WithoutAction()
+    {
+        ShowNotificationEffect copy = (ShowNotificationEffect)MemberwiseClone();
+        copy._action = null;
+        return copy;
+    }
 }

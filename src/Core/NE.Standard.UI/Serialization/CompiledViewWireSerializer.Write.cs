@@ -168,6 +168,8 @@ public static partial class CompiledViewWireSerializer
                         writer.WriteString("key", slot.Key);
                     if (slot.KeyProperty is not null)
                         writer.WriteString("keyProperty", slot.KeyProperty);
+                    if (slot.IsOnDemand)
+                        writer.WriteBoolean("isOnDemand", true);
                     writer.WriteEndObject();
                 }
 
@@ -594,8 +596,25 @@ public static partial class CompiledViewWireSerializer
             writer.WriteString("command", compiledEvent.Command);
             if (compiledEvent.SubmitsForm)
                 writer.WriteBoolean("submitsForm", true);
+            if (compiledEvent.SubmitsComponent)
+                writer.WriteBoolean("submitsComponent", true);
+            if (compiledEvent.GateProperty is UIProperty gateProperty)
+                writer.WriteString("gateProperty", gateProperty.Name);
             if (!compiledEvent.ShowsPending)
                 writer.WriteBoolean("showsPending", false);
+            if (compiledEvent.AllowsWhenReadOnly)
+            {
+                writer.WriteBoolean("allowsWhenReadOnly", true);
+
+                if (compiledEvent.ReadOnlyAllowedValues.Length > 0)
+                {
+                    writer.WritePropertyName("readOnlyAllowedValues");
+                    writer.WriteStartArray();
+                    for (var i = 0; i < compiledEvent.ReadOnlyAllowedValues.Length; i++)
+                        writer.WriteStringValue(compiledEvent.ReadOnlyAllowedValues[i]);
+                    writer.WriteEndArray();
+                }
+            }
 
             if (compiledEvent.Arguments.Length > 0)
             {

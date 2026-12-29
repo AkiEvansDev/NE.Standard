@@ -109,4 +109,31 @@ public sealed class TableComponentTests
         _ = Assert.Throws<InvalidOperationException>(() => new TableComponent().Virtualized().BindSource("Source"));
         _ = Assert.Throws<InvalidOperationException>(() => new TableComponent().BindSource("Source").Virtualized());
     }
+
+    [Fact]
+    public void SetDefaultsUnkeyedColumnsDoNotCollideWithChildUnkeyedColumns()
+    {
+        TableComponent child = new TableComponent("orders").AddTextColumn("Total", "Total");
+        NE.Standard.UI.Components.BuiltIns.Layouts.ContainerComponent host = new NE.Standard.UI.Components.BuiltIns.Layouts.ContainerComponent()
+            .SetDefaults<TableComponent>(static table => table.AddTextColumn("Order", "OrderId"))
+            .AddChild(child);
+
+        _ = NE.Standard.UI.Compilation.UIViewCompiler.Compile(new TableDefaultsTestView(host), typeof(TableDefaultsTestController));
+
+        Assert.Equal(2, child.Columns.Count);
+        Assert.Equal(["Order", "Total"], child.Columns.Select(static column => column.Caption?.Key));
+        Assert.NotEqual(child.Columns[0].Key, child.Columns[1].Key);
+        Assert.True(((ITemplatedComponent)child).Templates.ContainsKey(child.Columns[0].TemplateKey));
+        Assert.True(((ITemplatedComponent)child).Templates.ContainsKey(child.Columns[1].TemplateKey));
+    }
+
+    private sealed class TableDefaultsTestView(IVisualComponent content) : NE.Standard.UI.Authoring.Views.UIViewBase, NE.Standard.UI.Authoring.Views.IUIViewDefinition
+    {
+        public static string ViewKey => "test.table-defaults";
+
+        protected override IVisualComponent CreateContent()
+            => content;
+    }
+
+    private sealed class TableDefaultsTestController : NE.Standard.UI.Controllers.UIControllerBase;
 }

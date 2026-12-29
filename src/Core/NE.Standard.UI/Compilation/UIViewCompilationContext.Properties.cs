@@ -45,12 +45,12 @@ internal sealed partial class UIViewCompilationContext
     private static bool SubmitsItself(IVisualComponent component)
         => component is IFormSubmittingComponent submitting && SubmitsOnAnEvent(component, submitting);
 
-    /// <summary>Whether one of the component's own events submits its form (<see cref="IFormSubmittingComponent"/>): a code field's save.</summary>
+    /// <summary>Whether one of the component's own events submits its form or own value (<see cref="IFormSubmittingComponent"/>).</summary>
     private static bool SubmitsOnAnEvent(IVisualComponent component, IFormSubmittingComponent submitting)
     {
         foreach (UIEvent registered in component.Events)
         {
-            if (submitting.SubmitsForm(registered.Name))
+            if (submitting.SubmitsForm(registered.Name) || submitting.SubmitsComponent(registered.Name))
                 return true;
         }
 

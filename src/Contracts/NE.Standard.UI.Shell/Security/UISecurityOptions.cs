@@ -82,4 +82,18 @@ public sealed class UISecurityOptions
             field = value;
         }
     } = 32;
+
+    /// <summary>Gets the brute-force lockout limits enforced by <see cref="IUISignInAttemptLimiter"/>.</summary>
+    public UISignInAttemptOptions SignInAttempts { get; } = new();
+
+    /// <summary>Gets or sets the maximum number of active <see cref="Commands.UIRateLimitAttribute"/> buckets kept in memory.</summary>
+    public int MaxRateLimitEntries
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            field = value;
+        }
+    } = 8_000;
 }

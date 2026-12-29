@@ -67,9 +67,9 @@ public sealed class SplitButtonComponentRenderer : ButtonRendererBase
 
             // A menu button's label opens the menu and nothing else: its click never reaches the component's own.
             if (menuButton)
-                DescribeMenuOpener(context, main, named: !HasTitle(context));
+                DescribeMenuOpener(context, main, named: false);
 
-            RenderButtonLabel(context, root, main);
+            RenderButtonLabel(context, root, main, fallbackWordKey: menuButton ? UIStrings.SplitButtonMore : null);
         });
 
         _ = root.Element("button", toggle =>
@@ -96,13 +96,6 @@ public sealed class SplitButtonComponentRenderer : ButtonRendererBase
         {
             RenderMenuPopup(context, root);
         }
-    }
-
-    private static bool HasTitle(WebRenderContext context)
-    {
-        _ = ResolveRenderValue(context, ITextBaseComponent.TitleProperty, out string? title, out _);
-
-        return !string.IsNullOrWhiteSpace(title);
     }
 
     // An aria-label outranks the words inside, so an opener that carries its own title is left to be called by it.

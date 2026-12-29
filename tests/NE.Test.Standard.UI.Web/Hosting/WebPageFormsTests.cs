@@ -210,7 +210,7 @@ public sealed partial class WebPageFormsTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await _app.DisposeAsync().ConfigureAwait(false);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
 
         _folder.Dispose();
     }

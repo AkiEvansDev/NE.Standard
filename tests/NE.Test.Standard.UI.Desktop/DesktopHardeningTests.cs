@@ -135,9 +135,22 @@ public sealed partial class DesktopHardeningTests : IDisposable
             Assert.True(sweptWhileDialogOpen);
             Assert.True(tokenAlreadyTakenInDialog);
             Assert.Equal("claimed-before-save-dialog", await File.ReadAllTextAsync(claimedTarget, ct));
+            Assert.Empty(Directory.GetFiles(storageDir, "*", SearchOption.AllDirectories));
+            Assert.Empty(Directory.GetFiles(saveDir, "*.tmp"));
             DesktopDownloadCompletedEventArgs firstCompleted = Assert.Single(completedEvents);
             Assert.True(firstCompleted.Succeeded);
             Assert.Equal(Path.GetFullPath(claimedTarget), firstCompleted.ResultFilePath);
+
+            // Canceling SaveFileDialog on a stream-backed staged file deletes the staged file immediately via ClaimDownloadAsync.DisposeAsync.
+            string streamCancelToken;
+            using (MemoryStream streamCancelInput = new("delete-on-cancel"u8.ToArray()))
+                streamCancelToken = await store.StageDownloadAsync("s1", "cancel-me.txt", "text/plain", streamCancelInput, ct);
+
+            Assert.NotEmpty(Directory.GetFiles(storageDir, "*", SearchOption.AllDirectories));
+            shell.SaveFileDialogPrompt = (_, _) => null;
+            var handledStreamCancel = await shell.DeliverStagedDownloadAsync(store, "s1", host.WebHost.ResolveUri("/_ne/files/" + streamCancelToken), streamCancelToken, null, ct);
+            Assert.True(handledStreamCancel);
+            Assert.Empty(Directory.GetFiles(storageDir, "*", SearchOption.AllDirectories));
 
             // 2. Canceling SaveFileDialog disposes the claimed staged download and releases its session download lease.
             var leasedToken = await store.StageDownloadAsync(
@@ -335,6 +348,43 @@ public sealed partial class DesktopHardeningTests : IDisposable
             Assert.Equal(2, activatedCount);
             Uri navigated = Assert.Single(navigatedTargets);
             Assert.Equal(resolvedBringTo, navigated);
+
+            // 6. Subprocess exits (GPU/Utility/Frame) never silently approve unsaved close confirmation or fault top-level navigation;
+            // fatal RenderProcessExited consults ConfirmCloseFallbackPrompt and CompletePendingNavigation ignores stale NavigationIds.
+            Assert.False(DesktopShellControl.IsTopLevelDocumentFatal(CoreWebView2ProcessFailedKind.GpuProcessExited));
+            Assert.False(DesktopShellControl.IsTopLevelDocumentFatal(CoreWebView2ProcessFailedKind.UtilityProcessExited));
+            Assert.False(DesktopShellControl.IsTopLevelDocumentFatal(CoreWebView2ProcessFailedKind.FrameRenderProcessExited));
+            Assert.False(DesktopShellControl.IsTopLevelDocumentFatal(CoreWebView2ProcessFailedKind.RenderProcessUnresponsive));
+            Assert.True(DesktopShellControl.IsTopLevelDocumentFatal(CoreWebView2ProcessFailedKind.RenderProcessExited));
+            Assert.True(DesktopShellControl.IsTopLevelDocumentFatal(CoreWebView2ProcessFailedKind.BrowserProcessExited));
+
+            var fallbackPromptCalls = 0;
+            shell.ConfirmCloseFallbackPrompt = () =>
+            {
+                fallbackPromptCalls++;
+                return false;
+            };
+
+            Task<bool> pendingClose = shell.ArmPendingCloseConfirmationForTests();
+            Task<bool> pendingNav = shell.ArmPendingNavigationForTests(navigationId: 42UL);
+
+            shell.HandleProcessFailed(CoreWebView2ProcessFailedKind.GpuProcessExited);
+            Assert.False(pendingClose.IsCompleted);
+            Assert.False(pendingNav.IsCompleted);
+            Assert.Equal(0, fallbackPromptCalls);
+
+            // Stale navigation completion from an earlier request is ignored until matching NavigationId arrives.
+            shell.CompletePendingNavigation(41UL, isSuccess: true, CoreWebView2WebErrorStatus.Unknown, httpStatusCode: 200);
+            Assert.False(pendingNav.IsCompleted);
+
+            shell.CompletePendingNavigation(42UL, isSuccess: true, CoreWebView2WebErrorStatus.Unknown, httpStatusCode: 200);
+            Assert.True(await pendingNav);
+
+            Task<bool> crashingNav = shell.ArmPendingNavigationForTests(navigationId: 44UL);
+            shell.HandleProcessFailed(CoreWebView2ProcessFailedKind.RenderProcessExited);
+            Assert.Equal(1, fallbackPromptCalls);
+            Assert.False(await pendingClose);
+            _ = await Assert.ThrowsAsync<InvalidOperationException>(() => crashingNav);
         });
     }
 

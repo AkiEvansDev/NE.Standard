@@ -828,6 +828,110 @@ public sealed class UIComponentPropertyGeneratorBlockTests
         Assert.Contains("typeof(global::Package.FakeDerived), global::Foundation.IFakeContract.CountProperty, global::Package.FakeDerived.DefaultCount)", output.Source, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void PrivateBasePropertyDoesNotSuppressBlockImplementationAndNullableCarriedArrayCompilesCleanly()
+    {
+        GeneratorOutput output = Run("""
+            using System;
+            using NE.Standard.UI.Abstractions.Binding.Properties;
+            using NE.Standard.UI.Authoring.Components;
+            using NE.Standard.UI.Components.Foundation;
+            using NE.Standard.UI.Primitives.Annotations;
+
+            namespace Test;
+
+            [AttributeUsage(AttributeTargets.Property)]
+            public sealed class TagsAttribute(string?[] tags) : Attribute
+            {
+                public string?[] Tags { get; } = tags;
+            }
+
+            public interface ITaggedContract
+            {
+                static UIProperty CountProperty { get; } = new(nameof(Count));
+
+                [Tags(new string?[] { "alpha", null })]
+                [UIComponentProperty(DefaultValue = 2)]
+                int Count { get; }
+            }
+
+            public abstract partial class BaseWithPrivateCount<TComponent> : VisualComponentBase<TComponent>
+                where TComponent : BaseWithPrivateCount<TComponent>, IUIComponentDefinition
+            {
+                private int Count { get; set; }
+            }
+
+            [UIComponentPropertyBlock(typeof(ITaggedContract))]
+            public sealed partial class TaggedComponent : BaseWithPrivateCount<TaggedComponent>, ITaggedContract, IUIComponentDefinition
+            {
+                public static string ComponentTypeKey => "test.tagged";
+            }
+            """);
+
+        Assert.Empty(output.Diagnostics);
+        Assert.Empty(output.CompilationErrors);
+        Assert.Contains("public int Count { get; set; }", output.Source, StringComparison.Ordinal);
+        Assert.Contains("new string?[] { \"alpha\", null }", output.Source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InaccessibleContractDefaultAndCollidingUnrelatedBlockContractsReportDiagnostics()
+    {
+        GeneratorOutput inaccessibleDefault = Run("""
+            using NE.Standard.UI.Abstractions.Binding.Properties;
+            using NE.Standard.UI.Primitives.Annotations;
+
+            namespace Test;
+
+            public interface ISecretContract
+            {
+                static UIProperty CountProperty { get; } = new(nameof(Count));
+                private static int SecretCount => 6;
+
+                [UIComponentProperty(DefaultValueMember = nameof(SecretCount))]
+                int Count { get; }
+            }
+
+            [UIComponentPropertyBlock(typeof(ISecretContract))]
+            public partial class SecretComponent : ISecretContract
+            {
+            }
+            """);
+
+        Assert.True(inaccessibleDefault.HasDiagnostic("NEUI008"));
+
+        GeneratorOutput collidingBlocks = Run("""
+            using NE.Standard.UI.Abstractions.Binding.Properties;
+            using NE.Standard.UI.Primitives.Annotations;
+
+            namespace Test;
+
+            public interface IFirstBlock
+            {
+                static UIProperty ValueProperty { get; } = new(nameof(Value));
+
+                [UIComponentProperty(DefaultValue = 2)]
+                int Value { get; }
+            }
+
+            public interface ISecondBlock
+            {
+                static UIProperty ValueProperty { get; } = new(nameof(Value));
+
+                [UIComponentProperty(DefaultValue = null)]
+                string? Value { get; }
+            }
+
+            [UIComponentPropertyBlock(typeof(IFirstBlock))]
+            [UIComponentPropertyBlock(typeof(ISecondBlock))]
+            public partial class CollidingComponent : IFirstBlock
+            {
+            }
+            """);
+
+        Assert.True(collidingBlocks.HasDiagnostic("NEUI015"));
+    }
+
     private static int Occurrences(string source, string value)
     {
         var count = 0;

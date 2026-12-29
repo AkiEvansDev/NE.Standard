@@ -116,7 +116,12 @@ public sealed class ClientEffectJsonConverter : UIRuntimeTypeJsonConverter<Clien
         if (effectType.IsAbstract || !typeof(ClientEffect).IsAssignableFrom(effectType))
             throw new ArgumentException($"'{effectType.FullName}' must be a concrete wire ClientEffect type.", nameof(effectType));
 
-        RegisteredTypes[kind] = effectType;
+        if (BuiltInTypes.TryGetValue(kind, out Type? builtInType) && builtInType != effectType)
+            throw new InvalidOperationException($"Client effect kind '{kind}' is reserved for built-in type '{builtInType.FullName}'.");
+
+        Type registered = RegisteredTypes.GetOrAdd(kind, effectType);
+        if (registered != effectType)
+            throw new InvalidOperationException($"Client effect kind '{kind}' is already registered to '{registered.FullName}' and cannot be rebound to '{effectType.FullName}'.");
     }
 
     /// <inheritdoc />

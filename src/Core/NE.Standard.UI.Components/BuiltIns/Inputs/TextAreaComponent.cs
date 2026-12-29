@@ -51,7 +51,7 @@ public abstract partial class TextAreaComponent<T>(string? id = null) : TextEntr
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(rows);
 
-        if (MaxRows is int maxRows)
+        if (!HasBinding(MaxRowsProperty) && MaxRows is int maxRows)
             ArgumentOutOfRangeException.ThrowIfGreaterThan(rows, maxRows);
 
         Rows = rows;
@@ -64,7 +64,10 @@ public abstract partial class TextAreaComponent<T>(string? id = null) : TextEntr
     /// </summary>
     public T SetAutoGrow(int maxRows)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(maxRows, Rows ?? DefaultRows);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxRows);
+
+        if (!HasBinding(RowsProperty) && Rows is int rows)
+            ArgumentOutOfRangeException.ThrowIfLessThan(maxRows, rows);
 
         MaxRows = maxRows;
         RemoveNonOptionalBinding(MaxRowsProperty);
@@ -83,6 +86,7 @@ public abstract partial class TextAreaComponent<T>(string? id = null) : TextEntr
     public T SetExpandable(bool expandable)
     {
         Expandable = expandable;
+        RemoveNonOptionalBinding(IExpandableInputComponent.ExpandableProperty);
         return Self;
     }
 
@@ -92,6 +96,7 @@ public abstract partial class TextAreaComponent<T>(string? id = null) : TextEntr
     public T SetExpandable(Action<UIExpandedTextAreaBuilder>? configure = null)
     {
         Expandable = true;
+        RemoveNonOptionalBinding(IExpandableInputComponent.ExpandableProperty);
 
         if (configure is not null)
             configure(new UIExpandedTextAreaBuilder(this));
@@ -106,11 +111,18 @@ public abstract partial class TextAreaComponent<T>(string? id = null) : TextEntr
     /// <inheritdoc/>
     public void ValidateConfiguration()
     {
-        if (Rows is int rows)
+        var rowsBound = HasBinding(RowsProperty);
+
+        if (!rowsBound && Rows is int rows)
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(rows);
 
-        if (MaxRows is int maxRows)
-            ArgumentOutOfRangeException.ThrowIfLessThan(maxRows, Rows ?? DefaultRows);
+        if (!HasBinding(MaxRowsProperty) && MaxRows is int maxRows)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxRows);
+
+            if (!rowsBound)
+                ArgumentOutOfRangeException.ThrowIfLessThan(maxRows, Rows ?? DefaultRows);
+        }
     }
 }
 

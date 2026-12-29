@@ -31,6 +31,8 @@ internal static class ComponentIdGenerator
 
 internal interface IComponentBindingTarget
 {
+    bool HasBinding(UIProperty target);
+
     void RemoveNonOptionalBinding(UIProperty target);
 }
 
@@ -611,8 +613,25 @@ public abstract partial class VisualComponentBase<TComponent>(string? id = null)
         return false;
     }
 
+    bool IComponentBindingTarget.HasBinding(UIProperty target)
+        => HasBinding(target);
+
     void IComponentBindingTarget.RemoveNonOptionalBinding(UIProperty target)
         => RemoveNonOptionalBinding(target);
+
+    /// <summary>Removes authored interactions reading properties or events of <paramref name="sourceComponentId"/>.</summary>
+    public TComponent Uninteract(string sourceComponentId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourceComponentId);
+
+        for (var i = _interactions.Count - 1; i >= 0; i--)
+        {
+            if (string.Equals(_interactions[i].ComponentId, sourceComponentId, StringComparison.Ordinal))
+                _interactions.RemoveAt(i);
+        }
+
+        return Self;
+    }
 
     /// <summary>Removes any authored property binding targeting <paramref name="target"/>.</summary>
     public TComponent Unbind(UIProperty target)

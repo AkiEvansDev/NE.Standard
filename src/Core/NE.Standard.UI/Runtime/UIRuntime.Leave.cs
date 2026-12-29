@@ -61,7 +61,7 @@ internal sealed partial class UIRuntime
     {
         for (var i = 0; i < effects.Length; i++)
         {
-            if (effects[i] is NavigateEffect)
+            if (effects[i] is NavigateEffect or NavigateBackEffect)
                 return true;
         }
 
@@ -111,15 +111,7 @@ internal sealed partial class UIRuntime
 
         using IDisposable invocation = BeginInvocation(invoker);
 
-        await _exclusiveCommandLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            return await body(cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _ = _exclusiveCommandLock.Release();
-        }
+        return await RunHoldingCommandTurnAsync(() => body(cancellationToken), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

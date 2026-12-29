@@ -8,6 +8,7 @@ using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Infrastructure;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
+using NE.Standard.UI.Primitives.Binding;
 using NE.Standard.UI.Primitives.Interaction;
 using NE.Standard.UI.Primitives.Styling;
 
@@ -324,14 +325,14 @@ public static class UILayout
     /// A list and the thing chosen in it side by side from the medium breakpoint — or switching in one column at every width when
     /// <paramref name="stacked"/> is <see langword="true"/> — driven by the <see cref="UIPanesState"/> at <paramref name="statePath"/>.
     /// </summary>
-    public static ContainerComponent Panes<TSource>(IVisualComponent list, IVisualComponent detail, Expression<Func<TSource, object?>> statePath, IVisualComponent? placeholder = null, bool splitter = false, bool stacked = false)
-        => Panes(list, detail, PresetBindings.Path(statePath), placeholder, splitter, stacked);
+    public static ContainerComponent Panes<TSource>(IVisualComponent list, IVisualComponent detail, Expression<Func<TSource, object?>> statePath, IVisualComponent? placeholder = null, bool splitter = false, bool stacked = false, UIBindingScope scope = UIBindingScope.Root)
+        => Panes(list, detail, PresetBindings.Path(statePath), placeholder, splitter, stacked, scope);
 
     /// <summary>
     /// A list and the thing chosen in it side by side from the medium breakpoint — or switching in one column at every width when
     /// <paramref name="stacked"/> is <see langword="true"/> — driven by the <see cref="UIPanesState"/> at <paramref name="statePath"/>.
     /// </summary>
-    public static ContainerComponent Panes(IVisualComponent list, IVisualComponent detail, string statePath, IVisualComponent? placeholder = null, bool splitter = false, bool stacked = false)
+    public static ContainerComponent Panes(IVisualComponent list, IVisualComponent detail, string statePath, IVisualComponent? placeholder = null, bool splitter = false, bool stacked = false, UIBindingScope scope = UIBindingScope.Root)
     {
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(detail);
@@ -346,12 +347,12 @@ public static class UILayout
         {
             ContainerComponent stackedPanes = new ContainerComponent()
                 .SetStackedPanes(true)
-                .AddChild(Pane(list, StatePath(statePath, nameof(UIPanesState.ListVisibility)), whole, UIThickness.Uniform(0)));
+                .AddChild(Pane(list, StatePath(statePath, nameof(UIPanesState.ListVisibility)), scope, whole, UIThickness.Uniform(0)));
 
             if (placeholder is not null)
-                _ = stackedPanes.AddChild(Pane(placeholder, StatePath(statePath, nameof(UIPanesState.PlaceholderVisibility)), whole, UIThickness.Uniform(0)));
+                _ = stackedPanes.AddChild(Pane(placeholder, StatePath(statePath, nameof(UIPanesState.PlaceholderVisibility)), scope, whole, UIThickness.Uniform(0)));
 
-            return stackedPanes.AddChild(Pane(detail, StatePath(statePath, nameof(UIPanesState.DetailVisibility)), whole, UIThickness.Uniform(0)));
+            return stackedPanes.AddChild(Pane(detail, StatePath(statePath, nameof(UIPanesState.DetailVisibility)), scope, whole, UIThickness.Uniform(0)));
         }
 
         var detailColumn = splitter ? 3 : 2;
@@ -367,23 +368,23 @@ public static class UILayout
 
         ContainerComponent panes = new ContainerComponent()
             .SetColumn(1, splitter ? UIGridUnit.Absolute(PanesListWidth, min: 200, max: 480) : UIGridUnit.Absolute(PanesListWidth))
-            .AddChild(Pane(list, StatePath(statePath, nameof(UIPanesState.ListVisibility)), listPlace, listAir).SetScrollbarAir(UIResponsive<double>.Create(0, md: splitter ? listEnd : PanesAir)));
+            .AddChild(Pane(list, StatePath(statePath, nameof(UIPanesState.ListVisibility)), scope, listPlace, listAir).SetScrollbarAir(UIResponsive<double>.Create(0, md: splitter ? listEnd : PanesAir)));
 
         if (splitter)
         {
             _ = panes
                 .SetColumn(2, UIGridUnit.Auto())
                 .AddChild(new GridSplitterComponent()
-                    .BindPosition(StatePath(statePath, nameof(UIPanesState.Share)))
+                    .BindPosition(StatePath(statePath, nameof(UIPanesState.Share)), scope)
                     .ShownFrom(UIResponsiveTier.Md)
                     .SetPlacement(2, 1, 1, 1)
                 );
         }
 
         if (placeholder is not null)
-            _ = panes.AddChild(Pane(placeholder, StatePath(statePath, nameof(UIPanesState.PlaceholderVisibility)), detailPlace, detailAir));
+            _ = panes.AddChild(Pane(placeholder, StatePath(statePath, nameof(UIPanesState.PlaceholderVisibility)), scope, detailPlace, detailAir));
 
-        return panes.AddChild(Pane(detail, StatePath(statePath, nameof(UIPanesState.DetailVisibility)), detailPlace, detailAir));
+        return panes.AddChild(Pane(detail, StatePath(statePath, nameof(UIPanesState.DetailVisibility)), scope, detailPlace, detailAir));
     }
 
     private static string StatePath(string statePath, string member)
@@ -397,22 +398,22 @@ public static class UILayout
     /// A grid of one cell, not a stack: its child, unplaced, fills it, so a pane that sets no height of its own stands as tall as
     /// the other.
     /// </remarks>
-    private static ContainerComponent Pane(IVisualComponent child, string visibilityPath, UIResponsive<UIGridPlacement> placement, UIThickness air)
+    private static ContainerComponent Pane(IVisualComponent child, string visibilityPath, UIBindingScope scope, UIResponsive<UIGridPlacement> placement, UIThickness air)
         => new ContainerComponent()
             .SetMargin(UIResponsive<UIThickness>.Create(UIThickness.Uniform(0), md: air))
             .SetPlacement(placement)
-            .BindVisibility(visibilityPath)
+            .BindVisibility(visibilityPath, scope)
             .AddChild(child);
 
     /// <summary>
-    /// The list's visibility in <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool)"/>: shown,
+    /// The list's visibility in <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool, UIBindingScope)"/>: shown,
     /// but below the medium breakpoint hidden while the detail is in front.
     /// </summary>
     public static UIResponsive<UIVisibility> PanesListVisibility(bool detailInFront)
         => PanesListVisibility(detailInFront, stacked: false);
 
     /// <summary>
-    /// The list's visibility in <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool)"/>, hidden at
+    /// The list's visibility in <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool, UIBindingScope)"/>, hidden at
     /// every width while the detail is in front when <paramref name="stacked"/> is <see langword="true"/>.
     /// </summary>
     public static UIResponsive<UIVisibility> PanesListVisibility(bool detailInFront, bool stacked = false)
@@ -421,14 +422,14 @@ public static class UILayout
             : UIVisibility.Visible;
 
     /// <summary>
-    /// The detail's visibility in <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool)"/>: below the
+    /// The detail's visibility in <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool, UIBindingScope)"/>: below the
     /// medium breakpoint shown only while in front, from it beside the list while something is <paramref name="chosen"/>.
     /// </summary>
     public static UIResponsive<UIVisibility> PanesDetailVisibility(bool detailInFront, bool chosen)
         => PanesDetailVisibility(detailInFront, chosen, stacked: false);
 
     /// <summary>
-    /// The detail's visibility in <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool)"/>, shown only
+    /// The detail's visibility in <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool, UIBindingScope)"/>, shown only
     /// while in front at every width when <paramref name="stacked"/> is <see langword="true"/>.
     /// </summary>
     public static UIResponsive<UIVisibility> PanesDetailVisibility(bool detailInFront, bool chosen = true, bool stacked = false)
@@ -442,16 +443,16 @@ public static class UILayout
         return detailInFront ? UIVisibility.Visible : UIResponsive<UIVisibility>.Create(UIVisibility.Collapsed, md: UIVisibility.Visible);
     }
 
-    /// <summary>The placeholder's visibility in <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool)"/>.</summary>
+    /// <summary>The placeholder's visibility in <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool, UIBindingScope)"/>.</summary>
     public static UIResponsive<UIVisibility> PanesPlaceholderVisibility(bool chosen)
         => PanesPlaceholderVisibility(chosen, stacked: false);
 
-    /// <summary>The placeholder's visibility in <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool)"/>.</summary>
+    /// <summary>The placeholder's visibility in <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool, UIBindingScope)"/>.</summary>
     public static UIResponsive<UIVisibility> PanesPlaceholderVisibility(bool chosen, bool stacked = false)
         => chosen || stacked ? UIVisibility.Collapsed : UIResponsive<UIVisibility>.Create(UIVisibility.Collapsed, md: UIVisibility.Visible);
 
     /// <summary>
-    /// A band over the list of <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool)"/> — the list's header in the page's header region — as wide as the list from the medium
+    /// A band over the list of <see cref="Panes(IVisualComponent, IVisualComponent, string, IVisualComponent?, bool, bool, UIBindingScope)"/> — the list's header in the page's header region — as wide as the list from the medium
     /// breakpoint, its own side padding outside it, so its words stand over the list's and its far end over the list's end; the whole
     /// width below. Without a splitter: a list the viewer widens is wider than a band can know.
     /// </summary>

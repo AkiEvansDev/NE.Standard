@@ -22,7 +22,7 @@ public sealed class UINavigationRequest
     public IReadOnlyDictionary<string, object?>? Parameters { get; init; }
 
     /// <summary>
-    /// Attempts to read a parameter as a string: its own value, or, for any other primitive, its invariant text.
+    /// Attempts to read a parameter as a string: its own value (the first when repeated), or, for any other primitive, its invariant text.
     /// </summary>
     public bool TryGetParameter(string name, [NotNullWhen(true)] out string? value)
     {
@@ -30,10 +30,10 @@ public sealed class UINavigationRequest
 
         value = null;
 
-        if (Parameters is null || !Parameters.TryGetValue(name, out var raw) || raw is null)
+        if (Parameters is null || !Parameters.TryGetValue(name, out var raw) || !TryUnwrapScalar(raw, out var scalar))
             return false;
 
-        value = raw as string ?? Convert.ToString(raw, CultureInfo.InvariantCulture);
+        value = scalar as string ?? Convert.ToString(scalar, CultureInfo.InvariantCulture);
 
         return value is not null;
     }
@@ -58,9 +58,39 @@ public sealed class UINavigationRequest
             return true;
         }
 
-        return Parameters is not null
-            && Parameters.TryGetValue(name, out var raw)
-            && RecursiveValueCoercion.TryCoerce(raw, out value);
+        if (Parameters is null || !Parameters.TryGetValue(name, out var raw) || raw is null)
+            return false;
+
+        if (typeof(T) == typeof(string[]) || typeof(T) == typeof(IReadOnlyList<string>))
+        {
+            if (raw is string single)
+            {
+                string[] items = single.Length == 0 ? [] : [single];
+                value = (T)(object)items;
+                return true;
+            }
+
+            return RecursiveValueCoercion.TryCoerce(raw, out value);
+        }
+
+        return TryUnwrapScalar(raw, out var scalar)
+            && RecursiveValueCoercion.TryCoerce(scalar, out value);
+    }
+
+    private static bool TryUnwrapScalar(object? raw, [NotNullWhen(true)] out object? scalar)
+    {
+        scalar = raw switch
+        {
+            null => null,
+            string text => text,
+            string[] strings => strings.Length == 0 ? null : strings[0],
+            IReadOnlyList<string> strings => strings.Count == 0 ? null : strings[0],
+            IReadOnlyList<object?> list => list.Count == 0 ? null : list[0],
+            Array array => array.Length == 0 ? null : array.GetValue(0),
+            _ => raw
+        };
+
+        return scalar is not null;
     }
 
     /// <summary>

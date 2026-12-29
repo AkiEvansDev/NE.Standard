@@ -43,12 +43,16 @@ Full guides:
 ## Routing & Authorization
 
 - Route registration:
-  `app.Route<OrderView, OrderController>("/orders", route => route.Identity("id").Require(new UIAccessRule { ... }).CompilationMode(UIViewCompilationMode.Lazy));`
+  `app.Route<OrderView, OrderController>("/orders", route => route.Identity("id").Require(new UIAccessRule { ... }).RequireAccess((nav, session, services, ct) => ...).CompilationMode(UIViewCompilationMode.Lazy));`
   - `.Identity("id")` gives each query parameter value (`/orders?id=42`) its own controller runtime instance.
+  - `UIRouteDefinitionBuilder` also supports per-route `.AddViewFilter(...)`, `.AddCommandFilter(...)`, and `.RequireAccess(...)` (both 4-arg async `(nav, session, services, ct)` and 2-arg sync `(nav, session)` overloads).
   - Bind non-`Identity` query state declaratively with `[UIQueryParameter]` / `[UIQueryParameter("q")]` on `[RecursiveMember] partial` controller properties, or `.SetAddressKey("tab")` on `TabsComponent` / `TabsViewComponent` (works on controllerless routes too; default values are omitted from the URL).
   - Read query parameters imperatively in `OnNavigatedAsync(UINavigationRequest request)` via `request.TryGetParameter("id", out var id)` (runs after `[UIQueryParameter]` hydration, so clamping a `[UIQueryParameter]` property inside `OnNavigatedAsync` updates the address bar automatically).
 - Declarative security:
   - `[UIAuthorize("Admin,Support", Permissions = "orders.write", RolesMode = UIAccessMode.Any)]` on views, controllers, or `[UICommand]` methods.
+  - Per-parameter / resource access (`?id=42`): subclass `UIResourceAuthorizeAttribute` (`IsAuthorizedAsync(UINavigationRequest navigation, IUserSessionContext session, IServiceProvider services, CancellationToken cancellationToken)`, optional `AllowAnonymous = true`) on views, controllers, or `[UICommand]` methods, or use `route.RequireAccess(...)` alongside `route.Identity("id")`. Guards render, attach, in-place navigation, and every command (reading live stored session + fresh `AsyncServiceScope`).
+  - `[UIRateLimit(maxRequests, windowSeconds, Partition = UIRateLimitPartition.Client | RemoteAddress | Session | User | Global, PolicyName = ...)]` on controllers or `[UICommand]` methods throttles invocations via `IUICommandRateLimiter` (`UICommandRateLimitedException` → `CommandRateLimitedMessage`).
+  - Brute-force sign-in protection: inject `IUISignInAttemptLimiter` (`CheckAsync`, `RecordFailureAsync`, `RecordSuccessAsync` with `Context.Connection`, configured via `UISecurityOptions.SignInAttempts`).
   - `[UIAllowAnonymous]` opens a public view (such as SignIn) when `DefaultPolicy = UIAuthorizationDefault.Authenticated`.
   - Sign in / out inside a command: `await Context.SignInAsync(userId, roles, permissions);` and `await Context.SignOutAsync();` (refusals throw `UnauthorizedAccessException` → `SignInView`, `UIForbiddenAccessException` → `ForbiddenView`; persist sessions via `AddSignedInUserSessionStore<TStore>()` or `AddUserSessionStore<TStore>()`; revoke/update across sessions via `IUISessions`; host claims mode uses `IdentitySource = UIIdentitySource.Claims`, `IUserClaimsMapper`, `HttpContext.EndUISessionAsync()`, and `IUIAuthorizationService`).
   - Validate redirect targets with `UIRoutePath.IsLocal(returnUrl)`.

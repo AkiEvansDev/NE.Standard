@@ -740,6 +740,7 @@ public sealed class UIApplicationBuilder
             IncludeExceptionDetail = source.IncludeExceptionDetail,
             CommandRefusedMessage = source.CommandRefusedMessage,
             CommandBusyMessage = source.CommandBusyMessage,
+            CommandRateLimitedMessage = source.CommandRateLimitedMessage,
             CommandFailedMessage = source.CommandFailedMessage,
             ErrorPageMessage = source.ErrorPageMessage
         };
@@ -749,7 +750,8 @@ public sealed class UIApplicationBuilder
     /// a field left out here is silently dropped at runtime.
     /// </summary>
     private static UISecurityOptions CloneSecurityOptions(UISecurityOptions source)
-        => new()
+    {
+        UISecurityOptions clone = new()
         {
             DefaultPolicy = source.DefaultPolicy,
             SignInRoute = source.SignInRoute,
@@ -759,8 +761,19 @@ public sealed class UIApplicationBuilder
             RecheckRouteOnActivity = source.RecheckRouteOnActivity,
             RefusalWarningsPerMinute = source.RefusalWarningsPerMinute,
             MaxClientValueElements = source.MaxClientValueElements,
-            MaxClientValueDepth = source.MaxClientValueDepth
+            MaxClientValueDepth = source.MaxClientValueDepth,
+            MaxRateLimitEntries = source.MaxRateLimitEntries
         };
+
+        clone.SignInAttempts.MaxFailedAttempts = source.SignInAttempts.MaxFailedAttempts;
+        clone.SignInAttempts.MaxFailedAttemptsPerAddress = source.SignInAttempts.MaxFailedAttemptsPerAddress;
+        clone.SignInAttempts.MaxFailedAttemptsPerSubject = source.SignInAttempts.MaxFailedAttemptsPerSubject;
+        clone.SignInAttempts.FailureWindow = source.SignInAttempts.FailureWindow;
+        clone.SignInAttempts.LockoutDuration = source.SignInAttempts.LockoutDuration;
+        clone.SignInAttempts.MaxTrackedEntries = source.SignInAttempts.MaxTrackedEntries;
+
+        return clone;
+    }
 
     private static UISessionOptions CloneSessionOptions(UISessionOptions source)
         => new()

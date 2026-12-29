@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq.Expressions;
 using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Interaction;
+using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Primitives.Binding;
@@ -142,15 +144,33 @@ public sealed record UIDialog
     /// <summary>
     /// Binds the dialog surface's non-blocking top-center three-dot loading wave to a boolean path on the controller or scope.
     /// </summary>
-    public UIDialog BindSurfaceLoading(string path, UIBindingScope scope = UIBindingScope.Root)
+    public UIDialog BindSurfaceLoading(string path, UIBindingScope scope = UIBindingScope.Root, bool optional = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        return BindSurfaceLoading(RecursivePath.Parse(path), scope, optional);
+    }
+
+    /// <summary>
+    /// Binds the dialog surface's non-blocking top-center three-dot loading wave to a boolean path on the controller or scope.
+    /// </summary>
+    public UIDialog BindSurfaceLoading(RecursivePath path, UIBindingScope scope = UIBindingScope.Root, bool optional = false)
+    {
+        ArgumentNullException.ThrowIfNull(path);
 
         if (Content is not IPropertyBindingComponent bindable)
             throw new InvalidOperationException($"Dialog '{Key}' content '{Content.Id}' does not support property bindings.");
 
-        _ = bindable.BindProperty(IVisualComponent.SurfaceLoadingProperty, path, scope);
+        _ = bindable.BindProperty(IVisualComponent.SurfaceLoadingProperty, path, scope, optional: optional);
         return this;
+    }
+
+    /// <summary>
+    /// Binds the dialog surface's non-blocking top-center three-dot loading wave to a boolean expression on <typeparamref name="TSource"/>.
+    /// </summary>
+    public UIDialog BindSurfaceLoading<TSource>(Expression<Func<TSource, object?>> path, UIBindingScope scope = UIBindingScope.Root, bool optional = false)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return BindSurfaceLoading(RecursivePath.FromExpression(path), scope, optional);
     }
 
     /// <summary>

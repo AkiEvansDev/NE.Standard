@@ -82,7 +82,7 @@ public partial class UIClientPage
                     return UIClientCommandResult.Refused($"The server refused a value submitted in form '{formId}'.");
                 }
             }
-            else if (compiled.SubmitsForm)
+            else if ((compiled.SubmitsForm || compiled.SubmitsComponent) && Read(componentId, rowKeys, IInputComponent.IsReadOnlyProperty) is not true)
             {
                 bool valid;
 
@@ -387,7 +387,12 @@ public partial class UIClientPage
         if (eventName == EventNames.Click && Read(componentId, rowKeys, ButtonComponent.SubmitFormIdProperty) is string button && !string.IsNullOrWhiteSpace(button))
             return button;
 
-        return compiled.SubmitsForm && Read(componentId, rowKeys, IInputComponent.FormIdProperty) is string field && !string.IsNullOrWhiteSpace(field) ? field : null;
+        return compiled.SubmitsForm
+            && Read(componentId, rowKeys, IInputComponent.IsReadOnlyProperty) is not true
+            && Read(componentId, rowKeys, IInputComponent.FormIdProperty) is string field
+            && !string.IsNullOrWhiteSpace(field)
+                ? field
+                : null;
     }
 
     /// <summary>Evaluates every field of the form up front — top-level fields and materialized row fields alike — so all its failures show; only an error refuses the submit.</summary>

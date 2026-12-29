@@ -33,6 +33,7 @@ internal sealed partial class FileSystemUIFileStore : IUIFileStore, IDisposable
     private readonly Dictionary<(string SessionId, string Token), StoredDownload> _downloads = [];
     private readonly Dictionary<string, long> _sessionDownloadBytes = [with(StringComparer.Ordinal)];
     private readonly HashSet<DownloadLease> _activeLeases = [];
+    private readonly HashSet<string> _claimedDownloadPaths = [with(StringComparer.OrdinalIgnoreCase)];
     private int _downloadCount;
     private long _downloadSize;
     private long _totalDownloadBytes;
@@ -507,6 +508,8 @@ internal sealed partial class FileSystemUIFileStore : IUIFileStore, IDisposable
                 if (download.Path is { } path)
                     _ = claimed.Add(path);
             }
+
+            claimed.UnionWith(_claimedDownloadPaths);
         }
 
         var removed = 0;
@@ -590,6 +593,9 @@ internal sealed partial class FileSystemUIFileStore : IUIFileStore, IDisposable
                     (downloadPaths ??= []).Add(path);
             }
 
+            foreach (var claimedPath in _claimedDownloadPaths)
+                (downloadPaths ??= []).Add(claimedPath);
+
             foreach (DownloadLease lease in _activeLeases)
             {
                 lease.Released = true;
@@ -599,6 +605,7 @@ internal sealed partial class FileSystemUIFileStore : IUIFileStore, IDisposable
             _downloads.Clear();
             _sessionDownloadBytes.Clear();
             _activeLeases.Clear();
+            _claimedDownloadPaths.Clear();
             _downloadCount = 0;
             _downloadSize = 0;
             _totalDownloadBytes = 0;

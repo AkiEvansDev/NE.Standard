@@ -633,8 +633,7 @@ public sealed partial class WebSessionEdgeTests : IAsyncDisposable
         foreach (HubConnection connection in _connections)
             await connection.DisposeAsync().ConfigureAwait(false);
 
-        if (_app is not null)
-            await _app.DisposeAsync().ConfigureAwait(false);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
     }
 
     /// <summary>What the pages and the filter saw, and the work another tab lands once a load has resolved its session.</summary>

@@ -24,7 +24,7 @@ namespace NE.Standard.UI.Components.BuiltIns.Inputs;
 [UIComponentPropertyBlock(typeof(IPlaceholderInputComponent))]
 [UIComponentPropertyBlock(typeof(IFilePickerInputComponent))]
 [UIComponentPropertyDefault(nameof(IFileAcceptComponent.Accept), nameof(DefaultAccept))]
-public abstract partial class ImageInputComponent<T>(string? id = null) : InputComponentBase<T, string?>(id), IBorderedComponent, IFieldInputComponent, IPlaceholderInputComponent, IFilePickerInputComponent, IConfigurationValidatedComponent
+public abstract partial class ImageInputComponent<T>(string? id = null) : InputComponentBase<T, string?>(id), IBorderedComponent, IFieldInputComponent, IPlaceholderInputComponent, IFilePickerInputComponent, IClientWriteCheckComponent, IConfigurationValidatedComponent
     where T : ImageInputComponent<T>, IUIComponentDefinition
 {
     // Pictures unless the author widens it.
@@ -68,6 +68,11 @@ public abstract partial class ImageInputComponent<T>(string? id = null) : InputC
     /// <remarks>Render-time only, as <see cref="Crop"/> is.</remarks>
     [UIComponentProperty(IsBindable = false, DefaultValue = null, GenerateSetter = false)]
     public int? CropSize { get; set; }
+
+    /// <inheritdoc/>
+    [UIComponentProperty(Contract = typeof(IClientWriteCheckComponent), IsBindable = false, GenerateSetter = false, DefaultValue = null)]
+    public UIClientWriteCheck? ClientWriteCheck
+        => (Variant ?? UIImageInputVariant.Picture) is UIImageInputVariant.Tiles or UIImageInputVariant.Shelf ? FilePickerWriteCheck.Shelf : FilePickerWriteCheck.Single;
 
     /// <summary>
     /// Sets the side, in pixels, the cropped picture is written at.

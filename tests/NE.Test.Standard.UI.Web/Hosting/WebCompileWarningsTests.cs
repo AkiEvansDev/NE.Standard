@@ -87,8 +87,7 @@ public sealed partial class WebCompileWarningsTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (_app is not null)
-            await _app.DisposeAsync().ConfigureAwait(false);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
 
         _folder.Dispose();
     }

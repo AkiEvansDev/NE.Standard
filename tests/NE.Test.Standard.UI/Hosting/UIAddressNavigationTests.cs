@@ -1,8 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Navigation;
+using NE.Standard.UI.Authoring.Components;
+using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Components.BuiltIns.Actions;
+using NE.Standard.UI.Components.BuiltIns.Layouts;
+using NE.Standard.UI.Controllers;
+using NE.Standard.UI.Primitives.Annotations;
 using NE.Standard.UI.Primitives.Security;
 using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Shell.Hosting;
@@ -82,6 +89,99 @@ public sealed class UIAddressNavigationTests
         Assert.Equal(["initialized", "navigated 1", "attached 1", "navigated 2"], controller.Log);
     }
 
+    [Fact]
+    public async Task InPlaceNavigationUpdatesInstanceNavigationForHooksAndCommandFilters()
+    {
+        List<string?> filterObserved = [];
+        using UITestHost testHost = UITestHostFactory.Create(
+            configureApplication: application =>
+            {
+                _ = application.AddViewFilter(new UITestOwnedParameterFilter());
+                _ = application.AddCommandFilter(new UITestNavigationCapturingCommandFilter(filterObserved));
+                _ = application.Route<UITestAddressProbeView, UITestAddressProbeController>(Route);
+            }
+        );
+
+        RuntimeResolution attached = await AttachAsync(testHost, Route, ("m", "1"));
+        UITestAddressProbeController controller = Assert.IsType<UITestAddressProbeController>(attached.Runtime!.Controller);
+
+        Assert.True(attached.Handle.Instance.Navigation.TryGetParameter("m", out var initial));
+        Assert.Equal("1", initial);
+        Assert.Equal("1", controller.HookInstanceParameter);
+
+        UICommandExecutionResult moved = await testHost.Host.NavigateInPlaceAsync(attached.Handle, new Dictionary<string, object?> { ["m"] = "2" }, TestContext.Current.CancellationToken);
+
+        Assert.True(moved.Command.Success);
+        Assert.True(attached.Handle.Instance.Navigation.TryGetParameter("m", out var afterMove));
+        Assert.Equal("2", afterMove);
+        Assert.Equal("2", controller.HookInstanceParameter);
+
+        UICommandExecutionResult command = await testHost.Host.ProcessEventAsync(
+            attached.Handle,
+            new UICommandRequest { EventId = UITestHostFactory.GetEvent(attached.CompiledView, nameof(UITestAddressProbeController.Probe)).Id },
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(command.Command.Success);
+        Assert.Equal(["2"], filterObserved);
+        Assert.Equal("2", controller.CommandInstanceParameter);
+
+        UICommandExecutionResult refused = await testHost.Host.NavigateInPlaceAsync(attached.Handle, new Dictionary<string, object?> { ["m"] = UITestOwnedParameterFilter.Theirs }, TestContext.Current.CancellationToken);
+
+        _ = Assert.Single(refused.Command.Effects);
+        Assert.True(attached.Handle.Instance.Navigation.TryGetParameter("m", out var afterRefusal));
+        Assert.Equal("2", afterRefusal);
+    }
+
+    [Fact]
+    public async Task AddressEffectsAndQueryParametersKeepInstanceNavigationAlignedWithoutMutatingIdentity()
+    {
+        List<string?> filterObserved = [];
+        using UITestHost testHost = UITestHostFactory.Create(
+            configureApplication: application =>
+            {
+                _ = application.AddCommandFilter(new UITestNavigationCapturingCommandFilter(filterObserved, "q"));
+                _ = application.Route<UITestAddressProbeView, UITestAddressProbeController>(KeyedRoute, static route => route.Identity("id"));
+            }
+        );
+
+        RuntimeResolution attached = await AttachAsync(testHost, KeyedRoute, ("id", "7"), ("q", "alpha"));
+
+        UICommandExecutionResult updatedQuery = await testHost.Host.ProcessEventAsync(
+            attached.Handle,
+            new UICommandRequest { EventId = UITestHostFactory.GetEvent(attached.CompiledView, nameof(UITestAddressProbeController.UpdateQuery)).Id },
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(updatedQuery.Command.Success);
+        Assert.True(attached.Handle.Instance.Navigation.TryGetParameter("q", out var afterQueryWrite));
+        Assert.Equal("beta", afterQueryWrite);
+        Assert.True(attached.Handle.Instance.Navigation.TryGetParameter("id", out var preservedId));
+        Assert.Equal("7", preservedId);
+
+        UICommandExecutionResult pushed = await testHost.Host.ProcessEventAsync(
+            attached.Handle,
+            new UICommandRequest { EventId = UITestHostFactory.GetEvent(attached.CompiledView, nameof(UITestAddressProbeController.PushAddress)).Id },
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(pushed.Command.Success);
+        Assert.True(attached.Handle.Instance.Navigation.TryGetParameter("q", out var afterPush));
+        Assert.Equal("gamma", afterPush);
+
+        UICommandExecutionResult wrongIdentity = await testHost.Host.ProcessEventAsync(
+            attached.Handle,
+            new UICommandRequest { EventId = UITestHostFactory.GetEvent(attached.CompiledView, nameof(UITestAddressProbeController.ReplaceOtherIdentity)).Id },
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.True(wrongIdentity.Command.Success);
+        Assert.True(attached.Handle.Instance.Navigation.TryGetParameter("id", out var stillSeven));
+        Assert.Equal("7", stillSeven);
+
+        Assert.True(testHost.Host.DetachRuntime(attached.Handle));
+    }
+
     private static UITestHost CreateHost(UIRuntimeLifetime lifetime, UITestFilterLog filters)
         => UITestHostFactory.Create(
             configureApplication: application =>
@@ -123,4 +223,62 @@ internal sealed class UITestOwnedParameterFilter : IUIViewFilter
 
         return next();
     }
+}
+
+internal sealed class UITestNavigationCapturingCommandFilter(List<string?> observed, string key = "m") : IUICommandFilter
+{
+    public Task InvokeAsync(UICommandFilterContext context, Func<Task> next)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(next);
+
+        observed.Add(context.Handle.Instance.Navigation.TryGetParameter(key, out var value) ? value : null);
+
+        return next();
+    }
+}
+
+internal sealed class UITestAddressProbeView : UIViewBase, IUIViewDefinition
+{
+    public static string ViewKey => "Test.AddressProbe";
+
+    protected override IVisualComponent CreateContent()
+        => new ContainerComponent()
+            .AddChild(new ButtonComponent("probe-btn").OnClick(nameof(UITestAddressProbeController.Probe)))
+            .AddChild(new ButtonComponent("set-query-btn").OnClick(nameof(UITestAddressProbeController.UpdateQuery)))
+            .AddChild(new ButtonComponent("push-address-btn").OnClick(nameof(UITestAddressProbeController.PushAddress)))
+            .AddChild(new ButtonComponent("replace-other-id-btn").OnClick(nameof(UITestAddressProbeController.ReplaceOtherIdentity)));
+}
+
+internal sealed partial class UITestAddressProbeController : UIControllerBase
+{
+    [RecursiveMember]
+    [UIQueryParameter("q")]
+    public partial string Query { get; set; } = string.Empty;
+
+    public string? HookInstanceParameter { get; private set; }
+
+    public string? CommandInstanceParameter { get; private set; }
+
+    protected override Task OnNavigatedAsync(UINavigationRequest navigation, CancellationToken cancellationToken)
+    {
+        HookInstanceParameter = Context.Handle.Instance.Navigation.TryGetParameter("m", out var value) ? value : null;
+        return Task.CompletedTask;
+    }
+
+    [UICommand]
+    public void Probe()
+        => CommandInstanceParameter = Context.Handle.Instance.Navigation.TryGetParameter("m", out var value) ? value : null;
+
+    [UICommand]
+    public void UpdateQuery()
+        => Query = "beta";
+
+    [UICommand]
+    public UICommandResult PushAddress()
+        => UICommandResult.Ok([new PushAddressEffect(new Dictionary<string, object?> { ["id"] = "7", ["q"] = "gamma" })]);
+
+    [UICommand]
+    public UICommandResult ReplaceOtherIdentity()
+        => UICommandResult.Ok([new ReplaceAddressEffect(new Dictionary<string, object?> { ["id"] = "99", ["q"] = "delta" })]);
 }

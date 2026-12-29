@@ -58,12 +58,18 @@ public abstract partial class NumberInputComponent<T>(string? id = null) : Bound
     [UIComponentProperty(DefaultValue = false)]
     public bool? ShowStepper { get; set; }
 
+    private decimal? EffectiveStep => HasBinding(StepProperty) ? null : Step;
+
+    private bool? EffectiveAllowDecimals => HasBinding(AllowDecimalsProperty) ? null : AllowDecimals;
+
+    private bool? EffectiveAllowNegative => HasBinding(AllowNegativeProperty) ? null : AllowNegative;
+
     /// <summary>
     /// Sets the increment between selectable values.
     /// </summary>
     public T SetStep(decimal step)
     {
-        ValidateConfiguration(Min, Max, step, Value, AllowDecimals, AllowNegative);
+        ValidateConfiguration(EffectiveMin, EffectiveMax, step, EffectiveValue, EffectiveAllowDecimals, EffectiveAllowNegative);
 
         Step = step;
         RemoveNonOptionalBinding(StepProperty);
@@ -75,7 +81,7 @@ public abstract partial class NumberInputComponent<T>(string? id = null) : Bound
     /// </summary>
     public T SetAllowDecimals(bool allowDecimals = true)
     {
-        ValidateConfiguration(Min, Max, Step, Value, allowDecimals, AllowNegative);
+        ValidateConfiguration(EffectiveMin, EffectiveMax, EffectiveStep, EffectiveValue, allowDecimals, EffectiveAllowNegative);
 
         AllowDecimals = allowDecimals;
         RemoveNonOptionalBinding(AllowDecimalsProperty);
@@ -87,7 +93,7 @@ public abstract partial class NumberInputComponent<T>(string? id = null) : Bound
     /// </summary>
     public T SetAllowNegative(bool allowNegative = true)
     {
-        ValidateConfiguration(Min, Max, Step, Value, AllowDecimals, allowNegative);
+        ValidateConfiguration(EffectiveMin, EffectiveMax, EffectiveStep, EffectiveValue, EffectiveAllowDecimals, allowNegative);
 
         AllowNegative = allowNegative;
         RemoveNonOptionalBinding(AllowNegativeProperty);
@@ -116,7 +122,7 @@ public abstract partial class NumberInputComponent<T>(string? id = null) : Bound
     /// Validates that the minimum, maximum, step, and current value are consistent with the configured numeric constraints.
     /// </summary>
     protected override void ValidateRange(decimal? min, decimal? max, decimal? value)
-        => ValidateConfiguration(min, max, Step, value, AllowDecimals, AllowNegative);
+        => ValidateConfiguration(min, max, EffectiveStep, value, EffectiveAllowDecimals, EffectiveAllowNegative);
 
     private static void ValidateConfiguration(decimal? min, decimal? max, decimal? step, decimal? value, bool? allowDecimals, bool? allowNegative)
     {

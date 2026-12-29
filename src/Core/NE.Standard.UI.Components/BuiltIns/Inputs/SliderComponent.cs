@@ -90,13 +90,25 @@ public abstract partial class SliderComponent<T>(string? id = null) : InputCompo
     public T SetIsRange()
         => SetIsRange(true);
 
+    private decimal? EffectiveMin => HasBinding(MinProperty) ? null : Min;
+
+    private decimal? EffectiveMax => HasBinding(MaxProperty) ? null : Max;
+
+    private decimal? EffectiveStep => HasBinding(StepProperty) ? null : Step;
+
+    private decimal? EffectiveValue => HasBinding(IInputComponent.ValueProperty) ? null : Value;
+
+    private decimal? EffectiveEndValue => HasBinding(IPeriodInputComponent.EndValueProperty) ? null : EndValue;
+
+    private decimal? EffectiveMinDistance => HasBinding(IPeriodInputComponent.MinDistanceProperty) ? null : MinDistance;
+
     /// <summary>
     /// Sets the value — a band's start — which may not fall outside <see cref="Min"/>/<see cref="Max"/>, off a <see cref="Step"/> set or
     /// past <see cref="EndValue"/>; whichever is set last is checked against the others.
     /// </summary>
     public new T SetValue(decimal? value)
     {
-        ValidateConfiguration(Min, Max, Step, value, EndValue, MinDistance);
+        ValidateConfiguration(EffectiveMin, EffectiveMax, EffectiveStep, value, EffectiveEndValue, EffectiveMinDistance);
 
         Value = value;
         RemoveNonOptionalBinding(IInputComponent.ValueProperty);
@@ -112,9 +124,9 @@ public abstract partial class SliderComponent<T>(string? id = null) : InputCompo
             HasBinding(MinProperty) ? null : Min ?? IOrderedRangeComponent.DefaultMin,
             HasBinding(MaxProperty) ? null : Max ?? IOrderedRangeComponent.DefaultMax,
             HasBinding(StepProperty) ? null : Step ?? DefaultStep,
-            Value,
-            EndValue,
-            MinDistance
+            EffectiveValue,
+            EffectiveEndValue,
+            EffectiveMinDistance
         );
 
     /// <summary>
@@ -122,14 +134,8 @@ public abstract partial class SliderComponent<T>(string? id = null) : InputCompo
     /// the ends in order and the least distance apart, a distance the track is long enough for. A bound or not-yet-set bound holds
     /// nothing until <see cref="ValidateConfiguration()"/> supplies the page's defaults at compile time.
     /// </summary>
-    private void ValidateConfiguration(decimal? min, decimal? max, decimal? step, decimal? value, decimal? endValue, decimal? minDistance)
+    private static void ValidateConfiguration(decimal? lower, decimal? upper, decimal? step, decimal? value, decimal? endValue, decimal? minDistance)
     {
-        // The setters pass Min, Max and Step as they stand so setter/binding order never traps SetValue(-5).BindMin(...) or SetValue(500).SetMax(1000).
-        var minBound = HasBinding(MinProperty);
-        var maxBound = HasBinding(MaxProperty);
-        var lower = minBound ? null : min;
-        var upper = maxBound ? null : max;
-
         OrderedRange.Validate(lower, upper, null, "value");
         ValidateInBounds(lower, upper, value);
         ValidateInBounds(lower, upper, endValue);
@@ -182,7 +188,7 @@ public abstract partial class SliderComponent<T>(string? id = null) : InputCompo
     /// </summary>
     public T SetEndValue(decimal? endValue)
     {
-        ValidateConfiguration(Min, Max, Step, Value, endValue, MinDistance);
+        ValidateConfiguration(EffectiveMin, EffectiveMax, EffectiveStep, EffectiveValue, endValue, EffectiveMinDistance);
 
         EndValue = endValue;
         RemoveNonOptionalBinding(IPeriodInputComponent.EndValueProperty);
@@ -194,7 +200,7 @@ public abstract partial class SliderComponent<T>(string? id = null) : InputCompo
     /// </summary>
     public T SetMinDistance(decimal minDistance)
     {
-        ValidateConfiguration(Min, Max, Step, Value, EndValue, minDistance);
+        ValidateConfiguration(EffectiveMin, EffectiveMax, EffectiveStep, EffectiveValue, EffectiveEndValue, minDistance);
 
         MinDistance = minDistance;
         RemoveNonOptionalBinding(IPeriodInputComponent.MinDistanceProperty);
@@ -206,7 +212,7 @@ public abstract partial class SliderComponent<T>(string? id = null) : InputCompo
     /// </summary>
     public T SetMin(decimal min)
     {
-        ValidateConfiguration(min, Max, Step, Value, EndValue, MinDistance);
+        ValidateConfiguration(min, EffectiveMax, EffectiveStep, EffectiveValue, EffectiveEndValue, EffectiveMinDistance);
 
         Min = min;
         RemoveNonOptionalBinding(MinProperty);
@@ -218,7 +224,7 @@ public abstract partial class SliderComponent<T>(string? id = null) : InputCompo
     /// </summary>
     public T SetMax(decimal max)
     {
-        ValidateConfiguration(Min, max, Step, Value, EndValue, MinDistance);
+        ValidateConfiguration(EffectiveMin, max, EffectiveStep, EffectiveValue, EffectiveEndValue, EffectiveMinDistance);
 
         Max = max;
         RemoveNonOptionalBinding(MaxProperty);
@@ -230,7 +236,7 @@ public abstract partial class SliderComponent<T>(string? id = null) : InputCompo
     /// </summary>
     public T SetRange(decimal min, decimal max)
     {
-        ValidateConfiguration(min, max, Step, Value, EndValue, MinDistance);
+        ValidateConfiguration(min, max, EffectiveStep, EffectiveValue, EffectiveEndValue, EffectiveMinDistance);
 
         Min = min;
         Max = max;
@@ -244,7 +250,7 @@ public abstract partial class SliderComponent<T>(string? id = null) : InputCompo
     /// </summary>
     public T SetStep(decimal step)
     {
-        ValidateConfiguration(Min, Max, step, Value, EndValue, MinDistance);
+        ValidateConfiguration(EffectiveMin, EffectiveMax, step, EffectiveValue, EffectiveEndValue, EffectiveMinDistance);
 
         Step = step;
         RemoveNonOptionalBinding(StepProperty);

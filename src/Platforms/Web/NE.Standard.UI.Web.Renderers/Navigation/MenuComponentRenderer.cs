@@ -203,7 +203,7 @@ public sealed class MenuComponentRenderer : ItemsCollectionRendererBase
             _ = root.Attribute("role", "group");
 
             // One element per component outside a template: a row's menu drawn again and again would repeat the id.
-            if (!context.IsTemplate && !context.IsPresentationCopy)
+            if (!context.IsTemplate && !context.IsPresentationCopy && context.Node.ContextParameterCount == 0)
                 _ = root.Attribute("id", WebAttributes.MenuNameId(context.Node.ComponentId));
         }
         else

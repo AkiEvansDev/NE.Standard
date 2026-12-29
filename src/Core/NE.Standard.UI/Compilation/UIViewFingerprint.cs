@@ -82,7 +82,10 @@ internal static class UIViewFingerprint
 
         foreach (CompiledUIEvent compiledEvent in result.Events)
         {
-            Append(text, "e", compiledEvent.Id.Value, compiledEvent.Address.ComponentId.Value, compiledEvent.Address.EventName, compiledEvent.Command, compiledEvent.SubmitsForm, compiledEvent.ShowsPending);
+            Append(text, "e", compiledEvent.Id.Value, compiledEvent.Address.ComponentId.Value, compiledEvent.Address.EventName, compiledEvent.Command, compiledEvent.SubmitsForm, compiledEvent.SubmitsComponent, compiledEvent.GateProperty?.Name, compiledEvent.ShowsPending, compiledEvent.AllowsWhenReadOnly, compiledEvent.ReadOnlyAllowedValues.Length);
+
+            for (var i = 0; i < compiledEvent.ReadOnlyAllowedValues.Length; i++)
+                Append(text, "er", compiledEvent.ReadOnlyAllowedValues[i]);
 
             foreach (CompiledUIActionArgument argument in compiledEvent.Arguments)
             {

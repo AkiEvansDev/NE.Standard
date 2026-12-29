@@ -11,10 +11,11 @@ namespace DemoApp.Controllers.Screens;
 /// session id.
 /// </summary>
 [UIAllowAnonymous]
-internal sealed partial class SignInController : UIControllerBase
+internal sealed partial class SignInController(IUISignInAttemptLimiter signInAttempts) : UIControllerBase
 {
     private const string DefaultReturnUrl = "/screens/account";
     private const string DefaultReasonLine = "Two staff accounts exist: robin, an admin, and mika, a viewer, each with its own password. Pick one below or type it.";
+    private const string LockedOutLine = "Too many failed sign-in attempts. Wait a few minutes and try again.";
 
     private string _returnUrl = DefaultReturnUrl;
 
@@ -52,18 +53,30 @@ internal sealed partial class SignInController : UIControllerBase
     }
 
     [UICommand]
+    [UIRateLimit(12, 60, Partition = UIRateLimitPartition.RemoteAddress)]
     public async Task<UICommandResult> SignInAsync(CancellationToken cancellationToken)
     {
+        UISignInAttemptDecision before = await signInAttempts.CheckAsync(UserName, Context.Connection, cancellationToken).ConfigureAwait(false);
+
+        if (!before.Allowed)
+        {
+            Password = null;
+            Notice = UIValidationMessage.Error(LockedOutLine);
+            return UICommandResult.Ok();
+        }
+
         DemoAccount? account = DemoAccounts.Find(UserName, Password);
 
         Password = null;
 
         if (account is null)
         {
-            Notice = UIValidationMessage.Error("Unknown user name or password.");
+            UISignInAttemptDecision afterFailure = await signInAttempts.RecordFailureAsync(UserName, Context.Connection, cancellationToken).ConfigureAwait(false);
+            Notice = UIValidationMessage.Error(afterFailure.Allowed ? "Unknown user name or password." : LockedOutLine);
             return UICommandResult.Ok();
         }
 
+        await signInAttempts.RecordSuccessAsync(account.UserName, Context.Connection, cancellationToken).ConfigureAwait(false);
         Notice = null;
         await Context.SignInAsync(account.UserName, account.Roles, account.Permissions, cancellationToken).ConfigureAwait(false);
 

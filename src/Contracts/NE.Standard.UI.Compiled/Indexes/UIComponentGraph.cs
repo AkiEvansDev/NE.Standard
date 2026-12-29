@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Compiled.Models;
+using NE.Standard.UI.Primitives.Constants;
 
 namespace NE.Standard.UI.Compiled.Indexes;
 
@@ -21,6 +22,7 @@ public sealed class UIComponentGraph
     private readonly FrozenDictionary<UIComponentId, UIComponentNode> _nodes;
     private readonly FrozenDictionary<ComponentSlotKindKey, UIComponentSlot[]> _slotsByKind;
     private readonly FrozenDictionary<ComponentSlotExactKey, UIComponentSlot> _slotsByExactKey;
+    private readonly FrozenDictionary<UIComponentId, UIComponentSlot> _slotsByRoot;
     private readonly FrozenDictionary<string, UIComponentId> _componentIdsByAuthoringId;
     private readonly FrozenDictionary<UIComponentId, UIComponentId[]> _itemScopes;
     private readonly UIComponentNode[] _all;
@@ -37,6 +39,7 @@ public sealed class UIComponentGraph
         Dictionary<UIComponentId, UIComponentNode> nodeBuilder = [with(nodes.Length)];
         Dictionary<ComponentSlotKindKey, List<UIComponentSlot>> slotsByKindBuilder = [];
         Dictionary<ComponentSlotExactKey, UIComponentSlot> slotsByExactKeyBuilder = [];
+        Dictionary<UIComponentId, UIComponentSlot> slotsByRootBuilder = [];
         Dictionary<string, UIComponentId> idsByAuthoringId = [with(StringComparer.Ordinal)];
 
         for (var i = 0; i < nodes.Length; i++)
@@ -66,6 +69,7 @@ public sealed class UIComponentGraph
                 ValidateSlot(node, slot);
 
                 GroupingIndex.Add(slotsByKindBuilder, new ComponentSlotKindKey(node.ComponentId, slot.Kind), slot);
+                _ = slotsByRootBuilder.TryAdd(slot.RootComponentId, slot);
 
                 if (slot.Kind != UIComponentSlotKind.Child)
                 {
@@ -89,6 +93,7 @@ public sealed class UIComponentGraph
         _nodes = nodeBuilder.ToFrozenDictionary();
         _slotsByKind = GroupingIndex.Freeze(slotsByKindBuilder);
         _slotsByExactKey = slotsByExactKeyBuilder.ToFrozenDictionary();
+        _slotsByRoot = slotsByRootBuilder.ToFrozenDictionary();
         _componentIdsByAuthoringId = idsByAuthoringId.ToFrozenDictionary(StringComparer.Ordinal);
         _itemScopes = itemScopes.ToFrozenDictionary();
     }
@@ -185,6 +190,75 @@ public sealed class UIComponentGraph
     /// </summary>
     public IReadOnlyList<UIComponentId> GetItemScopes(UIComponentId componentId)
         => !componentId.IsEmpty && _itemScopes.TryGetValue(componentId, out UIComponentId[]? scopes) ? scopes : EmptyChildren;
+
+    /// <summary>
+    /// Counts how many outermost item row scopes <paramref name="first"/> and <paramref name="second"/> share, treating co-rendered
+    /// composite slots of one row host (such as two columns of one table row) as the same row scope while keeping separate hosts,
+    /// group headers, and mutually exclusive template variants distinct.
+    /// </summary>
+    public int GetSharedItemScopeDepth(UIComponentId first, UIComponentId second)
+    {
+        IReadOnlyList<UIComponentId> firstScopes = GetItemScopes(first);
+        IReadOnlyList<UIComponentId> secondScopes = GetItemScopes(second);
+        var limit = Math.Min(firstScopes.Count, secondScopes.Count);
+        var depth = 0;
+
+        while (depth < limit && AreSameItemRowScope(firstScopes[depth], secondScopes[depth]))
+            depth++;
+
+        return depth;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="outer"/> stands in the same row as <paramref name="inner"/>, in an enclosing outer row, or outside all rows.
+    /// </summary>
+    public bool SharesOuterItemScopes(UIComponentId outer, UIComponentId inner)
+    {
+        IReadOnlyList<UIComponentId> outerScopes = GetItemScopes(outer);
+        IReadOnlyList<UIComponentId> innerScopes = GetItemScopes(inner);
+
+        return outerScopes.Count <= innerScopes.Count && GetSharedItemScopeDepth(outer, inner) == outerScopes.Count;
+    }
+
+    private bool AreSameItemRowScope(UIComponentId firstScopeRoot, UIComponentId secondScopeRoot)
+    {
+        if (firstScopeRoot == secondScopeRoot)
+            return true;
+
+        if (!_slotsByRoot.TryGetValue(firstScopeRoot, out UIComponentSlot? firstSlot)
+            || !_slotsByRoot.TryGetValue(secondScopeRoot, out UIComponentSlot? secondSlot)
+            || firstSlot.OwnerComponentId != secondSlot.OwnerComponentId)
+        {
+            return false;
+        }
+
+        if (firstSlot.Kind == UIComponentSlotKind.GroupTemplate || secondSlot.Kind == UIComponentSlotKind.GroupTemplate)
+            return false;
+
+        if (TryGetSlot(firstSlot.OwnerComponentId, UIComponentSlotKind.TemplateVariant, out _, TemplateNames.Row))
+        {
+            if (firstSlot.KeyProperty is not null
+                && secondSlot.KeyProperty is not null
+                && string.Equals(BaseSlotKey(firstSlot.Key), BaseSlotKey(secondSlot.Key), StringComparison.Ordinal))
+            {
+                return string.Equals(firstSlot.Key, secondSlot.Key, StringComparison.Ordinal);
+            }
+
+            return true;
+        }
+
+        return (firstSlot.Kind == UIComponentSlotKind.Template && string.Equals(secondSlot.Key, TemplateNames.Submenu, StringComparison.Ordinal))
+            || (secondSlot.Kind == UIComponentSlotKind.Template && string.Equals(firstSlot.Key, TemplateNames.Submenu, StringComparison.Ordinal));
+    }
+
+    private static string? BaseSlotKey(string? key)
+    {
+        if (key is null)
+            return null;
+
+        var colon = key.IndexOf(':', StringComparison.Ordinal);
+        return colon < 0 ? key : key[..colon];
+    }
 
     /// <summary>
     /// Attempts to get a compiled component id by authoring component id.

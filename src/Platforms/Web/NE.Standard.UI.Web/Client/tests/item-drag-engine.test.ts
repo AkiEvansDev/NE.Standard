@@ -521,3 +521,28 @@ test("data grids lift rows across grids from closed cells or grips while refusin
     grip.dispatchEvent(new FakePointerEvent("pointerdown"));
     assert.equal(real(grippedRow).draggable, true);
 });
+
+test("Ctrl+V refuses a cut when the source host or row became disabled after Ctrl+X", () => {
+    const sourceA = list("20", ["a", "b"], Cards);
+    const targetA = list("21", ["x"], Cards);
+    const sceneA = page(sourceA.root, targetA.root);
+
+    sourceA.rows[0].setAttribute("data-ui-row-focus", "");
+    assert.equal(chord(sourceA.root, "KeyX").defaultPrevented, true);
+
+    sourceA.root.classes.add("ui-disabled");
+    assert.equal(chord(targetA.root, "KeyV").defaultPrevented, false);
+    assert.equal(sceneA.drops.length, 0);
+    assert.equal(sourceA.rows[0].classes.has("ui-row-cut"), false);
+
+    const sourceB = list("22", ["a", "b"], Cards);
+    const targetB = list("23", ["x"], Cards);
+    const sceneB = page(sourceB.root, targetB.root);
+
+    sourceB.rows[0].setAttribute("data-ui-row-focus", "");
+    assert.equal(chord(sourceB.root, "KeyX").defaultPrevented, true);
+
+    sourceB.rows[0].setAttribute("data-ui-undraggable", "");
+    assert.equal(chord(targetB.root, "KeyV").defaultPrevented, false);
+    assert.equal(sceneB.drops.length, 0);
+});

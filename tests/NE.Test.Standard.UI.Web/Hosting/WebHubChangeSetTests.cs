@@ -157,7 +157,7 @@ public sealed partial class WebHubChangeSetTests : IAsyncDisposable
         if (_connection is not null)
             await _connection.DisposeAsync().ConfigureAwait(false);
 
-        await _app.DisposeAsync().ConfigureAwait(false);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
 
         _folder.Dispose();
     }

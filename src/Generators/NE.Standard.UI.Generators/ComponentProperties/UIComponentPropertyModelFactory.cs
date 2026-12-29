@@ -66,14 +66,14 @@ internal static class UIComponentPropertyModelFactory
             foreach (ITypeSymbol constraint in parameter.ConstraintTypes)
             {
                 if (SymbolEqualityComparer.Default.Equals(constraint.OriginalDefinition, type.OriginalDefinition))
-                    return parameter.Name;
+                    return CSharpIdentifier.Escape(parameter.Name);
             }
         }
 
         foreach (ITypeParameterSymbol parameter in type.TypeParameters)
         {
             if (parameter.Name is "T" or "TComponent")
-                return parameter.Name;
+                return CSharpIdentifier.Escape(parameter.Name);
         }
 
         return type.TypeParameters.Length == 0 ? type.ToDisplayString(SymbolDisplayFormats.GlobalNonNullableType) : null;
@@ -99,7 +99,7 @@ internal static class UIComponentPropertyModelFactory
             PropertyArgument: BuildPropertyArgument(symbols, contractOwner),
             IsBindable: values.IsBindable,
             BindingCapabilities: values.BindingCapabilities,
-            DefaultValue: GetDefaultValue(symbols),
+            DefaultValue: GetDefaultValue(compilation, symbols),
             DefaultBindingScope: values.DefaultBindingScope,
             DefaultBindingMode: values.DefaultBindingMode,
             GenerateSetter: values.GenerateSetter,
@@ -158,13 +158,20 @@ internal static class UIComponentPropertyModelFactory
         if (model.Property.Parameters.Length != 0)
             diagnostics.Add(DiagnosticInfo.Create(UIComponentPropertyDiagnostics.PropertyCannotBeIndexer, GetDiagnosticLocation(model), model.Property.Name));
 
+        if (model.Property.Type.IsUnsupportedValueCarrierType())
+            diagnostics.Add(DiagnosticInfo.Create(UIComponentPropertyDiagnostics.UnsupportedPropertyType, GetDiagnosticLocation(model), model.Property.Name, model.Property.Type.ToDisplayString()));
+
         if (!values.IsBindable && values.GenerateBinder)
             diagnostics.Add(DiagnosticInfo.Create(UIComponentPropertyDiagnostics.InvalidBindableConfiguration, GetDiagnosticLocation(model), model.Property.Name));
 
-        // A block property is declared by the generator, so it always gets a setter even though the contract member is get-only;
-        // an init accessor cannot be assigned from the generated setter.
-        if (!model.DeclareProperty && values.GenerateSetter && model.Property.SetMethod is null or { IsInitOnly: true })
+        // A block property is declared by the generator, so it always gets a public setter even though the contract member is get-only;
+        // generated setters, SetDefaults state restoration, and settable bindable properties require a public non-init set accessor.
+        if (!model.DeclareProperty
+            && ((values.GenerateSetter && model.Property.SetMethod is not { DeclaredAccessibility: Accessibility.Public, IsInitOnly: false })
+                || (values.IsBindable && model.Property.SetMethod is { } setter && (setter.DeclaredAccessibility != Accessibility.Public || setter.IsInitOnly))))
+        {
             diagnostics.Add(DiagnosticInfo.Create(UIComponentPropertyDiagnostics.PropertyMustBeSettable, GetDiagnosticLocation(model), model.Property.Name));
+        }
 
         ValidateGeneratedPropertyMember(model, UIComponentPropertyNames.GetPropertyDefinitionName(model.Property.Name), diagnostics);
         ValidateGeneratedPropertyMember(model, UIComponentPropertyNames.GetUIPropertyName(model.Property.Name), diagnostics);
@@ -197,8 +204,19 @@ internal static class UIComponentPropertyModelFactory
 
         if (values.HasDefaultValue)
         {
-            if (values.DefaultValueType is ITypeSymbol valueType && !IsDefaultValueAssignable(compilation, valueType, model.Property.Type))
-                ReportInvalidDefaultValueConfiguration(model, $"Property '{model.Property.Name}' DefaultValue of type '{valueType.ToDisplayString()}' is not a '{model.Property.Type.ToDisplayString()}'", diagnostics);
+            if (values.DefaultValueType is ITypeSymbol valueType)
+            {
+                if (!IsDefaultValueAssignable(compilation, valueType, model.Property.Type))
+                {
+                    ReportInvalidDefaultValueConfiguration(model, $"Property '{model.Property.Name}' DefaultValue of type '{valueType.ToDisplayString()}' is not a '{model.Property.Type.ToDisplayString()}'", diagnostics);
+                }
+                else if (UnwrapNullable(model.Property.Type).SpecialType == SpecialType.System_Decimal
+                    && values.DefaultValueRaw is float or double
+                    && !CanConvertFloatingPointToDecimal(values.DefaultValueRaw))
+                {
+                    ReportInvalidDefaultValueConfiguration(model, $"Property '{model.Property.Name}' DefaultValue '{values.DefaultValueSource}' cannot be converted to '{model.Property.Type.ToDisplayString()}'", diagnostics);
+                }
+            }
 
             return;
         }
@@ -239,6 +257,21 @@ internal static class UIComponentPropertyModelFactory
 
         // Identity, reference or boxing: an instance of the property type as it is, never a number converted to another.
         return conversion.Exists && conversion.IsImplicit && !conversion.IsNumeric && !conversion.IsUserDefined && !conversion.IsNullable;
+    }
+
+    private static bool CanConvertFloatingPointToDecimal(object rawValue)
+    {
+        try
+        {
+            _ = rawValue is float single
+                ? System.Convert.ToDecimal(single)
+                : System.Convert.ToDecimal((double)rawValue);
+            return true;
+        }
+        catch (System.OverflowException)
+        {
+            return false;
+        }
     }
 
     private static ITypeSymbol UnwrapNullable(ITypeSymbol type)
@@ -347,27 +380,25 @@ internal static class UIComponentPropertyModelFactory
     {
         var memberName = model.Values.DefaultValueMember!;
         INamedTypeSymbol owner = GetDefaultValueOwner(model);
+        DefaultValueMemberLookup lookup = FindDefaultValueMember(compilation, model);
 
-        ITypeSymbol? memberType;
-
-        switch (FindDefaultValueMember(model))
+        if (lookup.Candidate is null)
         {
-            case IFieldSymbol { IsStatic: true } field:
-                memberType = field.Type;
-                break;
-            case IPropertySymbol { IsStatic: true } property:
-                memberType = property.Type;
-                break;
-            case IMethodSymbol { IsStatic: true, Parameters.Length: 0, ReturnsVoid: false } method:
-                memberType = method.ReturnType;
-                break;
-            case null:
-                diagnostics.Add(DiagnosticInfo.Create(UIComponentPropertyDiagnostics.DefaultValueMemberNotFound, GetDiagnosticLocation(model), memberName, owner.ToDisplayString()));
-                return;
-            default:
+            if (lookup.SawAccessibleUnsupportedMember)
                 ReportInvalidDefaultValueMemberKind(model, owner, memberName, diagnostics);
-                return;
+            else
+                diagnostics.Add(DiagnosticInfo.Create(UIComponentPropertyDiagnostics.DefaultValueMemberNotFound, GetDiagnosticLocation(model), memberName, owner.ToDisplayString()));
+
+            return;
         }
+
+        ITypeSymbol memberType = lookup.Candidate switch
+        {
+            IFieldSymbol field => field.Type,
+            IPropertySymbol property => property.Type,
+            IMethodSymbol method => method.ReturnType,
+            _ => null!
+        };
 
         if (!IsDefaultValueAssignable(compilation, memberType, model.Property.Type))
             ReportInvalidDefaultValueConfiguration(model, $"Property '{model.Property.Name}' DefaultValueMember '{memberName}' of type '{memberType.ToDisplayString()}' is not a '{model.Property.Type.ToDisplayString()}'", diagnostics);
@@ -377,17 +408,48 @@ internal static class UIComponentPropertyModelFactory
     private static INamedTypeSymbol GetDefaultValueOwner(PropertySymbols model)
         => model.DefaultValueOwner ?? model.ContainingType;
 
-    /// <summary>The field, property or method <c>DefaultValueMember</c> names on its owner, or null when it names none.</summary>
-    private static ISymbol? FindDefaultValueMember(PropertySymbols model)
+    /// <summary>The accessible static field, property or parameterless non-generic method <c>DefaultValueMember</c> names on its owner (or base classes).</summary>
+    private static DefaultValueMemberLookup FindDefaultValueMember(Compilation compilation, PropertySymbols model)
     {
-        foreach (ISymbol member in GetDefaultValueOwner(model).GetMembers(model.Values.DefaultValueMember!))
+        INamedTypeSymbol owner = GetDefaultValueOwner(model);
+        var memberName = model.Values.DefaultValueMember!;
+        var sawAccessibleUnsupportedMember = false;
+
+        for (INamedTypeSymbol? current = owner;
+            current is not null && current.SpecialType != SpecialType.System_Object;
+            current = owner.TypeKind == TypeKind.Class ? current.BaseType : null)
         {
-            if (member is IFieldSymbol or IPropertySymbol or IMethodSymbol)
-                return member;
+            foreach (ISymbol member in current.GetMembers(memberName))
+            {
+                if (!compilation.IsSymbolAccessibleWithin(member, model.ContainingType))
+                    continue;
+
+                switch (member)
+                {
+                    case IFieldSymbol { IsStatic: true }:
+                        return new DefaultValueMemberLookup(member, SawAccessibleUnsupportedMember: false);
+
+                    case IPropertySymbol { IsStatic: true, Parameters.Length: 0, GetMethod: { } getter }
+                        when compilation.IsSymbolAccessibleWithin(getter, model.ContainingType):
+                        return new DefaultValueMemberLookup(member, SawAccessibleUnsupportedMember: false);
+
+                    case IMethodSymbol { IsStatic: true, Parameters.Length: 0, Arity: 0, ReturnsVoid: false }:
+                        return new DefaultValueMemberLookup(member, SawAccessibleUnsupportedMember: false);
+
+                    case IFieldSymbol or IPropertySymbol or IMethodSymbol:
+                        sawAccessibleUnsupportedMember = true;
+                        break;
+
+                    default:
+                        break;
+                }
+            }
         }
 
-        return null;
+        return new DefaultValueMemberLookup(Candidate: null, sawAccessibleUnsupportedMember);
     }
+
+    private readonly record struct DefaultValueMemberLookup(ISymbol? Candidate, bool SawAccessibleUnsupportedMember);
 
     private static void ReportInvalidDefaultValueMemberKind(PropertySymbols model, INamedTypeSymbol owner, string memberName, List<DiagnosticInfo> diagnostics)
         => diagnostics.Add(DiagnosticInfo.Create(UIComponentPropertyDiagnostics.InvalidDefaultValueMemberKind, GetDiagnosticLocation(model), memberName, owner.ToDisplayString()));
@@ -415,7 +477,7 @@ internal static class UIComponentPropertyModelFactory
                 arguments.Add(TypedConstantRenderer.Render(argument));
 
             foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
-                arguments.Add(argument.Key + " = " + TypedConstantRenderer.Render(argument.Value));
+                arguments.Add(CSharpIdentifier.Escape(argument.Key) + " = " + TypedConstantRenderer.Render(argument.Value));
 
             carried.Add(arguments.Count > 0 ? name + "(" + string.Join(", ", arguments) + ")" : name);
         }
@@ -426,11 +488,11 @@ internal static class UIComponentPropertyModelFactory
     private static string BuildPropertyArgument(PropertySymbols model, INamedTypeSymbol? contractOwner)
     {
         if (model.Values.Contract is null)
-            return "nameof(" + model.Property.Name + ")";
+            return "nameof(" + CSharpIdentifier.Escape(model.Property.Name) + ")";
 
         INamedTypeSymbol contract = contractOwner ?? model.Values.Contract;
         var contractType = contract.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-        var contractPropertyName = GetContractPropertyName(model);
+        var contractPropertyName = CSharpIdentifier.Escape(GetContractPropertyName(model));
 
         return contractType + "." + contractPropertyName;
     }
@@ -439,7 +501,7 @@ internal static class UIComponentPropertyModelFactory
     /// The registration's default value expression: the literal given, else the member named — called when it is a method — qualified
     /// by the type a block's default lives on.
     /// </summary>
-    private static string? GetDefaultValue(PropertySymbols model)
+    private static string? GetDefaultValue(Compilation compilation, PropertySymbols model)
     {
         UIComponentPropertyAttributeValues values = model.Values;
 
@@ -449,11 +511,12 @@ internal static class UIComponentPropertyModelFactory
         if (string.IsNullOrWhiteSpace(values.DefaultValueMember))
             return null;
 
+        var escapedMemberName = CSharpIdentifier.Escape(values.DefaultValueMember!);
         var member = model.DefaultValueOwner is null
-            ? values.DefaultValueMember
-            : model.DefaultValueOwner.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + "." + values.DefaultValueMember;
+            ? escapedMemberName
+            : model.DefaultValueOwner.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + "." + escapedMemberName;
 
-        return FindDefaultValueMember(model) is IMethodSymbol ? member + "()" : member;
+        return FindDefaultValueMember(compilation, model).Candidate is IMethodSymbol ? member + "()" : member;
     }
 
     /// <summary>
@@ -484,11 +547,13 @@ internal static class UIComponentPropertyModelFactory
         List<DiagnosticInfo> diagnostics = [];
         Dictionary<string, DefaultEntry> defaults = ReadOwnDefaults(type, compilation.GetTypeByMetadataName(UIComponentPropertyNames.DefaultAttributeMetadataName), out _);
 
-        // Shared by every block: two contracts over one base interface bring its properties once.
-        HashSet<string> seen = [];
+        // Shared by every block: two contracts over one base interface bring its properties once (by IPropertySymbol),
+        // while distinct contracts declaring colliding property names report a conflict diagnostic.
+        HashSet<IPropertySymbol> seenSymbols = [with(SymbolEqualityComparer.Default)];
+        Dictionary<string, IPropertySymbol> seenByName = [];
 
         foreach (INamedTypeSymbol contract in contracts)
-            AppendBlockProperties(compilation, owner, type, contract, propertyAttributeType, blockAttributeType, properties, diagnostics, defaults, seen);
+            AppendBlockProperties(compilation, owner, type, contract, propertyAttributeType, blockAttributeType, properties, diagnostics, defaults, seenSymbols, seenByName);
 
         return new UIComponentPropertyBlockModel(owner, properties.ToEquatableArray(), diagnostics.ToEquatableArray());
     }
@@ -551,7 +616,7 @@ internal static class UIComponentPropertyModelFactory
                 Type: baseProperty.Type.ToGlobalTypeDisplayString(),
                 DeclaringType: declaringType,
                 PropertyArgument: BuildPropertyArgument(symbols, contractOwner),
-                DefaultValue: GetDefaultValue(symbols) ?? "null",
+                DefaultValue: GetDefaultValue(compilation, symbols) ?? "null",
                 Diagnostics: overrideDiagnostics.ToEquatableArray()
             );
 
@@ -564,7 +629,7 @@ internal static class UIComponentPropertyModelFactory
     private static HashSet<string> CollectOwnBlockGeneratedNames(INamedTypeSymbol type, INamedTypeSymbol? propertyAttributeType, INamedTypeSymbol? blockAttributeType)
     {
         HashSet<string> generated = [];
-        HashSet<string> seen = [];
+        HashSet<IPropertySymbol> seenSymbols = [with(SymbolEqualityComparer.Default)];
 
         foreach (INamedTypeSymbol contract in ReadBlockContracts(type, blockAttributeType, out _))
         {
@@ -576,7 +641,7 @@ internal static class UIComponentPropertyModelFactory
                 if (member is not IPropertySymbol property || property.IsStatic || property.FindAttribute(propertyAttributeType) is null)
                     continue;
 
-                if (!seen.Add(property.Name) || HasOwnDeclaredProperty(type, property.Name) || IsDeclaredByBase(type, property, propertyAttributeType, blockAttributeType))
+                if (!seenSymbols.Add(property) || HasOwnDeclaredProperty(type, property.Name) || IsDeclaredByBase(type, property, propertyAttributeType, blockAttributeType))
                     continue;
 
                 _ = generated.Add(property.Name);
@@ -709,7 +774,7 @@ internal static class UIComponentPropertyModelFactory
     }
 
     /// <summary>Adds the contract's properties the type does not declare itself; a default the type gives one is taken out of <paramref name="defaults"/>.</summary>
-    private static void AppendBlockProperties(Compilation compilation, UIComponentTypeModel owner, INamedTypeSymbol type, INamedTypeSymbol contract, INamedTypeSymbol? propertyAttributeType, INamedTypeSymbol? blockAttributeType, List<UIComponentPropertyModel> target, List<DiagnosticInfo> diagnostics, Dictionary<string, DefaultEntry> defaults, HashSet<string> seen)
+    private static void AppendBlockProperties(Compilation compilation, UIComponentTypeModel owner, INamedTypeSymbol type, INamedTypeSymbol contract, INamedTypeSymbol? propertyAttributeType, INamedTypeSymbol? blockAttributeType, List<UIComponentPropertyModel> target, List<DiagnosticInfo> diagnostics, Dictionary<string, DefaultEntry> defaults, HashSet<IPropertySymbol> seenSymbols, Dictionary<string, IPropertySymbol> seenByName)
     {
         if (contract.TypeKind != TypeKind.Interface)
         {
@@ -737,8 +802,29 @@ internal static class UIComponentPropertyModelFactory
 
             found = true;
 
-            if (!seen.Add(property.Name) || IsDeclaredByHand(type, contract, property, diagnostics) || IsDeclaredByBase(type, property, propertyAttributeType, blockAttributeType))
+            if (!seenSymbols.Add(property))
                 continue;
+
+            if (IsDeclaredByHand(type, contract, property, diagnostics) || IsDeclaredByBase(type, property, propertyAttributeType, blockAttributeType))
+                continue;
+
+            if (seenByName.TryGetValue(property.Name, out IPropertySymbol? existingBlockProperty))
+            {
+                if (!SymbolEqualityComparer.Default.Equals(
+                    existingBlockProperty.Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated),
+                    property.Type.WithNullableAnnotation(NullableAnnotation.NotAnnotated)))
+                {
+                    diagnostics.Add(DiagnosticInfo.Create(UIComponentPropertyDiagnostics.BlockPropertyTypeMismatch, type, property.Name, type.ToDisplayString(), existingBlockProperty.Type.ToDisplayString(), contract.ToDisplayString(), property.Type.ToDisplayString()));
+                }
+                else
+                {
+                    diagnostics.Add(DiagnosticInfo.Create(UIComponentPropertyDiagnostics.GeneratedMemberConflict, type, property.Name, type.ToDisplayString()));
+                }
+
+                continue;
+            }
+
+            seenByName[property.Name] = property;
 
             UIComponentPropertyAttributeValues values = UIComponentPropertyAttributeValues.From(attribute);
 
@@ -788,14 +874,14 @@ internal static class UIComponentPropertyModelFactory
         return false;
     }
 
-    /// <summary>Whether a base type already carries this property; read from its attributes, not members, since a generator can't see what another pass produced.</summary>
+    /// <summary>Whether a base type already carries a public implementation of this property; read from its public members and block attributes.</summary>
     private static bool IsDeclaredByBase(INamedTypeSymbol type, IPropertySymbol property, INamedTypeSymbol? propertyAttributeType, INamedTypeSymbol? blockAttributeType)
     {
-        for (INamedTypeSymbol? current = type.BaseType; current is not null; current = current.BaseType)
+        for (INamedTypeSymbol? current = type.BaseType; current is not null && current.SpecialType != SpecialType.System_Object; current = current.BaseType)
         {
             foreach (ISymbol member in current.GetMembers(property.Name))
             {
-                if (member is IPropertySymbol)
+                if (member is IPropertySymbol { IsStatic: false, DeclaredAccessibility: Accessibility.Public })
                     return true;
             }
         }

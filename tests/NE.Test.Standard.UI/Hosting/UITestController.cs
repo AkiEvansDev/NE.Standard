@@ -521,8 +521,8 @@ internal sealed partial class UIHostRuntimeScenarioController : UIControllerBase
     internal UICommandResult ReturnResolvableEffects()
         => UICommandResult.Ok(
         [
-            new FocusEffect("runtime-search-input", "item-1"),
-            new ScrollToEffect("runtime-items", ScrollToBehavior.Smooth, ScrollToBlock.Center, "item-2")
+            new FocusEffect("runtime-row-item", "item-1"),
+            new ScrollToEffect("runtime-row-item", ScrollToBehavior.Smooth, ScrollToBlock.Center, "item-2")
         ]);
 
     [UICommand]

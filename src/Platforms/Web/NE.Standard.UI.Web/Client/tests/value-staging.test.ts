@@ -152,3 +152,106 @@ test("stageValueAsync sends raw JSON up to 16 KB and gzip-compresses larger comp
         globalThis.fetch = original;
     }
 });
+
+test("applyStagedOrImmediateChanges and attachWithRetryAsync stop cleanly when disposed mid-flight", async () => {
+    const { applyStagedOrImmediateChanges } = await import("../src/transport/inbound-order.ts");
+    const { attachWithRetryAsync } = await import("../src/transport/attach-retry.ts");
+    const original = globalThis.fetch;
+    const originalWarn = console.warn;
+    console.warn = () => undefined;
+
+    try {
+        let disposed = false;
+        let beforeCalls = 0;
+        let appliedCalls = 0;
+        let attachCalls = 0;
+        let resolveFetch!: (response: Response) => void;
+        let markFetchStarted!: () => void;
+        let fetchStarted = new Promise<void>(resolve => { markFetchStarted = resolve; });
+        let inbound: Promise<void> | null = null;
+
+        globalThis.fetch = () => new Promise<Response>(resolve => {
+            resolveFetch = resolve;
+            markFetchStarted();
+        });
+
+        const pendingOk = applyStagedOrImmediateChanges(
+            { updates: [{ kind: "Value", address: {}, valueToken: "tok-disposed" }] } as never,
+            () => { beforeCalls++; },
+            "rt-1",
+            inbound,
+            next => { inbound = next; },
+            "inst-1",
+            () => true,
+            () => { appliedCalls++; },
+            { followAnswered: () => undefined },
+            async () => { attachCalls++; },
+            () => disposed
+        );
+
+        await fetchStarted;
+        disposed = true;
+        resolveFetch(new Response(JSON.stringify("late-payload"), { status: 200 }));
+        await pendingOk;
+
+        assert.equal(beforeCalls, 0);
+        assert.equal(appliedCalls, 0);
+        assert.equal(attachCalls, 0);
+
+        // Rejection while disposed must not trigger re-attach on a dead runtime either.
+        let rejectFetch!: (error: Error) => void;
+        disposed = false;
+        inbound = null;
+        fetchStarted = new Promise<void>(resolve => { markFetchStarted = resolve; });
+        globalThis.fetch = () => new Promise<Response>((_resolve, reject) => {
+            rejectFetch = reject;
+            markFetchStarted();
+        });
+
+        const pendingFail = applyStagedOrImmediateChanges(
+            { updates: [{ kind: "Value", address: {}, valueToken: "tok-fail" }] } as never,
+            () => { beforeCalls++; },
+            "rt-1",
+            inbound,
+            next => { inbound = next; },
+            "inst-1",
+            () => true,
+            () => { appliedCalls++; },
+            { followAnswered: () => undefined },
+            async () => { attachCalls++; },
+            () => disposed
+        );
+
+        await fetchStarted;
+        disposed = true;
+        rejectFetch(new Error("404 staged token gone"));
+        await pendingFail;
+
+        assert.equal(beforeCalls, 0);
+        assert.equal(appliedCalls, 0);
+        assert.equal(attachCalls, 0);
+
+        // Disposing during retry delay stops attachWithRetryAsync before a second transport.attachAsync call.
+        let retryDisposed = false;
+        let transportAttachCalls = 0;
+        const retryResult = await attachWithRetryAsync(
+            async () => {
+                transportAttachCalls++;
+                throw new Error("transient hub error");
+            },
+            () => false,
+            [50, 100],
+            async () => {
+                retryDisposed = true;
+            },
+            () => retryDisposed
+        );
+
+        assert.equal(retryResult, null);
+        assert.equal(transportAttachCalls, 1);
+    }
+    finally {
+        console.warn = originalWarn;
+        globalThis.fetch = original;
+    }
+});

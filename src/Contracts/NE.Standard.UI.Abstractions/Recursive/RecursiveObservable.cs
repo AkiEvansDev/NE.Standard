@@ -240,14 +240,80 @@ public abstract class RecursiveObservable
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(slot);
 
+        for (RecursiveObservable? ancestor = owner; ancestor is not null; ancestor = ancestor._owner)
+        {
+            if (ReferenceEquals(ancestor, this))
+                throw new InvalidOperationException($"A {GetType().Name} cannot be attached inside itself or one of its own descendants.");
+        }
+
         if (_owner is null || (ReferenceEquals(_owner, owner) && ReferenceEquals(_ownerSlot, slot)))
             return;
 
-        throw new InvalidOperationException(
-            $"A {GetType().Name} cannot be held in two places: it stands at {DescribePlace(_owner, _ownerSlot!)} and is being put at " +
-            $"{DescribePlace(owner, slot)}. Shared nodes are not supported; give each place its own instance. A closed list of options " +
-            "belongs on the view (SetOptions), where one list is shared freely by every select and every page.");
+        ThrowCannotHoldInTwoPlaces(_owner, _ownerSlot!, owner, slot);
     }
+
+    /// <summary>
+    /// Verifies that this node and every recursive child beneath it can attach at <paramref name="owner"/>/<paramref name="slot"/>
+    /// without violating single-owner invariants or sharing an unattached node across two places in the same batch.
+    /// </summary>
+    protected internal void EnsureSubtreeCanAttach(
+        RecursiveObservable owner,
+        object slot,
+        ref Dictionary<RecursiveObservable, (RecursiveObservable Owner, object Slot)>? claimed)
+    {
+        EnsureCanAttach(owner, slot);
+
+        if (claimed is not null)
+        {
+            if (claimed.TryGetValue(this, out (RecursiveObservable Owner, object Slot) existing))
+            {
+                if (ReferenceEquals(existing.Owner, owner) && ReferenceEquals(existing.Slot, slot))
+                    return;
+
+                ThrowCannotHoldInTwoPlaces(existing.Owner, existing.Slot, owner, slot);
+            }
+
+            claimed.Add(this, (owner, slot));
+        }
+
+        EnsureChildrenCanAttach(owner, slot, ref claimed);
+    }
+
+    /// <summary>
+    /// Verifies that recursive children held by this node can attach when this node stands at <paramref name="ownOwner"/>/<paramref name="ownSlot"/>.
+    /// </summary>
+    protected virtual void EnsureChildrenCanAttach(
+        RecursiveObservable ownOwner,
+        object ownSlot,
+        ref Dictionary<RecursiveObservable, (RecursiveObservable Owner, object Slot)>? claimed)
+    {
+    }
+
+    /// <summary>
+    /// Verifies that a child property value can attach under <paramref name="segment"/> on this node.
+    /// </summary>
+    protected void EnsureChildCanAttach(
+        RecursiveObservable ownOwner,
+        object ownSlot,
+        PathSegment segment,
+        RecursiveObservable child,
+        ref Dictionary<RecursiveObservable, (RecursiveObservable Owner, object Slot)>? claimed)
+    {
+        ArgumentNullException.ThrowIfNull(child);
+
+        claimed ??= CreateClaimed(ownOwner, ownSlot);
+        child.EnsureSubtreeCanAttach(this, GetOrCreatePropertyForwarder(segment), ref claimed);
+    }
+
+    private protected Dictionary<RecursiveObservable, (RecursiveObservable Owner, object Slot)> CreateClaimed(RecursiveObservable ownOwner, object ownSlot)
+        => new(ReferenceEqualityComparer.Instance) { [this] = (ownOwner, ownSlot) };
+
+    [DoesNotReturn]
+    private void ThrowCannotHoldInTwoPlaces(RecursiveObservable existingOwner, object existingSlot, RecursiveObservable nextOwner, object nextSlot)
+        => throw new InvalidOperationException(
+            $"A {GetType().Name} cannot be held in two places: it stands at {DescribePlace(existingOwner, existingSlot)} and is being put at " +
+            $"{DescribePlace(nextOwner, nextSlot)}. Shared nodes are not supported; give each place its own instance. A closed list of options " +
+            "belongs on the view (SetOptions), where one list is shared freely by every select and every page.");
 
     // Only on a refusal, so an ordinary attach pays nothing for it: the path from the root to the place, and the root's type. A row
     // is named by its key as a path writes one, escaped; an unkeyed row by "[]", since its index would mean reading its list under
@@ -306,9 +372,12 @@ public abstract class RecursiveObservable
         if (EqualityComparer<T>.Default.Equals(field, value))
             return false;
 
-        // Checked before the old child lets go, so a node that belongs elsewhere leaves the property as it was.
+        // Checked across the whole incoming subtree before the old child lets go, so a conflict anywhere below leaves the property as it was.
         if (value is RecursiveObservable candidate)
-            candidate.EnsureCanAttach(this, GetOrCreatePropertyForwarder(segment));
+        {
+            Dictionary<RecursiveObservable, (RecursiveObservable Owner, object Slot)>? claimed = null;
+            candidate.EnsureSubtreeCanAttach(this, GetOrCreatePropertyForwarder(segment), ref claimed);
+        }
 
         if (field is RecursiveObservable oldChild)
         {

@@ -3,7 +3,11 @@ using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Navigation;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Compilation;
 using NE.Standard.UI.Components.BuiltIns.Actions;
+using NE.Standard.UI.Components.BuiltIns.Contents;
+using NE.Standard.UI.Components.BuiltIns.Inputs;
+using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Primitives.Constants;
 using NE.Test.Standard.UI.Hosting;
 using Xunit;
@@ -64,6 +68,34 @@ public sealed class UIEffectAddressTests
 
         Assert.Contains("'xx'", refused.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void PressedRowEffectsOutsideItemTemplatesFailCompilation()
+    {
+        _ = Assert.Throws<InvalidOperationException>(() => UIViewCompiler.Compile(new UITestEffectCompileView(
+            new ContainerComponent()
+                .AddChild(new TextInputComponent("editor"))
+                .AddChild(new ButtonComponent("insert-key").InteractOn(EventNames.Click, InsertTextEffect.CurrentItemKey("editor")))
+        )));
+
+        _ = Assert.Throws<InvalidOperationException>(() => UIViewCompiler.Compile(new UITestEffectCompileView(
+            new ContainerComponent()
+                .AddChild(new TextInputComponent("editor"))
+                .AddChild(new ButtonComponent("insert-val").InteractOn(EventNames.Click, InsertTextEffect.CurrentItemValue("editor")))
+        )));
+
+        _ = Assert.Throws<InvalidOperationException>(() => UIViewCompiler.Compile(new UITestEffectCompileView(
+            new ContainerComponent()
+                .AddChild(new ImageComponent("top-pic").SetSource("/img/a.png"))
+                .AddChild(new ButtonComponent("zoom").InteractOn(EventNames.Click, ShowImageEffect.AmongRows("top-pic")))
+        )));
+    }
+}
+
+internal sealed class UITestEffectCompileView(IVisualComponent content) : UIViewBase
+{
+    protected override IVisualComponent CreateContent()
+        => content;
 }
 
 internal sealed class UITestUnknownLanguageView : UIViewBase, IUIViewDefinition

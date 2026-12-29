@@ -4,7 +4,6 @@ using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Authoring.BuiltIns;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.BuiltIns.Contents;
-using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Items;
 using NE.Standard.UI.Components.Foundation.Items;
 
@@ -87,7 +86,7 @@ internal static class UIEffectTargets
     {
         Takes takes = Takes.None;
 
-        if (DerivesFrom(type, typeof(FileInputComponent<>)) || DerivesFrom(type, typeof(ImageInputComponent<>)))
+        if (typeof(IFilePickerInputComponent).IsAssignableFrom(type))
             takes |= Takes.Picker;
 
         if (typeof(IItemsComponent).IsAssignableFrom(type))

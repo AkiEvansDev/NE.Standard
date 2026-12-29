@@ -1,6 +1,6 @@
 using System;
 using System.Collections;
-using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using NE.Standard.UI.Primitives.Interaction;
 using NE.Standard.UI.Primitives.Items;
@@ -47,8 +47,35 @@ public readonly record struct UIItemFilterTerm
             && Operator == other.Operator
             && FilterValuesEqual(Value, other.Value);
 
+    private const int JsonObjectHashSeed = 0x5F3759DF;
+
     private static bool FilterValuesEqual(object? left, object? right)
     {
+        if (TryUnwrapScalarJson(left, out var leftScalar))
+            left = leftScalar;
+
+        if (TryUnwrapScalarJson(right, out var rightScalar))
+            right = rightScalar;
+
+        if (left is JsonElement { ValueKind: JsonValueKind.Array } leftJsonArray)
+        {
+            return right switch
+            {
+                JsonElement { ValueKind: JsonValueKind.Array } rightJsonArray => JsonArraysEqual(leftJsonArray, rightJsonArray),
+                IList rightListForJson and not IDictionary => JsonArrayEqualsList(leftJsonArray, rightListForJson),
+                _ => false
+            };
+        }
+
+        if (right is JsonElement { ValueKind: JsonValueKind.Array } rightJsonArrayOnly)
+            return left is IList leftListForJson and not IDictionary && JsonArrayEqualsList(rightJsonArrayOnly, leftListForJson);
+
+        if (left is JsonElement { ValueKind: JsonValueKind.Object } leftJsonObject)
+            return right is JsonElement { ValueKind: JsonValueKind.Object } rightJsonObject && JsonObjectsEqual(leftJsonObject, rightJsonObject);
+
+        if (right is JsonElement { ValueKind: JsonValueKind.Object })
+            return false;
+
         if (Equals(left, right))
             return true;
 
@@ -69,19 +96,183 @@ public readonly record struct UIItemFilterTerm
             return true;
         }
 
-        if (IsNumeric(left) && IsNumeric(right))
-        {
-            var leftNumber = Convert.ToDouble(left, CultureInfo.InvariantCulture);
-            var rightNumber = Convert.ToDouble(right, CultureInfo.InvariantCulture);
+        if (TryReadExactDecimal(left, out var leftDecimal) && TryReadExactDecimal(right, out var rightDecimal))
+            return leftDecimal == rightDecimal;
 
-            return leftNumber.Equals(rightNumber);
-        }
+        if (TryReadFloatingDouble(left, out var leftDouble) && TryReadFloatingDouble(right, out var rightDouble))
+            return leftDouble.Equals(rightDouble);
+
+        if (TryReadExactDecimal(left, out leftDecimal) && TryReadFloatingDouble(right, out rightDouble))
+            return AreExactAndFloatingEqual(leftDecimal, rightDouble);
+
+        if (TryReadFloatingDouble(left, out leftDouble) && TryReadExactDecimal(right, out rightDecimal))
+            return AreExactAndFloatingEqual(rightDecimal, leftDouble);
 
         return false;
     }
 
-    private static bool IsNumeric(object value)
-        => value is byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal;
+    private static bool TryUnwrapScalarJson(object? value, out object? unwrapped)
+    {
+        if (value is not JsonElement element)
+        {
+            unwrapped = value;
+            return true;
+        }
+
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Null:
+            case JsonValueKind.Undefined:
+                unwrapped = null;
+                return true;
+            case JsonValueKind.True:
+                unwrapped = true;
+                return true;
+            case JsonValueKind.False:
+                unwrapped = false;
+                return true;
+            case JsonValueKind.String:
+                unwrapped = element.GetString();
+                return true;
+            case JsonValueKind.Number:
+                if (element.TryGetInt64(out var int64))
+                    unwrapped = int64;
+                else if (element.TryGetUInt64(out var uint64))
+                    unwrapped = uint64;
+                else if (element.TryGetDecimal(out var exact))
+                    unwrapped = exact;
+                else
+                    unwrapped = element.GetDouble();
+
+                return true;
+            case JsonValueKind.Array:
+            case JsonValueKind.Object:
+            default:
+                unwrapped = null;
+                return false;
+        }
+    }
+
+    private static bool JsonArraysEqual(JsonElement left, JsonElement right)
+    {
+        if (left.GetArrayLength() != right.GetArrayLength())
+            return false;
+
+        JsonElement.ArrayEnumerator leftEnumerator = left.EnumerateArray();
+        JsonElement.ArrayEnumerator rightEnumerator = right.EnumerateArray();
+
+        while (leftEnumerator.MoveNext() && rightEnumerator.MoveNext())
+        {
+            if (!FilterValuesEqual(leftEnumerator.Current, rightEnumerator.Current))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool JsonArrayEqualsList(JsonElement jsonArray, IList list)
+    {
+        if (jsonArray.GetArrayLength() != list.Count)
+            return false;
+
+        var index = 0;
+
+        foreach (JsonElement child in jsonArray.EnumerateArray())
+        {
+            if (!FilterValuesEqual(child, list[index++]))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool JsonObjectsEqual(JsonElement left, JsonElement right)
+    {
+        var leftCount = 0;
+
+        foreach (JsonProperty property in left.EnumerateObject())
+        {
+            leftCount++;
+
+            if (!right.TryGetProperty(property.Name, out JsonElement rightValue) || !FilterValuesEqual(property.Value, rightValue))
+                return false;
+        }
+
+        var rightCount = 0;
+
+        foreach (JsonProperty _ in right.EnumerateObject())
+            rightCount++;
+
+        return leftCount == rightCount;
+    }
+
+    private static bool TryReadExactDecimal(object value, out decimal number)
+    {
+        switch (value)
+        {
+            case byte v:
+                number = v;
+                return true;
+            case sbyte v:
+                number = v;
+                return true;
+            case short v:
+                number = v;
+                return true;
+            case ushort v:
+                number = v;
+                return true;
+            case int v:
+                number = v;
+                return true;
+            case uint v:
+                number = v;
+                return true;
+            case long v:
+                number = v;
+                return true;
+            case ulong v:
+                number = v;
+                return true;
+            case decimal v:
+                number = v;
+                return true;
+            default:
+                number = default;
+                return false;
+        }
+    }
+
+    private static bool TryReadFloatingDouble(object value, out double number)
+    {
+        switch (value)
+        {
+            case float v:
+                number = v;
+                return true;
+            case double v:
+                number = v;
+                return true;
+            default:
+                number = default;
+                return false;
+        }
+    }
+
+    private static bool AreExactAndFloatingEqual(decimal exact, double floating)
+    {
+        if (!double.IsFinite(floating))
+            return false;
+
+        try
+        {
+            return (decimal)floating == exact && (double)exact == floating;
+        }
+        catch (OverflowException)
+        {
+            return false;
+        }
+    }
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -95,6 +286,41 @@ public readonly record struct UIItemFilterTerm
 
     private static void AddValueHash(ref HashCode hash, object? value)
     {
+        if (value is JsonElement element)
+        {
+            if (element.ValueKind == JsonValueKind.Array)
+            {
+                hash.Add(element.GetArrayLength());
+
+                foreach (JsonElement child in element.EnumerateArray())
+                    AddValueHash(ref hash, child);
+
+                return;
+            }
+
+            if (element.ValueKind == JsonValueKind.Object)
+            {
+                var count = 0;
+                var combined = 0;
+
+                foreach (JsonProperty property in element.EnumerateObject())
+                {
+                    count++;
+                    HashCode entry = new();
+                    entry.Add(property.Name, StringComparer.Ordinal);
+                    AddValueHash(ref entry, property.Value);
+                    combined = unchecked(combined + entry.ToHashCode());
+                }
+
+                hash.Add(JsonObjectHashSeed);
+                hash.Add(count);
+                hash.Add(combined);
+                return;
+            }
+
+            _ = TryUnwrapScalarJson(element, out value);
+        }
+
         if (value is null)
         {
             hash.Add(0);
@@ -111,9 +337,21 @@ public readonly record struct UIItemFilterTerm
             return;
         }
 
-        if (IsNumeric(value))
+        if (TryReadExactDecimal(value, out var exact))
         {
-            hash.Add(Convert.ToDouble(value, CultureInfo.InvariantCulture));
+            var asDouble = (double)exact;
+
+            if (AreExactAndFloatingEqual(exact, asDouble))
+                hash.Add(asDouble == 0d ? 0d : asDouble);
+            else
+                hash.Add(exact);
+
+            return;
+        }
+
+        if (TryReadFloatingDouble(value, out var floating))
+        {
+            hash.Add(floating == 0d ? 0d : floating);
             return;
         }
 

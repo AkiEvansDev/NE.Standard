@@ -125,6 +125,7 @@ public abstract partial class TabsViewComponent<T> : ItemsComponentBase<T, ITabI
             throw new ArgumentException("Close and Delete are the two forms of the tab menu's one remove entry; choose one.", nameof(entries));
 
         TabMenuEntries = entries;
+        RemoveNonOptionalBinding(TabMenuEntriesProperty);
         return Self;
     }
 

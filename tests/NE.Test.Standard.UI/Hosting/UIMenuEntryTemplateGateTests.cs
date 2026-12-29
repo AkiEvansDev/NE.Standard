@@ -1,12 +1,15 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
 using NE.Standard.UI.Compiled.Models;
+using NE.Standard.UI.Components.BuiltIns.Actions;
+using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.BuiltIns.Models;
 using NE.Standard.UI.Components.BuiltIns.Navigation;
@@ -16,6 +19,8 @@ using NE.Standard.UI.Primitives.Annotations;
 using NE.Standard.UI.Primitives.Styling;
 using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Shell.Hosting;
+using NE.Standard.UI.Shell.Updates.Client;
+using NE.Standard.UI.Shell.Updates.Server;
 using Xunit;
 
 namespace NE.Test.Standard.UI.Hosting;
@@ -33,11 +38,22 @@ internal sealed partial class UITestMenuTemplateController : UIControllerBase
         CreateGroup()
     ];
 
+    [RecursiveMember]
+    public partial bool HeaderPinned { get; set; }
+
     public List<string> Ran { get; } = [];
 
     [UICommand]
     internal void Entry(string id)
         => Ran.Add(id);
+
+    [UICommand]
+    internal void ContextEntry(string owner, string action)
+        => Ran.Add($"ctx:{owner}:{action}");
+
+    [UICommand]
+    internal void HeaderAction(string id)
+        => Ran.Add($"hdr:{id}");
 
     private static MenuItem CreateSelect()
     {
@@ -68,6 +84,33 @@ internal sealed class UITestMenuTemplateView : UIViewBase, IUIViewDefinition
             .AddChild(new MenuComponent("menu")
                 .BindItems(nameof(UITestMenuTemplateController.Entries))
                 .OnItemClick(nameof(UITestMenuTemplateController.Entry), UIAction.ArgCurrentItemKey("id"))
+                .ConfigureDefaultTemplate(entry => entry
+                    .SetShowContextMenuButton(true)
+                    .SetContextMenu(new MenuComponent("entry-context")
+                        .SetItems([new MenuItem { Id = "inspect", Title = "Inspect" }])
+                        .OnItemClick(
+                            nameof(UITestMenuTemplateController.ContextEntry),
+                            UIAction.ArgParent("owner", nameof(MenuItem.Id)),
+                            UIAction.ArgCurrentItemKey("action")
+                        )
+                    )
+                )
+                .ConfigureDefaultHeaderTemplate(header => header
+                    .OnClick(nameof(UITestMenuTemplateController.Entry), UIAction.ArgCurrentItemKey("id"))
+                    .SetContextMenu(new MenuComponent("header-context")
+                        .SetItems([new MenuItem { Id = "pin-item", Title = "Pin" }])
+                        .SetToggleContent(new StackPanelComponent()
+                            .AddChild(new ButtonComponent("header-action")
+                                .SetTitle("Pin")
+                                .OnClick(nameof(UITestMenuTemplateController.HeaderAction), UIAction.ArgCurrentItemKey("id"))
+                            )
+                            .AddChild(new SwitchComponent("header-toggle")
+                                .SetTitle("Pinned")
+                                .BindValue(nameof(UITestMenuTemplateController.HeaderPinned))
+                            )
+                        )
+                    )
+                )
             );
 }
 
@@ -117,6 +160,55 @@ public sealed class UIMenuEntryTemplateGateTests
 
         Assert.True((await ClickAsync(testHost, resolution, subEntry, "share", "share-mail")).Command.Success);
         Assert.Equal(["share-mail"], controller.Ran);
+
+        UIComponentId outerEntry = TemplateRoot(resolution, variant: null);
+        Assert.Equal(1, resolution.CompiledView.Graph.GetSharedItemScopeDepth(outerEntry, subEntry));
+        Assert.True(resolution.CompiledView.Graph.SharesOuterItemScopes(outerEntry, subEntry));
+    }
+
+    [Fact]
+    public async Task ChildSlotsAndCustomHeaderControlsRunWhileGroupAndHeaderRootClicksAndClosedEntriesStayRefused()
+    {
+        using UITestHost testHost = CreateHost();
+        (RuntimeResolution resolution, UITestMenuTemplateController controller) = await AttachAsync(testHost);
+        UIComponentId headerRoot = TemplateRoot(resolution, nameof(UIMenuItemKind.Header));
+        UIComponentId contextMenu = resolution.CompiledView.Graph.GetRequiredComponentId("entry-context");
+        UIComponentId contextEntry = resolution.CompiledView.Graph.GetRequiredSlot(contextMenu, UIComponentSlotKind.Template).RootComponentId;
+        UIComponentId headerAction = resolution.CompiledView.Graph.GetRequiredComponentId("header-action");
+        UIComponentId headerToggle = resolution.CompiledView.Graph.GetRequiredComponentId("header-toggle");
+
+        // Direct root click on the custom header variant remains refused, while its child button and TwoWay switch succeed.
+        Assert.True((await ClickAsync(testHost, resolution, headerRoot, "caption")).Refused);
+        Assert.True((await ClickAsync(testHost, resolution, headerAction, "caption")).Command.Success);
+        Assert.Equal(["hdr:caption"], controller.Ran);
+
+        ServerChangeSet toggleWrite = await testHost.Host.ProcessChangeSetAsync(
+            resolution.Handle,
+            new ClientChangeSet { Updates = [new ClientValueUIUpdate { Address = new UIPropertyAddress(headerToggle, IInputComponent.ValueProperty, ["caption"]), Value = true }] },
+            TestContext.Current.CancellationToken
+        );
+        Assert.Empty(toggleWrite.Updates.OfType<ServerValueUIUpdate>());
+        Assert.True(controller.HeaderPinned);
+
+        // Context menu on the group parent ("share") succeeds while "share" is open, and is refused once "share" is disabled.
+        Assert.True((await ClickAsync(testHost, resolution, contextEntry, "share", "inspect")).Command.Success);
+        Assert.Equal(["hdr:caption", "ctx:share:inspect"], controller.Ran);
+
+        MenuItem share = controller.Entries.Single(item => item.Id == "share");
+        share.Enabled = false;
+        Assert.True((await ClickAsync(testHost, resolution, contextEntry, "share", "inspect")).Refused);
+
+        MenuItem caption = controller.Entries.Single(item => item.Id == "caption");
+        caption.Enabled = false;
+        Assert.True((await ClickAsync(testHost, resolution, headerAction, "caption")).Refused);
+
+        ServerChangeSet closedWrite = await testHost.Host.ProcessChangeSetAsync(
+            resolution.Handle,
+            new ClientChangeSet { Updates = [new ClientValueUIUpdate { Address = new UIPropertyAddress(headerToggle, IInputComponent.ValueProperty, ["caption"]), Value = false }] },
+            TestContext.Current.CancellationToken
+        );
+        _ = Assert.Single(closedWrite.Updates.OfType<ServerValueUIUpdate>());
+        Assert.True(controller.HeaderPinned);
     }
 
     private static UITestHost CreateHost()

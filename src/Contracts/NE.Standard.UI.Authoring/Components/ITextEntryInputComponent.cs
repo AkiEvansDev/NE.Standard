@@ -76,6 +76,7 @@ public static class TextEntryInputComponentExtensions
         ArgumentNullException.ThrowIfNull(component);
 
         component.TrimInput = true;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(ITextEntryInputComponent.TrimInputProperty);
         return component;
     }
 
@@ -103,6 +104,7 @@ public static class TextEntryInputComponentExtensions
 
         list.Add(trigger);
         component.Triggers = list;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(ITextEntryInputComponent.TriggersProperty);
         return component;
     }
 
@@ -124,6 +126,7 @@ public static class TextEntryInputComponentExtensions
 
         ValidateTriggers(list, component.Id);
         component.Triggers = list;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(ITextEntryInputComponent.TriggersProperty);
         return component;
     }
 
@@ -165,6 +168,7 @@ public static class TextEntryInputComponentExtensions
 
         ValidateTriggerItems(list, component.Id);
         component.TriggerItems = list;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(ITextEntryInputComponent.TriggerItemsProperty);
         return component;
     }
 

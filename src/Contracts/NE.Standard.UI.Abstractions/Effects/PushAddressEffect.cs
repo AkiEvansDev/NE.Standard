@@ -8,9 +8,10 @@ namespace NE.Standard.UI.Abstractions.Effects;
 /// page load, no new runtime, nothing for the leave guard to ask about. An item opened, which Back closes.
 /// </summary>
 /// <remarks>
-/// Back or Forward to an entry of the same route runs the controller's <c>OnNavigatedAsync</c> with that entry's parameters on the
-/// same runtime, without a reload and without the view filters; the controller decides what a parameter gone means. A parameter the
-/// route keys its runtime by (<c>route.Identity</c>) names another runtime, and going back to it loads that page.
+/// Back or Forward to an entry of the same route re-runs the route's view filters and, when allowed, runs the controller's
+/// <c>OnNavigatedAsync</c> with that entry's parameters on the same runtime without a reload (diverting via a full navigation when a
+/// filter refuses); the controller decides what a parameter gone means. A parameter the route keys its runtime by (<c>route.Identity</c>)
+/// names another runtime, and going back to it loads that page.
 /// </remarks>
 public sealed class PushAddressEffect(IReadOnlyDictionary<string, object?>? parameters) : ClientEffect
 {

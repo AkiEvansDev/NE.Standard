@@ -96,6 +96,10 @@ public sealed class CopyToClipboardEffect : ClientEffect
     [JsonPropertyName("target")]
     public UIComponentAddress? ResolvedTarget { get; }
 
+    /// <inheritdoc />
+    [JsonIgnore]
+    internal override UIComponentAddress? ResolvedComponentAddress => ResolvedTarget;
+
     /// <summary>
     /// Gets the optional notification words shown once the clipboard write succeeds, or <see langword="null"/> for a silent copy.
     /// </summary>
@@ -143,4 +147,7 @@ public sealed class CopyToClipboardEffect : ClientEffect
 
         return new CopyToClipboardEffect(Text, Target, resolver.ResolveComponent(Target.Value), Message, Tone);
     }
+
+    internal override ClientEffect WithResolvedComponentAddress(UIComponentAddress address)
+        => Text is not null && Target is null && ResolvedTarget is null ? this : new CopyToClipboardEffect(Text, Target, address, Message, Tone);
 }

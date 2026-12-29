@@ -7,8 +7,8 @@ using NE.Standard.UI.Authoring.BuiltIns;
 using NE.Standard.UI.Authoring.BuiltIns.Models;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Compiled.Indexes;
 using NE.Standard.UI.Compiled.Models;
-using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.BuiltIns.Navigation;
 using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Primitives.Interaction;
@@ -127,7 +127,7 @@ internal sealed partial class UIViewCompilationContext
         if (slot.Kind == UIComponentSlotKind.Region && slot.Key == RegionNames.Content)
         {
             var ownerId = GetAuthoringId(slot.OwnerComponentId);
-            if (_components[ownerId].TypeKey == FlyoutComponent.ComponentTypeKey)
+            if (_components[ownerId] is IOpenableComponent)
             {
                 flyoutId = ownerId;
                 return true;
@@ -256,7 +256,7 @@ internal sealed partial class UIViewCompilationContext
         => EventNames.ShortcutPrefix + string.Join('+', shortcut.Chord.Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>The view's chords that run an effect, as interactions on its content's event, with no round trip.</summary>
-    private void AddShortcutInteractions(List<CompiledUIInteraction> interactions)
+    private void AddShortcutInteractions(List<CompiledUIInteraction> interactions, UIComponentGraph graph)
     {
         foreach (UIShortcut shortcut in _shortcuts)
         {
@@ -265,7 +265,7 @@ internal sealed partial class UIViewCompilationContext
 
             IVisualComponent content = RequireContent();
 
-            interactions.Add(BuildInteraction(content, new UIInteraction(content.Id, ShortcutEventName(shortcut), shortcut.Effect)));
+            interactions.Add(BuildInteraction(content, new UIInteraction(content.Id, ShortcutEventName(shortcut), shortcut.Effect), graph));
         }
     }
 

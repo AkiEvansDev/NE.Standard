@@ -1346,3 +1346,24 @@ test("a touch drag past tap slop cancels the pending tap so lifting does not ope
 
     assert.equal(barOf(at.host), null);
 });
+
+test("a disabled child action-bar host inside a live owner opens no bar, and turning an active host disabled closes its bar", () => {
+    const at = scene();
+    const disabledChild = FakeElement.of("ui-surface ui-disabled", { "data-ui-action-bar": "end" }).append(FakeElement.of("", {}, "span"));
+
+    at.host.removeAttribute("data-ui-action-bar");
+    at.host.insertBefore(disabledChild, at.menu);
+
+    press(disabledChild.children[0]);
+    assert.equal(barOf(disabledChild), null);
+
+    const live = scene();
+    press(live.text);
+    assert.notEqual(barOf(live.host), null);
+
+    live.host.classes.add("ui-loading");
+    for (const observer of FakeObserver.all.filter(candidate => candidate.connected))
+        observer.callback([real<MutationRecord>({ type: "attributes", attributeName: "class", target: live.host, addedNodes: [], removedNodes: [] })]);
+
+    assert.equal(barOf(live.host), null);
+});

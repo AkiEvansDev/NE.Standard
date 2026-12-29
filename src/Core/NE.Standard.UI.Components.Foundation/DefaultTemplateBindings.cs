@@ -44,9 +44,9 @@ public static class DefaultTemplateBindings
             .Bind(ITooltipComponent.TooltipPlacementProperty, nameof(ITooltipModel.TooltipPlacement), UIBindingScope.Relative, optional: true);
 
     /// <summary>
-    /// Binds every <see cref="ITextBaseModel"/> property — icon, title and badge — relative to the bound item.
+    /// Binds the icon and title fields of <see cref="ITextBaseModel"/> relative to the bound item, without badge properties.
     /// </summary>
-    public static TComponent BindTextBase<TComponent>(this VisualComponentBase<TComponent> component)
+    public static TComponent BindIconAndTitle<TComponent>(this VisualComponentBase<TComponent> component)
         where TComponent : VisualComponentBase<TComponent>, ITextBaseComponent, IUIComponentDefinition
         => component
             .Bind(ITextBaseComponent.IconProperty, nameof(ITextBaseModel.Icon), UIBindingScope.Relative, optional: true)
@@ -57,7 +57,15 @@ public static class DefaultTemplateBindings
 
             .Bind(ITextBaseComponent.TitleProperty, nameof(ITextBaseModel.Title), UIBindingScope.Relative, optional: true)
             .Bind(ITextBaseComponent.TitleTypeProperty, nameof(ITextBaseModel.TitleType), UIBindingScope.Relative, optional: true)
-            .Bind(ITextBaseComponent.TitleColorProperty, nameof(ITextBaseModel.TitleColor), UIBindingScope.Relative, optional: true)
+            .Bind(ITextBaseComponent.TitleColorProperty, nameof(ITextBaseModel.TitleColor), UIBindingScope.Relative, optional: true);
+
+    /// <summary>
+    /// Binds every <see cref="ITextBaseModel"/> property — icon, title and badge — relative to the bound item.
+    /// </summary>
+    public static TComponent BindTextBase<TComponent>(this VisualComponentBase<TComponent> component)
+        where TComponent : VisualComponentBase<TComponent>, ITextBaseComponent, IUIComponentDefinition
+        => component
+            .BindIconAndTitle()
 
             .Bind(ITextBaseComponent.BadgePlacementProperty, nameof(ITextBaseModel.BadgePlacement), UIBindingScope.Relative, optional: true)
             .Bind(ITextBaseComponent.BadgeVariantProperty, nameof(IBadgeModel.BadgeVariant), UIBindingScope.Relative, optional: true)

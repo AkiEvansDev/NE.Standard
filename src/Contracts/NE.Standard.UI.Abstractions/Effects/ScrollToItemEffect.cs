@@ -87,4 +87,7 @@ public sealed class ScrollToItemEffect : TargetedClientEffect
 
         return ResolvedTarget is not null ? this : new ScrollToItemEffect(resolver.ResolveComponent(Target), Target, Key, Block, Behavior);
     }
+
+    internal override ClientEffect WithResolvedComponentAddress(UIComponentAddress address)
+        => new ScrollToItemEffect(address, Target, Key, Block, Behavior);
 }

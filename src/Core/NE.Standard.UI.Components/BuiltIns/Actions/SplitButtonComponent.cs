@@ -132,6 +132,25 @@ public abstract partial class SplitButtonComponent<T> : ButtonComponent<T>, IReg
     /// </summary>
     public void OnClickableItemTemplates(Action<IVisualComponent> register)
         => Menu.OnClickableItemTemplates(register);
+
+    /// <inheritdoc/>
+    protected override Action? SnapshotAuthoredState()
+    {
+        Action? restoreBase = base.SnapshotAuthoredState();
+        Action? restoreMenu = SnapshotChildComponentState(Menu);
+
+        if (restoreBase is null)
+            return restoreMenu;
+
+        if (restoreMenu is null)
+            return restoreBase;
+
+        return () =>
+        {
+            restoreBase();
+            restoreMenu();
+        };
+    }
 }
 
 /// <summary>

@@ -1,6 +1,7 @@
 using System;
 using NE.Standard.UI.Primitives.Annotations;
 using NE.Standard.UI.Primitives.Security;
+using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Shell.Controllers;
 
 namespace NE.Standard.UI.Shell.Navigation;
@@ -47,6 +48,11 @@ public sealed class UIRouteDefinition
     public IUIViewFilter[] ViewFilters { get; init; } = [];
 
     /// <summary>
+    /// Gets the command filters attached to this route, already ordered.
+    /// </summary>
+    public IUICommandFilter[] CommandFilters { get; init; } = [];
+
+    /// <summary>
     /// Gets when the route view is compiled.
     /// </summary>
     public UIViewCompilationMode ViewCompilationMode { get; init; } = UIViewCompilationMode.Startup;
@@ -73,6 +79,7 @@ public sealed class UIRouteDefinition
         ArgumentException.ThrowIfNullOrWhiteSpace(ViewKey);
         ArgumentNullException.ThrowIfNull(AccessRules);
         ArgumentNullException.ThrowIfNull(ViewFilters);
+        ArgumentNullException.ThrowIfNull(CommandFilters);
         ArgumentNullException.ThrowIfNull(IdentityParameters);
 
         if (ControllerType is not null && !typeof(IUIController).IsAssignableFrom(ControllerType))
@@ -95,5 +102,8 @@ public sealed class UIRouteDefinition
 
         for (var i = 0; i < ViewFilters.Length; i++)
             ArgumentNullException.ThrowIfNull(ViewFilters[i]);
+
+        for (var i = 0; i < CommandFilters.Length; i++)
+            ArgumentNullException.ThrowIfNull(CommandFilters[i]);
     }
 }

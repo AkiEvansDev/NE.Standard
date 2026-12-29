@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NE.Standard.UI.Authoring.Components;
 
 namespace NE.Standard.UI.Components.Foundation.Inputs;
 
@@ -24,6 +25,7 @@ public static class MarkedDaysComponentExtensions
         ValidateMarkedDay(marked, component.MarkedDaysOnly, component.EndValue);
 
         component.MarkedDays = marked;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(new(nameof(IMarkedDaysInputComponent.MarkedDays)));
         return component;
     }
 
@@ -76,6 +78,7 @@ public static class MarkedDaysComponentExtensions
         ValidateMarkedDay(component.MarkedDays, markedDaysOnly, component.EndValue);
 
         component.MarkedDaysOnly = markedDaysOnly;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(new(nameof(IMarkedDaysInputComponent.MarkedDaysOnly)));
         return component;
     }
 }

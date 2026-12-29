@@ -49,6 +49,8 @@ public static class DraggableRowsComponentExtensions
     {
         component.DragHandle = true;
         component.DragHandlePlacement = placement;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(IDraggableRowsComponent.DragHandleProperty);
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(IDraggableRowsComponent.DragHandlePlacementProperty);
         return component;
     }
 }

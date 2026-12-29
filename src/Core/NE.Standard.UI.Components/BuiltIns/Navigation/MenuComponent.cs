@@ -78,7 +78,7 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
     /// The template slot holding an entry's sub-entries: a nested menu bound to <see cref="IMenuItemModel.Items"/>,
     /// so a sub-entry is a compiled row the runtime updates like any other.
     /// </summary>
-    public const string SubmenuTemplateKey = "Submenu";
+    public const string SubmenuTemplateKey = TemplateNames.Submenu;
 
     /// <summary>
     /// Gets or sets how the entries are laid out, per breakpoint: rows of icon and title, or a rail of icons each over a one-line label.
@@ -129,7 +129,7 @@ public abstract partial class MenuComponent<T> : ItemsComponentBase<T, IMenuItem
     /// Gets whether this menu is another entry's sub-entries: it folds and flies out with that entry.
     /// </summary>
     /// <remarks>Render-time only: a nested list is built as its entry's block.</remarks>
-    [UIComponentProperty(IsBindable = false, DefaultValue = false)]
+    [UIComponentProperty(IsBindable = false, GenerateSetter = false, DefaultValue = false)]
     public bool? Nested { get; private set; }
 
     /// <summary>

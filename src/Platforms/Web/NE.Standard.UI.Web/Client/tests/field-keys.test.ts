@@ -352,3 +352,23 @@ test("on a touch device (hover: none and pointer: coarse), Enter in a text area 
         globals.window = previousWindow;
     }
 });
+
+test("Enter submits through the first visible and enabled submit button when an earlier form button is hidden or disabled", () => {
+    const field = new FakeInput();
+    const hiddenSubmit = FakeElement.of("ui-button", { "data-ui-submit-form-id": "login", hidden: "" }, "button");
+    const disabledSubmit = FakeElement.of("ui-button ui-disabled", { "data-ui-submit-form-id": "login" }, "button");
+    const activeSubmit = FakeElement.of("ui-button", { "data-ui-submit-form-id": "login" }, "button");
+    const clicked: string[] = [];
+
+    field.setAttribute("data-ui-form-id", "login");
+    hiddenSubmit.visible = false;
+    hiddenSubmit.addEventListener("click", () => clicked.push("hidden"));
+    disabledSubmit.addEventListener("click", () => clicked.push("disabled"));
+    activeSubmit.addEventListener("click", () => clicked.push("active"));
+
+    mount(field, hiddenSubmit, disabledSubmit, activeSubmit);
+    field.focus();
+    press(field, "Enter");
+
+    assert.deepEqual(clicked, ["active"]);
+});

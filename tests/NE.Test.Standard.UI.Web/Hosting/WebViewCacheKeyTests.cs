@@ -114,7 +114,7 @@ public sealed class WebViewCacheKeyTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await _app.DisposeAsync().ConfigureAwait(false);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
 
         if (Directory.Exists(_cacheDirectory))
             Directory.Delete(_cacheDirectory, recursive: true);

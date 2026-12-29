@@ -143,6 +143,7 @@ internal sealed partial class UIRuntime
     public Task WhenPostedRanAsync()
     {
         ThrowIfInsideAction(nameof(WhenPostedRanAsync));
+        ThrowIfHoldingCommandTurn(nameof(WhenPostedRanAsync));
 
         lock (_posted)
         {
@@ -161,8 +162,6 @@ internal sealed partial class UIRuntime
     /// </summary>
     private async Task RunPostedAsync(string operation, Func<CancellationToken, Task> action)
     {
-        var inTurn = false;
-
         // Counted when it was posted: its own calls back in are the holder's.
         MarkFlowAsHolding();
 
@@ -174,11 +173,14 @@ internal sealed partial class UIRuntime
                 return;
 
             // A command's body holds no state lock, so without its turn a posted redraw would write the controller beside the command's own.
-            await _exclusiveCommandLock.WaitAsync(_lifetime.Token).ConfigureAwait(false);
-            inTurn = true;
-
-            if (Volatile.Read(ref _disposeRequested) == 0)
-                await RunInTurnAsync(action, _lifetime.Token).ConfigureAwait(false);
+            await RunHoldingCommandTurnAsync(
+                async () =>
+                {
+                    if (Volatile.Read(ref _disposeRequested) == 0)
+                        await RunInTurnAsync(action, _lifetime.Token).ConfigureAwait(false);
+                },
+                _lifetime.Token
+            ).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
@@ -190,10 +192,6 @@ internal sealed partial class UIRuntime
         }
         finally
         {
-            // Released before the hold: the last hold out may dispose the runtime, and its lock with it.
-            if (inTurn)
-                _ = _exclusiveCommandLock.Release();
-
             await LeaveOrLogAsync(operation, 1).ConfigureAwait(false);
         }
     }

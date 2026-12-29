@@ -62,6 +62,8 @@ public abstract partial class TableComponent<T> : RowItemsComponentBase<T, IBind
     private const string SelectionColumnTemplateKey = $"{UITableColumn.TemplatePrefix}:{SelectionColumnKey}";
 
     private readonly List<UITableColumn> _columns = [];
+    private int _nextColumnKey;
+    private HashSet<string>? _reservedColumnKeys;
 
     // The header's checkbox and any regions a derived table adds stand outside every row: a template variant is compiled in the row's
     // scope, so each would carry the row's key in its address with no row around it to supply one.
@@ -189,7 +191,27 @@ public abstract partial class TableComponent<T> : RowItemsComponentBase<T, IBind
 
     /// <summary>The key a column gets when the author names none: its one-based position.</summary>
     protected string NextColumnKey()
-        => (_columns.Count + 1).ToString(CultureInfo.InvariantCulture);
+    {
+        while (true)
+        {
+            _nextColumnKey = Math.Max(_nextColumnKey + 1, _columns.Count + 1);
+            var candidate = _nextColumnKey.ToString(CultureInfo.InvariantCulture);
+
+            if (!HasColumnKey(candidate) && (_reservedColumnKeys is null || !_reservedColumnKeys.Contains(candidate)))
+                return candidate;
+        }
+    }
+
+    private bool HasColumnKey(string key)
+    {
+        for (var i = 0; i < _columns.Count; i++)
+        {
+            if (string.Equals(_columns[i].Key, key, StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
+    }
 
     /// <summary>Hides the column keyed <paramref name="key"/> below viewport <paramref name="tier"/>; a viewer's chooser may still show it.</summary>
     /// <remarks>Applied after the column is added, so the adding verbs stay short.</remarks>
@@ -318,6 +340,84 @@ public abstract partial class TableComponent<T> : RowItemsComponentBase<T, IBind
     /// <remarks>The path names the source; the compiler appends the property holding its realized window.</remarks>
     public T BindSource<TSource>(Expression<Func<TSource, object?>> path, UIBindingScope scope = UIBindingScope.Root)
         => ItemsHostComponentExtensions.BindSource(Self, path, scope);
+
+    /// <inheritdoc/>
+    protected override Action? SnapshotAuthoredState()
+    {
+        UITableColumn[] ownColumns = _columns.Count > 0 ? [.. _columns] : [];
+        List<(string Name, IVisualComponent Region, Action? Restore)>? ownRegions = null;
+
+        foreach (KeyValuePair<string, IVisualComponent> pair in _regions)
+        {
+            if (string.Equals(pair.Key, SelectAllRegionName, StringComparison.Ordinal))
+                continue;
+
+            (ownRegions ??= []).Add((pair.Key, pair.Value, SnapshotChildComponentState(pair.Value)));
+        }
+
+        if (ownColumns.Length > 0)
+        {
+            _reservedColumnKeys = [with(ownColumns.Length, StringComparer.Ordinal)];
+
+            for (var i = 0; i < ownColumns.Length; i++)
+                _ = _reservedColumnKeys.Add(ownColumns[i].Key);
+        }
+
+        _columns.Clear();
+        _regions.Clear();
+
+        Action? restoreBase = base.SnapshotAuthoredState();
+
+        return () =>
+        {
+            _reservedColumnKeys = null;
+            UITableColumn[] inheritedColumns = _columns.Count > 0 ? [.. _columns] : [];
+            restoreBase?.Invoke();
+
+            if (ownColumns.Length > 0)
+            {
+                HashSet<string> ownKeys = [with(ownColumns.Length, StringComparer.Ordinal)];
+                for (var i = 0; i < ownColumns.Length; i++)
+                    _ = ownKeys.Add(ownColumns[i].Key);
+
+                _columns.Clear();
+
+                for (var i = 0; i < inheritedColumns.Length; i++)
+                {
+                    if (inheritedColumns[i].Pinned && !ownKeys.Contains(inheritedColumns[i].Key))
+                        _columns.Add(inheritedColumns[i]);
+                }
+
+                for (var i = 0; i < ownColumns.Length; i++)
+                {
+                    if (ownColumns[i].Pinned)
+                        _columns.Add(ownColumns[i]);
+                }
+
+                for (var i = 0; i < inheritedColumns.Length; i++)
+                {
+                    if (!inheritedColumns[i].Pinned && !ownKeys.Contains(inheritedColumns[i].Key))
+                        _columns.Add(inheritedColumns[i]);
+                }
+
+                for (var i = 0; i < ownColumns.Length; i++)
+                {
+                    if (!ownColumns[i].Pinned)
+                        _columns.Add(ownColumns[i]);
+                }
+            }
+
+            if (ownRegions is not null)
+            {
+                for (var i = 0; i < ownRegions.Count; i++)
+                {
+                    (var name, IVisualComponent region, Action? restore) = ownRegions[i];
+                    _regions[name] = region;
+                    restore?.Invoke();
+                }
+            }
+        };
+    }
 }
 
 /// <summary>

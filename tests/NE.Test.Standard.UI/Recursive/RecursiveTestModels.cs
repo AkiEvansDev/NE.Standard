@@ -184,3 +184,37 @@ internal sealed partial class UnconstrainedWrapperModel<T> : RecursiveObservable
     [RecursiveMember]
     public required partial T Value { get; set; }
 }
+
+internal sealed partial class AnnotatedNullableWrapperModel<T> : RecursiveObservable
+{
+    [RecursiveMember]
+    public partial T? Value { get; set; }
+}
+
+internal sealed partial class ParameterNameCollisionModel : RecursiveObservable
+{
+    [RecursiveMember]
+    public partial int offset { get; set; }
+
+    [RecursiveMember]
+    public partial string? value { get; set; }
+
+    [RecursiveMember]
+    public partial int @event { get; set; }
+}
+
+internal sealed partial class LinkedNodeModel(string id) : RecursiveObservable, IBindableItem
+{
+    public string Id { get; } = id;
+
+    [RecursiveMember]
+    public partial LinkedNodeModel? Next { get; set; }
+}
+
+internal sealed partial class ManualChildItem(string id, RecursiveObservable? manualChild = null) : RecursiveObservable, IBindableItem
+{
+    public string Id { get; } = id;
+
+    [RecursiveMember(false)]
+    public RecursiveObservable? ManualChild { get; } = manualChild;
+}

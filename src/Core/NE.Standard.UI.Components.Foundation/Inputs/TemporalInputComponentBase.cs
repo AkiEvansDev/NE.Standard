@@ -57,4 +57,11 @@ public abstract partial class TemporalInputComponentBase<TComponent, TValue>(str
         Step = step;
         return Self;
     }
+
+    /// <inheritdoc/>
+    public override void ValidateConfiguration()
+    {
+        Step?.Validate();
+        base.ValidateConfiguration();
+    }
 }

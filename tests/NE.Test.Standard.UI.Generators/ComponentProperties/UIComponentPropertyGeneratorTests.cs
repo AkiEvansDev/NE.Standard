@@ -384,6 +384,48 @@ public sealed class UIComponentPropertyGeneratorTests
         Assert.Contains("/// <summary>Binds <see cref=\"Count\"/> to a path.</summary>", output.Source, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void CompilableVisualComponentPreservesNestedNullabilityKeywordsOverloadedAndInheritedDefaults()
+    {
+        GeneratorOutput output = Run("""
+            using System;
+            using System.Collections.Generic;
+            using NE.Standard.UI.Authoring.Components;
+            using NE.Standard.UI.Components.Foundation;
+            using NE.Standard.UI.Primitives.Annotations;
+
+            namespace Test;
+
+            public abstract partial class BaseVisual<TComponent> : VisualComponentBase<TComponent>
+                where TComponent : BaseVisual<TComponent>, IUIComponentDefinition
+            {
+                protected const int InheritedStep = 4;
+            }
+
+            public sealed partial class @class : BaseVisual<@class>, IUIComponentDefinition
+            {
+                public static string ComponentTypeKey => "test.keyword";
+
+                private static int ComputeLimit(int scale) => scale * 2;
+                private static int ComputeLimit() => 12;
+
+                [UIComponentProperty(DefaultValue = null)]
+                public List<string?>? Items { get; set; }
+
+                [UIComponentProperty(DefaultValueMember = nameof(ComputeLimit))]
+                public int Limit { get; set; }
+
+                [UIComponentProperty(DefaultValueMember = nameof(InheritedStep))]
+                public int @default { get; set; }
+            }
+            """);
+
+        Assert.Empty(output.Diagnostics);
+        Assert.Empty(output.CompilationErrors);
+        Assert.Contains("defaultValue: ComputeLimit()", output.Source, StringComparison.Ordinal);
+        Assert.Contains("this.@default = value;", output.Source, StringComparison.Ordinal);
+    }
+
     private static GeneratorOutput Run(string source)
         => GeneratorTestHarness.Run(new UIComponentPropertyGenerator(), source);
 }

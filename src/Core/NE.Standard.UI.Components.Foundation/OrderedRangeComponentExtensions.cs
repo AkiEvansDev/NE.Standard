@@ -1,3 +1,4 @@
+using NE.Standard.UI.Abstractions.Binding.Properties;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.Foundation.Inputs;
 
@@ -40,14 +41,20 @@ public interface IOrderedRangeComponent
 /// </summary>
 public static class OrderedRangeComponentExtensions
 {
+    private static readonly UIProperty ValueProperty = new(nameof(IOrderedRangeComponent.Value));
+
     /// <summary>
     /// Sets the minimum of the range, validated against the maximum and the current value.
     /// </summary>
     public static T SetOrderedMin<T>(this T component, decimal min, string valueNoun) where T : IOrderedRangeComponent
     {
-        ValidateOrderedRange(min, component.Max, component.Value, valueNoun);
+        IComponentBindingTarget? bindingTarget = component as IComponentBindingTarget;
+        var max = bindingTarget?.HasBinding(IBoundedInputComponent.MaxProperty) == true ? null : component.Max;
+        var value = bindingTarget?.HasBinding(ValueProperty) == true ? null : component.Value;
+
+        OrderedRange.Validate(min, max, value, valueNoun);
         component.Min = min;
-        (component as IComponentBindingTarget)?.RemoveNonOptionalBinding(IBoundedInputComponent.MinProperty);
+        bindingTarget?.RemoveNonOptionalBinding(IBoundedInputComponent.MinProperty);
         return component;
     }
 
@@ -56,9 +63,13 @@ public static class OrderedRangeComponentExtensions
     /// </summary>
     public static T SetOrderedMax<T>(this T component, decimal max, string valueNoun) where T : IOrderedRangeComponent
     {
-        ValidateOrderedRange(component.Min, max, component.Value, valueNoun);
+        IComponentBindingTarget? bindingTarget = component as IComponentBindingTarget;
+        var min = bindingTarget?.HasBinding(IBoundedInputComponent.MinProperty) == true ? null : component.Min;
+        var value = bindingTarget?.HasBinding(ValueProperty) == true ? null : component.Value;
+
+        OrderedRange.Validate(min, max, value, valueNoun);
         component.Max = max;
-        (component as IComponentBindingTarget)?.RemoveNonOptionalBinding(IBoundedInputComponent.MaxProperty);
+        bindingTarget?.RemoveNonOptionalBinding(IBoundedInputComponent.MaxProperty);
         return component;
     }
 
@@ -67,22 +78,25 @@ public static class OrderedRangeComponentExtensions
     /// </summary>
     public static T SetOrderedRange<T>(this T component, decimal min, decimal max, string valueNoun) where T : IOrderedRangeComponent
     {
-        ValidateOrderedRange(min, max, component.Value, valueNoun);
+        IComponentBindingTarget? bindingTarget = component as IComponentBindingTarget;
+        var value = bindingTarget?.HasBinding(ValueProperty) == true ? null : component.Value;
+
+        OrderedRange.Validate(min, max, value, valueNoun);
         component.Min = min;
         component.Max = max;
-        (component as IComponentBindingTarget)?.RemoveNonOptionalBinding(IBoundedInputComponent.MinProperty);
-        (component as IComponentBindingTarget)?.RemoveNonOptionalBinding(IBoundedInputComponent.MaxProperty);
+        bindingTarget?.RemoveNonOptionalBinding(IBoundedInputComponent.MinProperty);
+        bindingTarget?.RemoveNonOptionalBinding(IBoundedInputComponent.MaxProperty);
         return component;
     }
 
     /// <summary>
-    /// Checks the bounds against each other only when both are set, and the value against each bound or, unset, the one the page
-    /// draws.
+    /// Checks the bounds against each other only when both are set, and the value against each bound or, when <paramref name="applyDefaults"/>
+    /// is enabled, the bound the page draws.
     /// </summary>
-    public static void ValidateOrderedRange(decimal? min, decimal? max, decimal? value, string valueNoun)
+    public static void ValidateOrderedRange(decimal? min, decimal? max, decimal? value, string valueNoun, bool applyDefaults = true)
     {
         OrderedRange.Validate(min, max, null, valueNoun);
-        OrderedRange.Validate(min ?? IOrderedRangeComponent.DefaultMin, null, value, valueNoun);
-        OrderedRange.Validate(null, max ?? IOrderedRangeComponent.DefaultMax, value, valueNoun);
+        OrderedRange.Validate(applyDefaults ? min ?? IOrderedRangeComponent.DefaultMin : min, null, value, valueNoun);
+        OrderedRange.Validate(null, applyDefaults ? max ?? IOrderedRangeComponent.DefaultMax : max, value, valueNoun);
     }
 }

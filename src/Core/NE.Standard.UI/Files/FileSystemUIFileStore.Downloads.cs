@@ -309,20 +309,20 @@ internal sealed partial class FileSystemUIFileStore
     }
 
     /// <inheritdoc />
-    public async Task<bool> TryDeliverDownloadAsync(string sessionId, string token, string destinationPath, CancellationToken cancellationToken = default)
+    public Task<UIClaimedDownload?> ClaimDownloadAsync(string sessionId, string token, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
-        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
 
         cancellationToken.ThrowIfCancellationRequested();
 
         StoredDownload? stored;
+        string? claimedFullPath = null;
 
         lock (_downloadsSync)
         {
             if (!_downloads.Remove((sessionId, token), out stored))
-                return false;
+                return Task.FromResult<UIClaimedDownload?>(null);
 
             _downloadCount--;
 
@@ -330,8 +330,81 @@ internal sealed partial class FileSystemUIFileStore
             {
                 _downloadSize -= stored.Size;
                 ReleaseDownloadBytesNoLock(sessionId, stored.Charged);
+
+                if (stored.Path is { } rawPath)
+                {
+                    claimedFullPath = Path.GetFullPath(rawPath);
+                    _ = _claimedDownloadPaths.Add(claimedFullPath);
+                }
             }
         }
+
+        if (stored.Producer is null && (claimedFullPath is null || !File.Exists(claimedFullPath)))
+        {
+            if (claimedFullPath is not null)
+                UnclaimDownloadPath(claimedFullPath);
+
+            return Task.FromResult<UIClaimedDownload?>(null);
+        }
+
+        UIClaimedDownload claimed = new(
+            stored.FileName,
+            stored.ContentType,
+            async (destinationPath, ct) =>
+            {
+                try
+                {
+                    return await DeliverClaimedDownloadAsync(stored, destinationPath, ct).ConfigureAwait(false);
+                }
+                finally
+                {
+                    if (claimedFullPath is not null)
+                        UnclaimDownloadPath(claimedFullPath);
+                }
+            },
+            () =>
+            {
+                if (stored.Producer is not null)
+                {
+                    stored.Lease?.Release();
+                }
+                else if (claimedFullPath is not null)
+                {
+                    UnclaimDownloadPath(claimedFullPath);
+                    Delete(claimedFullPath);
+                }
+
+                return ValueTask.CompletedTask;
+            }
+        );
+
+        return Task.FromResult<UIClaimedDownload?>(claimed);
+    }
+
+    private void UnclaimDownloadPath(string fullPath)
+    {
+        lock (_downloadsSync)
+            _ = _claimedDownloadPaths.Remove(fullPath);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> TryDeliverDownloadAsync(string sessionId, string token, string destinationPath, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
+
+        UIClaimedDownload? claimed = await ClaimDownloadAsync(sessionId, token, cancellationToken).ConfigureAwait(false);
+        if (claimed is null)
+            return false;
+
+        await using (claimed.ConfigureAwait(false))
+            return (await claimed.DeliverToAsync(destinationPath, cancellationToken).ConfigureAwait(false)).Delivered;
+    }
+
+    private static async Task<(bool Delivered, long BytesWritten)> DeliverClaimedDownloadAsync(StoredDownload stored, string destinationPath, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
 
         var fullDestination = Path.GetFullPath(destinationPath);
         var directory = Path.GetDirectoryName(fullDestination);
@@ -340,29 +413,29 @@ internal sealed partial class FileSystemUIFileStore
 
         if (stored.Producer is not null)
         {
-            await WriteProducerAtomicallyAsync(stored.Producer, stored.Lease!, fullDestination, cancellationToken).ConfigureAwait(false);
-            return true;
+            var producedBytes = await WriteProducerAtomicallyAsync(stored.Producer, stored.Lease!, fullDestination, cancellationToken).ConfigureAwait(false);
+            return (true, producedBytes);
         }
 
         if (stored.Path is null)
-            return false;
+            return (false, 0);
 
         var fullSource = Path.GetFullPath(stored.Path);
         if (string.Equals(fullSource, fullDestination, StringComparison.OrdinalIgnoreCase))
-            return File.Exists(fullSource);
+            return File.Exists(fullSource) ? (true, stored.Size) : (false, 0);
 
         try
         {
             File.Move(fullSource, fullDestination, overwrite: true);
-            return true;
+            return (true, stored.Size);
         }
         catch (FileNotFoundException)
         {
-            return false;
+            return (false, 0);
         }
         catch (DirectoryNotFoundException)
         {
-            return false;
+            return (false, 0);
         }
         catch (UnauthorizedAccessException)
         {
@@ -377,24 +450,28 @@ internal sealed partial class FileSystemUIFileStore
         }
         catch (IOException)
         {
-            return await CopyCrossVolumeAtomicallyAsync(fullSource, fullDestination, cancellationToken).ConfigureAwait(false);
+            var copied = await CopyCrossVolumeAtomicallyAsync(fullSource, fullDestination, cancellationToken).ConfigureAwait(false);
+            return copied ? (true, stored.Size) : (false, 0);
         }
     }
 
-    private static async Task WriteProducerAtomicallyAsync(Func<Stream, CancellationToken, ValueTask> producer, DownloadLease lease, string fullDestination, CancellationToken cancellationToken)
+    private static async Task<long> WriteProducerAtomicallyAsync(Func<Stream, CancellationToken, ValueTask> producer, DownloadLease lease, string fullDestination, CancellationToken cancellationToken)
     {
         var tempPath = CreateSiblingTempPath(fullDestination);
 
         try
         {
+            long written;
             FileStream destination = new(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileBufferSize, AsyncSequentialOptions);
             await using (destination.ConfigureAwait(false))
             {
                 using LeaseWriteStream bounded = new(destination, lease);
                 await producer(bounded, cancellationToken).ConfigureAwait(false);
+                written = bounded.Length;
             }
 
             File.Move(tempPath, fullDestination, overwrite: true);
+            return written;
         }
         catch
         {

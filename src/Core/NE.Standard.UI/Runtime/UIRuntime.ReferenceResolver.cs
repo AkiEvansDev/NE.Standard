@@ -5,6 +5,7 @@ using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Items;
 using NE.Standard.UI.Compilation;
+using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Items;
 using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Shell.Runtime;
@@ -148,18 +149,18 @@ internal sealed partial class UIRuntime : IUIReferenceResolver
         {
             ClientEffect resolved = effect.Resolve(this);
 
-            EnsureRuntimeEffectFits(effect);
+            EnsureRuntimeEffectFits(resolved);
 
             if (resolved is RenameItemEffect { ResolvedTarget: { } target } rename)
                 NoteOpenedRename(target, rename.Key ?? string.Empty);
 
             return resolved;
         }
-        catch (Exception exception) when (effect is ShowNotificationEffect)
+        catch (Exception exception) when (effect is ShowNotificationEffect or ShowSystemNotificationEffect)
         {
             // Its words still show, without the button: the toast is the reader's answer, its action only an offer.
             TryLog(exception, static (logger, failure) => Log.RuntimeResolutionFailed(logger, failure, "notification's action", nameof(ResolveRuntimeEffect)));
-            return effect;
+            return effect is ShowNotificationEffect toast ? toast.WithoutAction() : ((ShowSystemNotificationEffect)effect).WithoutAction();
         }
         catch (Exception exception)
         {
@@ -171,25 +172,32 @@ internal sealed partial class UIRuntime : IUIReferenceResolver
 
     /// <summary>
     /// Refuses an effect aimed at a component of a kind it cannot act on (<see cref="UIEffectTargets"/>), a language switch to a
-    /// language the application does not translate into, which the page's own report of it would be refused for, an insert of the
-    /// pressed row's key, which only an interaction has a press for, and a picture named in a row by fewer keys than the row's, which
-    /// the page would read off the first row.
+    /// language the application does not translate into, which the page's own report of it would be refused for, an effect reading the
+    /// pressed row (which only an interaction has a press for), and a component in a row addressed with missing, extra or non-key row parameters.
     /// </summary>
-    private void EnsureRuntimeEffectFits(ClientEffect effect)
+    private void EnsureRuntimeEffectFits(ClientEffect resolved)
     {
-        if (effect is SetLanguageEffect language && !_application.Translator.HasLanguage(language.Language))
+        if (resolved is SetLanguageEffect language && !_application.Translator.HasLanguage(language.Language))
             throw new InvalidOperationException($"Language '{language.Language}' is not one the application translates into.");
 
-        if (effect is InsertTextEffect { Text: null })
-            throw new InvalidOperationException("An insert of the pressed row's key runs in an interaction: a command's answer comes from no row's press. Insert the key as text.");
+        if (resolved.RequiresPressedRow)
+            throw new InvalidOperationException($"Client effect '{resolved.Kind}' reads the pressed row and can only run in a row interaction, not from a server command.");
 
-        if (effect is ShowImageEffect { Target: { } picture } && View.Graph.TryGetComponentId(picture.Id, out UIComponentId pictureId)
-            && picture.DynamicParameters.Length < View.Graph.GetItemScopes(pictureId).Count)
+        if (resolved.ResolvedComponentAddress is UIComponentAddress address)
         {
-            throw new InvalidOperationException($"Component '{picture.Id}' stands in a row, which the picture names by fewer keys than the row's: pass the row's keys to ShowImageEffect.Of.");
-        }
+            UIComponentNode node = View.Graph.GetRequired(address.Id);
 
-        if (effect is TargetedClientEffect targeted && View.Graph.TryGetComponentId(targeted.Target.Id, out UIComponentId componentId))
-            UIEffectTargets.EnsureFits(effect, targeted.Target.Id, View.Graph.GetRequired(componentId).TypeKey);
+            if (address.DynamicParameters.Length != node.ContextParameterCount)
+                throw new InvalidOperationException($"Component '{node.AuthoringId}' requires {node.ContextParameterCount} row key(s), but effect '{resolved.Kind}' supplied {address.DynamicParameters.Length}.");
+
+            for (var i = 0; i < address.DynamicParameters.Length; i++)
+            {
+                if (!UIRowKeys.IsKey(address.DynamicParameters[i]))
+                    throw new InvalidOperationException($"Component '{node.AuthoringId}' stands in a row, which effect '{resolved.Kind}' must address by non-empty string row keys.");
+            }
+
+            if (resolved is TargetedClientEffect)
+                UIEffectTargets.EnsureFits(resolved, node.AuthoringId, node.TypeKey);
+        }
     }
 }

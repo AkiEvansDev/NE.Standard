@@ -21,6 +21,7 @@ using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.BuiltIns.Models;
 using NE.Standard.UI.Components.BuiltIns.Navigation;
 using NE.Standard.UI.Components.BuiltIns.Templates;
+using NE.Standard.UI.Components.Foundation;
 using NE.Standard.UI.Components.Foundation.Items;
 using NE.Standard.UI.Controllers;
 using NE.Standard.UI.Hosting;
@@ -1154,6 +1155,62 @@ public sealed class UIComponentGateTests
         Assert.Null(controller.DropNodes[9].DropTarget);
     }
 
+    [Fact]
+    public async Task DisabledOrCollapsedCompositeTreeAndTableRowsRefuseChoiceRowCommandsAndCellActions()
+    {
+        using UITestHost testHost = CreateHost();
+        RuntimeResolution resolution = await UITestHostFactory.AttachRuntimeAsync(testHost.Host, "/composite-row-gates", "tab-1");
+        UITestCompositeRowGateController controller = Assert.IsType<UITestCompositeRowGateController>(resolution.Runtime!.Controller);
+        UIComponentId cellButton = resolution.CompiledView.Graph.GetRequiredComponentId("table-cell-btn");
+
+        foreach (var closedNode in new[] { "disabled-node", "collapsed-node", "locked-kind", "fallback-locked" })
+        {
+            ServerChangeSet refusedTreeChoice = await WriteAsync(testHost, resolution, "composite-tree", ISelectedKeyComponent.SelectedKeyProperty, [], closedNode);
+            Assert.Null(controller.ChosenNode);
+            _ = Assert.Single(refusedTreeChoice.Updates.OfType<ServerValueUIUpdate>());
+
+            Assert.True((await RaiseCommandAsync(testHost, resolution, nameof(UITestCompositeRowGateController.ClickNode), closedNode)).Refused, closedNode);
+            Assert.True((await RaiseCommandAsync(testHost, resolution, nameof(UITestCompositeRowGateController.OpenNode), closedNode)).Refused, closedNode);
+            Assert.True((await RaiseCommandAsync(testHost, resolution, nameof(UITestCompositeRowGateController.RemoveNode), closedNode)).Refused, closedNode);
+        }
+
+        _ = await WriteAsync(testHost, resolution, "composite-tree", ISelectedKeyComponent.SelectedKeyProperty, [], "open-node");
+        Assert.Equal("open-node", controller.ChosenNode);
+        Assert.True((await RaiseCommandAsync(testHost, resolution, nameof(UITestCompositeRowGateController.ClickNode), "open-node")).Command.Success);
+
+        ServerChangeSet refusedTableChoice = await WriteAsync(testHost, resolution, "composite-table", ISelectedKeyComponent.SelectedKeyProperty, [], "disabled-row");
+        Assert.Null(controller.ChosenRow);
+        _ = Assert.Single(refusedTableChoice.Updates.OfType<ServerValueUIUpdate>());
+
+        Assert.True((await RaiseCommandAsync(testHost, resolution, nameof(UITestCompositeRowGateController.ClickTableRow), "disabled-row")).Refused);
+        Assert.True((await RaiseAsync(testHost, resolution, cellButton, ["disabled-row"])).Refused);
+        Assert.Equal(["node:open-node"], controller.Ran);
+
+        _ = await WriteAsync(testHost, resolution, "composite-table", ISelectedKeyComponent.SelectedKeyProperty, [], "open-row");
+        Assert.Equal("open-row", controller.ChosenRow);
+        Assert.True((await RaiseAsync(testHost, resolution, cellButton, ["open-row"])).Command.Success);
+        Assert.Equal(["node:open-node", "cell:open-row"], controller.Ran);
+    }
+
+    [Fact]
+    public async Task RootScopedTreeNodeFlagEvaluatesTreeDropWithoutParameterCountMismatch()
+    {
+        using UITestHost testHost = CreateHost();
+        RuntimeResolution resolution = await UITestHostFactory.AttachRuntimeAsync(testHost.Host, "/composite-row-gates", "tab-1");
+        UITestCompositeRowGateController controller = Assert.IsType<UITestCompositeRowGateController>(resolution.Runtime!.Controller);
+        UIComponentId dropNode = Root(resolution, "root-flag-tree", UIComponentSlotKind.TemplateVariant, TemplateNames.Node);
+
+        controller.AllowFolderDrops = false;
+        ServerChangeSet refused = await WriteAsync(testHost, resolution, dropNode, TreeNodeComponent.DropTargetProperty, ["leaf"], "target");
+        Assert.Null(controller.RootFlagNodes[1].DropTarget);
+        _ = Assert.Single(refused.Updates.OfType<ServerValueUIUpdate>());
+
+        controller.AllowFolderDrops = true;
+        ServerChangeSet accepted = await WriteAsync(testHost, resolution, dropNode, TreeNodeComponent.DropTargetProperty, ["leaf"], "target");
+        Assert.Empty(accepted.Updates.OfType<ServerValueUIUpdate>());
+        Assert.Equal("target", controller.RootFlagNodes[1].DropTarget);
+    }
+
     private static UITestHost CreateHost(ILogger<UIHost>? logger = null, Action<UISecurityOptions>? security = null)
         => UITestHostFactory.Create(
             configureServices: null,
@@ -1165,6 +1222,7 @@ public sealed class UIComponentGateTests
                 _ = application.Route<UITestGateView, UITestGateController>("/gates");
                 _ = application.Route<UITestAbilityGateView, UITestAbilityGateController>("/ability-gates");
                 _ = application.Route<UITestHostSwitchGateView, UITestHostSwitchGateController>("/host-switch-gates");
+                _ = application.Route<UITestCompositeRowGateView, UITestCompositeRowGateController>("/composite-row-gates");
             },
             logger
         );
@@ -1245,4 +1303,100 @@ public sealed class UIComponentGateTests
             TestContext.Current.CancellationToken
         );
     }
+}
+
+internal sealed partial class UITestCompositeRowGateController : UIControllerBase
+{
+    [RecursiveMember(false)]
+    public RecursiveCollection<TreeNode> Nodes { get; } =
+    [
+        new TreeNode { Id = "open-node", Title = "Open" },
+        new TreeNode { Id = "disabled-node", Title = "Disabled", Enabled = false },
+        new TreeNode { Id = "collapsed-node", Title = "Collapsed", Visibility = UIVisibility.Collapsed },
+        new TreeNode { Id = "locked-kind", Title = "Locked Kind", Kind = "locked" },
+        new TreeNode { Id = "fallback-locked", Title = "Fallback Locked", Kind = "fallback-locked", Enabled = null }
+    ];
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<TextItem> Rows { get; } =
+    [
+        new TextItem { Id = "open-row", Title = "Open Row" },
+        new TextItem { Id = "disabled-row", Title = "Disabled Row", Enabled = false }
+    ];
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<TreeNode> RootFlagNodes { get; } =
+    [
+        new TreeNode { Id = "target", Title = "Target" },
+        new TreeNode { Id = "leaf", Title = "Leaf" }
+    ];
+
+    [RecursiveMember]
+    public partial string? ChosenNode { get; set; }
+
+    [RecursiveMember]
+    public partial string? ChosenRow { get; set; }
+
+    [RecursiveMember]
+    public partial bool AllowFolderDrops { get; set; }
+
+    public List<string> Ran { get; } = [];
+
+    [UICommand]
+    internal void ClickNode(string id)
+        => Ran.Add($"node:{id}");
+
+    [UICommand]
+    internal void OpenNode(string id)
+        => Ran.Add($"open:{id}");
+
+    [UICommand]
+    internal void RemoveNode(string id)
+        => Ran.Add($"remove:{id}");
+
+    [UICommand]
+    internal void ClickTableRow(string id)
+        => Ran.Add($"row:{id}");
+
+    [UICommand]
+    internal void ClickTableCell(string id)
+        => Ran.Add($"cell:{id}");
+}
+
+internal sealed class UITestCompositeRowGateView : UIViewBase, IUIViewDefinition
+{
+    public static string ViewKey => "test.composite-row-gates";
+
+    protected override IVisualComponent CreateContent()
+        => new ContainerComponent()
+            .AddChild(new TreeComponent("composite-tree")
+                .BindItems(nameof(UITestCompositeRowGateController.Nodes))
+                .SetSelectionMode(UISelectionMode.One)
+                .BindSelectedKey(nameof(UITestCompositeRowGateController.ChosenNode))
+                .SetRemovable(true)
+                .AddNodeKind("locked", new TreeNodeComponent().BindText().SetEnabled(false))
+                .AddNodeKind("fallback-locked", static node => _ = node.SetEnabled(false))
+                .OnItemClickWithItemKey(nameof(UITestCompositeRowGateController.ClickNode))
+                .OnItemOpenWithItemKey(nameof(UITestCompositeRowGateController.OpenNode))
+                .OnItemRemoveWithItemKey(nameof(UITestCompositeRowGateController.RemoveNode))
+            )
+            .AddChild(new TableComponent("composite-table")
+                .BindItems(nameof(UITestCompositeRowGateController.Rows))
+                .SetSelectionMode(UISelectionMode.One)
+                .BindSelectedKey(nameof(UITestCompositeRowGateController.ChosenRow))
+                .OnItemClickWithItemKey(nameof(UITestCompositeRowGateController.ClickTableRow))
+                .AddColumn("Title", new TextComponent().BindTitle(nameof(TextItem.Title), UIBindingScope.Relative), key: "title")
+                .AddColumn(
+                    "Action",
+                    new ButtonComponent("table-cell-btn")
+                        .SetTitle("Run")
+                        .OnClick(nameof(UITestCompositeRowGateController.ClickTableCell), UIAction.ArgCurrentItemKey("id")),
+                    key: "act"
+                )
+            )
+            .AddChild(new TreeComponent("root-flag-tree")
+                .BindItems(nameof(UITestCompositeRowGateController.RootFlagNodes))
+                .SetDraggable(true)
+                .ConfigureDefaultNode(static node => _ = node.Bind(TreeNodeComponent.IsFolderProperty, nameof(UITestCompositeRowGateController.AllowFolderDrops), UIBindingScope.Root))
+            );
 }

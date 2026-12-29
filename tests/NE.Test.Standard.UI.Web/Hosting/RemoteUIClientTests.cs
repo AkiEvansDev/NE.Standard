@@ -148,7 +148,7 @@ public sealed partial class RemoteUIClientTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -244,7 +244,7 @@ public sealed partial class RemoteUIClientTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -289,7 +289,7 @@ public sealed partial class RemoteUIClientTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -324,7 +324,7 @@ public sealed partial class RemoteUIClientTests
         }
         finally
         {
-            await defaultApp.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(defaultApp);
         }
 
         WebApplication prodApp = WebTestHostStart.Build<TestWebStartup, TestUIStartup>(
@@ -365,7 +365,7 @@ public sealed partial class RemoteUIClientTests
         }
         finally
         {
-            await prodApp.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(prodApp);
         }
     }
 
@@ -425,7 +425,7 @@ public sealed partial class RemoteUIClientTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -476,7 +476,7 @@ public sealed partial class RemoteUIClientTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -509,6 +509,7 @@ public sealed partial class RemoteUIClientTests
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
         _ = builder.WebHost.UseTestServer();
         _ = builder.Services.Configure<ConnectionOptions>(static connections => connections.DisconnectTimeout = TimeSpan.FromMinutes(2));
+        WebTestHostStart.TrackHubConnections(builder.Services);
 
         UIServerStartupBuilder.Configure<TestServerStartup, TestUIStartup>(builder.Services);
 

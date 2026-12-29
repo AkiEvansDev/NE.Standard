@@ -156,10 +156,14 @@ public abstract class ButtonRendererBase : WebComponentRendererBase
     /// The same label inside <paramref name="host"/> — the press a composite control draws inside its root, which is what takes the name.
     /// </summary>
     public static void RenderButtonLabel(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder host)
-        => RenderButtonLabel(context, root, host, partsShown: null);
+        => RenderButtonLabel(context, root, host, partsShown: null, fallbackWordKey: null);
+
+    /// <summary>The label inside <paramref name="host"/> with an optional <paramref name="fallbackWordKey"/> when neither title nor tooltip names it.</summary>
+    public static void RenderButtonLabel(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder host, string? fallbackWordKey)
+        => RenderButtonLabel(context, root, host, partsShown: null, fallbackWordKey);
 
     /// <summary>The label with <paramref name="partsShown"/> run after its parts' own operations, as a text body's.</summary>
-    public static void RenderButtonLabel(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder host, WebDomOperation? partsShown)
+    public static void RenderButtonLabel(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder host, WebDomOperation? partsShown, string? fallbackWordKey = null)
         => RenderButtonLabel(context, root, host, partsShown is null ? DefaultLabelOptions : new WebTextBodyOptions
         {
             IncludeTextLayout = true,
@@ -167,7 +171,7 @@ public abstract class ButtonRendererBase : WebComponentRendererBase
             TooltipNamesHost = true,
             AlignsRoot = true,
             PartsShownOperation = partsShown
-        });
+        }, fallbackWordKey);
 
     /// <summary>The label with custom <paramref name="bodyOptions"/> and an optional <paramref name="fallbackWordKey"/> when neither title nor tooltip names it.</summary>
     public static void RenderButtonLabel(WebRenderContext context, IHtmlElementBuilder root, IHtmlElementBuilder host, WebTextBodyOptions bodyOptions, string? fallbackWordKey = null)
@@ -204,7 +208,7 @@ public abstract class ButtonRendererBase : WebComponentRendererBase
 
             if (untitled && !string.IsNullOrWhiteSpace(derivedName))
                 _ = host.Attribute("aria-label", derivedName);
-            else if (untitled && fallbackWordKey is not null && tooltipTitleKind != WebRenderValueKind.Binding && tooltipKind != WebRenderValueKind.Binding)
+            else if (untitled && titled != WebRenderValueKind.Binding && fallbackWordKey is not null && tooltipTitleKind != WebRenderValueKind.Binding && tooltipKind != WebRenderValueKind.Binding)
                 WebWords.Write(context, host, "aria-label", fallbackWordKey);
         }
 

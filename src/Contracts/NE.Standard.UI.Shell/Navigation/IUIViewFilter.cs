@@ -8,7 +8,7 @@ namespace NE.Standard.UI.Shell.Navigation;
 /// Intercepts the resolution of a view, so a route can carry cross-cutting behaviour of its own.
 /// </summary>
 /// <remarks>
-/// Ordered by <see cref="IUIFilter{TContext}.Order"/>, ties broken by attachment: global, then view, then controller.
+/// Ordered by <see cref="IUIFilter{TContext}.Order"/>, ties broken by attachment: global, then view, then controller, then route.
 /// </remarks>
 [SuppressMessage("Design", "CA1040:Avoid empty interfaces", Justification = "Names the view side of IUIFilter, which an attribute implements and the pipeline collects.")]
 public interface IUIViewFilter : IUIFilter<UIViewFilterContext>;

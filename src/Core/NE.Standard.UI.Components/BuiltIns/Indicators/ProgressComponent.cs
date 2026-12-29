@@ -76,7 +76,13 @@ public abstract partial class ProgressComponent<T>(string? id = null) : VisualCo
     /// </summary>
     public T SetValue(decimal value)
     {
-        OrderedRangeComponentExtensions.ValidateOrderedRange(HasBinding(MinProperty) ? null : Min, HasBinding(MaxProperty) ? null : Max, value, "progress value");
+        OrderedRangeComponentExtensions.ValidateOrderedRange(
+            HasBinding(MinProperty) ? null : Min,
+            HasBinding(MaxProperty) ? null : Max,
+            value,
+            "progress value",
+            applyDefaults: false
+        );
 
         Value = value;
         RemoveNonOptionalBinding(ValueProperty);
@@ -105,7 +111,13 @@ public abstract partial class ProgressComponent<T>(string? id = null) : VisualCo
     /// Checks the bounds and the value as they stand, by the setters' own rule.
     /// </summary>
     public void ValidateConfiguration()
-        => OrderedRangeComponentExtensions.ValidateOrderedRange(HasBinding(MinProperty) ? null : Min, HasBinding(MaxProperty) ? null : Max, Value, "progress value");
+        => OrderedRangeComponentExtensions.ValidateOrderedRange(
+            HasBinding(MinProperty) ? null : Min ?? IOrderedRangeComponent.DefaultMin,
+            HasBinding(MaxProperty) ? null : Max ?? IOrderedRangeComponent.DefaultMax,
+            HasBinding(ValueProperty) ? null : Value,
+            "progress value",
+            applyDefaults: false
+        );
 }
 
 /// <summary>

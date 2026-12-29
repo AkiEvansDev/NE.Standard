@@ -65,4 +65,10 @@ public interface ITemplatedComponent : IVisualComponent
     /// variant's nested collections a row holds.
     /// </remarks>
     IReadOnlyDictionary<string, string> CompositeSlotKeyProperties { get; }
+
+    /// <summary>
+    /// The composite slot base keys (such as an expandable detail panel or an inline cell editor) that are mounted on demand rather than
+    /// worn passively by every row at rest.
+    /// </summary>
+    IReadOnlySet<string> OnDemandCompositeSlots => System.Collections.Frozen.FrozenSet<string>.Empty;
 }

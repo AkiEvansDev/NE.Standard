@@ -100,7 +100,7 @@ public sealed partial class RemoteBatchTwoIntegrationTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -142,7 +142,7 @@ public sealed partial class RemoteBatchTwoIntegrationTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -200,7 +200,7 @@ public sealed partial class RemoteBatchTwoIntegrationTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -286,7 +286,7 @@ public sealed partial class RemoteBatchTwoIntegrationTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 

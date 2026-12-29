@@ -5,6 +5,22 @@ using NE.Standard.UI.Primitives.Localization;
 
 namespace NE.Standard.UI.Abstractions.Interaction;
 
+/// <summary>Distinguishes validation rule slots that share an underlying comparison operator when merging <c>SetDefaults</c> rules.</summary>
+public enum UIValidationRuleKind
+{
+    /// <summary>A general operator/value comparison rule.</summary>
+    Comparison = 0,
+
+    /// <summary>A minimum character length rule (<c>MinLength</c>).</summary>
+    MinLength = 1,
+
+    /// <summary>A maximum character length rule (<c>MaxLength</c>).</summary>
+    MaxLength = 2,
+
+    /// <summary>A custom regular-expression pattern rule (<c>Regex</c>).</summary>
+    Regex = 3
+}
+
 /// <summary>Describes a validation rule for a UI value.</summary>
 /// <remarks>
 /// The message is translatable as <see cref="UIValidationMessage.Message"/> is: a text is looked up as a plain value on a
@@ -38,6 +54,7 @@ public readonly record struct UIValidationRule
         Value = value;
         Severity = severity;
         Message = message;
+        Kind = @operator == UIComparisonOperator.Regex ? UIValidationRuleKind.Regex : UIValidationRuleKind.Comparison;
     }
 
     /// <summary>
@@ -78,6 +95,11 @@ public readonly record struct UIValidationRule
     /// Gets the validation severity.
     /// </summary>
     public UIValidationSeverity Severity { get; }
+
+    /// <summary>
+    /// Gets the semantic slot of the validation rule used when merging inherited <c>SetDefaults</c> validations.
+    /// </summary>
+    public UIValidationRuleKind Kind { get; init; }
 
     /// <summary>
     /// Gets the validation message shown when the rule fails: the author's text (<see cref="UIPhrase.IsText"/>) or a phrase.

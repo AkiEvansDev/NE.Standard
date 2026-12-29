@@ -382,12 +382,17 @@ internal sealed partial class UIRuntime
             return;
         }
 
-        if (_pendingFullResync || _changeBuffer.Count == 0)
+        if (_pendingFullResync)
         {
-            // A write that changed nothing has no update to mark; kept, it could hold back a later value, and repeated it would
-            // pile up.
             _heldValues.Clear();
+            return;
+        }
 
+        if (_changeBuffer.Count == 0)
+        {
+            // An async source write mutates outside _stateLock, so an interleaved turn may have drained its change into
+            // _pendingUpdates before HoldWrittenValueNoLock ran; mark any matching queued update and clear the rest.
+            MarkHeldValuesNoLock();
             return;
         }
 
@@ -410,7 +415,7 @@ internal sealed partial class UIRuntime
         MarkHeldValuesNoLock();
     }
 
-    // The paths of the Sets and Resets a compaction has kept so far, from the newest; empty between compactions.
+    // The paths of the Sets a compaction has kept so far, from the newest; empty between compactions.
     private readonly HashSet<PathPrefix> _coveringPaths = [with(PathPrefixComparer.Instance)];
     private readonly Dictionary<PathPrefix, BulkCollectionStats> _bulkCollections = [with(PathPrefixComparer.Instance)];
     private readonly Dictionary<PathPrefix, int> _collapsedWholePrefixes = [with(PathPrefixComparer.Instance)];
@@ -463,8 +468,8 @@ internal sealed partial class UIRuntime
                 var slot = --first;
                 kept[slot] = change;
 
-                // A change a later one covers needs no entry: what it would cover, the later one covers too.
-                if (change.Kind is RecursiveChangeKind.Set or RecursiveChangeKind.Reset)
+                // A change a later Set covers needs no entry: what it would cover, the later Set covers too.
+                if (change.Kind == RecursiveChangeKind.Set)
                 {
                     var pathLength = path.Count;
 
@@ -474,7 +479,7 @@ internal sealed partial class UIRuntime
                     }
                     else
                     {
-                        if (change.Kind == RecursiveChangeKind.Set && pathLength <= 2 && IsPurePropertyPath(path))
+                        if (pathLength <= 2 && IsPurePropertyPath(path))
                             lastScalarSetPath = path;
 
                         _ = _coveringPaths.Add(new PathPrefix(path, pathLength));

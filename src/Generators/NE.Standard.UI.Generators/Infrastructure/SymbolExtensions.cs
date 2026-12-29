@@ -151,11 +151,17 @@ internal static class SymbolExtensions
 
     public static bool IsNullable(this ITypeSymbol type)
     {
+        if (type is ITypeParameterSymbol parameter)
+            return parameter.IsReferenceType && parameter.NullableAnnotation == NullableAnnotation.Annotated;
+
         if (!type.IsValueType)
             return type.NullableAnnotation == NullableAnnotation.Annotated;
 
         return type is INamedTypeSymbol named && named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
     }
+
+    public static bool IsUnsupportedValueCarrierType(this ITypeSymbol type)
+        => type.IsRefLikeType || type.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer;
 
     public static bool IsNonNullableReferenceType(this ITypeSymbol type)
         => !type.IsValueType && type.TypeKind != TypeKind.TypeParameter && type.NullableAnnotation == NullableAnnotation.NotAnnotated;
@@ -166,12 +172,15 @@ internal static class SymbolExtensions
     public static string ToGlobalNonNullableTypeDisplayString(this ITypeSymbol type)
         => type
             .WithNullableAnnotation(NullableAnnotation.NotAnnotated)
-            .ToDisplayString(SymbolDisplayFormats.GlobalNonNullableType);
+            .ToDisplayString(SymbolDisplayFormats.GlobalType);
 
     public static string ToPatternTypeDisplayString(this ITypeSymbol type)
     {
+        if (type.TypeKind == TypeKind.Dynamic)
+            return "object";
+
         if (type is INamedTypeSymbol named && named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T && named.TypeArguments.Length == 1)
-            return named.TypeArguments[0].ToDisplayString(SymbolDisplayFormats.GlobalNonNullableType);
+            return named.TypeArguments[0].ToDisplayString(SymbolDisplayFormats.GlobalType);
 
         return type.ToGlobalNonNullableTypeDisplayString();
     }

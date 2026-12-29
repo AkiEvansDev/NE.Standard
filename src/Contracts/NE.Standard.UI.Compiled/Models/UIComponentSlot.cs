@@ -32,4 +32,10 @@ public sealed class UIComponentSlot
     /// variant a row wears; null for every other slot.
     /// </summary>
     public string? KeyProperty { get; init; }
+
+    /// <summary>
+    /// Whether this composite template variant is mounted on demand (such as a row detail panel or an inline cell editor) rather than
+    /// worn passively by every row at rest.
+    /// </summary>
+    public bool IsOnDemand { get; init; }
 }

@@ -18,7 +18,7 @@ installFakeDom({
     }
 });
 
-const { createPopups } = await import("../src/interactions/popup-service.ts");
+const { createPopups, closeOwnedPopups } = await import("../src/interactions/popup-service.ts");
 const popups = createPopups({ findEveryComponent: () => [] });
 
 function scene(ownerClasses = ""): { anchor: FakeElement; popup: FakeElement; outside: FakeElement } {
@@ -84,4 +84,28 @@ test("a close the package asks for itself raises no dismissal", async () => {
     await Promise.resolve();
 
     assert.deepEqual(reasons, []);
+});
+
+test("closeOwnedPopups closes an SVG-anchored popup that opened with itself as owner", async () => {
+    const popup = FakeElement.of("ui-chart-tooltip");
+    const reasons: string[] = [];
+    const svgAnchor = real<Element>({
+        isConnected: true,
+        parentElement: real(fakeDocument.body),
+        contains: () => false,
+        closest: () => null,
+        matches: () => false,
+        hasAttribute: () => false,
+        getClientRects: () => [{ left: 10, top: 10, width: 20, height: 20 }],
+        getBoundingClientRect: () => ({ left: 10, top: 10, right: 30, bottom: 30, width: 20, height: 20, x: 10, y: 10, toJSON: () => ({}) })
+    });
+
+    fakeDocument.body.replaceChildren(popup);
+    popups.open(svgAnchor, real(popup), { placement: "top-start", gap: 4, onDismiss: reason => reasons.push(reason) });
+    assert.equal(popups.isHolding(real(popup)), true);
+
+    closeOwnedPopups();
+    assert.equal(popups.isHolding(real(popup)), false);
+    await Promise.resolve();
+    assert.deepEqual(reasons, ["owner"]);
 });

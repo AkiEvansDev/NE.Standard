@@ -82,16 +82,24 @@ internal sealed partial class UIViewCompilationContext
     {
         try
         {
-            if (component is ITextLengthComponent text)
+            if (component is ITextLengthComponent text && FindBinding(component, ITextLengthComponent.MaxLengthProperty) is null)
                 TextLengthComponentExtensions.ValidateMaxLength(text.MaxLength);
+
+            if (component is IDebounceInputComponent debounce && FindBinding(component, IDebounceInputComponent.DebounceMillisecondsProperty) is null)
+                DebounceInputComponentExtensions.ValidateDebounceMilliseconds(debounce.DebounceMilliseconds);
+
+            if (component is IParagraphComponent { MaxLines: int maxLines } && FindBinding(component, IParagraphComponent.MaxLinesProperty) is null)
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxLines, nameof(IParagraphComponent.MaxLines));
 
             if (component is ITextEntryInputComponent textEntry)
             {
                 TextEntryInputComponentExtensions.ValidateTriggers(textEntry.Triggers, component.Id);
-                TextEntryInputComponentExtensions.ValidateTriggerItems(textEntry.TriggerItems, component.Id);
+
+                if (FindBinding(component, ITextEntryInputComponent.TriggerItemsProperty) is null)
+                    TextEntryInputComponentExtensions.ValidateTriggerItems(textEntry.TriggerItems, component.Id);
             }
 
-            if (component is IMaxFileSizeComponent file)
+            if (component is IMaxFileSizeComponent file && FindBinding(component, IMaxFileSizeComponent.MaxFileSizeProperty) is null)
                 MaxFileSizeComponentExtensions.ValidateMaxFileSize(file.MaxFileSize);
 
             if (component is IConfigurationValidatedComponent validated)
@@ -120,7 +128,14 @@ internal sealed partial class UIViewCompilationContext
             if (slot.Kind == UIComponentSlotKind.Child && component is IGridTracksComponent tracks && slot.Root is IGridSplitterComponent splitter)
                 ValidateGridSplitter(tracks, splitter);
 
-            AddSlot(component, slot.Root, slot.Kind, slot.Key, slot.Kind == UIComponentSlotKind.TemplateVariant ? GetCompositeKeyProperty((ITemplatedComponent)component, slot.Key!) : null);
+            AddSlot(
+                component,
+                slot.Root,
+                slot.Kind,
+                slot.Key,
+                slot.Kind == UIComponentSlotKind.TemplateVariant ? GetCompositeKeyProperty((ITemplatedComponent)component, slot.Key!) : null,
+                slot.Kind == UIComponentSlotKind.TemplateVariant && IsOnDemandCompositeSlot((ITemplatedComponent)component, slot.Key!)
+            );
         }
     }
 
@@ -133,7 +148,15 @@ internal sealed partial class UIViewCompilationContext
         return templated.CompositeSlotKeyProperties.GetValueOrDefault(baseKey);
     }
 
-    private void AddSlot(IVisualComponent owner, IVisualComponent root, UIComponentSlotKind kind, string? key, string? keyProperty = null)
+    private static bool IsOnDemandCompositeSlot(ITemplatedComponent templated, string key)
+    {
+        var colon = key.IndexOf(':', StringComparison.Ordinal);
+        var baseKey = colon < 0 ? key : key[..colon];
+
+        return templated.OnDemandCompositeSlots.Contains(baseKey);
+    }
+
+    private void AddSlot(IVisualComponent owner, IVisualComponent root, UIComponentSlotKind kind, string? key, string? keyProperty = null, bool isOnDemand = false)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(root);
@@ -146,7 +169,8 @@ internal sealed partial class UIViewCompilationContext
             OwnerComponentId = GetComponentId(owner.Id),
             RootComponentId = GetComponentId(root.Id),
             Key = key,
-            KeyProperty = keyProperty
+            KeyProperty = keyProperty,
+            IsOnDemand = isOnDemand
         };
 
         if (!_slotsByOwnerComponentId.TryGetValue(owner.Id, out List<UIComponentSlot>? ownerSlots))

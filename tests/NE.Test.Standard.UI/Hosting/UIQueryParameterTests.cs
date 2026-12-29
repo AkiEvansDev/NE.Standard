@@ -76,6 +76,24 @@ public sealed partial class UIQueryParameterTests
     }
 
     [Fact]
+    public async Task RepeatedScalarQueryParametersBindFirstValueMatchingTryGetParameter()
+    {
+        await using UITestApp app = CreateApp();
+        UITestPage page = await app.OpenAsync(
+            $"{CatalogueRoute}?tenant=acme&q=desk&q=sofa&page=3&page=9&tag=wood&tag=oak",
+            cancellationToken: TestContext.Current.CancellationToken
+        );
+
+        CatalogueQueryController controller = page.Controller<CatalogueQueryController>();
+
+        Assert.Equal("desk", controller.SearchQuery);
+        Assert.Equal(3, controller.Page);
+        Assert.Equal(["wood", "oak"], controller.Tags);
+        Assert.True(page.Navigation.TryGetParameter("q", out var navQuery) && navQuery == "desk");
+        Assert.True(page.Navigation.TryGetParameter<int>("page", out var navPage) && navPage == 3);
+    }
+
+    [Fact]
     public async Task CleanInitialLoadEmitsNoPageUpdateAndKeepsCleanAddress()
     {
         using UITestHost testHost = UITestHostFactory.Create(

@@ -193,7 +193,7 @@ public sealed class WebAssetScopingTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await _app.DisposeAsync().ConfigureAwait(false);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
 
         _folder.Dispose();
     }

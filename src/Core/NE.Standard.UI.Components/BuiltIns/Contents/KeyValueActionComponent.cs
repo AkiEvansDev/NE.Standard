@@ -89,6 +89,9 @@ public abstract partial class KeyValueActionComponent<T> : RowItemsComponentBase
     /// </summary>
     public bool HasActionClick { get; private set; }
 
+    private Action<DefaultRowTemplate>? _editingRowSetup;
+    private string[]? _editingButtonIds;
+
     /// <summary>
     /// Gets the input a row's value becomes while it is edited, when no typed variant is named by the row.
     /// </summary>
@@ -152,6 +155,17 @@ public abstract partial class KeyValueActionComponent<T> : RowItemsComponentBase
     /// </summary>
     public T SetActionTemplate(IButtonComponent template)
         => SetTemplateVariantCore(TemplateNames.Action, template);
+    /// <inheritdoc/>
+    protected override T SetTemplateVariantCore(string key, IVisualComponent visualTemplate)
+    {
+        T result = base.SetTemplateVariantCore(key, visualTemplate);
+
+        if (string.Equals(key, TemplateNames.Row, StringComparison.Ordinal) && visualTemplate is DefaultRowTemplate row)
+            _editingRowSetup?.Invoke(row);
+
+        return result;
+    }
+
     /// <summary>
     /// Sets the input every edited row opens with unless it names a typed variant; its value is bound to the row's draft.
     /// </summary>
@@ -214,22 +228,23 @@ public abstract partial class KeyValueActionComponent<T> : RowItemsComponentBase
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(saveCommand);
 
-        DefaultRowTemplate row = RowTemplate ?? throw new InvalidOperationException($"'{TypeKey}' has no row template to edit through.");
+        DefaultRowTemplate currentRow = RowTemplate ?? throw new InvalidOperationException($"'{TypeKey}' has no row template to edit through.");
 
-        _ = row.Bind(DefaultRowTemplate.EditingProperty, nameof(IKeyValueActionModel.ShowInput), UIBindingScope.Relative, UIBindingMode.TwoWay);
+        ClearEditingInteractions(currentRow, _editingButtonIds);
 
         if (ValueInputTemplate is null)
             _ = SetValueInputTemplate(new TextInputComponent());
 
         // The standard actions' words, the framework's own keys: the page translates them the way it translates any title.
         ButtonComponent pencil = new ButtonComponent()
+            .BindContext(nameof(IKeyValueActionModel.Action), UIBindingScope.Relative)
+            .BindItemState()
+            .BindTooltip()
             .SetVariant(UIButtonVariant.Ghost)
             .SetSize(UISize.Small)
             .SetTitle(UIStandardAction.Edit.Title);
 
-        if (editCommand is null)
-            _ = row.InteractOn(pencil.Id, EventNames.Click, DefaultRowTemplate.EditingProperty, true);
-        else
+        if (editCommand is not null)
             _ = pencil.OnClick(editCommand, UIAction.Offered(UIAction.ArgCurrentItemKey(EditArgumentName)));
 
         ButtonComponent save = new ButtonComponent()
@@ -243,7 +258,20 @@ public abstract partial class KeyValueActionComponent<T> : RowItemsComponentBase
             .SetSize(UISize.Small)
             .SetTitle(UIStandardAction.Cancel.Title);
 
-        _ = row.InteractOn(cancel.Id, EventNames.Click, DefaultRowTemplate.EditingProperty, false);
+        var buttonIds = new[] { pencil.Id, cancel.Id };
+        _editingButtonIds = buttonIds;
+        _editingRowSetup = row =>
+        {
+            ClearEditingInteractions(row, buttonIds);
+            _ = row.Bind(DefaultRowTemplate.EditingProperty, nameof(IKeyValueActionModel.ShowInput), UIBindingScope.Relative, UIBindingMode.TwoWay);
+
+            if (editCommand is null)
+                _ = row.InteractOn(pencil.Id, EventNames.Click, DefaultRowTemplate.EditingProperty, true);
+
+            _ = row.InteractOn(cancel.Id, EventNames.Click, DefaultRowTemplate.EditingProperty, false);
+        };
+
+        _editingRowSetup(currentRow);
 
         _ = SetTemplateVariantCore(TemplateNames.Action, pencil);
         _ = SetTemplateVariantCore(TemplateNames.EditAction, new StackPanelComponent()
@@ -256,6 +284,85 @@ public abstract partial class KeyValueActionComponent<T> : RowItemsComponentBase
         Editable = true;
 
         return Self;
+    }
+
+    private static void ClearEditingInteractions(DefaultRowTemplate? row, string[]? buttonIds)
+    {
+        if (row is null || buttonIds is not { Length: > 0 })
+            return;
+
+        for (var i = 0; i < buttonIds.Length; i++)
+            _ = row.Uninteract(buttonIds[i]);
+    }
+
+    /// <inheritdoc/>
+    protected override Action? SnapshotAuthoredState()
+    {
+        var ownEditable = Editable;
+        var ownHasActionClick = HasActionClick;
+        Action<DefaultRowTemplate>? ownEditingRowSetup = _editingRowSetup;
+        var ownEditingButtonIds = _editingButtonIds;
+        var ownHasCustomActionTemplate = HasAuthoredTemplateVariant(TemplateNames.Action);
+        var ownHasValueInputTemplate = HasAuthoredTemplateVariant(TemplateNames.ValueInput);
+
+        ClearEditingInteractions(RowTemplate, _editingButtonIds);
+        Editable = null;
+        HasActionClick = false;
+        _editingRowSetup = null;
+        _editingButtonIds = null;
+
+        Action? restoreBase = base.SnapshotAuthoredState();
+
+        return () =>
+        {
+            if (ownEditable == true)
+            {
+                if (!ownHasActionClick)
+                    ClearTemplateEvents(TemplateNames.Action);
+
+                ClearEditingInteractions(RowTemplate, _editingButtonIds);
+                _ = RowTemplate?.Unbind(DefaultRowTemplate.EditingProperty);
+                _editingRowSetup = null;
+                _editingButtonIds = null;
+
+                restoreBase?.Invoke();
+
+                Editable = true;
+                HasActionClick = ownHasActionClick;
+                _editingRowSetup = ownEditingRowSetup;
+                _editingButtonIds = ownEditingButtonIds;
+                _editingRowSetup?.Invoke(RequiredRowTemplate);
+                return;
+            }
+
+            if (ownHasActionClick || ownHasCustomActionTemplate)
+            {
+                if (Editable == true)
+                {
+                    ClearEditingInteractions(RowTemplate, _editingButtonIds);
+                    _ = RowTemplate?.Unbind(DefaultRowTemplate.EditingProperty);
+                    Editable = null;
+                    _editingRowSetup = null;
+                    _editingButtonIds = null;
+                    _ = RemoveTemplateVariantCore(TemplateNames.EditAction);
+
+                    if (!ownHasValueInputTemplate)
+                        _ = RemoveTemplateVariantCore(TemplateNames.ValueInput);
+
+                    if (!ownHasCustomActionTemplate)
+                        SetDefaultTemplateVariant(TemplateNames.Action, new DefaultActionTemplate(binds: true));
+                }
+
+                restoreBase?.Invoke();
+                HasActionClick = ownHasActionClick;
+                return;
+            }
+
+            restoreBase?.Invoke();
+
+            if (Editable == true)
+                _editingRowSetup?.Invoke(RequiredRowTemplate);
+        };
     }
 
     /// <summary>

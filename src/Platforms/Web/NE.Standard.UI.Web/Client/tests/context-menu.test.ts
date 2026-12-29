@@ -338,3 +338,15 @@ test("a menu asked for from a wrap list's tile, which holds its row's focus, is 
 
     assert.equal(keyboardPlace(), real<Element>(row));
 });
+
+test("clicking an inline more trigger next to a disabled menu entry does not fall through to an enclosing owner's context menu", () => {
+    const outer = scene();
+    const entry = FakeElement.of("ui-menu-item ui-disabled", { role: "menuitem", tabindex: "-1" }, "a");
+    const more = FakeElement.of("ui-menu__item-more", { "data-ui-context-menu-trigger": "" }, "button");
+    const wrapper = FakeElement.of("ui-menu__item", { "data-ui-key": "m1" }).append(entry, more);
+
+    outer.card.append(wrapper);
+    more.dispatchEvent(new FakeMouseEvent("click", more, 0));
+
+    assert.equal(outer.host.classes.has("ui-context-menu--open"), false);
+});

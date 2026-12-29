@@ -38,6 +38,11 @@ public abstract partial class TemplatedComponentBase<TComponent>(string? id = nu
     /// </summary>
     public IReadOnlyDictionary<string, string> CompositeSlotKeyProperties => _compositeSlots;
 
+    private readonly HashSet<string> _onDemandSlots = [with(StringComparer.Ordinal)];
+
+    /// <inheritdoc/>
+    public IReadOnlySet<string> OnDemandCompositeSlots => _onDemandSlots;
+
     /// <summary>
     /// Gets the default template, untyped; an items component hides this with its own strongly-typed <c>Template</c>.
     /// </summary>
@@ -128,6 +133,17 @@ public abstract partial class TemplatedComponentBase<TComponent>(string? id = nu
         return Self;
     }
 
+    /// <summary>
+    /// Marks a composite slot base key (or <c>base:variant</c> family) as mounted on demand rather than worn passively by every row at rest.
+    /// </summary>
+    protected TComponent DeclareOnDemandSlot(string baseKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(baseKey);
+
+        _ = _onDemandSlots.Add(baseKey);
+        return Self;
+    }
+
     /// <inheritdoc/>
     public bool HasEmptyTemplate => EmptyTemplate is not null;
 
@@ -212,7 +228,7 @@ public abstract partial class TemplatedComponentBase<TComponent>(string? id = nu
     /// <summary>
     /// Adds or replaces a named template variant.
     /// </summary>
-    protected TComponent SetTemplateVariantCore(string key, IVisualComponent visualTemplate)
+    protected virtual TComponent SetTemplateVariantCore(string key, IVisualComponent visualTemplate)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
@@ -291,6 +307,14 @@ public abstract partial class TemplatedComponentBase<TComponent>(string? id = nu
 
         return Self;
     }
+
+    /// <summary>Removes queued template event registrations for <paramref name="slotKey"/>.</summary>
+    protected void ClearTemplateEvents(string? slotKey)
+        => _ = _templateEvents.Remove(slotKey ?? DefaultTemplateSlot);
+
+    /// <summary>Whether <paramref name="key"/> was explicitly set or configured by the author rather than installed as a default.</summary>
+    protected bool HasAuthoredTemplateVariant(string key)
+        => IsTemplateVariantAuthored(key);
 
     /// <inheritdoc/>
     void ITemplateEventHost.OnTemplate<TTemplate>(string? slotKey, Action<TTemplate> register)

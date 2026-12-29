@@ -118,17 +118,24 @@ public sealed partial class WebViewMetadataEndpointTests : IAsyncDisposable
             expectedJson = await firstClient.GetStringAsync(new Uri(href, UriKind.Relative), TestContext.Current.CancellationToken).ConfigureAwait(true);
         }
 
-        await _app.DisposeAsync().ConfigureAwait(true);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(true);
         _app = null;
 
-        await using WebApplication restarted = BuildHost();
-        await WebTestHostStart.StartAsync(restarted, SessionId).ConfigureAwait(true);
+        WebApplication restarted = BuildHost();
+        try
+        {
+            await WebTestHostStart.StartAsync(restarted, SessionId).ConfigureAwait(true);
 
-        using HttpClient restartedClient = restarted.GetTestClient();
-        using HttpResponseMessage coldResponse = await restartedClient.GetAsync(new Uri(href, UriKind.Relative), TestContext.Current.CancellationToken).ConfigureAwait(true);
+            using HttpClient restartedClient = restarted.GetTestClient();
+            using HttpResponseMessage coldResponse = await restartedClient.GetAsync(new Uri(href, UriKind.Relative), TestContext.Current.CancellationToken).ConfigureAwait(true);
 
-        Assert.Equal(HttpStatusCode.OK, coldResponse.StatusCode);
-        Assert.Equal(expectedJson, await coldResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+            Assert.Equal(HttpStatusCode.OK, coldResponse.StatusCode);
+            Assert.Equal(expectedJson, await coldResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+        }
+        finally
+        {
+            await WebTestHostStart.StopAndDisposeAsync(restarted).ConfigureAwait(true);
+        }
     }
 
     [Fact]
@@ -159,31 +166,38 @@ public sealed partial class WebViewMetadataEndpointTests : IAsyncDisposable
             staticJson = await warmClient.GetStringAsync(new Uri(staticHref, UriKind.Relative), TestContext.Current.CancellationToken).ConfigureAwait(true);
         }
 
-        await _app.DisposeAsync().ConfigureAwait(true);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(true);
         _app = null;
 
-        await using WebApplication restarted = BuildHost();
-        await WebTestHostStart.StartAsync(restarted, SessionId).ConfigureAwait(true);
-
-        using HttpClient restartedClient = restarted.GetTestClient();
-        Task<HttpResponseMessage>[] tasks = new Task<HttpResponseMessage>[16];
-
-        for (var i = 0; i < tasks.Length; i++)
+        WebApplication restarted = BuildHost();
+        try
         {
-            var targetHref = (i & 1) == 0 ? formHref : staticHref;
-            tasks[i] = restartedClient.GetAsync(new Uri(targetHref, UriKind.Relative), TestContext.Current.CancellationToken);
+            await WebTestHostStart.StartAsync(restarted, SessionId).ConfigureAwait(true);
+
+            using HttpClient restartedClient = restarted.GetTestClient();
+            Task<HttpResponseMessage>[] tasks = new Task<HttpResponseMessage>[16];
+
+            for (var i = 0; i < tasks.Length; i++)
+            {
+                var targetHref = (i & 1) == 0 ? formHref : staticHref;
+                tasks[i] = restartedClient.GetAsync(new Uri(targetHref, UriKind.Relative), TestContext.Current.CancellationToken);
+            }
+
+            HttpResponseMessage[] responses = await Task.WhenAll(tasks).ConfigureAwait(true);
+
+            for (var i = 0; i < responses.Length; i++)
+            {
+                using HttpResponseMessage response = responses[i];
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.Contains("immutable", response.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+
+                var expected = (i & 1) == 0 ? formJson : staticJson;
+                Assert.Equal(expected, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+            }
         }
-
-        HttpResponseMessage[] responses = await Task.WhenAll(tasks).ConfigureAwait(true);
-
-        for (var i = 0; i < responses.Length; i++)
+        finally
         {
-            using HttpResponseMessage response = responses[i];
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Contains("immutable", response.Headers.CacheControl?.ToString() ?? string.Empty, StringComparison.OrdinalIgnoreCase);
-
-            var expected = (i & 1) == 0 ? formJson : staticJson;
-            Assert.Equal(expected, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken).ConfigureAwait(true));
+            await WebTestHostStart.StopAndDisposeAsync(restarted).ConfigureAwait(true);
         }
     }
 
@@ -204,8 +218,7 @@ public sealed partial class WebViewMetadataEndpointTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (_app is not null)
-            await _app.DisposeAsync().ConfigureAwait(false);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
 
         _folder.Dispose();
     }

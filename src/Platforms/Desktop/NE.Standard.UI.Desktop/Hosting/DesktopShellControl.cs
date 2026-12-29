@@ -60,7 +60,7 @@ public sealed partial class DesktopShellControl : Border, IDisposable
     private Task<CoreWebView2Environment>? _environmentTask;
     private Task? _initializationTask;
     private CoreWebView2? _attachedCore;
-    private TaskCompletionSource<bool>? _pendingNavigation;
+    private PendingNavigationRequest? _pendingNavigation;
     private PendingCloseRequest? _pendingCloseConfirmation;
     private DesktopToastNotifier? _toastNotifier;
     private string? _resolvedUserDataFolder;
@@ -181,18 +181,27 @@ public sealed partial class DesktopShellControl : Border, IDisposable
         await EnsureInitializedAsync(cancellationToken).ConfigureAwait(true);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        TaskCompletionSource<bool> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource<bool>? previous = Interlocked.Exchange(ref _pendingNavigation, tcs);
-        _ = previous?.TrySetCanceled(CancellationToken.None);
-
-        using CancellationTokenRegistration registration = cancellationToken.Register(static state => ((TaskCompletionSource<bool>)state!).TrySetCanceled(), tcs);
-
         Uri target = Host.ResolveBrowserUri(route);
         CoreWebView2 core = WebView.CoreWebView2;
         await SeedLoopbackAuthCookieAsync(core).ConfigureAwait(true);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        core.Navigate(target.AbsoluteUri);
-        _ = await tcs.Task.ConfigureAwait(true);
+
+        PendingNavigationRequest current = new() { Arming = true };
+        PendingNavigationRequest? previous = Interlocked.Exchange(ref _pendingNavigation, current);
+        _ = previous?.Completion.TrySetCanceled(CancellationToken.None);
+
+        using CancellationTokenRegistration registration = cancellationToken.Register(static state => ((PendingNavigationRequest)state!).Completion.TrySetCanceled(), current);
+
+        try
+        {
+            core.Navigate(target.AbsoluteUri);
+        }
+        finally
+        {
+            current.Arming = false;
+        }
+
+        _ = await current.Completion.Task.ConfigureAwait(true);
     }
 
     /// <summary>Executes <paramref name="javaScript"/> inside the current page and returns the JSON-encoded result.</summary>
@@ -306,7 +315,7 @@ public sealed partial class DesktopShellControl : Border, IDisposable
             return;
 
         _disposed = true;
-        _ = _pendingNavigation?.TrySetCanceled();
+        _ = Interlocked.Exchange(ref _pendingNavigation, null)?.Completion.TrySetCanceled();
         _ = Interlocked.Exchange(ref _pendingCloseConfirmation, null)?.Completion.TrySetResult(true);
 
         if (Interlocked.Exchange(ref _attachedCore, null) is { } core)
@@ -563,6 +572,12 @@ public sealed partial class DesktopShellControl : Border, IDisposable
 
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        if (Volatile.Read(ref _pendingNavigation) is { Arming: true, NavigationId: null } pending)
+        {
+            pending.NavigationId = e.NavigationId;
+            pending.Arming = false;
+        }
+
         if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out Uri? targetUri))
             return;
 
@@ -611,22 +626,78 @@ public sealed partial class DesktopShellControl : Border, IDisposable
         if (e.IsSuccess)
             PostVisibilityState(IsSurfaceVisible);
 
-        TaskCompletionSource<bool>? pending = Interlocked.Exchange(ref _pendingNavigation, null);
+        CompletePendingNavigation(e.NavigationId, e.IsSuccess, e.WebErrorStatus, e.HttpStatusCode);
+    }
+
+    internal void CompletePendingNavigation(ulong navigationId, bool isSuccess, CoreWebView2WebErrorStatus errorStatus, int httpStatusCode)
+    {
+        PendingNavigationRequest? pending = Volatile.Read(ref _pendingNavigation);
         if (pending is null)
             return;
 
-        if (e.IsSuccess || e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled)
-            _ = pending.TrySetResult(e.IsSuccess);
+        if (pending.NavigationId is ulong expectedId && expectedId != navigationId)
+            return;
+
+        if (Interlocked.CompareExchange(ref _pendingNavigation, null, pending) != pending)
+            return;
+
+        if (isSuccess || errorStatus == CoreWebView2WebErrorStatus.OperationCanceled)
+            _ = pending.Completion.TrySetResult(isSuccess);
         else
-            _ = pending.TrySetException(new InvalidOperationException(string.Create(CultureInfo.InvariantCulture, $"WebView2 navigation failed with status '{e.WebErrorStatus}' (HTTP {e.HttpStatusCode}).")));
+            _ = pending.Completion.TrySetException(new InvalidOperationException(string.Create(CultureInfo.InvariantCulture, $"WebView2 navigation failed with status '{errorStatus}' (HTTP {httpStatusCode}).")));
     }
 
     private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
+        => HandleProcessFailed(e.ProcessFailedKind);
+
+    internal void HandleProcessFailed(CoreWebView2ProcessFailedKind kind)
     {
-        InvalidOperationException failure = new($"WebView2 process failed with kind '{e.ProcessFailedKind}'.");
+        InvalidOperationException failure = new($"WebView2 process failed with kind '{kind}'.");
+
+        if (!IsTopLevelDocumentFatal(kind))
+        {
+            Host.LogHostWarning(typeof(DesktopShellControl).FullName!, $"Non-fatal WebView2 subprocess exited ('{kind}').", failure);
+            return;
+        }
+
         Host.LogStartupError(typeof(DesktopShellControl).FullName!, "WebView2ProcessFailed", failure);
-        _ = Interlocked.Exchange(ref _pendingCloseConfirmation, null)?.Completion.TrySetResult(true);
-        _ = Interlocked.Exchange(ref _pendingNavigation, null)?.TrySetException(failure);
+
+        if (Interlocked.Exchange(ref _pendingCloseConfirmation, null) is { } pendingClose)
+        {
+            var allowClose = (ConfirmCloseFallbackPrompt ?? PromptNativeUnsavedClose)();
+            _ = pendingClose.Completion.TrySetResult(allowClose);
+        }
+
+        _ = Interlocked.Exchange(ref _pendingNavigation, null)?.Completion.TrySetException(failure);
+    }
+
+    internal static bool IsTopLevelDocumentFatal(CoreWebView2ProcessFailedKind kind)
+        => kind is CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited;
+
+    internal Task<bool> ArmPendingCloseConfirmationForTests()
+    {
+        var requestId = Interlocked.Increment(ref _nextHostRequestId);
+        TaskCompletionSource ack = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<bool> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        PendingCloseRequest current = new(requestId, ack, completion);
+        _ = Interlocked.Exchange(ref _pendingCloseConfirmation, current)?.Completion.TrySetResult(false);
+        return completion.Task;
+    }
+
+    internal Task<bool> ArmPendingNavigationForTests(ulong? navigationId)
+    {
+        PendingNavigationRequest current = new() { NavigationId = navigationId };
+        _ = Interlocked.Exchange(ref _pendingNavigation, current)?.Completion.TrySetCanceled(CancellationToken.None);
+        return current.Completion.Task;
+    }
+
+    private sealed class PendingNavigationRequest
+    {
+        public TaskCompletionSource<bool> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public ulong? NavigationId { get; set; }
+
+        public bool Arming { get; set; }
     }
 
     private void OnNewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)

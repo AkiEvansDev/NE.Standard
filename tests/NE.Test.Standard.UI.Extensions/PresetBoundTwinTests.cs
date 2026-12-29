@@ -185,6 +185,53 @@ public sealed class PresetBoundTwinTests
         Assert.True(missing.Count == 0, $"These presets take string paths without a typed Expression<Func<TSource, object?>> overload: [{string.Join("; ", missing)}].");
     }
 
+    [Fact]
+    public void EveryPresetTakingAPathOffersAUIBindingScopeOverload()
+    {
+        List<string> missing = [];
+
+        foreach (Type type in typeof(UIPage).Assembly.GetExportedTypes())
+        {
+            MethodInfo[] methods = type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly);
+
+            foreach (MethodInfo method in methods)
+            {
+                if (method.IsGenericMethodDefinition)
+                    continue;
+
+                ParameterInfo[] parameters = method.GetParameters();
+                if (!parameters.Any(IsPathParameter))
+                    continue;
+
+                if (!methods.Any(candidate => !candidate.IsGenericMethodDefinition
+                    && string.Equals(candidate.Name, method.Name, StringComparison.Ordinal)
+                    && candidate.GetParameters().Any(static p => p.ParameterType == typeof(UIBindingScope))))
+                {
+                    missing.Add($"{type.Name}.{method.Name}");
+                }
+            }
+        }
+
+        Assert.True(missing.Count == 0, $"These path-taking presets offer no UIBindingScope overload: [{string.Join(", ", missing.Distinct(StringComparer.Ordinal))}].");
+    }
+
+    [Fact]
+    public void ScopedDialogDrawerPanesSurfaceLoadingAndShowImageOverloadsBindInChosenScope()
+    {
+        UIDialog dialog = UIDialogs.BoundCreate<PresetSamplePanel>("scoped", static x => x.Name, UIBindingScope.Relative, new TextComponent("body"))
+            .BindSurfaceLoading<PresetSamplePanel>(static x => x.IsLoading, UIBindingScope.Relative, optional: true);
+        ContainerComponent drawer = UIPage.BoundDrawer<PresetSamplePanel>("drawer", UISide.Right, static x => x.Name, UIBindingScope.Relative, new TextComponent());
+        ContainerComponent panes = UILayout.Panes<PresetSampleController>(new TextComponent("list"), new TextComponent("detail"), static x => x.Panes, splitter: true, scope: UIBindingScope.Relative);
+        ImageComponent image = new("photo");
+
+        Assert.Contains(dialog.Content.Bindings, static b => b.Target == IVisualComponent.SurfaceLoadingProperty && b.Scope == UIBindingScope.Relative && b.Optional);
+        Assert.All(panes.Children.OfType<ContainerComponent>(), static cell => Assert.Contains(cell.Bindings, static b => b.Scope == UIBindingScope.Relative));
+        Assert.Equal("photo", NE.Standard.UI.Abstractions.Effects.ShowImageEffect.Of(image, "row-1").Target?.Id);
+        Assert.Equal(["row-1"], NE.Standard.UI.Abstractions.Effects.ShowImageEffect.Of(image, "row-1").Target?.DynamicParameters);
+        Assert.True(NE.Standard.UI.Abstractions.Effects.ShowImageEffect.AmongRows(image).IncludesRows);
+        Assert.NotNull(drawer);
+    }
+
     private static bool IsPathParameter(ParameterInfo parameter)
         => parameter.ParameterType == typeof(string) && parameter.Name is not null && parameter.Name.EndsWith("Path", StringComparison.Ordinal);
 
@@ -293,5 +340,6 @@ public sealed class PresetBoundTwinTests
         public string? Line { get; init; }
         public string? Avatar { get; init; }
         public string Amount { get; init; } = string.Empty;
+        public bool IsLoading { get; init; }
     }
 }

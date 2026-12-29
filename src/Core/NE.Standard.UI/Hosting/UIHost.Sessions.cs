@@ -306,6 +306,7 @@ internal sealed partial class UIHost
             await store.RemoveAsync(newId, cancellationToken).ConfigureAwait(false);
             await store.RemoveAsync(oldId, cancellationToken).ConfigureAwait(false);
             await files.RemoveSessionAsync(oldId, cancellationToken).ConfigureAwait(false);
+            NotifySessionRemoved(oldId);
 
             return null;
         }
@@ -321,9 +322,22 @@ internal sealed partial class UIHost
         CancellationToken owed = moving is null ? cancellationToken : CancellationToken.None;
 
         await files.MoveSessionAsync(oldId, newId, owed).ConfigureAwait(false);
+        NotifySessionMoved(oldId, newId);
         await store.RemoveAsync(oldId, owed).ConfigureAwait(false);
 
         return moved;
+    }
+
+    private void NotifySessionMoved(string oldSessionId, string newSessionId)
+    {
+        foreach (IUISessionStateListener listener in _services.GetServices<IUISessionStateListener>())
+            listener.MoveSession(oldSessionId, newSessionId);
+    }
+
+    private void NotifySessionRemoved(string sessionId)
+    {
+        foreach (IUISessionStateListener listener in _services.GetServices<IUISessionStateListener>())
+            listener.RemoveSession(sessionId);
     }
 
     /// <summary>
@@ -562,6 +576,7 @@ internal sealed partial class UIHost
         var count = await EndSessionRuntimesAsync(sessionId, except).ConfigureAwait(false);
 
         await _services.GetRequiredService<IUIFileStore>().RemoveSessionAsync(sessionId, CancellationToken.None).ConfigureAwait(false);
+        NotifySessionRemoved(sessionId);
 
         return count;
     }

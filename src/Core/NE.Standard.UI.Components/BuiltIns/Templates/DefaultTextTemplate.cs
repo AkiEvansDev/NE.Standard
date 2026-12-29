@@ -1,3 +1,6 @@
+using System;
+using System.Linq.Expressions;
+using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.BuiltIns.Models;
 using NE.Standard.UI.Authoring.Components;
@@ -50,6 +53,20 @@ public abstract partial class DefaultTextTemplate<TTemplate> : TextComponent<TTe
             _ = this.BindItemAbilities();
         }
     }
+
+    /// <summary>
+    /// Makes the text template's title editable in place without changing its rest look or layout, defaulting to <see cref="UIBindingScope.Relative"/>.
+    /// </summary>
+    public TTemplate Editable(string titlePath, UIBindingScope scope = UIBindingScope.Relative, string? renameCommand = null)
+        => RenamableComponentExtensions.Editable(Self, titlePath, scope, renameCommand);
+
+    /// <inheritdoc cref="Editable(string, UIBindingScope, string?)"/>
+    public TTemplate Editable(RecursivePath titlePath, UIBindingScope scope = UIBindingScope.Relative, string? renameCommand = null)
+        => RenamableComponentExtensions.Editable(Self, titlePath, scope, renameCommand);
+
+    /// <inheritdoc cref="Editable(string, UIBindingScope, string?)"/>
+    public TTemplate Editable<TSource>(Expression<Func<TSource, object?>> titlePath, UIBindingScope scope = UIBindingScope.Relative, string? renameCommand = null)
+        => RenamableComponentExtensions.Editable(Self, titlePath, scope, renameCommand);
 }
 
 /// <summary>

@@ -22,7 +22,7 @@ namespace NE.Standard.UI.Components.BuiltIns.Inputs;
 /// </remarks>
 [UIComponentPropertyBlock(typeof(IDebounceInputComponent))]
 [UIComponentPropertyBlock(typeof(IFreeTextOptionsComponent))]
-public abstract partial class SearchComponent<T, TItem>(string? id = null) : SelectComponent<T, TItem>(id), IDebounceInputComponent, IFreeTextOptionsComponent, ICaretFieldComponent
+public abstract partial class SearchComponent<T, TItem>(string? id = null) : SelectComponent<T, TItem>(id), IDebounceInputComponent, IFreeTextOptionsComponent, ICaretFieldComponent, IConfigurationValidatedComponent
     where T : SearchComponent<T, TItem>, IUIComponentDefinition
     where TItem : class, IOptionModel
 {
@@ -81,7 +81,15 @@ public abstract partial class SearchComponent<T, TItem>(string? id = null) : Sel
     public T SetAllowFreeText(bool allowFreeText)
     {
         AllowFreeText = allowFreeText;
+        RemoveNonOptionalBinding(new(nameof(AllowFreeText)));
         return Self;
+    }
+
+    /// <inheritdoc/>
+    public void ValidateConfiguration()
+    {
+        if (!HasBinding(MinSearchLengthProperty) && MinSearchLength is int minSearchLength)
+            ArgumentOutOfRangeException.ThrowIfNegative(minSearchLength, nameof(MinSearchLength));
     }
 
     /// <summary>

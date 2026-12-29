@@ -1,3 +1,4 @@
+using NE.Standard.UI.Abstractions.Binding.Properties;
 using NE.Standard.UI.Primitives.Styling;
 
 namespace NE.Standard.UI.Authoring.Components;
@@ -8,12 +9,18 @@ namespace NE.Standard.UI.Authoring.Components;
 /// </summary>
 public static class ScrollableComponentExtensions
 {
+    private static readonly UIProperty ScrollAnchorProperty = new(nameof(IScrollableComponent.ScrollAnchor));
+    private static readonly UIProperty ScrollAnchorSmoothProperty = new(nameof(IScrollableComponent.ScrollAnchorSmooth));
+    private static readonly UIProperty HorizontalScrollProperty = new(nameof(IScrollableComponent.HorizontalScroll));
+    private static readonly UIProperty VerticalScrollProperty = new(nameof(IScrollableComponent.VerticalScroll));
+
     /// <summary>
     /// Follows content appended at the end while the viewer is already at the end.
     /// </summary>
     public static T AnchorToEnd<T>(this T component) where T : IScrollableComponent
     {
         component.ScrollAnchor = UIScrollAnchor.End;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(ScrollAnchorProperty);
         return component;
     }
 
@@ -24,6 +31,8 @@ public static class ScrollableComponentExtensions
     {
         component.ScrollAnchor = UIScrollAnchor.End;
         component.ScrollAnchorSmooth = smooth;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(ScrollAnchorProperty);
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(ScrollAnchorSmoothProperty);
         return component;
     }
 
@@ -58,6 +67,8 @@ public static class ScrollableComponentExtensions
     {
         component.HorizontalScroll = horizontalScroll;
         component.VerticalScroll = verticalScroll;
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(HorizontalScrollProperty);
+        (component as IPropertyBindingComponent)?.ClearNonOptionalBinding(VerticalScrollProperty);
         return component;
     }
 }

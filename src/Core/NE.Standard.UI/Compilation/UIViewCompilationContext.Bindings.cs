@@ -289,6 +289,7 @@ internal sealed partial class UIViewCompilationContext
                 continue;
 
             EnsureWindowedHostNotInItemTemplate(component, componentContexts);
+            EnsureWindowedHostHasNoStaticItems(component, itemsComponent);
 
             if (!TryGetItemsBinding(itemsComponent, out UIBinding itemsBinding))
             {
@@ -299,7 +300,6 @@ internal sealed partial class UIViewCompilationContext
 
             CompiledPath sourcePath = BuildBindingPath(component, itemsBinding, componentContexts, rootPath);
 
-            EnsureWindowedHostHasNoStaticItems(component, itemsComponent);
             EnsureWindowedSourceIsAnItemSource(component, sourcePath);
             EnsureConsistentSourceMaxWindowSize(component, sourcePath, ref sourceLimits);
             EnsureBoundItemsAreBindable(component, BuildItemsBindingPath(component, itemsBinding, componentContexts, rootPath));

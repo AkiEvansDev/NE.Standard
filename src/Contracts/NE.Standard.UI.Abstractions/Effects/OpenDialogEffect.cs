@@ -100,6 +100,10 @@ public sealed class OpenDialogEffect : ClientEffect
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public UIComponentAddress? ResolvedSource { get; }
 
+    /// <inheritdoc />
+    [JsonIgnore]
+    internal override UIComponentAddress? ResolvedComponentAddress => ResolvedSource;
+
     /// <summary>
     /// Gets the optional value-to-dialog-key lookup table used with <see cref="Source"/>.
     /// </summary>
@@ -134,4 +138,7 @@ public sealed class OpenDialogEffect : ClientEffect
             ? this
             : new OpenDialogEffect(Source, DialogKeys, LoadingMode, resolver.ResolveComponent(Source));
     }
+
+    internal override ClientEffect WithResolvedComponentAddress(UIComponentAddress address)
+        => !string.IsNullOrEmpty(DialogKey) ? this : new OpenDialogEffect(Source, DialogKeys, LoadingMode, address);
 }

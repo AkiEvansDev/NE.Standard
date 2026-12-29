@@ -568,6 +568,15 @@ public sealed class ClientEffectSerializationTests
         var discoveredJson = JsonSerializer.Serialize<ClientEffect>(discovered, WebOptions);
         DiscoveredCustomEffect deserialized = Assert.IsType<DiscoveredCustomEffect>(JsonSerializer.Deserialize<ClientEffect>(discoveredJson, WebOptions));
         Assert.Equal("neon", deserialized.Accent);
+
+        ClientEffectJsonConverter.Register(DiscoveredCustomEffect.EffectKind, typeof(DiscoveredCustomEffect));
+        _ = Assert.Throws<InvalidOperationException>(() => ClientEffectJsonConverter.Register(ClientEffectKinds.Navigate, typeof(DiscoveredCustomEffect)));
+        _ = Assert.Throws<InvalidOperationException>(() => ClientEffectJsonConverter.Register(DiscoveredCustomEffect.EffectKind, typeof(OtherUnannotatedEffect)));
+    }
+
+    internal sealed class OtherUnannotatedEffect : ClientEffect
+    {
+        public override string Kind => DiscoveredCustomEffect.EffectKind;
     }
 
     [UIClientEffect(EffectKind)]

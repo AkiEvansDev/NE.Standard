@@ -17,9 +17,7 @@ namespace NE.Standard.UI.Desktop.Hosting;
 public sealed partial class DesktopShellControl
 {
     private const int MaxSanitizedFileNameLength = 200;
-    private const int MaxTempFileStemLength = 180;
     private const int MaxDialogExtensionLength = 32;
-    private const int FileBufferSize = 64 * 1024;
 
     private static readonly HashSet<string> ReservedDosDeviceNames =
     [
@@ -242,13 +240,13 @@ public sealed partial class DesktopShellControl
         ArgumentNullException.ThrowIfNull(downloadUri);
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
 
-        UIStagedDownload? staged = await store.TakeDownloadAsync(sessionId, token, cancellationToken).ConfigureAwait(true);
-        if (staged is null)
+        UIClaimedDownload? claimed = await store.ClaimDownloadAsync(sessionId, token, cancellationToken).ConfigureAwait(true);
+        if (claimed is null)
             return false;
 
-        await using (staged.ConfigureAwait(true))
+        await using (claimed.ConfigureAwait(true))
         {
-            var rawName = !string.IsNullOrWhiteSpace(fileName) ? fileName : staged.FileName;
+            var rawName = !string.IsNullOrWhiteSpace(fileName) ? fileName : claimed.FileName;
             var suggestedName = SanitizeWindowsFileName(rawName);
             var initialDirectory = ResolveDownloadsDirectory(Host.Options);
             string? targetPath;
@@ -268,9 +266,15 @@ public sealed partial class DesktopShellControl
             var fullTargetPath = Path.GetFullPath(targetPath);
             try
             {
-                var bytesWritten = await Task
-                    .Run(() => SaveStagedDownloadAtomicallyAsync(staged, fullTargetPath, cancellationToken), cancellationToken)
+                (var delivered, var bytesWritten) = await Task
+                    .Run(() => claimed.DeliverToAsync(fullTargetPath, cancellationToken), cancellationToken)
                     .ConfigureAwait(true);
+
+                if (!delivered)
+                {
+                    DownloadCompleted?.Invoke(this, new DesktopDownloadCompletedEventArgs(downloadUri, fullTargetPath, succeeded: false));
+                    return true;
+                }
 
                 if (Host.Services.GetService<WebUIMetrics>() is { } metrics)
                     metrics.FileDownloaded(bytesWritten);
@@ -315,66 +319,6 @@ public sealed partial class DesktopShellControl
         Window? owner = Window.GetWindow(this);
         var accepted = owner is not null ? dialog.ShowDialog(owner) : dialog.ShowDialog();
         return accepted == true && !string.IsNullOrWhiteSpace(dialog.FileName) ? dialog.FileName : null;
-    }
-
-    private static async Task<long> SaveStagedDownloadAtomicallyAsync(UIStagedDownload staged, string fullDestination, CancellationToken cancellationToken)
-    {
-        var directory = Path.GetDirectoryName(fullDestination);
-        if (!string.IsNullOrEmpty(directory))
-            _ = Directory.CreateDirectory(directory);
-
-        var tempPath = CreateSiblingTempPath(fullDestination);
-        try
-        {
-            long bytesWritten;
-            FileStream destination = new(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, FileBufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            await using (destination.ConfigureAwait(false))
-            {
-                if (staged.WriteToAsync is not null)
-                {
-                    bytesWritten = await staged.WriteBoundedToAsync(destination, cancellationToken).ConfigureAwait(false);
-                }
-                else
-                {
-                    await staged.Content.CopyToAsync(destination, FileBufferSize, cancellationToken).ConfigureAwait(false);
-                    bytesWritten = destination.Length;
-                }
-            }
-
-            File.Move(tempPath, fullDestination, overwrite: true);
-            return bytesWritten;
-        }
-        catch
-        {
-            TryDeleteTempFile(tempPath);
-            throw;
-        }
-    }
-
-    private static string CreateSiblingTempPath(string fullDestination)
-    {
-        var directory = Path.GetDirectoryName(fullDestination);
-        var targetDir = string.IsNullOrEmpty(directory) ? "." : directory;
-        var baseName = Path.GetFileName(fullDestination);
-        if (baseName.Length > MaxTempFileStemLength)
-        {
-            var cut = char.IsHighSurrogate(baseName[MaxTempFileStemLength - 1]) ? MaxTempFileStemLength - 1 : MaxTempFileStemLength;
-            baseName = baseName[..cut];
-        }
-
-        return Path.Combine(targetDir, string.Create(CultureInfo.InvariantCulture, $".{baseName}.{Guid.NewGuid():N}.tmp"));
-    }
-
-    private static void TryDeleteTempFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-                File.Delete(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
     }
 
     private void OnDownloadStarting(object? sender, CoreWebView2DownloadStartingEventArgs e)

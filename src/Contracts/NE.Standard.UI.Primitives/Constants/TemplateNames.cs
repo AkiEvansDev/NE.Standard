@@ -39,4 +39,9 @@ public static class TemplateNames
     /// A tree node's face; a variant per kind of node is <c>node:&lt;kind&gt;</c>.
     /// </summary>
     public const string Node = "node";
+
+    /// <summary>
+    /// A menu entry's nested sub-entries slot.
+    /// </summary>
+    public const string Submenu = "Submenu";
 }

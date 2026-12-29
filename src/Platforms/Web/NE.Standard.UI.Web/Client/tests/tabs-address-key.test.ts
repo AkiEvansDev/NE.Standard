@@ -207,6 +207,13 @@ test("TabsEngine seeds from query, merges non-default selections, clears default
 
     engine.syncInitialAddress(readQueryParameters("?keep=1&section=logs"));
     assert.equal(root.getAttribute("data-ui-tabs-selected"), "logs");
+
+    // Repeated query keys take the first value, matching URLSearchParams.get() and server scalar binding.
+    engine.syncInitialAddress(readQueryParameters("?section=overview&section=logs"));
+    assert.equal(root.getAttribute("data-ui-tabs-selected"), "overview");
+
+    engine.revisitAddress(readQueryParameters("?section=logs&section=overview"));
+    assert.equal(root.getAttribute("data-ui-tabs-selected"), "logs");
 });
 
 test("TabsViewEngine seeds from query, updates query on tab click, clears on first tab, and revisits history without echoing", () => {

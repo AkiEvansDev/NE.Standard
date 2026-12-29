@@ -93,4 +93,22 @@ internal static class RecursiveMemberDiagnostics
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true
     );
+
+    public static readonly DiagnosticDescriptor UnsupportedMemberType = new(
+        id: "NEUIR011",
+        title: "Recursive member type is not supported",
+        messageFormat: "Property '{0}' has unsupported type '{1}'; ref structs and pointer types cannot participate in recursive path access",
+        category: "NE.Standard.UI",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true
+    );
+
+    public static readonly DiagnosticDescriptor CannotHideObservableBaseMember = new(
+        id: "NEUIR012",
+        title: "Recursive member cannot hide an observable base member",
+        messageFormat: "Property '{0}' on '{1}' hides an inherited [RecursiveMember] that can hold a RecursiveObservable; override the base member or rename it so child forwarders do not collide",
+        category: "NE.Standard.UI",
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true
+    );
 }

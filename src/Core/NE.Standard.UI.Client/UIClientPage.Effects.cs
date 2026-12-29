@@ -197,6 +197,16 @@ public partial class UIClientPage
         {
             // Page or runtime closed while a background push's reaction was draining.
         }
+        catch (Exception ex)
+        {
+            if (Transport is RemoteUIClientTransport remote)
+            {
+                remote.RecordFatalFault(ex);
+                return;
+            }
+
+            throw;
+        }
     }
 
     /// <summary>Keeps a file the application sent the page to save.</summary>
@@ -217,8 +227,9 @@ public partial class UIClientPage
     /// </summary>
     private void ApplyEffectsNoLock(IReadOnlyList<ClientEffect> effects, UIComponentAddress? source = null, int depth = 0, List<UIClientWrite>? writes = null, List<ClientEffect>? collector = null)
     {
-        foreach (ClientEffect effect in effects)
+        foreach (ClientEffect rawEffect in effects)
         {
+            ClientEffect effect = ScopeEffectNoLock(rawEffect, source);
             _effects.Add(effect);
             _changedEffects.Add(effect);
             collector?.Add(effect);
@@ -308,13 +319,30 @@ public partial class UIClientPage
                 case ExpandFieldEffect { ResolvedTarget: { } expandTarget }:
                     OpenExpandedFieldNoLock(expandTarget, source);
                     break;
-                case SetLanguageEffect or SetThemeEffect or SetThemeColorsEffect when !Transport.SessionHolds(effect):
-                    _reactions.Add(new UIClientReaction(Setting: effect));
+                case SetLanguageEffect or SetThemeEffect or SetThemeColorsEffect:
+                    _languageOrThemeChanged = true;
+                    if (!Transport.SessionHolds(effect))
+                        _reactions.Add(new UIClientReaction(Setting: effect));
                     break;
                 default:
                     break;
             }
         }
+    }
+
+    private ClientEffect ScopeEffectNoLock(ClientEffect effect, UIComponentAddress? source)
+    {
+        if (source is not { DynamicParameters.Length: > 0 }
+            || effect.ResolvedComponentAddress is not UIComponentAddress resolved
+            || resolved.DynamicParameters.Length > 0)
+        {
+            return effect;
+        }
+
+        if (!TryProjectTargetRowKeys(resolved, source, out var projectedKeys) || projectedKeys.Length == 0)
+            return effect;
+
+        return effect.WithResolvedComponentAddress(new UIComponentAddress(resolved.Id, projectedKeys));
     }
 
     private static string? NormalizeStandInAddress(string? initialAddress, UINavigationRequest navigation)
@@ -349,14 +377,7 @@ public partial class UIClientPage
         if (!View.Graph.TryGet(targetId, out _))
             return;
 
-        var scopeDepth = View.Graph.GetItemScopes(targetId).Count;
-        var targetKeys = target.DynamicParameters.Length > 0
-            ? target.DynamicParameters
-            : source is UIComponentAddress src && src.DynamicParameters.Length >= scopeDepth
-                ? src.DynamicParameters[..scopeDepth]
-                : [];
-
-        if (targetKeys.Length < scopeDepth)
+        if (!TryProjectTargetRowKeys(target, source, out var targetKeys))
             return;
 
         if (!IsShownNoLock(targetId, targetKeys) || !IsEnabledNoLock(targetId, targetKeys) || ReadNoLock(targetId, targetKeys, IInputComponent.IsReadOnlyProperty) is true)
@@ -403,6 +424,34 @@ public partial class UIClientPage
             _reactions.Add(new UIClientReaction(DeferredWrites: targetWrites));
     }
 
+    private bool TryProjectTargetRowKeys(UIComponentAddress target, UIComponentAddress? source, out object?[] targetKeys)
+    {
+        var scopeDepth = View.Graph.GetItemScopes(target.Id).Count;
+
+        if (target.DynamicParameters.Length > 0)
+        {
+            targetKeys = target.DynamicParameters;
+            return targetKeys.Length == scopeDepth;
+        }
+
+        if (scopeDepth == 0)
+        {
+            targetKeys = [];
+            return true;
+        }
+
+        if (source is UIComponentAddress src
+            && View.Graph.GetSharedItemScopeDepth(src.Id, target.Id) >= scopeDepth
+            && src.DynamicParameters.Length >= scopeDepth)
+        {
+            targetKeys = src.DynamicParameters[..scopeDepth];
+            return true;
+        }
+
+        targetKeys = [];
+        return false;
+    }
+
     private string? ResolveInsertTextNoLock(InsertTextEffect insert, UIComponentAddress? source)
     {
         if (insert.ItemKey)
@@ -440,14 +489,7 @@ public partial class UIClientPage
 
     private void OpenRenameNoLock(RenameItemEffect rename, UIComponentAddress target, UIComponentAddress? source)
     {
-        var scopeDepth = View.Graph.GetItemScopes(target.Id).Count;
-        var targetKeys = target.DynamicParameters.Length > 0
-            ? target.DynamicParameters
-            : source is UIComponentAddress src && src.DynamicParameters.Length >= scopeDepth
-                ? src.DynamicParameters[..scopeDepth]
-                : [];
-
-        if (targetKeys.Length < scopeDepth)
+        if (!TryProjectTargetRowKeys(target, source, out var targetKeys))
             return;
 
         if (rename.Key is { Length: > 0 } itemKey)
@@ -458,17 +500,7 @@ public partial class UIClientPage
 
     private void OpenExpandedFieldNoLock(UIComponentAddress target, UIComponentAddress? source)
     {
-        if (!View.Graph.TryGet(target.Id, out _))
-            return;
-
-        var scopeDepth = View.Graph.GetItemScopes(target.Id).Count;
-        var targetKeys = target.DynamicParameters.Length > 0
-            ? target.DynamicParameters
-            : source is UIComponentAddress src && src.DynamicParameters.Length >= scopeDepth
-                ? src.DynamicParameters[..scopeDepth]
-                : [];
-
-        if (targetKeys.Length < scopeDepth)
+        if (!View.Graph.TryGet(target.Id, out _) || !TryProjectTargetRowKeys(target, source, out var targetKeys))
             return;
 
         if (ResolveAtTierNoLock<bool>(ReadNoLock(target.Id, targetKeys, IExpandableInputComponent.ExpandableProperty)) is not true)

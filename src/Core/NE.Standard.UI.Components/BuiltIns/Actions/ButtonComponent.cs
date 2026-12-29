@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NE.Standard.UI.Abstractions.Binding.Properties;
 using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
@@ -27,7 +28,7 @@ namespace NE.Standard.UI.Components.BuiltIns.Actions;
 [UIComponentPropertyDefault(nameof(ITextComponent.TextAlignment), nameof(DefaultTextAlignment))]
 [UIComponentPropertyBlock(typeof(ITextMarkAlignmentComponent))]
 [UIComponentPropertyBlock(typeof(IAccessibleNameComponent))]
-public abstract partial class ButtonComponent<T>(string? id = null) : VisualComponentBase<T>(id), IButtonComponent, ISurfaceComponent, IBorderedComponent, IOverflowComponent, ITextComponent, ITextMarkAlignmentComponent, IAccessibleNameComponent
+public abstract partial class ButtonComponent<T>(string? id = null) : VisualComponentBase<T>(id), IButtonComponent, ISurfaceComponent, IBorderedComponent, IOverflowComponent, ITextComponent, ITextMarkAlignmentComponent, IAccessibleNameComponent, IClientWriteCheckComponent
     where T : ButtonComponent<T>, IUIComponentDefinition
 {
     // Declared as registered defaults, not set in the constructor, so tooling reads the value a button wears. Default resolves to
@@ -106,6 +107,10 @@ public abstract partial class ButtonComponent<T>(string? id = null) : VisualComp
         get;
         set => field = value is null or UISide.Left or UISide.Right ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A drawer is a left or a right side.");
     }
+
+    /// <inheritdoc/>
+    [UIComponentProperty(Contract = typeof(IClientWriteCheckComponent), IsBindable = false, GenerateSetter = false, DefaultValue = null)]
+    public UIClientWriteCheck? ClientWriteCheck => ButtonWriteCheck.Instance;
 
     /// <summary>
     /// Runs the command on click and shows the button loading for exactly the round trip, via two client interactions with
@@ -186,4 +191,14 @@ public sealed partial class ButtonComponent(string? id = null) : ButtonComponent
 {
     /// <inheritdoc/>
     public static string ComponentTypeKey => "standard.button";
+}
+
+/// <summary>Refuses <see langword="null"/> writes to <see cref="ButtonComponent{T}.Pressed"/>, since toggling only ever flips between <see langword="true"/> and <see langword="false"/>.</summary>
+internal sealed class ButtonWriteCheck : UIClientWriteCheck
+{
+    public static ButtonWriteCheck Instance { get; } = new();
+
+    /// <inheritdoc/>
+    public override bool Accepts(UIProperty property, object? value)
+        => property != ButtonComponent.PressedProperty || value is bool;
 }

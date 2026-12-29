@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
+using NE.Standard.UI.Abstractions.Binding.Properties;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Primitives.Annotations;
@@ -13,7 +15,7 @@ namespace NE.Standard.UI.Components.BuiltIns.Layouts;
 /// tracks across adjacent runs (<see cref="UIPaneLayout.Arrange"/>). <see cref="Layout"/> holds the comma-separated pane order (two-way
 /// bound to the controller, or stored locally under the container's authored id when unbound).
 /// </remarks>
-public abstract partial class PaneContainerComponent<T>(string? id = null) : ContainerComponent<T>(id), IRegionContainerComponent
+public abstract partial class PaneContainerComponent<T>(string? id = null) : ContainerComponent<T>(id), IRegionContainerComponent, IClientWriteCheckComponent
     where T : PaneContainerComponent<T>, IUIComponentDefinition
 {
     private readonly Dictionary<string, IVisualComponent> _panes = [with(StringComparer.Ordinal)];
@@ -30,6 +32,10 @@ public abstract partial class PaneContainerComponent<T>(string? id = null) : Con
     /// </summary>
     [UIComponentProperty(IsBindable = false, GenerateSetter = false, DefaultValue = null)]
     public IReadOnlyList<UIPanePlace> Places => _places;
+
+    /// <inheritdoc/>
+    [UIComponentProperty(Contract = typeof(IClientWriteCheckComponent), IsBindable = false, GenerateSetter = false, DefaultValue = null)]
+    public UIClientWriteCheck? ClientWriteCheck => new PaneContainerWriteCheck(_places);
 
     /// <inheritdoc/>
     public IReadOnlyDictionary<string, IVisualComponent> Regions => _panes;
@@ -79,6 +85,57 @@ public abstract partial class PaneContainerComponent<T>(string? id = null) : Con
         for (UIResponsiveTier tier = UIResponsiveTier.Base; tier <= UIResponsiveTier.Xxl; tier++)
             place.Get(tier)?.Validate();
     }
+
+    /// <inheritdoc/>
+    protected override Action? SnapshotAuthoredState()
+    {
+        Action? restoreBase = base.SnapshotAuthoredState();
+
+        if (_places.Count == 0)
+            return restoreBase;
+
+        List<(UIPanePlace Place, IVisualComponent Content, Action? Restore)> ownPanes = [with(_places.Count)];
+
+        for (var i = 0; i < _places.Count; i++)
+        {
+            UIPanePlace place = _places[i];
+            IVisualComponent content = _panes[place.Name];
+            ownPanes.Add((place, content, SnapshotChildComponentState(content)));
+        }
+
+        _panes.Clear();
+        _places.Clear();
+
+        return () =>
+        {
+            restoreBase?.Invoke();
+
+            for (var i = 0; i < ownPanes.Count; i++)
+            {
+                (UIPanePlace place, IVisualComponent content, Action? restore) = ownPanes[i];
+
+                if (!_panes.TryAdd(place.Name, content))
+                {
+                    _panes[place.Name] = content;
+
+                    for (var j = 0; j < _places.Count; j++)
+                    {
+                        if (string.Equals(_places[j].Name, place.Name, StringComparison.Ordinal))
+                        {
+                            _places[j] = place;
+                            break;
+                        }
+                    }
+                }
+                else
+                {
+                    _places.Add(place);
+                }
+
+                restore?.Invoke();
+            }
+        };
+    }
 }
 
 /// <summary>
@@ -88,4 +145,50 @@ public sealed class PaneContainerComponent(string? id = null) : PaneContainerCom
 {
     /// <inheritdoc/>
     public static string ComponentTypeKey => "standard.pane-container";
+}
+
+/// <summary>Refuses a layout string that is not an exact permutation of the container's declared pane names.</summary>
+internal sealed class PaneContainerWriteCheck : UIClientWriteCheck
+{
+    private readonly FrozenSet<string> _known;
+    private readonly int _count;
+
+    public PaneContainerWriteCheck(IReadOnlyList<UIPanePlace> places)
+    {
+        _count = places.Count;
+        var names = new string[_count];
+
+        for (var i = 0; i < _count; i++)
+            names[i] = places[i].Name;
+
+        _known = names.ToFrozenSet(StringComparer.Ordinal);
+    }
+
+    /// <inheritdoc/>
+    public override bool Accepts(UIProperty property, object? value)
+    {
+        if (property != PaneContainerComponent.LayoutProperty || value is null)
+            return true;
+
+        if (value is not string layout)
+            return false;
+
+        if (_count == 0)
+            return layout.Length == 0;
+
+        var parts = layout.Split(UIPaneLayout.Separator);
+
+        if (parts.Length != _count)
+            return false;
+
+        HashSet<string> seen = new(_count, StringComparer.Ordinal);
+
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (!_known.Contains(parts[i]) || !seen.Add(parts[i]))
+                return false;
+        }
+
+        return true;
+    }
 }

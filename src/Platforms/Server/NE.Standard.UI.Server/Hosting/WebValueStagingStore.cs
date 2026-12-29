@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Files;
+using NE.Standard.UI.Shell.Sessions;
 
 namespace NE.Standard.UI.Server.Hosting;
 
@@ -21,7 +22,7 @@ namespace NE.Standard.UI.Server.Hosting;
 /// bytes are what the allowance counts, and the object graph they read into is several times larger. Each direction has an
 /// allowance of its own, so a page's own values never crowd out what the reader sends.
 /// </remarks>
-internal sealed class WebValueStagingStore
+internal sealed class WebValueStagingStore : IUISessionStateListener
 {
     private static readonly UIDynamicParametersJsonConverter ParametersConverter = new();
 
@@ -33,6 +34,7 @@ internal sealed class WebValueStagingStore
     // Every token in the order it was staged, which is the order it expires in: the retention is one for all.
     private readonly ConcurrentQueue<(DateTimeOffset ExpiresAt, string Token)> _expiries = new();
     private readonly Lock _sweepSync = new();
+    private readonly Lock _sessionSync = new();
 
     // The tokens each connection's last attach staged: dead once the connection attaches again or closes.
     private readonly ConcurrentDictionary<string, string[]> _attaches = new(StringComparer.Ordinal);
@@ -109,7 +111,7 @@ internal sealed class WebValueStagingStore
             {
                 _ = _expiries.TryDequeue(out _);
 
-                if (_incoming.TryRemove(head.Token, out IncomingValue incoming))
+                if (_incoming.TryRemove(head.Token, out IncomingValue? incoming))
                     _allowance.Release(incoming.SessionId, incoming.Bytes);
                 else
                     RemoveOutgoing(head.Token);
@@ -136,7 +138,9 @@ internal sealed class WebValueStagingStore
 
         var token = Guid.NewGuid().ToString("N");
 
-        _incoming[token] = new IncomingValue(claim.SessionId, json, now + _retention, claim.Keep());
+        lock (_sessionSync)
+            _incoming[token] = new IncomingValue(claim.SessionId, json, now + _retention, claim.Keep());
+
         _expiries.Enqueue((now + _retention, token));
 
         return token;
@@ -155,7 +159,7 @@ internal sealed class WebValueStagingStore
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
 
-        return _incoming.TryGetValue(token, out IncomingValue staged)
+        return _incoming.TryGetValue(token, out IncomingValue? staged)
             && string.Equals(staged.SessionId, sessionId, StringComparison.Ordinal)
             && staged.ExpiresAt > _time.GetUtcNow();
     }
@@ -240,7 +244,7 @@ internal sealed class WebValueStagingStore
 
         json = default;
 
-        if (!_incoming.TryGetValue(token, out IncomingValue staged))
+        if (!_incoming.TryGetValue(token, out IncomingValue? staged))
             return false;
 
         // Another session's token is left where it is: a guess must not be able to spend it.
@@ -278,18 +282,23 @@ internal sealed class WebValueStagingStore
 
         token = string.Empty;
         long bytes;
+        string activeSessionId;
 
-        using (WebSessionAllowance.Claim claim = _outgoingAllowance.Open(sessionId, _maxOutgoingPerSession, _maxOutgoingTotal))
+        lock (_sessionSync)
         {
-            if (!claim.TryReserve(json.LongLength + UIAllowanceCharge.EntryBytes))
-                return false;
+            using (WebSessionAllowance.Claim claim = _outgoingAllowance.Open(sessionId, _maxOutgoingPerSession, _maxOutgoingTotal))
+            {
+                if (!claim.TryReserve(json.LongLength + UIAllowanceCharge.EntryBytes))
+                    return false;
 
-            bytes = claim.Keep();
+                activeSessionId = claim.SessionId;
+                bytes = claim.Keep();
+            }
+
+            token = Guid.NewGuid().ToString("N");
+            _outgoing[token] = new OutgoingValue(activeSessionId, json, now + _retention, bytes, readers);
         }
 
-        token = Guid.NewGuid().ToString("N");
-
-        _outgoing[token] = new OutgoingValue(sessionId, json, now + _retention, bytes, readers);
         _expiries.Enqueue((now + _retention, token));
 
         if (attachOf is not null)
@@ -344,14 +353,78 @@ internal sealed class WebValueStagingStore
         return true;
     }
 
-    private readonly record struct IncomingValue(string SessionId, ReadOnlyMemory<byte> Json, DateTimeOffset ExpiresAt, long Bytes);
+    /// <inheritdoc />
+    public void MoveSession(string oldSessionId, string newSessionId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(oldSessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(newSessionId);
+
+        if (string.Equals(oldSessionId, newSessionId, StringComparison.Ordinal))
+            return;
+
+        lock (_sessionSync)
+        {
+            _allowance.MoveSession(oldSessionId, newSessionId);
+            _outgoingAllowance.MoveSession(oldSessionId, newSessionId);
+
+            foreach (KeyValuePair<string, IncomingValue> entry in _incoming)
+                entry.Value.TryMoveSession(oldSessionId, newSessionId);
+
+            foreach (KeyValuePair<string, OutgoingValue> entry in _outgoing)
+                entry.Value.TryMoveSession(oldSessionId, newSessionId);
+        }
+    }
+
+    /// <inheritdoc />
+    public void RemoveSession(string sessionId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+
+        lock (_sessionSync)
+        {
+            foreach (KeyValuePair<string, IncomingValue> entry in _incoming)
+            {
+                if (string.Equals(entry.Value.SessionId, sessionId, StringComparison.Ordinal)
+                    && _incoming.TryRemove(entry.Key, out IncomingValue? removed))
+                {
+                    _allowance.Release(removed.SessionId, removed.Bytes);
+                }
+            }
+
+            foreach (KeyValuePair<string, OutgoingValue> entry in _outgoing)
+            {
+                if (string.Equals(entry.Value.SessionId, sessionId, StringComparison.Ordinal))
+                    RemoveOutgoing(entry.Key);
+            }
+
+            _allowance.RemoveSession(sessionId);
+            _outgoingAllowance.RemoveSession(sessionId);
+        }
+    }
+
+    private sealed class IncomingValue(string sessionId, ReadOnlyMemory<byte> json, DateTimeOffset expiresAt, long bytes)
+    {
+        private string _sessionId = sessionId;
+
+        public string SessionId => Volatile.Read(ref _sessionId);
+
+        public ReadOnlyMemory<byte> Json { get; } = json;
+
+        public DateTimeOffset ExpiresAt { get; } = expiresAt;
+
+        public long Bytes { get; } = bytes;
+
+        public void TryMoveSession(string oldSessionId, string newSessionId)
+            => _ = Interlocked.CompareExchange(ref _sessionId, newSessionId, oldSessionId);
+    }
 
     private sealed class OutgoingValue(string sessionId, byte[] json, DateTimeOffset expiresAt, long bytes, IReadOnlyCollection<string> readers)
     {
+        private string _sessionId = sessionId;
         // The instances yet to read it; a set rather than a count, so one instance's second read is not another's.
         private readonly HashSet<string> _unread = new(readers, StringComparer.Ordinal);
 
-        public string SessionId { get; } = sessionId;
+        public string SessionId => Volatile.Read(ref _sessionId);
 
         public byte[] Json { get; } = json;
 
@@ -359,6 +432,9 @@ internal sealed class WebValueStagingStore
 
         /// <summary>What the value counts against the session's outgoing allowance.</summary>
         public long Bytes { get; } = bytes;
+
+        public void TryMoveSession(string oldSessionId, string newSessionId)
+            => _ = Interlocked.CompareExchange(ref _sessionId, newSessionId, oldSessionId);
 
         /// <summary>Marks the instance's read, and answers whether every instance has now read it.</summary>
         public bool ReadBy(string instanceId)

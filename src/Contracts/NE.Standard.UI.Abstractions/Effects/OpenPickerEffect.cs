@@ -57,4 +57,7 @@ public sealed class OpenPickerEffect : TargetedClientEffect
         ArgumentNullException.ThrowIfNull(resolver);
         return ResolvedTarget is not null ? this : new OpenPickerEffect(resolver.ResolveComponent(Target), Target);
     }
+
+    internal override ClientEffect WithResolvedComponentAddress(UIComponentAddress address)
+        => new OpenPickerEffect(address, Target);
 }

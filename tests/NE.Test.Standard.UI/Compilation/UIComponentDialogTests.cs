@@ -104,6 +104,19 @@ public sealed class UIComponentDialogTests
         Assert.Contains("does not hold", Assert.Throws<InvalidOperationException>(() => UIViewCompiler.Compile(new UITestDialogOptionsView(missing))).Message, StringComparison.Ordinal);
         Assert.Contains("in a template", Assert.Throws<InvalidOperationException>(() => UIViewCompiler.Compile(new UITestDialogOptionsView(inRow))).Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ComponentDialogCollidingWithDeclaredDialogKeyFailsWhileRepeatedPreparationStaysIdempotent()
+    {
+        UIDialog declared = new() { Key = "shared", Content = new TextComponent("declared-shared") };
+        TextComponent owner = new TextComponent("owner").AddDialog(new UIDialog { Key = "shared", Content = new TextComponent("owned-shared") });
+
+        _ = Assert.Throws<InvalidOperationException>(() => UIViewCompiler.Compile(new UITestDialogOptionsView(declared, owner)));
+
+        UITestComponentDialogView valid = new();
+        Assert.Equal(3, valid.Dialogs.Count);
+        Assert.Equal(3, UIViewValidation.PrepareAndValidate(valid).Length);
+    }
 }
 
 internal sealed class UITestComponentDialogView : UIViewBase, IUIViewDefinition

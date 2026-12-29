@@ -221,6 +221,7 @@ public static partial class UIStrings
     public const string StatusHome = "ui.status.home";
     public const string CommandRefused = "ui.command.refused";
     public const string CommandBusy = "ui.command.busy";
+    public const string CommandRateLimited = "ui.command.rate_limited";
     public const string CommandFailed = "ui.command.failed";
     public const string ValueFormat = "ui.value.format";
 
@@ -433,6 +434,7 @@ public static partial class UIStrings
         [StatusHome] = "Go to the home page",
         [CommandRefused] = "You are not allowed to do that.",
         [CommandBusy] = "That is already running.",
+        [CommandRateLimited] = "Too many attempts. Try again shortly.",
         [CommandFailed] = "Something went wrong. Please try again.",
         [ValueFormat] = "The value does not match the expected format.",
         [ValueAtMost] = "At most {max}.",

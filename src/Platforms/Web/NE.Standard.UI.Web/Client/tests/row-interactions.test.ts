@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FakeElement, installFakeDom, real } from "./fake-dom.ts";
+import { FakeElement, FakeEvent, installFakeDom, real } from "./fake-dom.ts";
 
 installFakeDom();
 
@@ -69,4 +69,46 @@ test("an interaction naming a submenu's key matches every sub-entry inside it", 
     engine.applyEvent({ name: "click", componentId: 3, dynamicParameters: ["phrases", "phrase:0"], domEvent: real<Event>(new Event("click")) });
 
     assert.deepEqual(applied, ["InsertText"]);
+});
+
+test("cross-list interactions fail closed instead of targeting a sibling list's first row or echoing wrong host keys", () => {
+    const sourceBtn = FakeElement.of("ui-button", { "data-ui-id": "11", "data-ui-pc": "1" }, "button");
+    const rowA = FakeElement.of("ui-items-view__item", { "data-ui-key": "a1" }).append(sourceBtn);
+    const hostA = FakeElement.of("ui-items-view__host", { "data-ui-items-host": "" }).append(rowA);
+    const listA = FakeElement.of("ui-items-view", { "data-ui-id": "100" }).append(hostA);
+
+    const targetField = FakeElement.of("ui-text-input", { "data-ui-id": "22", "data-ui-pc": "1" });
+    const rowB = FakeElement.of("ui-items-view__item", { "data-ui-key": "b1" }).append(targetField);
+    const hostB = FakeElement.of("ui-items-view__host", { "data-ui-items-host": "" }).append(rowB);
+    const listB = FakeElement.of("ui-items-view", { "data-ui-id": "200" }).append(hostB);
+
+    const root = FakeElement.of("page").append(listA, listB);
+    const receivedTargets: unknown[] = [];
+    const writeBacks: unknown[] = [];
+
+    const interactions = [
+        { actionKind: "Effect", sourceEvent: { componentId: 11, eventName: "click" }, effect: { kind: "Focus", target: { id: 22 } } },
+        { actionKind: "SetProperty", sourceEvent: { componentId: 11, eventName: "click" }, target: { componentId: 33, propertyId: "Visible", dynamicParameterComponentIds: [200] } }
+    ];
+
+    const engine = new InteractionEngine(
+        real({ getEventInteractions: () => interactions }),
+        real({ addValueChangeHandler: () => undefined, applyPropertyValue: () => undefined }),
+        real({ matches: () => true, evaluate: () => true }),
+        {
+            root: real<ParentNode>(root),
+            effects: real({ apply: (context: { effect: { target?: unknown } }) => receivedTargets.push(context.effect.target) }),
+            dom: real({ findComponent: (id: number) => (id === 22 ? real<Element>(targetField) : id === 11 ? real<Element>(sourceBtn) : null) }),
+            metadata: real({ getBindingById: () => undefined }),
+            valueReaders: real({ readBound: () => undefined }),
+            writeBack: (_target, params) => writeBacks.push(params)
+        }
+    );
+
+    const click = new FakeEvent("click");
+    click.target = sourceBtn;
+    engine.applyEvent({ name: "click", componentId: 11, dynamicParameters: ["a1"], domEvent: real<Event>(click) });
+
+    assert.deepEqual(receivedTargets, [{ id: 0 }]);
+    assert.deepEqual(writeBacks, []);
 });

@@ -505,9 +505,7 @@ internal sealed class UITestResolvableItemsViewRuntimeView : UIViewBase, IUIView
             .AddChild(new ItemsViewComponent("runtime-items")
                 .BindItems(nameof(UIHostRuntimeScenarioController.Items))
                 .BindItemsView(nameof(UIHostRuntimeScenarioController.RuntimeItemsView))
-                .ConfigureDefaultTemplate(template =>
-                    _ = template.BindTitle(nameof(UITestItem.Title), UIBindingScope.Relative)
-                )
+                .SetTemplate(new TextComponent("runtime-row-item").BindTitle(nameof(UITestItem.Title), UIBindingScope.Relative))
             )
             .AddChild(new ButtonComponent().OnClick(nameof(UIHostRuntimeScenarioController.ReturnResolvableEffects)))
             .AddChild(new ButtonComponent().OnClick(nameof(UIHostRuntimeScenarioController.ReturnUnresolvableEffect)));

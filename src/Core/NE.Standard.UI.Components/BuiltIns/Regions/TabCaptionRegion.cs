@@ -1,7 +1,11 @@
+using System;
+using System.Linq.Expressions;
+using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Abstractions.Styling;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Primitives.Annotations;
+using NE.Standard.UI.Primitives.Binding;
 using NE.Standard.UI.Primitives.Styling;
 
 namespace NE.Standard.UI.Components.BuiltIns.Regions;
@@ -25,4 +29,18 @@ public sealed partial class TabCaptionRegion() : TextComponent<TabCaptionRegion>
 
     /// <inheritdoc/>
     public static string ComponentTypeKey => "standard.tab.caption.region";
+
+    /// <summary>
+    /// Makes the tab caption's title editable in place without changing its rest look or layout, defaulting to <see cref="UIBindingScope.Relative"/>.
+    /// </summary>
+    public TabCaptionRegion Editable(string titlePath, UIBindingScope scope = UIBindingScope.Relative, string? renameCommand = null)
+        => RenamableComponentExtensions.Editable(this, titlePath, scope, renameCommand);
+
+    /// <inheritdoc cref="Editable(string, UIBindingScope, string?)"/>
+    public TabCaptionRegion Editable(RecursivePath titlePath, UIBindingScope scope = UIBindingScope.Relative, string? renameCommand = null)
+        => RenamableComponentExtensions.Editable(this, titlePath, scope, renameCommand);
+
+    /// <inheritdoc cref="Editable(string, UIBindingScope, string?)"/>
+    public TabCaptionRegion Editable<TSource>(Expression<Func<TSource, object?>> titlePath, UIBindingScope scope = UIBindingScope.Relative, string? renameCommand = null)
+        => RenamableComponentExtensions.Editable(this, titlePath, scope, renameCommand);
 }

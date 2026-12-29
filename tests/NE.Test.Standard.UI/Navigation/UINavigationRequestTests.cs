@@ -7,6 +7,8 @@ namespace NE.Test.Standard.UI.Navigation;
 /// <summary>A typed parameter read is a coercion the same as any bound value's; a string read never coerces, only stringifies.</summary>
 public sealed class UINavigationRequestTests
 {
+    private static readonly string[] RepeatedOrgs = ["10", "999"];
+
     [Fact]
     public void TryGetParameterShouldReadAStringParameter()
     {
@@ -62,5 +64,33 @@ public sealed class UINavigationRequestTests
 
         Assert.False(request.TryGetParameter("missing", out int _));
         Assert.False(request.TryGetParameter("missing", out var _));
+    }
+
+    [Fact]
+    public void TryGetParameterReadsFirstScalarElementFromRepeatedValuesAndPreservesStringLists()
+    {
+        UINavigationRequest request = new()
+        {
+            Route = "/route",
+            Parameters = new Dictionary<string, object?>
+            {
+                ["orgId"] = RepeatedOrgs,
+                ["empty"] = System.Array.Empty<string>(),
+                ["singleTag"] = "alpha"
+            }
+        };
+
+        Assert.True(request.TryGetParameter("orgId", out var orgText));
+        Assert.Equal("10", orgText);
+        Assert.True(request.TryGetParameter<string>("orgId", out var typedOrgText));
+        Assert.Equal("10", typedOrgText);
+        Assert.True(request.TryGetParameter<int>("orgId", out var orgId));
+        Assert.Equal(10, orgId);
+        Assert.True(request.TryGetParameter<string[]>("orgId", out var allOrgs));
+        Assert.Equal(RepeatedOrgs, allOrgs);
+        Assert.True(request.TryGetParameter<IReadOnlyList<string>>("singleTag", out IReadOnlyList<string>? singleList));
+        Assert.Equal(["alpha"], singleList);
+        Assert.False(request.TryGetParameter("empty", out _));
+        Assert.False(request.TryGetParameter<int>("empty", out _));
     }
 }

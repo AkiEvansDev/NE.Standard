@@ -220,6 +220,7 @@ public sealed class UIComponentPropertyGenerator : IIncrementalGenerator
     private static void GeneratePropertyMembers(StringBuilder builder, UIComponentPropertyModel model, string selfType, ref bool hasContent)
     {
         var propertyName = model.Name;
+        var escapedPropertyName = CSharpIdentifier.Escape(propertyName);
         var propertyType = model.Type;
 
         var propertyDefinitionName = UIComponentPropertyNames.GetPropertyDefinitionName(propertyName);
@@ -244,7 +245,7 @@ public sealed class UIComponentPropertyGenerator : IIncrementalGenerator
                 .Append("    public ")
                 .Append(propertyType)
                 .Append(' ')
-                .Append(propertyName)
+                .Append(escapedPropertyName)
                 .AppendLine(" { get; set; }");
         }
 
@@ -290,7 +291,7 @@ public sealed class UIComponentPropertyGenerator : IIncrementalGenerator
 
         _ = builder
             .Append("    /// <summary>Gets the registered property key for <see cref=\"")
-            .Append(propertyName)
+            .Append(escapedPropertyName)
             .AppendLine("\"/>.</summary>")
             .Append("    public static global::NE.Standard.UI.Abstractions.Binding.Properties.UIProperty ")
             .Append(uiPropertyName)
@@ -312,11 +313,13 @@ public sealed class UIComponentPropertyGenerator : IIncrementalGenerator
 
     private static void GenerateSetter(StringBuilder builder, UIComponentPropertyModel model, string selfType, ref bool hasContent)
     {
+        var escapedPropertyName = CSharpIdentifier.Escape(model.Name);
+
         TypeDeclarationWriter.AppendMemberSeparator(builder, ref hasContent);
 
         _ = builder
             .Append("    /// <summary>Sets <see cref=\"")
-            .Append(model.Name)
+            .Append(escapedPropertyName)
             .AppendLine("\"/>.</summary>")
             .Append("    public ")
             .Append(selfType)
@@ -341,8 +344,8 @@ public sealed class UIComponentPropertyGenerator : IIncrementalGenerator
         }
 
         _ = builder
-            .Append("        ")
-            .Append(model.Name)
+            .Append("        this.")
+            .Append(escapedPropertyName)
             .AppendLine(" = value;")
             .AppendLine("        return Self;")
             .AppendLine("    }");
@@ -354,12 +357,13 @@ public sealed class UIComponentPropertyGenerator : IIncrementalGenerator
     private static void GenerateResponsiveSetter(StringBuilder builder, UIComponentPropertyModel model, string selfType, string elementTypeName, ref bool hasContent)
     {
         var setterName = UIComponentPropertyNames.GetSetterName(model.Name);
+        var escapedPropertyName = CSharpIdentifier.Escape(model.Name);
 
         TypeDeclarationWriter.AppendMemberSeparator(builder, ref hasContent);
 
         _ = builder
             .Append("    /// <summary>Sets <see cref=\"")
-            .Append(model.Name)
+            .Append(escapedPropertyName)
             .AppendLine("\"/> with a value per breakpoint.</summary>")
             .Append("    public ")
             .Append(selfType)
@@ -389,6 +393,7 @@ public sealed class UIComponentPropertyGenerator : IIncrementalGenerator
     private static void GenerateBinders(StringBuilder builder, UIComponentPropertyModel model, string selfType, ref bool hasContent)
     {
         var propertyName = model.Name;
+        var escapedPropertyName = CSharpIdentifier.Escape(propertyName);
         var uiPropertyName = UIComponentPropertyNames.GetUIPropertyName(propertyName);
         var binderName = UIComponentPropertyNames.GetBinderName(propertyName);
         var scope = model.DefaultBindingScope ?? "global::NE.Standard.UI.Primitives.Binding.UIBindingScope.Root";
@@ -398,7 +403,7 @@ public sealed class UIComponentPropertyGenerator : IIncrementalGenerator
 
         _ = builder
             .Append("    /// <summary>Binds <see cref=\"")
-            .Append(propertyName)
+            .Append(escapedPropertyName)
             .AppendLine("\"/> to a path.</summary>")
             .Append("    public ")
             .Append(selfType)
@@ -418,7 +423,7 @@ public sealed class UIComponentPropertyGenerator : IIncrementalGenerator
 
         _ = builder
             .Append("    /// <summary>Binds <see cref=\"")
-            .Append(propertyName)
+            .Append(escapedPropertyName)
             .AppendLine("\"/> to a path.</summary>")
             .Append("    public ")
             .Append(selfType)
@@ -438,7 +443,7 @@ public sealed class UIComponentPropertyGenerator : IIncrementalGenerator
 
         _ = builder
             .Append("    /// <summary>Binds <see cref=\"")
-            .Append(propertyName)
+            .Append(escapedPropertyName)
             .AppendLine("\"/> to a path.</summary>")
             .Append("    public ")
             .Append(selfType)

@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using NE.Standard.UI.Abstractions.Navigation;
 
 namespace NE.Standard.UI.Shell.Runtime;
@@ -8,6 +9,8 @@ namespace NE.Standard.UI.Shell.Runtime;
 /// </summary>
 public sealed class UIInstance
 {
+    private UINavigationRequest _navigation = null!;
+
     /// <summary>
     /// Gets the active UI transport connection id.
     /// </summary>
@@ -19,9 +22,22 @@ public sealed class UIInstance
     public required string WindowId { get; init; }
 
     /// <summary>
-    /// Gets the navigation request associated with the instance.
+    /// Gets the navigation request associated with the instance — the address it opened at, or last moved to in place.
     /// </summary>
-    public required UINavigationRequest Navigation { get; init; }
+    public required UINavigationRequest Navigation
+    {
+        get => Volatile.Read(ref _navigation);
+        init => _navigation = value;
+    }
+
+    /// <summary>Makes <paramref name="navigation"/> this instance's navigation after an in-place address move on the same runtime.</summary>
+    internal void RefreshNavigation(UINavigationRequest navigation)
+    {
+        ArgumentNullException.ThrowIfNull(navigation);
+        navigation.Validate();
+
+        Volatile.Write(ref _navigation, navigation);
+    }
 
     /// <summary>Gets the id of the page render this instance belongs to, when the host issued one.</summary>
     /// <remarks>

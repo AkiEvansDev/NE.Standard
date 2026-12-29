@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using NE.Standard.UI.Abstractions.Binding;
 using NE.Standard.UI.Abstractions.Recursive;
+using NE.Standard.UI.Primitives.Annotations;
 using NE.Standard.UI.Primitives.Recursive;
 using Xunit;
 
@@ -1063,7 +1064,59 @@ public sealed class RecursiveCollectionTests
         }
 
         _ = Assert.Throws<InvalidOperationException>(ReentrantCreateSync);
+
+        void ReentrantMoveSync()
+        {
+            root.KeyedItems.Sync<(string Id, string Title)>(
+                [("c", "C"), ("g", "G")],
+                static source => source.Id,
+                source =>
+                {
+                    root.KeyedItems.Move(0, root.KeyedItems.Count - 1);
+                    return new KeyedNodeItem(source.Id, source.Title);
+                });
+        }
+
+        _ = Assert.Throws<InvalidOperationException>(ReentrantMoveSync);
     }
+
+    [Fact]
+    public void SubtreeOwnershipConflictsLeaveCollectionAndPropertiesUnchanged()
+    {
+        SubtreeHolder holderA = new() { Id = "a", Child = new LeafChildNode("owned") };
+        SubtreeOwnerRoot owner = new();
+        owner.Rows.Add(holderA);
+        owner.Slot = new SubtreeHolder { Id = "slot-0", Child = new LeafChildNode("slot-leaf") };
+        owner.Notifications.Clear();
+
+        // Attempting to attach a new row whose init-assigned child already belongs to holderA must fail before mutating Rows.
+        SubtreeHolder stealingRow = new() { Id = "b", Child = holderA.Child };
+        _ = Assert.Throws<InvalidOperationException>(() => owner.Rows.ReplaceAll([stealingRow]));
+        Assert.Same(holderA, Assert.Single(owner.Rows));
+        Assert.Same(owner.Rows, ReadOwner(holderA));
+        Assert.Empty(owner.Notifications);
+
+        _ = Assert.Throws<InvalidOperationException>(() => owner.Rows.Sync([stealingRow]));
+        Assert.Same(holderA, Assert.Single(owner.Rows));
+        Assert.Empty(owner.Notifications);
+
+        // Two unattached rows sharing the same unattached child in one AddRange batch must fail atomically.
+        LeafChildNode sharedUnattached = new("shared");
+        SubtreeHolder firstShared = new() { Id = "s1", Child = sharedUnattached };
+        SubtreeHolder secondShared = new() { Id = "s2", Child = sharedUnattached };
+        _ = Assert.Throws<InvalidOperationException>(() => owner.Rows.AddRange([firstShared, secondShared]));
+        Assert.Same(holderA, Assert.Single(owner.Rows));
+        Assert.Empty(owner.Notifications);
+
+        // SetRecursiveProperty must also reject an incoming node whose descendant is already owned elsewhere without detaching the old value.
+        SubtreeHolder? previousSlot = owner.Slot;
+        _ = Assert.Throws<InvalidOperationException>(() => owner.Slot = new SubtreeHolder { Id = "bad-slot", Child = holderA.Child });
+        Assert.Same(previousSlot, owner.Slot);
+        Assert.Empty(owner.Notifications);
+    }
+
+    private static object? ReadOwner(RecursiveObservable node)
+        => typeof(RecursiveObservable).GetField("_owner", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(node);
 
     private static int NextBounded(ref uint state, int exclusiveUpperBound)
     {
@@ -1106,4 +1159,32 @@ public sealed class RecursiveCollectionTests
 
         return tails.Count;
     }
+}
+
+internal sealed partial class LeafChildNode(string label) : RecursiveObservable
+{
+    [RecursiveMember]
+    public partial string Label { get; set; } = label;
+}
+
+internal sealed partial class SubtreeHolder : RecursiveObservable, IBindableItem
+{
+    public string Id { get; init; } = string.Empty;
+
+    [RecursiveMember(false)]
+    public LeafChildNode? Child { get; init; }
+}
+
+internal sealed partial class SubtreeOwnerRoot : RecursiveObservable
+{
+    public List<RecursiveChange> Notifications { get; } = [];
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<SubtreeHolder> Rows { get; } = [];
+
+    [RecursiveMember]
+    public partial SubtreeHolder? Slot { get; set; }
+
+    protected override void OnNotify(RecursiveChange change)
+        => Notifications.Add(change);
 }

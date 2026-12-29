@@ -25,7 +25,7 @@ internal static class TypeDeclarationWriter
     }
 
     private static string GetDeclaration(INamedTypeSymbol type)
-        => "partial " + GetTypeKindKeyword(type) + " " + type.Name + GetTypeParameters(type);
+        => "partial " + GetTypeKindKeyword(type) + " " + CSharpIdentifier.Escape(type.Name) + GetTypeParameters(type);
 
     /// <summary>The keyword the author's declaration uses; every part of a partial type must use the same one, a record's included.</summary>
     private static string GetTypeKindKeyword(INamedTypeSymbol type)
@@ -50,7 +50,7 @@ internal static class TypeDeclarationWriter
             if (i > 0)
                 _ = builder.Append(", ");
 
-            _ = builder.Append(type.TypeParameters[i].Name);
+            _ = builder.Append(CSharpIdentifier.Escape(type.TypeParameters[i].Name));
         }
 
         _ = builder.Append('>');

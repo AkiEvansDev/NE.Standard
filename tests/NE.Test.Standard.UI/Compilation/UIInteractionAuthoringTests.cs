@@ -219,6 +219,93 @@ public sealed class UIInteractionAuthoringTests
         Assert.Contains("'menu'", warning, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void CrossColumnTableRowValidateAgainstValidationIntoAndInteractionsCompile()
+    {
+        DateInputComponent start = new("col-start");
+        DateInputComponent end = new("col-end");
+        TextComponent rowError = new("col-error");
+
+        _ = end
+            .ValidateAgainst(start, UIComparisonOperator.GreaterOrEqual, "End must follow start.")
+            .ValidationInto(rowError, ITextBaseComponent.TitleProperty)
+            .Interact(start, IInputComponent.ValueProperty, IVisualComponent.EnabledProperty, UIComparisonOperator.Required, null, true, false);
+
+        CompiledView view = Compile(new TableComponent("schedule")
+            .BindItems(nameof(UITestInteractionController.Rows))
+            .AddColumn("Start", start)
+            .AddColumn("End", end)
+            .AddColumn("Status", rowError)
+        );
+
+        _ = Assert.Single(view.Validations.All);
+        Assert.True(view.Validations.TryGetMessageTarget(view.Graph.GetRequiredComponentId("col-end"), out _));
+        _ = Assert.Single(view.Interactions.All);
+    }
+
+    [Fact]
+    public void CrossListOrRootToRowValidationIntoAndInteractionsAreRefusedAtCompileTime()
+    {
+        InvalidOperationException crossListInteract = Assert.Throws<InvalidOperationException>(() => Compile(new ContainerComponent()
+            .AddChild(new ItemsViewComponent("list-a")
+                .BindItems(nameof(UITestInteractionController.Rows))
+                .SetTemplate(new TextInputComponent("input-a"))
+            )
+            .AddChild(new ItemsViewComponent("list-b")
+                .BindItems(nameof(UITestInteractionController.Rows))
+                .SetTemplate(new ButtonComponent("btn-b")
+                    .Interact("input-a", IInputComponent.ValueProperty, IVisualComponent.EnabledProperty, UIComparisonOperator.Required, null, true, false)
+                )
+            )
+        ));
+
+        InvalidOperationException crossListValidationInto = Assert.Throws<InvalidOperationException>(() => Compile(new ContainerComponent()
+            .AddChild(new ItemsViewComponent("list-a")
+                .BindItems(nameof(UITestInteractionController.Rows))
+                .SetTemplate(new TextInputComponent("input-a").ValidationInto("msg-b", ITextBaseComponent.TitleProperty))
+            )
+            .AddChild(new ItemsViewComponent("list-b")
+                .BindItems(nameof(UITestInteractionController.Rows))
+                .SetTemplate(new TextComponent("msg-b"))
+            )
+        ));
+
+        InvalidOperationException rootToRowValidationInto = Assert.Throws<InvalidOperationException>(() => Compile(new ContainerComponent()
+            .AddChild(new TextInputComponent("root-input").ValidationInto("msg-b", ITextBaseComponent.TitleProperty))
+            .AddChild(new ItemsViewComponent("list-b")
+                .BindItems(nameof(UITestInteractionController.Rows))
+                .SetTemplate(new TextComponent("msg-b"))
+            )
+        ));
+
+        InvalidOperationException rootToRowInteract = Assert.Throws<InvalidOperationException>(() => Compile(new ContainerComponent()
+            .AddChild(new SwitchComponent("root-toggle"))
+            .AddChild(new ItemsViewComponent("list-b")
+                .BindItems(nameof(UITestInteractionController.Rows))
+                .SetTemplate(new ButtonComponent("btn-b")
+                    .Interact("root-toggle", IInputComponent.ValueProperty, IVisualComponent.EnabledProperty, UIComparisonOperator.Equal, true, true, false)
+                )
+            )
+        ));
+
+        InvalidOperationException crossListEffect = Assert.Throws<InvalidOperationException>(() => Compile(new ContainerComponent()
+            .AddChild(new ItemsViewComponent("list-a")
+                .BindItems(nameof(UITestInteractionController.Rows))
+                .SetTemplate(new ButtonComponent("btn-a").InteractOn(EventNames.Click, new FocusEffect("input-b")))
+            )
+            .AddChild(new ItemsViewComponent("list-b")
+                .BindItems(nameof(UITestInteractionController.Rows))
+                .SetTemplate(new TextInputComponent("input-b"))
+            )
+        ));
+
+        Assert.Contains("another row", crossListInteract.Message, StringComparison.Ordinal);
+        Assert.Contains("another row", crossListValidationInto.Message, StringComparison.Ordinal);
+        Assert.Contains("another row", rootToRowValidationInto.Message, StringComparison.Ordinal);
+        Assert.Contains("another row", rootToRowInteract.Message, StringComparison.Ordinal);
+        Assert.Contains("another row", crossListEffect.Message, StringComparison.Ordinal);
+    }
+
     private static CompiledView Compile(IVisualComponent content)
         => UIViewCompiler.Compile(new UITestInteractionView(content), typeof(UITestInteractionController));
 }

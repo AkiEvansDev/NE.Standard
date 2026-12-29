@@ -53,4 +53,7 @@ public sealed class FocusEffect : TargetedClientEffect
         ArgumentNullException.ThrowIfNull(resolver);
         return ResolvedTarget is not null ? this : new FocusEffect(resolver.ResolveComponent(Target), Target);
     }
+
+    internal override ClientEffect WithResolvedComponentAddress(UIComponentAddress address)
+        => new FocusEffect(address, Target);
 }

@@ -53,11 +53,7 @@ public abstract partial class LanguageSwitcherComponent<T>(string? id = null) : 
     /// centred as the button, so an alignment goes after it.
     /// </summary>
     public T AsField()
-    {
-        HorizontalAlignment = null;
-
-        return SetVariant(UISwitcherVariant.Field);
-    }
+        => SetVariant(UISwitcherVariant.Field);
 
     /// <summary>A field's caption row over its box; the button draws none.</summary>
     public UISize? CaptionRowBox(UIResponsiveTier tier) => Variant == UISwitcherVariant.Field ? Size?.Resolve(tier) ?? UISize.Medium : null;

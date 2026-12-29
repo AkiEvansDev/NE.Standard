@@ -275,13 +275,88 @@ public sealed class GeneratorIncrementalityTests
         GeneratorRunResult second = RunAgain(driver, ReplaceFile(compilation, UnrelatedPath, EditedUnrelatedSource));
 
         AssertCached(second, [UIClientEffectGenerator.EffectModelsStep, UIClientEffectGenerator.CollectedEffectsStep]);
+
+        GeneratorRunResult shifted = RunAgain(driver, ReplaceFile(compilation, effectPath, "\n\n// comment above\n" + effectSource));
+
+        foreach (IncrementalGeneratorRunStep step in shifted.TrackedOutputSteps.SelectMany(static pair => pair.Value))
+        {
+            foreach ((var _, IncrementalStepRunReason reason) in step.Outputs)
+                Assert.Equal(IncrementalStepRunReason.Cached, reason);
+        }
+    }
+
+    [Fact]
+    public void CarriedAttributesEscapeKeywordEnumMembersAndNamedArguments()
+    {
+        const string source = """
+            using System;
+            using NE.Standard.UI.Abstractions.Binding.Properties;
+            using NE.Standard.UI.Authoring.Components;
+            using NE.Standard.UI.Components.Foundation;
+            using NE.Standard.UI.Primitives.Annotations;
+
+            namespace Test;
+
+            public enum KeywordMode
+            {
+                @default = 0,
+                @event = 1
+            }
+
+            [AttributeUsage(AttributeTargets.Property)]
+            public sealed class ModeTagAttribute : Attribute
+            {
+                public KeywordMode @class { get; set; }
+            }
+
+            public interface ITaggedContract : IVisualComponent
+            {
+                static UIProperty ModeProperty { get; } = new(nameof(Mode));
+
+                [ModeTag(@class = KeywordMode.@event)]
+                [UIComponentProperty(DefaultValue = KeywordMode.@default)]
+                KeywordMode? Mode { get; set; }
+            }
+
+            [UIComponentPropertyBlock(typeof(ITaggedContract))]
+            public sealed partial class TaggedComponent : VisualComponentBase<TaggedComponent>, ITaggedContract, IUIComponentDefinition
+            {
+                public static string ComponentTypeKey => "test.tagged";
+            }
+            """;
+
+        GeneratorOutput output = GeneratorTestHarness.Run(new UIComponentPropertyGenerator(), source);
+
+        Assert.Empty(output.Diagnostics);
+        Assert.Empty(output.CompilationErrors);
+        Assert.Contains("@class = global::Test.KeywordMode.@event", output.Source, StringComparison.Ordinal);
+        Assert.Contains("global::Test.KeywordMode.@default", output.Source, StringComparison.Ordinal);
     }
 
     private static void CollectRoslynFields(Type type, string path, HashSet<Type> visited, List<string> offenders)
     {
         if (type.IsArray)
         {
+            offenders.Add(path + ": raw array " + type.FullName + " compares by reference; use EquatableArray<T>");
             CollectRoslynFields(type.GetElementType()!, path + "[]", visited, offenders);
+            return;
+        }
+
+        if (type.Namespace?.StartsWith("System.Collections", StringComparison.Ordinal) == true)
+        {
+            offenders.Add(path + ": non-equatable collection " + type.FullName + " breaks incremental structural equality; use EquatableArray<T>");
+
+            foreach (Type argument in type.GetGenericArguments())
+                CollectRoslynFields(argument, path + "<" + argument.Name + ">", visited, offenders);
+
+            return;
+        }
+
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(NE.Standard.UI.Generators.Infrastructure.EquatableArray<>))
+        {
+            foreach (Type argument in type.GetGenericArguments())
+                CollectRoslynFields(argument, path + "<" + argument.Name + ">", visited, offenders);
+
             return;
         }
 

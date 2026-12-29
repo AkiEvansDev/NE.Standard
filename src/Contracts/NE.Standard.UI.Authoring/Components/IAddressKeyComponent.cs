@@ -1,6 +1,5 @@
 using NE.Standard.UI.Abstractions.Binding.Properties;
 using NE.Standard.UI.Primitives.Annotations;
-using NE.Standard.UI.Primitives.Binding;
 
 namespace NE.Standard.UI.Authoring.Components;
 
@@ -17,6 +16,6 @@ public interface IAddressKeyComponent : IVisualComponent
     /// <summary>
     /// Gets the query parameter key that mirrors the strip's chosen tab in the page's address, or <see langword="null"/> when the strip keeps its choice out of the address.
     /// </summary>
-    [UIComponentProperty(DefaultValue = null, BindingCapabilities = UIBindingCapabilities.None)]
+    [UIComponentProperty(DefaultValue = null, IsBindable = false)]
     string? AddressKey { get; }
 }

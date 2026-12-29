@@ -60,6 +60,18 @@ public abstract class ClientEffect
     [JsonIgnore]
     public virtual bool CanRunInInteraction => false;
 
+    /// <summary>Whether the effect reads the pressed row and therefore requires an item-template interaction source (never a server command).</summary>
+    [JsonIgnore]
+    internal virtual bool RequiresPressedRow => false;
+
+    /// <summary>The resolved component address this effect acts on or reads from, if any.</summary>
+    [JsonIgnore]
+    internal virtual UIComponentAddress? ResolvedComponentAddress => null;
+
+    /// <summary>Returns a copy of this effect whose resolved component address is replaced with <paramref name="address"/>.</summary>
+    internal virtual ClientEffect WithResolvedComponentAddress(UIComponentAddress address)
+        => this;
+
     /// <summary>
     /// Resolves authoring-time references used by this effect to runtime addresses.
     /// </summary>

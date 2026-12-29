@@ -380,7 +380,7 @@ public sealed class UINotificationActionTests
 
         Assert.True(result.Command.Success);
         Assert.Equal("Deleted.", notification.Message.Key);
-        Assert.Null(notification.Action!.Id);
+        Assert.Null(notification.Action);
     }
 
     private static UINotificationAction OfferedAction(UICommandExecutionResult result)

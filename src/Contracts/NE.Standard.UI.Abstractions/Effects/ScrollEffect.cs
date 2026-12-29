@@ -118,4 +118,7 @@ public sealed class ScrollEffect : TargetedClientEffect
 
         return ResolvedTarget is not null ? this : new ScrollEffect(resolver.ResolveComponent(Target), Target, Position, Axis, Offset, Behavior);
     }
+
+    internal override ClientEffect WithResolvedComponentAddress(UIComponentAddress address)
+        => new ScrollEffect(address, Target, Position, Axis, Offset, Behavior);
 }

@@ -1,15 +1,21 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
+using NE.Standard.UI.Abstractions.Binding;
 using NE.Standard.UI.Abstractions.Binding.Addresses;
 using NE.Standard.UI.Abstractions.Data;
 using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Identity;
+using NE.Standard.UI.Abstractions.Items;
+using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
 using NE.Standard.UI.Components.BuiltIns.Items;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
+using NE.Standard.UI.Components.BuiltIns.Models;
 using NE.Standard.UI.Controllers;
 using NE.Standard.UI.Primitives.Annotations;
 using NE.Standard.UI.Primitives.Binding;
@@ -25,10 +31,27 @@ using Xunit;
 
 namespace NE.Test.Standard.UI.Hosting;
 
+internal sealed partial class UITestNestedQueryGroup(string id) : RecursiveObservable, IBindableItem
+{
+    public string Id { get; init; } = id;
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<TextItem> Rows { get; } = [new TextItem { Id = "r1", Title = "Alpha" }, new TextItem { Id = "r2", Title = "Beta" }];
+
+    [RecursiveMember]
+    public partial UIItemsView View { get; set; } = new UIItemsView(sorts: [new UIItemsSort(nameof(TextItem.Title), UIItemsSortDirection.Ascending)]);
+
+    [RecursiveMember]
+    public partial UIItemsQuery? Query { get; set; }
+}
+
 internal sealed partial class UITestWindowGateController : UIControllerBase
 {
     [RecursiveMember(false)]
     public UITestMessageItemSource Messages { get; } = new();
+
+    [RecursiveMember(false)]
+    public RecursiveCollection<UITestNestedQueryGroup> Groups { get; } = [new UITestNestedQueryGroup("g1")];
 
     [RecursiveMember]
     public partial UIVisibility Shown { get; set; } = UIVisibility.Visible;
@@ -66,6 +89,15 @@ internal sealed class UITestWindowGateView : UIViewBase, IUIViewDefinition
                 .FilterBy("window-filter", IInputComponent.ValueProperty, nameof(UITestMessageItem.Title))
                 .SortBy(nameof(UITestMessageItem.Title))
                 .SetTemplate(new TextInputComponent("window-title").BindValue(nameof(UITestMessageItem.Title), UIBindingScope.Relative, UIBindingMode.TwoWay))
+            )
+            .AddChild(new ItemsViewComponent("nested-query-groups")
+                .BindItems(nameof(UITestWindowGateController.Groups))
+                .SetTemplate(new TableComponent("nested-table")
+                    .BindItems(nameof(UITestNestedQueryGroup.Rows), UIBindingScope.Relative)
+                    .Bind(IItemsComponent.ItemsViewProperty, nameof(UITestNestedQueryGroup.View), UIBindingScope.Relative)
+                    .Bind(IItemsComponent.QueryProperty, nameof(UITestNestedQueryGroup.Query), UIBindingScope.Relative, UIBindingMode.TwoWay)
+                    .AddColumn("Title", new TextComponent().BindTitle(nameof(TextItem.Title), UIBindingScope.Relative), key: "title")
+                )
             );
 }
 
@@ -205,6 +237,80 @@ public sealed class UIItemWindowGateTests
 
         Assert.Equal(2, controller.Query.Filters.Length);
         Assert.Equal(nameof(UITestMessageItem.Due), Assert.Single(controller.Query.Sorts).ItemProperty);
+    }
+
+    [Fact]
+    public async Task AControllersSearchCannotBeClearedWhenSearchIsNotOfferedAndNestedRowTablesAcceptOfferedSorts()
+    {
+        using UITestHost testHost = CreateHost();
+        (RuntimeResolution resolution, UITestWindowGateController controller) = await AttachAsync(testHost);
+        UIComponentId list = resolution.CompiledView.Graph.GetRequiredComponentId("window-list");
+        UIComponentId nestedTable = resolution.CompiledView.Graph.GetRequiredComponentId("nested-table");
+        UIItemsQuery lockedSearch = new([], [], search: "tenant-a");
+
+        controller.Query = lockedSearch;
+
+        // Writing an empty query (Search: null) or null when AllowSearch is false must be refused rather than wiping Search.
+        ServerChangeSet emptyQuery = await WriteRawQueryAsync(testHost, resolution, [], []);
+        Assert.Same(lockedSearch, controller.Query);
+        Assert.Contains(emptyQuery.Updates, update => update is ServerValueUIUpdate value && value.Address.Component.Id == list && value.Address.Property == IItemsComponent.QueryProperty);
+
+        // Keeping the controller's Search intact while adding an offered sort succeeds.
+        ServerChangeSet keptSearch = await testHost.Host.ProcessChangeSetAsync(
+            resolution.Handle,
+            new ClientChangeSet
+            {
+                Updates =
+                [
+                    new ClientValueUIUpdate
+                    {
+                        Address = new UIPropertyAddress(list, IItemsComponent.QueryProperty),
+                        Value = new Dictionary<string, object?> { ["filters"] = Array.Empty<object?>(), ["sorts"] = new object?[] { Sort(nameof(UITestMessageItem.Title)) }, ["search"] = "tenant-a" }
+                    }
+                ]
+            },
+            TestContext.Current.CancellationToken
+        );
+        Assert.Empty(keptSearch.Updates.OfType<ServerValueUIUpdate>());
+        Assert.Equal("tenant-a", controller.Query!.Search);
+        Assert.Equal(nameof(UITestMessageItem.Title), Assert.Single(controller.Query.Sorts).ItemProperty);
+
+        // A table nested inside an ItemsView row with Relative-bound ItemsView and Query accepts its offered sort and refuses an unoffered one.
+        ServerChangeSet nestedOffered = await testHost.Host.ProcessChangeSetAsync(
+            resolution.Handle,
+            new ClientChangeSet
+            {
+                Updates =
+                [
+                    new ClientValueUIUpdate
+                    {
+                        Address = new UIPropertyAddress(nestedTable, IItemsComponent.QueryProperty, ["g1"]),
+                        Value = new Dictionary<string, object?> { ["filters"] = Array.Empty<object?>(), ["sorts"] = new object?[] { Sort(nameof(TextItem.Title)) } }
+                    }
+                ]
+            },
+            TestContext.Current.CancellationToken
+        );
+        Assert.Empty(nestedOffered.Updates.OfType<ServerValueUIUpdate>());
+        Assert.Equal(nameof(TextItem.Title), Assert.Single(controller.Groups[0].Query!.Sorts).ItemProperty);
+
+        ServerChangeSet nestedUnoffered = await testHost.Host.ProcessChangeSetAsync(
+            resolution.Handle,
+            new ClientChangeSet
+            {
+                Updates =
+                [
+                    new ClientValueUIUpdate
+                    {
+                        Address = new UIPropertyAddress(nestedTable, IItemsComponent.QueryProperty, ["g1"]),
+                        Value = new Dictionary<string, object?> { ["filters"] = Array.Empty<object?>(), ["sorts"] = new object?[] { Sort(nameof(TextItem.Description)) } }
+                    }
+                ]
+            },
+            TestContext.Current.CancellationToken
+        );
+        _ = Assert.Single(nestedUnoffered.Updates.OfType<ServerValueUIUpdate>());
+        Assert.Equal(nameof(TextItem.Title), Assert.Single(controller.Groups[0].Query!.Sorts).ItemProperty);
     }
 
     /// <summary>What a package offers is taken as offered, but a regular expression never is.</summary>

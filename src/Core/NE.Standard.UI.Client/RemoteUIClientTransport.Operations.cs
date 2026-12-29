@@ -447,20 +447,22 @@ public sealed partial class RemoteUIClientTransport
         return (raw with { Command = command, Changes = changes }, sawSessionKey && filtered.Count == 0);
     }
 
-    private async Task<ServerChangeSet> ResolveStagedUpdatesAsync(ServerChangeSet changes, CancellationToken cancellationToken)
+    private static readonly TimeSpan StagedValueTimeout = TimeSpan.FromSeconds(30);
+
+    private async Task<ServerChangeSet> ResolveStagedUpdatesAsync(ServerChangeSet changes, CancellationToken cancellationToken, bool allowResyncFallback = true)
     {
-        List<(int Index, Task<ServerUIUpdate> FetchTask)>? pending = null;
+        List<(int Index, Task<ServerUIUpdate?> FetchTask)>? pending = null;
 
         for (var i = 0; i < changes.Updates.Length; i++)
         {
             switch (changes.Updates[i])
             {
                 case ServerValueUIUpdate { ValueToken: { } token } staged:
-                    (pending ??= []).Add((i, ResolveStagedValueUpdateAsync(staged, token, cancellationToken)));
+                    (pending ??= []).Add((i, ResolveStagedValueUpdateAsync(staged, token, allowResyncFallback, cancellationToken)));
                     break;
 
                 case ServerCollectionChangeUIUpdate { ItemsToken: { } itemsToken } stagedCollection:
-                    (pending ??= []).Add((i, ResolveStagedCollectionUpdateAsync(stagedCollection, itemsToken, cancellationToken)));
+                    (pending ??= []).Add((i, ResolveStagedCollectionUpdateAsync(stagedCollection, itemsToken, allowResyncFallback, cancellationToken)));
                     break;
 
                 default:
@@ -474,16 +476,31 @@ public sealed partial class RemoteUIClientTransport
         ServerUIUpdate[] resolved = [.. changes.Updates];
         for (var i = 0; i < pending.Count; i++)
         {
-            (var index, Task<ServerUIUpdate> fetchTask) = pending[i];
-            resolved[index] = await fetchTask.ConfigureAwait(false);
+            (var index, Task<ServerUIUpdate?> fetchTask) = pending[i];
+            ServerUIUpdate? resolvedUpdate = await fetchTask.ConfigureAwait(false);
+
+            if (resolvedUpdate is null)
+            {
+                return new ServerChangeSet
+                {
+                    Updates = [new ServerFullResyncUIUpdate()]
+                };
+            }
+
+            resolved[index] = resolvedUpdate;
         }
 
         return new ServerChangeSet { Updates = resolved };
     }
 
-    private async Task<ServerUIUpdate> ResolveStagedValueUpdateAsync(ServerValueUIUpdate staged, string token, CancellationToken cancellationToken)
+    private async Task<ServerUIUpdate?> ResolveStagedValueUpdateAsync(ServerValueUIUpdate staged, string token, bool allowResyncFallback, CancellationToken cancellationToken)
     {
-        var value = await FetchStagedValueAsync(token, cancellationToken).ConfigureAwait(false);
+        var bytes = await TryFetchStagedBytesAsync(token, allowResyncFallback, cancellationToken).ConfigureAwait(false);
+        if (bytes is null)
+            return null;
+
+        using JsonDocument doc = JsonDocument.Parse(bytes);
+        var value = ObjectToInferredTypesConverter.ToInferredValue(doc.RootElement);
         return new ServerValueUIUpdate
         {
             Address = staged.Address,
@@ -493,9 +510,12 @@ public sealed partial class RemoteUIClientTransport
         };
     }
 
-    private async Task<ServerUIUpdate> ResolveStagedCollectionUpdateAsync(ServerCollectionChangeUIUpdate stagedCollection, string itemsToken, CancellationToken cancellationToken)
+    private async Task<ServerUIUpdate?> ResolveStagedCollectionUpdateAsync(ServerCollectionChangeUIUpdate stagedCollection, string itemsToken, bool allowResyncFallback, CancellationToken cancellationToken)
     {
-        var bytes = await FetchStagedBytesAsync(itemsToken, cancellationToken).ConfigureAwait(false);
+        var bytes = await TryFetchStagedBytesAsync(itemsToken, allowResyncFallback, cancellationToken).ConfigureAwait(false);
+        if (bytes is null)
+            return null;
+
         ServerCollectionItemChange[] items = JsonSerializer.Deserialize<ServerCollectionItemChange[]>(bytes, WireOptions) ?? [];
         return new ServerCollectionChangeUIUpdate
         {
@@ -506,20 +526,36 @@ public sealed partial class RemoteUIClientTransport
         };
     }
 
-    private async Task<object?> FetchStagedValueAsync(string token, CancellationToken cancellationToken)
-    {
-        var bytes = await FetchStagedBytesAsync(token, cancellationToken).ConfigureAwait(false);
-        using JsonDocument doc = JsonDocument.Parse(bytes);
-        return ObjectToInferredTypesConverter.ToInferredValue(doc.RootElement);
-    }
-
-    private async Task<byte[]> FetchStagedBytesAsync(string token, CancellationToken cancellationToken)
+    private async Task<byte[]?> TryFetchStagedBytesAsync(string token, bool allowResyncFallback, CancellationToken cancellationToken)
     {
         var path = $"/_ne/values/{Uri.EscapeDataString(token)}?instance={Uri.EscapeDataString(InstanceId)}";
-        using HttpResponseMessage response = await _session.HttpClient.GetAsync(new Uri(path, UriKind.Relative), cancellationToken).ConfigureAwait(false);
-        _ = response.EnsureSuccessStatusCode();
+        using CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(StagedValueTimeout);
 
-        return await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            using HttpResponseMessage response = await _session.HttpClient.GetAsync(new Uri(path, UriKind.Relative), timeoutCts.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                if (!allowResyncFallback)
+                    _ = response.EnsureSuccessStatusCode();
+
+                return null;
+            }
+
+            return await response.Content.ReadAsByteArrayAsync(timeoutCts.Token).ConfigureAwait(false);
+        }
+        catch (HttpRequestException) when (allowResyncFallback)
+        {
+            return null;
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            if (!allowResyncFallback)
+                throw new HttpRequestException($"Timed out fetching staged value '{token}'.", ex);
+
+            return null;
+        }
     }
 
     private const int GzipStagedValueThresholdBytes = 16 * 1024;
@@ -533,13 +569,16 @@ public sealed partial class RemoteUIClientTransport
         if (compressed is not null)
             content.Headers.ContentEncoding.Add("gzip");
 
+        using CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(StagedValueTimeout);
+
         using HttpResponseMessage response = await _session.HttpClient
-            .PostAsync(new Uri("/_ne/values", UriKind.Relative), content, cancellationToken)
+            .PostAsync(new Uri("/_ne/values", UriKind.Relative), content, timeoutCts.Token)
             .ConfigureAwait(false);
 
         _ = response.EnsureSuccessStatusCode();
 
-        var responseBytes = await response.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+        var responseBytes = await response.Content.ReadAsByteArrayAsync(timeoutCts.Token).ConfigureAwait(false);
         using JsonDocument doc = JsonDocument.Parse(responseBytes);
         return doc.RootElement.GetProperty("token").GetString()
             ?? throw new InvalidOperationException("Value staging endpoint returned no token.");

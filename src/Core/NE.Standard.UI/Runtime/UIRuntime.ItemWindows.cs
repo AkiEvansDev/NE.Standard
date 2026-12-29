@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -16,6 +17,7 @@ using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Compiled.Resolution;
 using NE.Standard.UI.Data;
 using NE.Standard.UI.Items;
+using NE.Standard.UI.Primitives.Binding;
 using NE.Standard.UI.Primitives.Interaction;
 using NE.Standard.UI.Primitives.Recursive;
 using NE.Standard.UI.Primitives.Styling;
@@ -291,13 +293,13 @@ internal sealed partial class UIRuntime
     }
 
     /// <summary>The host's <c>ItemsView</c> — bound and resolved against the view, or authored as compiled; none where it has no rules.</summary>
-    private CompiledUIItemsView? ReadItemsViewNoLock(UIComponentId componentId)
+    private CompiledUIItemsView? ReadItemsViewNoLock(UIComponentId componentId, object?[]? dynamicParameters = null)
     {
         if (!View.State.TryGetValue(componentId, IItemsComponent.ItemsViewProperty, out CompiledUIPropertyValue? propertyValue))
             return null;
 
         CompiledUIItemsView? itemsView = propertyValue.IsBind
-            ? ResolveRuntimeValue(TryGetRuleSourceValueNoLock(new UIPropertyAddress(componentId, IItemsComponent.ItemsViewProperty))) as CompiledUIItemsView
+            ? ResolveRuntimeValue(TryGetScopedBoundValueNoLock(new UIPropertyAddress(componentId, IItemsComponent.ItemsViewProperty), dynamicParameters ?? [])) as CompiledUIItemsView
             : propertyValue.Value as CompiledUIItemsView;
 
         return itemsView is { IsEmpty: false } ? itemsView : null;
@@ -312,19 +314,21 @@ internal sealed partial class UIRuntime
     /// Judged as the page writes it, not as the window is read: a query the controller sets is the author's own, never refused. Refused
     /// whole rather than the term dropped: a window read under fewer terms than the viewer chose would show rows it filtered out.
     /// </remarks>
-    private bool IsViewerQueryRefusedNoLock(UIComponentId componentId, UIItemsQuery query)
+    private bool IsViewerQueryRefusedNoLock(UIComponentId componentId, object?[] dynamicParameters, CompiledUIBindingResolution resolution, UIItemsQuery query)
     {
-        UIItemsQuery? current = ReadItemsQueryNoLock(componentId);
+        UIItemsQuery? current = resolution.Source.Kind == CompiledUIBindingSourceKind.Controller
+            ? TryGetControllerValue(resolution.Path) as UIItemsQuery
+            : ReadItemsQueryNoLock(componentId, dynamicParameters);
 
         if (query.IsEmpty && (current is null || current.IsEmpty))
             return false;
 
-        CompiledUIItemsView? itemsView = ReadItemsViewNoLock(componentId);
+        CompiledUIItemsView? itemsView = ReadItemsViewNoLock(componentId, dynamicParameters);
         UIItemsQueryTerms? offered = View.State.TryGetValue(componentId, IItemsQueryTermsComponent.QueryTermsProperty, out CompiledUIPropertyValue? terms) && terms.Value is UIItemsQueryTerms declared
             ? declared
             : null;
 
-        if (query.Search is not null && offered?.AllowSearch != true && !string.Equals(current?.Search, query.Search, StringComparison.Ordinal))
+        if (offered?.AllowSearch != true && !string.Equals(current?.Search, query.Search, StringComparison.Ordinal))
             return true;
         List<UIItemFilterTerm>? unofferedHeld = null;
 
@@ -465,14 +469,45 @@ internal sealed partial class UIRuntime
     /// The viewer's terms on the host: bound, they're read through the binding; unbound, the authored value — a windowed host
     /// must bind, since an unbound change never reaches here.
     /// </summary>
-    private UIItemsQuery? ReadItemsQueryNoLock(UIComponentId componentId)
+    private UIItemsQuery? ReadItemsQueryNoLock(UIComponentId componentId, object?[]? dynamicParameters = null)
     {
         if (!View.State.TryGetValue(componentId, IItemsComponent.QueryProperty, out CompiledUIPropertyValue? propertyValue))
             return null;
 
         return propertyValue.IsBind
-            ? TryGetRuleSourceValueNoLock(new UIPropertyAddress(componentId, IItemsComponent.QueryProperty)) as UIItemsQuery
+            ? TryGetScopedBoundValueNoLock(new UIPropertyAddress(componentId, IItemsComponent.QueryProperty), dynamicParameters ?? []) as UIItemsQuery
             : propertyValue.Value as UIItemsQuery;
+    }
+
+    private object? TryGetScopedBoundValueNoLock(UIPropertyAddress address, object?[] dynamicParameters)
+    {
+        if (!View.Bindings.TryGetProperty(address, out CompiledUIBinding? binding))
+            return null;
+
+        var dynamicCount = CompiledUIBindingParameterResolver.CountDynamic(binding.Parameters);
+
+        if (dynamicParameters.Length < dynamicCount)
+            return null;
+
+        for (var i = 0; i < dynamicCount; i++)
+        {
+            if (dynamicParameters[i] is not string { Length: > 0 })
+                return null;
+        }
+
+        CompiledUIBindingResolution resolution = View.Bindings.Resolve(binding, TakeDynamicParameters(dynamicParameters, dynamicCount));
+
+        if (resolution.Source.Kind == CompiledUIBindingSourceKind.Controller)
+            return TryGetControllerValue(resolution.Path);
+
+        return resolution.Source.Kind == CompiledUIBindingSourceKind.ComponentItems
+            && resolution.Source.ComponentId is UIComponentId hostId
+            && View.State.TryGetValue(hostId, IItemsComponent.ItemsProperty, out CompiledUIPropertyValue? items)
+            && !items.IsBind
+            && items.Value is IEnumerable declared
+            && TryReadDeclaredValue(declared, resolution.Path, out var declaredValue)
+                ? declaredValue
+                : null;
     }
 
     /// <summary>
@@ -828,12 +863,16 @@ internal sealed partial class UIRuntime
                 {
                     NoteRefusedWriteNoLock(writerInstanceId, write.Update.Address);
                     _host.Metrics.ValueRefused("refused");
-                    (refusals ??= []).Add(BuildServerValueNoLock(write.Binding, write.Path, BindingKeys(write.Update, write.Binding)));
+
+                    if (write.Binding.Mode != UIBindingMode.OneWayToSource)
+                        (refusals ??= []).Add(BuildServerValueNoLock(write.Binding, write.Path, BindingKeys(write.Update, write.Binding)));
+
                     continue;
                 }
 
                 ForgetRefusedWriteNoLock(writerInstanceId, write.Update.Address);
-                HoldWrittenValueNoLock(write.Update, write.Binding, writerInstanceId);
+                HoldWrittenValueNoLock(new ClientValueUIUpdate { Address = write.Update.Address, Value = write.Value }, write.Binding, writerInstanceId);
+                DrainControllerChangesNoLock();
 
                 if (ClearRejectionNoLock(write.Update) is { } cleared)
                     (refusals ??= []).Add(cleared);

@@ -27,13 +27,19 @@ public abstract partial class BoundedInputComponentBase<TComponent, TValue>(stri
     [UIComponentProperty(Contract = typeof(IBoundedInputComponent), DefaultValue = null, GenerateSetter = false)]
     public TValue? Max { get; set; }
 
+    protected TValue? EffectiveMin => HasBinding(IBoundedInputComponent.MinProperty) ? default : Min;
+
+    protected TValue? EffectiveMax => HasBinding(IBoundedInputComponent.MaxProperty) ? default : Max;
+
+    protected TValue? EffectiveValue => HasBinding(IInputComponent.ValueProperty) ? default : Value;
+
     /// <summary>
     /// Sets the value, which may not fall outside <see cref="Min"/>/<see cref="Max"/>; whichever of the three is set last is checked
     /// against the others.
     /// </summary>
     public new TComponent SetValue(TValue? value)
     {
-        ValidateRange(Min, Max, value);
+        ValidateRange(EffectiveMin, EffectiveMax, value);
         Value = value;
         RemoveNonOptionalBinding(IInputComponent.ValueProperty);
         return Self;
@@ -44,7 +50,7 @@ public abstract partial class BoundedInputComponentBase<TComponent, TValue>(stri
     /// </summary>
     public TComponent SetMin(TValue min)
     {
-        ValidateRange(min, Max, Value);
+        ValidateRange(min, EffectiveMax, EffectiveValue);
         Min = min;
         RemoveNonOptionalBinding(IBoundedInputComponent.MinProperty);
         return Self;
@@ -55,7 +61,7 @@ public abstract partial class BoundedInputComponentBase<TComponent, TValue>(stri
     /// </summary>
     public TComponent SetMax(TValue max)
     {
-        ValidateRange(Min, max, Value);
+        ValidateRange(EffectiveMin, max, EffectiveValue);
         Max = max;
         RemoveNonOptionalBinding(IBoundedInputComponent.MaxProperty);
         return Self;
@@ -66,7 +72,7 @@ public abstract partial class BoundedInputComponentBase<TComponent, TValue>(stri
     /// </summary>
     public TComponent SetRange(TValue min, TValue max)
     {
-        ValidateRange(min, max, Value);
+        ValidateRange(min, max, EffectiveValue);
         Min = min;
         Max = max;
         RemoveNonOptionalBinding(IBoundedInputComponent.MinProperty);
@@ -83,5 +89,5 @@ public abstract partial class BoundedInputComponentBase<TComponent, TValue>(stri
     /// Checks the bounds and the value as they stand by the setters' own rule (<see cref="ValidateRange"/>).
     /// </summary>
     public virtual void ValidateConfiguration()
-        => ValidateRange(Min, Max, Value);
+        => ValidateRange(EffectiveMin, EffectiveMax, EffectiveValue);
 }

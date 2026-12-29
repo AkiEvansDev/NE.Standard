@@ -32,19 +32,11 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
             .Select(static (model, _) => model!)
             .WithTrackingName(MemberModelsStep);
 
-        IncrementalValuesProvider<DiagnosticInfo> unannotated = context.SyntaxProvider
-            .CreateSyntaxProvider(
-                predicate: static (node, _) => RecursiveMemberModelFactory.IsCandidateUnannotatedProperty(node),
-                transform: static (ctx, ct) => RecursiveMemberModelFactory.CreateUnannotatedDiagnostic(ctx, ct))
-            .Where(static diagnostic => diagnostic is not null)
-            .Select(static (diagnostic, _) => diagnostic!);
-
         IncrementalValuesProvider<RecursiveOwnerWork> owners = members
             .Collect()
             .SelectMany(static (members, _) => GroupByOwner(members))
             .WithTrackingName(CollectedModelsStep);
 
-        context.RegisterSourceOutput(unannotated, static (ctx, diagnostic) => ctx.ReportDiagnostic(diagnostic.ToDiagnostic()));
         context.RegisterSourceOutput(owners, static (ctx, work) => ExecuteOwner(ctx, work));
     }
 
@@ -143,6 +135,7 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
         var overrideModifiers = owner.HasInternalObservableAccess ? "protected internal override" : "protected override";
 
         GeneratePropagateNotifier(builder, members, overrideModifiers, ref hasContent);
+        GenerateEnsureChildrenCanAttach(builder, members, ref hasContent);
         GenerateTryGetValueCore(builder, members, overrideModifiers, ref hasContent);
         GenerateTrySetValueCore(builder, members, overrideModifiers, ref hasContent);
 
@@ -162,7 +155,7 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
             .Append("    ")
             .Append(owner.ConstructorAccessibility)
             .Append(' ')
-            .Append(owner.Name)
+            .Append(CSharpIdentifier.Escape(owner.Name))
             .AppendLine("()");
 
         _ = builder
@@ -185,6 +178,7 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
     private static void GenerateSegmentField(StringBuilder builder, RecursiveMemberModel model, ref bool hasContent)
     {
         var segmentFieldName = RecursiveMemberNames.GetSegmentFieldName(model.Name);
+        var escapedPropertyName = CSharpIdentifier.Escape(model.Name);
 
         TypeDeclarationWriter.AppendMemberSeparator(builder, ref hasContent);
 
@@ -196,13 +190,14 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
             .Append(" = ")
             .Append(RecursiveMemberNames.PathSegmentTypeName)
             .Append(".ForProperty(nameof(")
-            .Append(model.Name)
+            .Append(escapedPropertyName)
             .AppendLine("));");
     }
 
     private static void GenerateGeneratedProperty(StringBuilder builder, RecursiveMemberModel model, ref bool hasContent)
     {
         var propertyName = model.Name;
+        var escapedPropertyName = CSharpIdentifier.Escape(propertyName);
         var segmentFieldName = RecursiveMemberNames.GetSegmentFieldName(propertyName);
 
         TypeDeclarationWriter.AppendMemberSeparator(builder, ref hasContent);
@@ -219,7 +214,7 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
             .Append("partial ")
             .Append(model.Type)
             .Append(' ')
-            .Append(propertyName)
+            .Append(escapedPropertyName)
             .AppendLine();
 
         _ = builder
@@ -281,10 +276,11 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
 
         foreach (RecursiveMemberModel member in members)
         {
-            if (!member.CanHoldRecursiveObservable)
+            if (!member.CanHoldRecursiveObservable || member.InheritedObservableChild)
                 continue;
 
             var propertyName = member.Name;
+            var escapedPropertyName = CSharpIdentifier.Escape(propertyName);
             var segmentFieldName = RecursiveMemberNames.GetSegmentFieldName(propertyName);
             var localName = "__recursive" + propertyName + "Child";
 
@@ -293,7 +289,8 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
             _ = builder
                 .Append("        if (")
                 .Append(member.IsFieldBacked ? string.Empty : "visited is not null && ")
-                .Append(propertyName)
+                .Append("this.")
+                .Append(escapedPropertyName)
                 .Append(" is ")
                 .Append(RecursiveMemberNames.RecursiveObservableTypeName)
                 .Append(' ')
@@ -306,6 +303,67 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
                 .Append(", ")
                 .Append(localName)
                 .AppendLine(", visited);");
+        }
+
+        _ = builder.AppendLine("    }");
+    }
+
+    private static void GenerateEnsureChildrenCanAttach(StringBuilder builder, EquatableArray<RecursiveMemberModel> members, ref bool hasContent)
+    {
+        var hasChildren = false;
+
+        foreach (RecursiveMemberModel member in members)
+        {
+            if (member.CanHoldRecursiveObservable && !member.InheritedObservableChild)
+            {
+                hasChildren = true;
+                break;
+            }
+        }
+
+        if (!hasChildren)
+            return;
+
+        TypeDeclarationWriter.AppendMemberSeparator(builder, ref hasContent);
+
+        _ = builder
+            .AppendLine("    /// <inheritdoc/>")
+            .Append("    protected override void EnsureChildrenCanAttach(")
+            .Append(RecursiveMemberNames.RecursiveObservableTypeName)
+            .Append(" ownOwner, object ownSlot, ref global::System.Collections.Generic.Dictionary<")
+            .Append(RecursiveMemberNames.RecursiveObservableTypeName)
+            .Append(", (")
+            .Append(RecursiveMemberNames.RecursiveObservableTypeName)
+            .AppendLine(" Owner, object Slot)>? claimed)");
+
+        _ = builder
+            .AppendLine("    {")
+            .AppendLine("        base.EnsureChildrenCanAttach(ownOwner, ownSlot, ref claimed);");
+
+        foreach (RecursiveMemberModel member in members)
+        {
+            if (!member.CanHoldRecursiveObservable || member.InheritedObservableChild)
+                continue;
+
+            var propertyName = member.Name;
+            var escapedPropertyName = CSharpIdentifier.Escape(propertyName);
+            var segmentFieldName = RecursiveMemberNames.GetSegmentFieldName(propertyName);
+            var localName = "__recursive" + propertyName + "Child";
+
+            _ = builder
+                .AppendLine()
+                .Append("        if (this.")
+                .Append(escapedPropertyName)
+                .Append(" is ")
+                .Append(RecursiveMemberNames.RecursiveObservableTypeName)
+                .Append(' ')
+                .Append(localName)
+                .AppendLine(")")
+                .Append("            EnsureChildCanAttach(ownOwner, ownSlot, ")
+                .Append(segmentFieldName)
+                .Append(", ")
+                .Append(localName)
+                .AppendLine(", ref claimed);");
         }
 
         _ = builder.AppendLine("    }");
@@ -332,12 +390,12 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
         _ = builder
             .Append("        ")
             .Append(RecursiveMemberNames.PathSegmentTypeName)
-            .AppendLine(" segment = segments[offset];");
+            .AppendLine(" __segment = segments[offset];");
 
         _ = builder.AppendLine();
 
         _ = builder
-            .Append("        if (segment.Kind != ")
+            .Append("        if (__segment.Kind != ")
             .Append(RecursiveMemberNames.PathSegmentKindTypeName)
             .AppendLine(".Property)");
 
@@ -347,7 +405,7 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
         {
             _ = builder
                 .AppendLine()
-                .AppendLine("        switch (segment.Property)")
+                .AppendLine("        switch (__segment.Property)")
                 .AppendLine("        {");
 
             foreach (RecursiveMemberModel member in members)
@@ -368,13 +426,14 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
     private static void GenerateTryGetBranch(StringBuilder builder, RecursiveMemberModel member)
     {
         var propertyName = member.Name;
+        var escapedPropertyName = CSharpIdentifier.Escape(propertyName);
         var segmentFieldName = RecursiveMemberNames.GetSegmentFieldName(propertyName);
         var recursive = member.CanHoldRecursiveObservable;
         var attachOnAccess = recursive && (!member.Generate || !member.IsFieldBacked);
 
         _ = builder
             .Append("            case nameof(")
-            .Append(propertyName)
+            .Append(escapedPropertyName)
             .AppendLine("):")
             .AppendLine("            {")
             .AppendLine("                if (offset == segments.Length - 1)")
@@ -385,24 +444,24 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
             _ = builder
                 .Append("                    ")
                 .Append(member.Type)
-                .Append(" current = ")
-                .Append(propertyName)
+                .Append(" __current = this.")
+                .Append(escapedPropertyName)
                 .AppendLine(";")
                 .AppendLine()
-                .Append("                    if (current is ")
+                .Append("                    if (__current is ")
                 .Append(RecursiveMemberNames.RecursiveObservableTypeName)
-                .AppendLine(" leaf)")
+                .AppendLine(" __leaf)")
                 .Append("                        AttachChild(")
                 .Append(segmentFieldName)
-                .AppendLine(", leaf, null);")
+                .AppendLine(", __leaf, null);")
                 .AppendLine()
-                .AppendLine("                    value = current;");
+                .AppendLine("                    value = __current;");
         }
         else
         {
             _ = builder
-                .Append("                    value = ")
-                .Append(propertyName)
+                .Append("                    value = this.")
+                .Append(escapedPropertyName)
                 .AppendLine(";");
         }
 
@@ -414,11 +473,11 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
         {
             _ = builder
                 .AppendLine()
-                .Append("                if (")
-                .Append(propertyName)
+                .Append("                if (this.")
+                .Append(escapedPropertyName)
                 .Append(" is ")
                 .Append(RecursiveMemberNames.RecursiveObservableTypeName)
-                .AppendLine(" recursive)");
+                .AppendLine(" __recursive)");
 
             if (attachOnAccess)
             {
@@ -426,13 +485,13 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
                     .AppendLine("                {")
                     .Append("                    AttachChild(")
                     .Append(segmentFieldName)
-                    .AppendLine(", recursive, null);")
-                    .AppendLine("                    return TryGetNestedValue(recursive, segments, offset + 1, out value);")
+                    .AppendLine(", __recursive, null);")
+                    .AppendLine("                    return TryGetNestedValue(__recursive, segments, offset + 1, out value);")
                     .AppendLine("                }");
             }
             else
             {
-                _ = builder.AppendLine("                    return TryGetNestedValue(recursive, segments, offset + 1, out value);");
+                _ = builder.AppendLine("                    return TryGetNestedValue(__recursive, segments, offset + 1, out value);");
             }
         }
 
@@ -464,12 +523,12 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
         _ = builder
             .Append("        ")
             .Append(RecursiveMemberNames.PathSegmentTypeName)
-            .AppendLine(" segment = segments[offset];");
+            .AppendLine(" __segment = segments[offset];");
 
         _ = builder.AppendLine();
 
         _ = builder
-            .Append("        if (segment.Kind != ")
+            .Append("        if (__segment.Kind != ")
             .Append(RecursiveMemberNames.PathSegmentKindTypeName)
             .AppendLine(".Property)");
 
@@ -479,7 +538,7 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
         {
             _ = builder
                 .AppendLine()
-                .AppendLine("        switch (segment.Property)")
+                .AppendLine("        switch (__segment.Property)")
                 .AppendLine("        {");
 
             foreach (RecursiveMemberModel member in members)
@@ -500,6 +559,7 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
     private static void GenerateTrySetBranch(StringBuilder builder, RecursiveMemberModel member)
     {
         var propertyName = member.Name;
+        var escapedPropertyName = CSharpIdentifier.Escape(propertyName);
         var segmentFieldName = RecursiveMemberNames.GetSegmentFieldName(propertyName);
         var patternType = member.PatternType;
         var recursive = member.CanHoldRecursiveObservable;
@@ -509,7 +569,7 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
 
         _ = builder
             .Append("            case nameof(")
-            .Append(propertyName)
+            .Append(escapedPropertyName)
             .AppendLine("):")
             .AppendLine("            {")
             .AppendLine("                if (offset != segments.Length - 1)")
@@ -518,11 +578,11 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
         if (recursive)
         {
             _ = builder
-                .Append("                    if (")
-                .Append(propertyName)
+                .Append("                    if (this.")
+                .Append(escapedPropertyName)
                 .Append(" is ")
                 .Append(RecursiveMemberNames.RecursiveObservableTypeName)
-                .AppendLine(" recursive)");
+                .AppendLine(" __recursive)");
 
             if (attachOnAccess)
             {
@@ -530,15 +590,15 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
                     .AppendLine("                    {")
                     .Append("                        AttachChild(")
                     .Append(segmentFieldName)
-                    .AppendLine(", recursive, null);")
-                    .AppendLine("                        return TrySetNestedValue(recursive, segments, offset + 1, value);")
+                    .AppendLine(", __recursive, null);")
+                    .AppendLine("                        return TrySetNestedValue(__recursive, segments, offset + 1, value);")
                     .AppendLine("                    }")
                     .AppendLine();
             }
             else
             {
                 _ = builder
-                    .AppendLine("                        return TrySetNestedValue(recursive, segments, offset + 1, value);")
+                    .AppendLine("                        return TrySetNestedValue(__recursive, segments, offset + 1, value);")
                     .AppendLine();
             }
         }
@@ -563,8 +623,8 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
             _ = builder
                 .AppendLine("                if (value is null)")
                 .AppendLine("                {")
-                .Append("                    ")
-                .Append(propertyName)
+                .Append("                    this.")
+                .Append(escapedPropertyName)
                 .AppendLine(" = default;")
                 .AppendLine("                    return true;")
                 .AppendLine("                }")
@@ -575,8 +635,8 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
             _ = builder
                 .AppendLine("                if (value is null)")
                 .AppendLine("                {")
-                .Append("                    ")
-                .Append(propertyName)
+                .Append("                    this.")
+                .Append(escapedPropertyName)
                 .AppendLine(" = default!;")
                 .AppendLine("                    return true;")
                 .AppendLine("                }")
@@ -592,8 +652,8 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
                 .AppendLine(") is not null)")
                 .AppendLine("                        return false;")
                 .AppendLine()
-                .Append("                    ")
-                .Append(propertyName)
+                .Append("                    this.")
+                .Append(escapedPropertyName)
                 .AppendLine(" = default!;")
                 .AppendLine("                    return true;")
                 .AppendLine("                }")
@@ -610,15 +670,15 @@ public sealed class RecursiveMemberGenerator : IIncrementalGenerator
         _ = builder
             .Append("                if (value is not ")
             .Append(patternType)
-            .Append(" typedValue && !global::NE.Standard.UI.Abstractions.Recursive.RecursiveValueCoercion.TryCoerce(value, out typedValue))")
+            .Append(" __typedValue && !global::NE.Standard.UI.Abstractions.Recursive.RecursiveValueCoercion.TryCoerce(value, out __typedValue))")
             .AppendLine()
             .AppendLine("                    return false;")
             .AppendLine();
 
         _ = builder
-            .Append("                ")
-            .Append(propertyName)
-            .AppendLine(" = typedValue;")
+            .Append("                this.")
+            .Append(escapedPropertyName)
+            .AppendLine(" = __typedValue;")
             .AppendLine("                return true;")
             .AppendLine("            }");
     }

@@ -201,8 +201,14 @@ internal sealed partial class UIRuntime
 
                 if (siblingRead.Normalization != UIFormattedValueNormalization.Rejected && siblingRead.Value is null)
                 {
-                    if (i > currentIndex && siblingWriteCheck is not null && siblingResolution is { } nullResolution && IsCheckRefusedNoLock(siblingWriteCheck, sibling, nullResolution, ref boxedRead))
+                    if (i > currentIndex
+                        && siblingWriteCheck is not null
+                        && siblingResolution is { } nullResolution
+                        && !UIComponentGateIndex.IsInteractionTarget(View, component.Id, otherProperty)
+                        && IsCheckRefusedNoLock(siblingWriteCheck, sibling, nullResolution, ref boxedRead))
+                    {
                         break;
+                    }
 
                     held = null;
                     return false;
@@ -213,7 +219,10 @@ internal sealed partial class UIRuntime
                     && companion is not null
                     && (i < currentIndex
                         || (!IsSingleValueRefusedNoLock(checks, companion, siblingResolution, dynamicParameters)
-                            && (siblingWriteCheck is null || siblingResolution is not { } checkResolution || !IsCheckRefusedNoLock(siblingWriteCheck, sibling, checkResolution, ref boxedRead)))))
+                            && (siblingWriteCheck is null
+                                || siblingResolution is not { } checkResolution
+                                || UIComponentGateIndex.IsInteractionTarget(View, component.Id, otherProperty)
+                                || !IsCheckRefusedNoLock(siblingWriteCheck, sibling, checkResolution, ref boxedRead)))))
                 {
                     held = companion;
                     return true;
@@ -393,6 +402,50 @@ internal sealed partial class UIRuntime
         return false;
     }
 
+    /// <summary>Whether any enclosing menu entry (or submenu owner) of <paramref name="componentId"/> is disabled or hidden.</summary>
+    private bool IsMenuScopeWriteClosedNoLock(UIComponentGateIndex gates, UIComponentId componentId, object?[] dynamicParameters)
+    {
+        IReadOnlyList<UIComponentId> scopes = View.Graph.GetItemScopes(componentId);
+
+        for (var i = 0; i < scopes.Count; i++)
+        {
+            if (!gates.TryGetRowVariant(scopes[i], out UIRowVariant? variant)
+                || !variant!.IsMenu
+                || dynamicParameters.Length < variant.RowParameterCount
+                || dynamicParameters[variant.RowParameterCount - 1] is not string { Length: > 0 } key)
+            {
+                continue;
+            }
+
+            RowLookup lookup = LookUpRowNoLock(variant.Items, TakeDynamicParameters(dynamicParameters, variant.RowParameterCount), key);
+
+            if (!lookup.Missing && IsMenuEntryClosed(variant, lookup.Item))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether the worn face variant of a row (a tree node's kind or a variant-templated host's item template) closes the row.</summary>
+    private bool IsRowFaceVariantsClosedNoLock(UIComponentGateIndex gates, UIRowVariant[]? faceVariants, object? item, object?[] rowParameters)
+        => ResolveRowFaceVariantRootId(faceVariants, item) is UIComponentId faceRootId
+            && gates.TryGet(faceRootId, out UIComponentGates? faceGates)
+            && IsClosedNoLock(faceGates!.Chain, rowParameters);
+
+    private UIComponentId? ResolveRowFaceVariantRootId(UIRowVariant[]? faceVariants, object? item)
+    {
+        if (faceVariants is not { Length: > 0 } || item is null)
+            return null;
+
+        for (var i = 0; i < faceVariants.Length; i++)
+        {
+            if (!IsOtherTemplatesRow(faceVariants[i], item))
+                return faceVariants[i].RootId;
+        }
+
+        return null;
+    }
+
     /// <summary>Whether a write chooses among a host's rows: its chosen key or keys, or the value of an input choosing among its options.</summary>
     private static bool IsChoice(UIProperty property, UIRowGates rows)
         => property == ISelectedKeyComponent.SelectedKeyProperty
@@ -440,7 +493,6 @@ internal sealed partial class UIRuntime
         if (dynamicParameters.Length != rows.Abilities.RowParameterCount - 1)
             return false;
 
-        // Rows wearing a template by the item's kind have no one template whose chain answers for every row.
         UIComponentGates? template = rows.TemplateRootId is UIComponentId rootId && gates.TryGet(rootId, out UIComponentGates? found) ? found : null;
         var current = resolution.Source.Kind == CompiledUIBindingSourceKind.Controller ? TryGetControllerValue(resolution.Path) : null;
 
@@ -460,8 +512,12 @@ internal sealed partial class UIRuntime
             if (rows.TakesFreeText && lookup.Missing)
                 continue;
 
-            if ((template is not null && IsClosedNoLock(template.Chain, rowParameters)) || IsRowRefusedNoLock(rows.Abilities, UIComponentGateKind.CanSelect, rowParameters, lookup))
+            if ((template is not null && IsClosedNoLock(template.Chain, rowParameters))
+                || IsRowFaceVariantsClosedNoLock(gates, rows.FaceVariants, lookup.Item, rowParameters)
+                || IsRowRefusedNoLock(rows.Abilities, UIComponentGateKind.CanSelect, rowParameters, lookup))
+            {
                 return true;
+            }
         }
 
         return false;
@@ -650,8 +706,9 @@ internal sealed partial class UIRuntime
             && View.Graph.TryGet(hostId, out UIComponentNode? owner)
                 ? owner
                 : null;
-        UIComponentId? targetRootId = ResolveTreeRowRootId(gates, hostNode, componentId, targetLookup.Item);
-        UIComponentId? hostRowRootId = hostNode is not null && gates.TryGetRows(hostNode.ComponentId, out UIRowGates hostRows) ? hostRows.TemplateRootId : null;
+        UIRowGates? hostRows = hostNode is not null && gates.TryGetRows(hostNode.ComponentId, out UIRowGates foundRows) ? foundRows : null;
+        UIComponentId? targetRootId = ResolveRowFaceVariantRootId(hostRows?.FaceVariants, targetLookup.Item) ?? componentId;
+        UIComponentId? hostRowRootId = hostRows?.TemplateRootId;
 
         if ((targetRootId is UIComponentId rootId && gates.TryGet(rootId, out UIComponentGates? targetGates) && IsClosedNoLock(targetGates!.Chain, targetParameters))
             || (hostRowRootId is UIComponentId rowRootId && rowRootId != targetRootId && gates.TryGet(rowRootId, out UIComponentGates? rowGates) && IsClosedNoLock(rowGates!.Chain, targetParameters))
@@ -667,7 +724,7 @@ internal sealed partial class UIRuntime
 
         if (isFolder is null
             && ReadTreeFlagNoLock(targetRootId, TreeNodeComponent.HasChildrenProperty, targetParameters, (targetLookup.Item as ITreeNodeModel)?.HasChildren) != true
-            && !HasTreeChildNoLock(gates, hostNode, componentId, outerParameters, collection, targetKey))
+            && !HasTreeChildNoLock(hostRows?.FaceVariants, componentId, outerParameters, collection, targetKey))
         {
             return true;
         }
@@ -689,7 +746,7 @@ internal sealed partial class UIRuntime
             if (parentLookup.Missing || parentLookup.Item is null)
                 break;
 
-            UIComponentId? parentRootId = ResolveTreeRowRootId(gates, hostNode, componentId, parentLookup.Item);
+            UIComponentId? parentRootId = ResolveRowFaceVariantRootId(hostRows?.FaceVariants, parentLookup.Item) ?? componentId;
             parentKey = ReadTreeParentIdNoLock(parentRootId, parentParameters, parentLookup.Item);
         }
 
@@ -706,30 +763,6 @@ internal sealed partial class UIRuntime
             : null;
     }
 
-    private UIComponentId? ResolveTreeRowRootId(UIComponentGateIndex gates, UIComponentNode? hostNode, UIComponentId fallbackId, object? item)
-    {
-        if (hostNode is null || !gates.TryGetRowVariant(fallbackId, out UIRowVariant? ownVariant))
-            return fallbackId;
-
-        if (!IsOtherTemplatesRow(ownVariant!, item))
-            return fallbackId;
-
-        foreach (UIComponentSlot slot in hostNode.Slots)
-        {
-            if (slot.Kind is not (UIComponentSlotKind.Template or UIComponentSlotKind.TemplateVariant)
-                || !gates.TryGetRowVariant(slot.RootComponentId, out UIRowVariant? variant)
-                || !string.Equals(variant!.CompositeBaseKey, ownVariant!.CompositeBaseKey, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (!IsOtherTemplatesRow(variant, item))
-                return slot.RootComponentId;
-        }
-
-        return fallbackId;
-    }
-
     private bool? ReadTreeFlagNoLock(UIComponentId? rootId, UIProperty property, object?[] rowParameters, bool? fallback)
     {
         if (!TryReadTreeNodeValueNoLock(rootId, property, rowParameters, out var value) || value is null)
@@ -738,7 +771,7 @@ internal sealed partial class UIRuntime
         return RecursiveValueCoercion.TryCoerce(value, typeof(bool), out var coerced) && coerced is bool flag ? flag : fallback;
     }
 
-    private bool HasTreeChildNoLock(UIComponentGateIndex gates, UIComponentNode? hostNode, UIComponentId fallbackId, object?[] outerParameters, IEnumerable collection, string folderKey)
+    private bool HasTreeChildNoLock(UIRowVariant[]? faceVariants, UIComponentId fallbackId, object?[] outerParameters, IEnumerable collection, string folderKey)
     {
         foreach (var candidate in collection)
         {
@@ -746,7 +779,7 @@ internal sealed partial class UIRuntime
                 continue;
 
             var childParameters = AppendDynamicParameter(outerParameters, childKey);
-            UIComponentId? childRootId = ResolveTreeRowRootId(gates, hostNode, fallbackId, candidate);
+            UIComponentId? childRootId = ResolveRowFaceVariantRootId(faceVariants, candidate) ?? fallbackId;
 
             if (string.Equals(ReadTreeParentIdNoLock(childRootId, childParameters, candidate), folderKey, StringComparison.Ordinal))
                 return true;
@@ -772,13 +805,15 @@ internal sealed partial class UIRuntime
 
         if (View.Bindings.TryGetProperty(new UIPropertyAddress(nodeId, property), out CompiledUIBinding? binding))
         {
+            var dynamicCount = CompiledUIBindingParameterResolver.CountDynamic(binding.Parameters);
+
             if (!View.Sources.TryGet(binding.SourceId, out CompiledUIBindingSource? source)
-                || rowParameters.Length < CompiledUIBindingParameterResolver.CountDynamic(binding.Parameters))
+                || rowParameters.Length < dynamicCount)
             {
                 return false;
             }
 
-            CompiledUIBindingResolution resolution = View.Bindings.Resolve(binding, rowParameters);
+            CompiledUIBindingResolution resolution = View.Bindings.Resolve(binding, TakeDynamicParameters(rowParameters, dynamicCount));
             var found = source.Kind == CompiledUIBindingSourceKind.Controller
                 ? Controller.TryGetRecursiveValue(resolution.Path, out value)
                 : source.Kind == CompiledUIBindingSourceKind.ComponentItems

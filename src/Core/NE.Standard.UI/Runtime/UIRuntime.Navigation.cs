@@ -1,8 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Navigation;
 using NE.Standard.UI.Controllers;
+using NE.Standard.UI.Hosting;
+using NE.Standard.UI.Navigation;
 using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Shell.Controllers;
 using NE.Standard.UI.Shell.Runtime;
@@ -27,6 +31,8 @@ internal sealed partial class UIRuntime
         // In a command's turn, as a leave is: the hook reads and writes the controller as a command does.
         return await InCommandTurnAsync(invoker, async cancellation =>
         {
+            invoker.Instance.RefreshNavigation(navigation);
+
             UICommandResult result = await RunNavigatedAsync(navigation, cancellation).ConfigureAwait(false);
             ServerChangeSet changes = await AnswerAsync(invoker.Instance.Id, cancellation).ConfigureAwait(false);
 
@@ -63,6 +69,69 @@ internal sealed partial class UIRuntime
             RuntimeExceptionResult error = await HandleRuntimeExceptionAsync(exception, NavigatedOperation, commandRequest: null, clientChangeSet: null, cancellationToken).ConfigureAwait(false);
 
             return ResolveCommandResult(error, exception);
+        }
+    }
+
+    private void RefreshInvokerNavigationFromEffects(UIHandle invoker, ClientEffect[] effects)
+    {
+        for (var i = 0; i < effects.Length; i++)
+        {
+            IReadOnlyDictionary<string, object?>? parameters = effects[i] switch
+            {
+                ReplaceAddressEffect replace => replace.Parameters,
+                PushAddressEffect push => push.Parameters,
+                _ => null
+            };
+
+            if (parameters is null)
+                continue;
+
+            UINavigationRequest current = invoker.Instance.Navigation;
+            UINavigationRequest candidate = new()
+            {
+                Route = current.Route,
+                Parameters = parameters.Count == 0 ? null : parameters
+            };
+
+            if (!_application.Routes.TryGetEntry(current.Route, out UIRouteEntry? routeEntry)
+                || UIHost.SameRouteIdentity(routeEntry.Definition, current, candidate))
+            {
+                invoker.Instance.RefreshNavigation(candidate);
+            }
+        }
+    }
+
+    private void RefreshViewerNavigationsFromQueryPatch(IReadOnlyDictionary<string, object?> patch)
+    {
+        IReadOnlyList<UIHandle> viewers = ViewerHandles;
+
+        for (var i = 0; i < viewers.Count; i++)
+        {
+            UINavigationRequest current = viewers[i].Instance.Navigation;
+            Dictionary<string, object?> merged = [with(StringComparer.Ordinal)];
+
+            if (current.Parameters is { Count: > 0 } existing)
+            {
+                foreach (KeyValuePair<string, object?> entry in existing)
+                {
+                    if (entry.Value is not null)
+                        merged[entry.Key] = entry.Value;
+                }
+            }
+
+            foreach (KeyValuePair<string, object?> entry in patch)
+            {
+                if (entry.Value is null)
+                    _ = merged.Remove(entry.Key);
+                else
+                    merged[entry.Key] = entry.Value;
+            }
+
+            viewers[i].Instance.RefreshNavigation(new UINavigationRequest
+            {
+                Route = current.Route,
+                Parameters = merged.Count == 0 ? null : merged
+            });
         }
     }
 }

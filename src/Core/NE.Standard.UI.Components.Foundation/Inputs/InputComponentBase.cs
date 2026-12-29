@@ -111,7 +111,9 @@ internal static class InputValidationDefaults
 
             for (var j = 0; j < ownValidations.Length; j++)
             {
-                if (ownValidations[j].Operator == inherited[i].Operator && Nullable.Equals(ownValidations[j].ValueSource, inherited[i].ValueSource))
+                if (ownValidations[j].Kind == inherited[i].Kind
+                    && ownValidations[j].Operator == inherited[i].Operator
+                    && Nullable.Equals(ownValidations[j].ValueSource, inherited[i].ValueSource))
                 {
                     overridden = true;
                     break;

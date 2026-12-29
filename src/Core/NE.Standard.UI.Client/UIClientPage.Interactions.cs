@@ -377,7 +377,14 @@ public partial class UIClientPage
         var next = interaction.ActionKind == UIInteractionActionKind.CopyValue
             ? IsBlank(sourceValue) ? interaction.FalseValue : sourceValue
             : matches ? interaction.TrueValue : interaction.FalseValue;
-        var keys = rowKeys[..Math.Min(rowKeys.Length, View.Graph.GetItemScopes(target.Component.Id).Count)];
+        var targetDepth = View.Graph.GetItemScopes(target.Component.Id).Count;
+        UIComponentId? originId = interaction.Source?.Component.Id ?? interaction.SourceEvent?.ComponentId;
+        var sharedDepth = originId is UIComponentId origin ? View.Graph.GetSharedItemScopeDepth(origin, target.Component.Id) : targetDepth;
+
+        if (sharedDepth < targetDepth || rowKeys.Length < targetDepth)
+            return;
+
+        var keys = rowKeys[..targetDepth];
         UIPropertyAddress address = new(new UIComponentAddress(target.Component.Id, keys), target.Property);
 
         WriteValueNoLock(address, next, local, depth + 1, writes);
@@ -415,7 +422,7 @@ public partial class UIClientPage
     {
         var value = ReadNoLock(component.Id, component.DynamicParameters, rule.Target.Property);
         var comparand = rule.ValueSource is UIPropertyAddress source
-            ? ReadNoLock(source.Component.Id, component.DynamicParameters[..Math.Min(component.DynamicParameters.Length, View.Graph.GetItemScopes(source.Component.Id).Count)], source.Property)
+            ? ReadNoLock(source.Component.Id, component.DynamicParameters[..Math.Min(component.DynamicParameters.Length, View.Graph.GetSharedItemScopeDepth(component.Id, source.Component.Id))], source.Property)
             : rule.Value;
 
         if (PassesRule(value, rule.Operator, comparand))
@@ -450,6 +457,9 @@ public partial class UIClientPage
                 continue;
 
             UIComponentId target = rule.Target.Component.Id;
+
+            if (!View.Graph.SharesOuterItemScopes(source.Id, target))
+                continue;
 
             if (View.Graph.GetItemScopes(target).Count == source.DynamicParameters.Length)
             {
@@ -523,13 +533,21 @@ public partial class UIClientPage
                 continue;
 
             var targetDepth = View.Graph.GetItemScopes(target.Component.Id).Count;
+            var sharedDepth = View.Graph.GetSharedItemScopeDepth(node.ComponentId, target.Component.Id);
+
+            if (sharedDepth < targetDepth)
+                continue;
 
             foreach (UIComponentAddress field in EnumerateFieldAddressesNoLock(node.ComponentId))
             {
-                if (MessageNoLock(field) is not { } message || Words(message.Message, !message.Content) is not { Length: > 0 } words)
+                if (field.DynamicParameters.Length < targetDepth
+                    || MessageNoLock(field) is not { } message
+                    || Words(message.Message, !message.Content) is not { Length: > 0 } words)
+                {
                     continue;
+                }
 
-                var targetKeys = field.DynamicParameters.Length >= targetDepth ? field.DynamicParameters[..targetDepth] : [];
+                var targetKeys = field.DynamicParameters[..targetDepth];
                 UIPropertyAddress targetAddress = new(new UIComponentAddress(target.Component.Id, targetKeys), target.Property);
 
                 gathered ??= [];

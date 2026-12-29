@@ -24,24 +24,24 @@ internal sealed class UICommandDescriptor : IUICommandMetadata
     /// <summary>The parameters a press must supply, which the view compiler checks each event against.</summary>
     public IReadOnlyList<string> RequiredParameters => Invoker.RequiredParameterNames;
 
-    private OrderedRun? _ordered;
+    private volatile OrderedRun? _ordered;
 
-    /// <summary>The global filters and the command's own in one run, ordered once per global set; ties keep global then command.</summary>
-    public IUICommandFilter[] OrderedFilters(IUICommandFilter[] globalFilters)
+    /// <summary>The global, route and method filters in one run, ordered once per global and route set; ties keep global, route, then method.</summary>
+    public IUICommandFilter[] OrderedFilters(IUICommandFilter[] globalFilters, IUICommandFilter[] routeFilters)
     {
         OrderedRun? cached = _ordered;
 
-        if (cached is not null && ReferenceEquals(cached.Global, globalFilters))
+        if (cached is not null && ReferenceEquals(cached.Global, globalFilters) && ReferenceEquals(cached.Route, routeFilters))
             return cached.Filters;
 
-        IUICommandFilter[] filters = [.. globalFilters, .. Filters];
+        IUICommandFilter[] filters = [.. globalFilters, .. routeFilters, .. Filters];
 
         // A stable sort: filters of one order keep their attachment order.
         filters = [.. filters.OrderBy(static filter => filter.Order)];
-        _ordered = new OrderedRun(globalFilters, filters);
+        _ordered = new OrderedRun(globalFilters, routeFilters, filters);
 
         return filters;
     }
 
-    private sealed record OrderedRun(IUICommandFilter[] Global, IUICommandFilter[] Filters);
+    private sealed record OrderedRun(IUICommandFilter[] Global, IUICommandFilter[] Route, IUICommandFilter[] Filters);
 }

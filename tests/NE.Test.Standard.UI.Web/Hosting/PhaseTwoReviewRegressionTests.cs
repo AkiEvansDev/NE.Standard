@@ -217,7 +217,7 @@ public sealed partial class PhaseTwoReviewRegressionTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -244,7 +244,7 @@ public sealed partial class PhaseTwoReviewRegressionTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -280,7 +280,7 @@ public sealed partial class PhaseTwoReviewRegressionTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -291,6 +291,7 @@ public sealed partial class PhaseTwoReviewRegressionTests
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
         _ = builder.WebHost.UseTestServer();
         _ = builder.Services.Configure<ConnectionOptions>(static connections => connections.DisconnectTimeout = TimeSpan.FromMinutes(2));
+        WebTestHostStart.TrackHubConnections(builder.Services);
 
         UIServerStartupBuilder.Configure<TServerStartup, TUIStartup>(builder.Services);
 

@@ -99,7 +99,7 @@ public sealed partial class PhaseFourReviewRegressionTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -150,7 +150,7 @@ public sealed partial class PhaseFourReviewRegressionTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -166,7 +166,16 @@ public sealed partial class PhaseFourReviewRegressionTests
             await app.StartAsync(ct);
 
             TestServer server = app.GetTestServer();
-            RemoteUIClientSession session = new(new Uri("http://localhost"), server.CreateHandler, HttpTransportType.LongPolling);
+            List<string> stagedGetPaths = [];
+            RemoteUIClientSession session = new(
+                new Uri("http://localhost"),
+                () => new StagedValueProbeHandler(server.CreateHandler(), path =>
+                {
+                    lock (stagedGetPaths)
+                        stagedGetPaths.Add(path);
+                }),
+                HttpTransportType.LongPolling
+            );
             try
             {
                 UIClientPage page = await session.OpenPageAsync("/", cancellationToken: ct);
@@ -174,8 +183,10 @@ public sealed partial class PhaseFourReviewRegressionTests
                 UIClientCommandResult signIn = await page.Component("sign-in-large").ClickAsync(ct);
                 Assert.True(signIn.Succeeded);
                 var resolved = Assert.IsType<string>(page.Component("note-input").Value);
-                Assert.Equal(12000, resolved.Length);
+                Assert.Equal(80000, resolved.Length);
                 Assert.StartsWith("signed:user-99:", resolved, StringComparison.Ordinal);
+                lock (stagedGetPaths)
+                    Assert.NotEmpty(stagedGetPaths);
 
                 RemoteUIClientTransport remote = Assert.IsType<RemoteUIClientTransport>(page.Transport);
                 UIClientUploadSelection uploaded = await remote.UploadFilesAsync(
@@ -191,7 +202,7 @@ public sealed partial class PhaseFourReviewRegressionTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -257,7 +268,7 @@ public sealed partial class PhaseFourReviewRegressionTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -312,7 +323,108 @@ public sealed partial class PhaseFourReviewRegressionTests
         }
         finally
         {
-            await app.DisposeAsync();
+            await WebTestHostStart.StopAndDisposeAsync(app);
+        }
+    }
+
+    [Fact]
+    public async Task ExpiredOutgoingStagedValueTriggersFullResyncInsteadOfFatalFault()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        AdvanceableTimeProvider clock = new();
+        WebApplication app = BuildServerApp<PhaseFourUIStartup>(services => _ = services.AddSingleton<TimeProvider>(clock));
+
+        try
+        {
+            _ = app.MapStandardUIServer();
+            await app.StartAsync(ct);
+
+            TestServer server = app.GetTestServer();
+            var expiredFirstFetch = false;
+            RemoteUIClientSession session = new(
+                new Uri("http://localhost"),
+                () => new StagedValueProbeHandler(server.CreateHandler(), _ =>
+                {
+                    if (!expiredFirstFetch)
+                    {
+                        expiredFirstFetch = true;
+                        clock.Advance(TimeSpan.FromMinutes(3));
+                    }
+                }),
+                HttpTransportType.LongPolling
+            );
+
+            try
+            {
+                UIClientPage page = await session.OpenPageAsync("/", cancellationToken: ct);
+
+                UIClientCommandResult largeUpdate = await page.Component("stage-large").ClickAsync(ct);
+                Assert.True(largeUpdate.Succeeded);
+                Assert.True(expiredFirstFetch);
+
+                await page.FlushAsync(ct);
+                var resolved = Assert.IsType<string>(page.Component("note-input").Value);
+                Assert.Equal(80000, resolved.Length);
+                Assert.StartsWith("staged:", resolved, StringComparison.Ordinal);
+
+                UIClientCommandResult pingAfter = await page.Component("fg-ping").ClickAsync(ct);
+                Assert.True(pingAfter.Succeeded);
+            }
+            finally
+            {
+                await session.DisposeAsync();
+            }
+        }
+        finally
+        {
+            await WebTestHostStart.StopAndDisposeAsync(app);
+        }
+    }
+
+    [Fact]
+    public async Task ServerDrivenLanguageSwitchRaisesLanguageOrThemeChangedAndRetranslatesRedirectedValidation()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        WebApplication app = BuildServerApp<PhaseFourUIStartup>();
+
+        try
+        {
+            _ = app.MapStandardUIServer();
+            await app.StartAsync(ct);
+
+            TestServer server = app.GetTestServer();
+            RemoteUIClientSession session = new(new Uri("http://localhost"), server.CreateHandler, HttpTransportType.LongPolling);
+            try
+            {
+                UIClientPage page = await session.OpenPageAsync("/", cancellationToken: ct);
+
+                UIClientComponent redirectedInput = page.Component("redirected-input");
+                _ = await redirectedInput.SetValueAsync("", ct);
+                UIClientCommandResult blocked = await page.Component("submit-redirected").ClickAsync(ct);
+                Assert.False(blocked.Sent);
+                Assert.Equal("Draft is required.", page.Component("form-error").Title);
+
+                var languageChangeNotified = false;
+                page.Changed += change =>
+                {
+                    if (change.LanguageOrThemeChanged)
+                        languageChangeNotified = true;
+                };
+
+                UIClientCommandResult switched = await page.Component("switch-lang-ru").ClickAsync(ct);
+                Assert.True(switched.Succeeded);
+                Assert.Equal("ru", page.Language);
+                Assert.True(languageChangeNotified);
+                Assert.Equal("Черновик обязателен.", page.Component("form-error").Title);
+            }
+            finally
+            {
+                await session.DisposeAsync();
+            }
+        }
+        finally
+        {
+            await WebTestHostStart.StopAndDisposeAsync(app);
         }
     }
 
@@ -322,6 +434,7 @@ public sealed partial class PhaseFourReviewRegressionTests
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
         _ = builder.WebHost.UseTestServer();
         _ = builder.Services.Configure<ConnectionOptions>(static connections => connections.DisconnectTimeout = TimeSpan.FromMinutes(2));
+        WebTestHostStart.TrackHubConnections(builder.Services);
         UIServerStartupBuilder.Configure<PlainServerStartup<TUIStartup>, TUIStartup>(builder.Services);
         configure?.Invoke(builder.Services);
 
@@ -342,6 +455,32 @@ public sealed partial class PhaseFourReviewRegressionTests
 
             return base.SendAsync(request, cancellationToken);
         }
+    }
+
+    private sealed class StagedValueProbeHandler(HttpMessageHandler inner, Action<string> onStagedGet) : DelegatingHandler(inner)
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method == HttpMethod.Get
+                && request.RequestUri?.AbsolutePath is string path
+                && path.StartsWith("/_ne/values/", StringComparison.Ordinal))
+            {
+                onStagedGet(path);
+            }
+
+            return base.SendAsync(request, cancellationToken);
+        }
+    }
+
+    private sealed class AdvanceableTimeProvider : TimeProvider
+    {
+        private long _utcTicks = DateTimeOffset.UtcNow.UtcTicks;
+
+        public override DateTimeOffset GetUtcNow()
+            => new(Interlocked.Read(ref _utcTicks), TimeSpan.Zero);
+
+        public void Advance(TimeSpan delta)
+            => _ = Interlocked.Add(ref _utcTicks, delta.Ticks);
     }
 
     internal sealed class BackgroundGate
@@ -448,8 +587,19 @@ public sealed partial class PhaseFourReviewRegressionTests
         {
             await Context.SignInAsync("user-99", new HashSet<string> { "member" }, null, cancellationToken).ConfigureAwait(false);
             var prefix = $"signed:{Context.Handle.Session.UserId}:";
-            Note = prefix + new string('Z', 12000 - prefix.Length);
+            Note = prefix + new string('Z', 80000 - prefix.Length);
         }
+
+        [UICommand]
+        public void StageLargeOnly()
+        {
+            const string Prefix = "staged:";
+            Note = Prefix + new string('Y', 80000 - Prefix.Length);
+        }
+
+        [UICommand]
+        public Task SwitchLanguageToRussianAsync(CancellationToken cancellationToken)
+            => Context.UpdateSessionAsync(static s => s with { Language = "ru" }, cancellationToken).AsTask();
 
         [UICommand]
         public void MarkDirty()
@@ -481,6 +631,14 @@ public sealed partial class PhaseFourReviewRegressionTests
                     .SetTitle("Sign In Large")
                     .OnClick(nameof(PhaseFourController.SignInAndStageLargeAsync))
                 )
+                .AddChild(new ButtonComponent("stage-large")
+                    .SetTitle("Stage Large")
+                    .OnClick(nameof(PhaseFourController.StageLargeOnly))
+                )
+                .AddChild(new ButtonComponent("switch-lang-ru")
+                    .SetTitle("Switch RU")
+                    .OnClick(nameof(PhaseFourController.SwitchLanguageToRussianAsync))
+                )
                 .AddChild(new ButtonComponent("mark-dirty")
                     .SetTitle("Mark Dirty")
                     .OnClick(nameof(PhaseFourController.MarkDirty))
@@ -497,6 +655,17 @@ public sealed partial class PhaseFourReviewRegressionTests
                 .AddChild(new ButtonComponent("submit-form")
                     .SetTitle("Submit")
                     .OnSubmit("draft-form", nameof(PhaseFourController.SaveDraft))
+                )
+                .AddChild(new TextComponent("form-error"))
+                .AddChild(new TextInputComponent("redirected-input")
+                    .SetFormId("redirected-form")
+                    .BindValue<PhaseFourController>(static c => c.Draft, mode: UIBindingMode.OnSubmit)
+                    .Required("phase4.draft.required", UIValidationTrigger.Submit)
+                    .ValidationInto("form-error", ITextBaseComponent.TitleProperty)
+                )
+                .AddChild(new ButtonComponent("submit-redirected")
+                    .SetTitle("Submit Redirected")
+                    .OnSubmit("redirected-form", nameof(PhaseFourController.SaveDraft))
                 );
 
         protected override IReadOnlyList<UIDialog> CreateDialogs()
@@ -514,6 +683,11 @@ public sealed partial class PhaseFourReviewRegressionTests
     {
         protected override void ConfigureApplication(UIApplicationBuilder application)
             => _ = application
+                .AddLocalizationSource(new Dictionary<string, IReadOnlyDictionary<string, string>>
+                {
+                    ["en"] = new Dictionary<string, string> { ["phase4.draft.required"] = "Draft is required." },
+                    ["ru"] = new Dictionary<string, string> { ["phase4.draft.required"] = "Черновик обязателен." }
+                })
                 .ConfigurePersistence(static persistence =>
                 {
                     persistence.DisconnectedRetention = TimeSpan.Zero;

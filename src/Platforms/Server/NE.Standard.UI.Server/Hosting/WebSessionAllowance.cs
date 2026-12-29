@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using NE.Standard.UI.Shell.Sessions;
 
 namespace NE.Standard.UI.Server.Hosting;
 
@@ -13,7 +14,7 @@ namespace NE.Standard.UI.Server.Hosting;
 /// since a session costs a visitor nothing to start. In memory and per process, like the requests it counts. What a session holds outside this count — an upload store's
 /// files — a claim is told once it is open (<see cref="Claim.HoldElsewhere"/>).
 /// </remarks>
-internal sealed class WebSessionAllowance
+internal sealed class WebSessionAllowance : IUISessionStateListener
 {
     private readonly Lock _sync = new();
     private readonly Dictionary<string, Session> _sessions = [with(StringComparer.Ordinal)];
@@ -42,13 +43,13 @@ internal sealed class WebSessionAllowance
         {
             if (!_sessions.TryGetValue(sessionId, out Session? session))
             {
-                session = new Session();
+                session = new Session(sessionId);
                 _sessions.Add(sessionId, session);
             }
 
             session.Claims++;
 
-            return new Claim(this, sessionId, session, limit, totalLimit > 0 ? totalLimit : long.MaxValue);
+            return new Claim(this, session, limit, totalLimit > 0 ? totalLimit : long.MaxValue);
         }
     }
 
@@ -64,8 +65,62 @@ internal sealed class WebSessionAllowance
 
             session.Reserved -= bytes;
             _totalReserved -= bytes;
+            ForgetIfIdleNoLock(session.CurrentId, session);
+        }
+    }
+
+    /// <inheritdoc />
+    public void MoveSession(string oldSessionId, string newSessionId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(oldSessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(newSessionId);
+
+        if (string.Equals(oldSessionId, newSessionId, StringComparison.Ordinal))
+            return;
+
+        lock (_sync)
+        {
+            if (!_sessions.Remove(oldSessionId, out Session? oldSession))
+                return;
+
+            if (!_sessions.TryGetValue(newSessionId, out Session? targetSession))
+            {
+                oldSession.CurrentId = newSessionId;
+                _sessions.Add(newSessionId, oldSession);
+                return;
+            }
+
+            targetSession.Reserved += oldSession.Reserved;
+            targetSession.Committed += oldSession.Committed;
+            targetSession.Claims += oldSession.Claims;
+            oldSession.Reserved = 0;
+            oldSession.Committed = 0;
+            oldSession.Claims = 0;
+            oldSession.ForwardedTo = targetSession;
+        }
+    }
+
+    /// <inheritdoc />
+    public void RemoveSession(string sessionId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+
+        lock (_sync)
+        {
+            if (!_sessions.TryGetValue(sessionId, out Session? session))
+                return;
+
+            session.Committed = 0;
             ForgetIfIdleNoLock(sessionId, session);
         }
+    }
+
+    private static Session ResolveActiveNoLock(Session session)
+    {
+        Session current = session;
+        while (current.ForwardedTo is not null)
+            current = current.ForwardedTo;
+        return current;
     }
 
     private void ForgetIfIdleNoLock(string sessionId, Session session)
@@ -109,8 +164,12 @@ internal sealed class WebSessionAllowance
         }
     }
 
-    internal sealed class Session
+    internal sealed class Session(string currentId)
     {
+        public string CurrentId = currentId;
+
+        public Session? ForwardedTo;
+
         // Claimed and not handed on: bytes still arriving, or kept by the caller.
         public long Reserved;
 
@@ -134,10 +193,9 @@ internal sealed class WebSessionAllowance
         private long _own;
         private bool _disposed;
 
-        internal Claim(WebSessionAllowance owner, string sessionId, Session session, long limit, long totalLimit)
+        internal Claim(WebSessionAllowance owner, Session session, long limit, long totalLimit)
         {
             _owner = owner;
-            SessionId = sessionId;
             _session = session;
             _limit = limit;
             _totalLimit = totalLimit;
@@ -146,7 +204,14 @@ internal sealed class WebSessionAllowance
         }
 
         /// <summary>Gets the session the claim counts against.</summary>
-        public string SessionId { get; }
+        public string SessionId
+        {
+            get
+            {
+                lock (_owner._sync)
+                    return ResolveActiveNoLock(_session).CurrentId;
+            }
+        }
 
         /// <summary>Gets how many more bytes the session may claim now, within what the process-wide limit leaves.</summary>
         public long Remaining
@@ -174,7 +239,10 @@ internal sealed class WebSessionAllowance
         // What another claim committed since this one opened may be missing from what it was told the session holds elsewhere,
         // so it counts here: a byte counted twice holds a request back, a byte missed would let one through.
         private long SessionRemainingNoLock()
-            => _limit - _heldElsewhere - _session.Reserved - (_session.Committed - _committedAtOpen);
+        {
+            Session active = ResolveActiveNoLock(_session);
+            return _limit - _heldElsewhere - active.Reserved - (active.Committed - _committedAtOpen);
+        }
 
         private long TotalRemainingNoLock()
             => _totalLimit - _totalHeldElsewhere - _owner._totalReserved - (_owner._totalCommitted - _totalCommittedAtOpen);
@@ -209,7 +277,8 @@ internal sealed class WebSessionAllowance
                     return false;
                 }
 
-                _session.Reserved += count;
+                Session active = ResolveActiveNoLock(_session);
+                active.Reserved += count;
                 _owner._totalReserved += count;
                 _own += count;
 
@@ -222,8 +291,9 @@ internal sealed class WebSessionAllowance
         {
             lock (_owner._sync)
             {
-                _session.Reserved -= _own;
-                _session.Committed += _own;
+                Session active = ResolveActiveNoLock(_session);
+                active.Reserved -= _own;
+                active.Committed += _own;
                 _owner._totalReserved -= _own;
                 _owner._totalCommitted += _own;
 
@@ -268,11 +338,12 @@ internal sealed class WebSessionAllowance
                     return;
 
                 _disposed = true;
-                _session.Reserved -= _own;
+                Session active = ResolveActiveNoLock(_session);
+                active.Reserved -= _own;
                 _owner._totalReserved -= _own;
                 _own = 0;
-                _session.Claims--;
-                _owner.ForgetIfIdleNoLock(SessionId, _session);
+                active.Claims--;
+                _owner.ForgetIfIdleNoLock(active.CurrentId, active);
             }
         }
     }

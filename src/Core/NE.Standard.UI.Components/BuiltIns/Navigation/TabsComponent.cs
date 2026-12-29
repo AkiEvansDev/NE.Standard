@@ -167,7 +167,18 @@ public abstract partial class TabsComponent<T>(string? id = null) : RegionContai
             }
 
             for (var i = 0; i < ownTabActions.Length; i++)
-                _tabActions[ownTabActions[i].Key] = ownTabActions[i].Value;
+            {
+                var key = ownTabActions[i].Key;
+                var ownCount = ownTabActions[i].Value;
+
+                if (_tabActions.TryGetValue(key, out var inheritedCount))
+                {
+                    for (var index = ownCount; index < inheritedCount; index++)
+                        _ = RegionEntries.Remove(TabRegionNames.TabAction(key, index));
+                }
+
+                _tabActions[key] = ownCount;
+            }
 
             if (defaultActions is not null)
             {

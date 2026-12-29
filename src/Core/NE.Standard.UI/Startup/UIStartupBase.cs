@@ -8,6 +8,7 @@ using NE.Standard.UI.Hosting;
 using NE.Standard.UI.Logging;
 using NE.Standard.UI.Security;
 using NE.Standard.UI.Sessions;
+using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Shell.Files;
 using NE.Standard.UI.Shell.Hosting;
 using NE.Standard.UI.Shell.Runtime;
@@ -100,6 +101,9 @@ public abstract class UIStartupBase
     {
         ArgumentNullException.ThrowIfNull(services);
 
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton(static provider => provider.GetRequiredService<UIApplication>().Sessions);
+        services.TryAddSingleton(static provider => provider.GetRequiredService<UIApplication>().Security);
         services.TryAddSingleton<IUserSessionStore, UserSessionMemoryStore>();
         services.TryAddSingleton<IUIFileStore, FileSystemUIFileStore>();
         services.TryAddSingleton<IUIUploadService, StandardUploadService>();
@@ -107,6 +111,8 @@ public abstract class UIStartupBase
         services.TryAddSingleton<IUserSessionResolver, StoredUserSessionResolver>();
         services.TryAddSingleton<IUserClaimsMapper, StandardUserClaimsMapper>();
         services.TryAddSingleton<IUIAuthorizationService, StandardAuthorizationService>();
+        services.TryAddSingleton<IUISignInAttemptLimiter, StandardSignInAttemptLimiter>();
+        services.TryAddSingleton<IUICommandRateLimiter, StandardCommandRateLimiter>();
         services.TryAddSingleton<IResolveExceptionViewHandler, StandardResolveExceptionViewHandler>();
 
         // The application's own collector, so a test or a page reads what the translator records; resolves to nothing while
@@ -124,6 +130,8 @@ public abstract class UIStartupBase
             .Required<IUserSessionResolver>()
             .Required<IUserClaimsMapper>()
             .Required<IUIAuthorizationService>()
+            .Required<IUISignInAttemptLimiter>()
+            .Required<IUICommandRateLimiter>()
             .Required<IResolveExceptionViewHandler>()
             .Required<IUIUpdateSink>()
             .Required<IUIDownloadStager>()

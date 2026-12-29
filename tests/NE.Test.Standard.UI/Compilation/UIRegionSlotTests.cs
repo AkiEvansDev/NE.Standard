@@ -290,9 +290,10 @@ public sealed class UIRegionSlotTests
     [Fact]
     public void AGrowingAreaNeverGrowsToFewerRowsThanItShows()
     {
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new TextAreaComponent().SetAutoGrow(2));
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new TextAreaComponent().SetAutoGrow(2).ValidateConfiguration());
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new TextAreaComponent().SetRows(1).SetAutoGrow(4).SetRows(5));
         Assert.Equal(4, new TextAreaComponent().SetRows(1).SetAutoGrow(4).MaxRows);
+        Assert.Equal(2, new TextAreaComponent().SetAutoGrow(2).SetRows(1).MaxRows);
     }
 }
 

@@ -203,6 +203,15 @@ internal sealed partial class UIHost
         };
     }
 
+    internal static bool SameRouteIdentity(UIRouteDefinition route, UINavigationRequest first, UINavigationRequest second)
+    {
+        ArgumentNullException.ThrowIfNull(route);
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(second);
+
+        return string.Equals(CreateRouteIdentity(route, first), CreateRouteIdentity(route, second), StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// The part of the address past the path: the route's declared identity parameters and values, or null when it declares none.
     /// </summary>

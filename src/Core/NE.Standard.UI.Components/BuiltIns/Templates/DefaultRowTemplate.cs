@@ -23,10 +23,11 @@ public abstract partial class DefaultRowTemplate<TTemplate> : ContainerComponent
     public bool? Editing { get; set; }
 
     /// <summary>
-    /// Initializes a row bound to its item's abilities and tooltip; an item without them leaves every property unset.
+    /// Initializes a row bound to its item's state, abilities and tooltip; an item without them leaves every property unset.
     /// </summary>
     protected DefaultRowTemplate() : base()
     {
+        _ = this.BindItemState();
         _ = this.BindItemAbilities();
         _ = this.BindTooltip();
     }

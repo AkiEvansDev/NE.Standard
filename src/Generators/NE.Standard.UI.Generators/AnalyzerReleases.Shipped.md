@@ -46,3 +46,14 @@ Rule ID | Category | Severity | Notes
 NEUI017 | NE.Standard.UI | Error | A property block on a type that does not implement its contract
 NEUI018 | NE.Standard.UI | Error | Component constructor assigns a UI component property
 NEUIR010 | NE.Standard.UI | Error | Mutable property on RecursiveObservable is missing [RecursiveMember]
+
+## Release 4.2.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|------
+NEUI019 | NE.Standard.UI | Error | Invalid [UIClientEffect] declaration
+NEUI020 | NE.Standard.UI | Error | Component property type is not supported
+NEUIR011 | NE.Standard.UI | Error | Recursive member type is not supported
+NEUIR012 | NE.Standard.UI | Error | Recursive member cannot hide an observable base member

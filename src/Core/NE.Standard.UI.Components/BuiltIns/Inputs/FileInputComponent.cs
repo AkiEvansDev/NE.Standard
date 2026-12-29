@@ -14,7 +14,7 @@ namespace NE.Standard.UI.Components.BuiltIns.Inputs;
 [UIComponentPropertyBlock(typeof(IAffixedInputComponent))]
 [UIComponentPropertyBlock(typeof(IPlaceholderInputComponent))]
 [UIComponentPropertyBlock(typeof(IFilePickerInputComponent))]
-public abstract partial class FileInputComponent<T>(string? id = null) : InputComponentBase<T, string?>(id), IBorderedComponent, IFieldInputComponent, IAffixedInputComponent, IPlaceholderInputComponent, IFilePickerInputComponent
+public abstract partial class FileInputComponent<T>(string? id = null) : InputComponentBase<T, string?>(id), IBorderedComponent, IFieldInputComponent, IAffixedInputComponent, IPlaceholderInputComponent, IFilePickerInputComponent, IClientWriteCheckComponent
     where T : FileInputComponent<T>, IUIComponentDefinition
 {
     /// <summary>
@@ -33,6 +33,11 @@ public abstract partial class FileInputComponent<T>(string? id = null) : InputCo
     /// </remarks>
     [UIComponentProperty(DefaultValue = false)]
     public bool? Multiple { get; set; }
+
+    /// <inheritdoc/>
+    [UIComponentProperty(Contract = typeof(IClientWriteCheckComponent), IsBindable = false, GenerateSetter = false, DefaultValue = null)]
+    public UIClientWriteCheck? ClientWriteCheck
+        => (Variant ?? UIFileInputVariant.Row) is UIFileInputVariant.Tiles or UIFileInputVariant.Shelf ? FilePickerWriteCheck.Shelf : FilePickerWriteCheck.Single;
 
     /// <summary>
     /// Only the single-line row takes its caption inside, as its renderer draws it; tiles and a shelf keep it on top whatever

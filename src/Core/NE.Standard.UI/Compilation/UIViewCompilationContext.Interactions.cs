@@ -6,6 +6,7 @@ using NE.Standard.UI.Abstractions.Effects;
 using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Interaction;
 using NE.Standard.UI.Authoring.Components;
+using NE.Standard.UI.Compiled.Indexes;
 using NE.Standard.UI.Compiled.Models;
 using NE.Standard.UI.Components.Foundation.Inputs;
 using NE.Standard.UI.Items;
@@ -17,7 +18,7 @@ namespace NE.Standard.UI.Compilation;
 
 internal sealed partial class UIViewCompilationContext
 {
-    private CompiledUIInteraction[] BuildInteractions()
+    private CompiledUIInteraction[] BuildInteractions(UIComponentGraph graph)
     {
         List<CompiledUIInteraction> interactions = [];
 
@@ -29,11 +30,11 @@ internal sealed partial class UIViewCompilationContext
             {
                 UIInteraction interaction = component.Interactions[j];
 
-                interactions.Add(BuildInteraction(component, interaction));
+                interactions.Add(BuildInteraction(component, interaction, graph));
             }
         }
 
-        AddShortcutInteractions(interactions);
+        AddShortcutInteractions(interactions, graph);
 
         return [.. interactions];
     }
@@ -162,11 +163,14 @@ internal sealed partial class UIViewCompilationContext
     private static object? Comparable(object? value)
         => value is UIPhrase phrase ? phrase.Key : value;
 
-    private CompiledUIInteraction BuildInteraction(IVisualComponent targetComponent, UIInteraction interaction)
+    private CompiledUIInteraction BuildInteraction(IVisualComponent targetComponent, UIInteraction interaction, UIComponentGraph graph)
     {
         UIPropertyAddress? target = interaction.TargetProperty is UIProperty targetProperty
             ? new UIPropertyAddress(GetComponentId(targetComponent.Id), targetProperty)
             : null;
+
+        if (target is not null && !HasTemplateKeyExclusiveTarget(graph, targetComponent.Id, interaction.ComponentId))
+            EnsureInteractionTargetRowFits(graph, targetComponent, interaction.ComponentId);
 
         // A copy of nothing writes the target's authored value back, as a bound null renders it.
         var falseValue = interaction.ActionKind == UIInteractionActionKind.CopyValue
@@ -175,11 +179,17 @@ internal sealed partial class UIViewCompilationContext
 
         return interaction.SourceKind switch
         {
-            UIInteractionSourceKind.Property => BuildPropertyInteraction(targetComponent, interaction, target, falseValue),
-            UIInteractionSourceKind.Event => BuildEventInteraction(targetComponent, interaction, target),
+            UIInteractionSourceKind.Property => BuildPropertyInteraction(targetComponent, interaction, target, falseValue, graph),
+            UIInteractionSourceKind.Event => BuildEventInteraction(targetComponent, interaction, target, graph),
             _ => throw new InvalidOperationException($"Unsupported interaction source kind '{interaction.SourceKind}'.")
         };
     }
+
+    private bool HasTemplateKeyExclusiveTarget(UIComponentGraph graph, string targetAuthoringId, string sourceAuthoringId)
+        => graph.SharesOuterItemScopes(GetComponentId(targetAuthoringId), GetComponentId(sourceAuthoringId));
+
+    private static void EnsureInteractionTargetRowFits(UIComponentGraph graph, IVisualComponent targetComponent, string sourceComponentId)
+        => throw new InvalidOperationException($"Component '{targetComponent.Id}' reacts to '{sourceComponentId}', which stands in another row (or outside the row '{targetComponent.Id}' is drawn per item of); an interaction's target must stand in the same row as its source, an enclosing row, or outside all rows.");
 
     /// <summary>
     /// Refuses a copy whose target cannot take what its source holds: the page writes the value as it is, with no conversion. Answers
@@ -226,7 +236,7 @@ internal sealed partial class UIViewCompilationContext
     private static bool IsWholeNumber(Type type)
         => Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.UInt64;
 
-    private CompiledUIInteraction BuildPropertyInteraction(IVisualComponent targetComponent, UIInteraction interaction, UIPropertyAddress? target, object? falseValue)
+    private CompiledUIInteraction BuildPropertyInteraction(IVisualComponent targetComponent, UIInteraction interaction, UIPropertyAddress? target, object? falseValue, UIComponentGraph graph)
     {
         if (interaction.SourceProperty is null)
             throw new InvalidOperationException("Property interaction source property is required.");
@@ -242,7 +252,7 @@ internal sealed partial class UIViewCompilationContext
                 interaction.SourceProperty.Value
             ),
             Target = target,
-            Effect = ResolveInteractionEffect(interaction),
+            Effect = ResolveInteractionEffect(targetComponent, interaction, graph),
             Operator = interaction.Operator,
             Value = interaction.Value,
             TrueValue = interaction.TrueValue,
@@ -262,7 +272,7 @@ internal sealed partial class UIViewCompilationContext
             throw new InvalidOperationException($"Component '{targetComponent.Id}' reacts to '{sourceProperty.Name}' of '{source.Id}', which its type '{source.TypeKey}' does not have, so the rule would never run; name a property it declares.");
     }
 
-    private CompiledUIInteraction BuildEventInteraction(IVisualComponent targetComponent, UIInteraction interaction, UIPropertyAddress? target)
+    private CompiledUIInteraction BuildEventInteraction(IVisualComponent targetComponent, UIInteraction interaction, UIPropertyAddress? target, UIComponentGraph graph)
     {
         if (interaction.SourceEvent is null)
             throw new InvalidOperationException("Event interaction source event is required.");
@@ -286,7 +296,7 @@ internal sealed partial class UIViewCompilationContext
                 interaction.SourceEvent
             ),
             Target = target,
-            Effect = ResolveInteractionEffect(interaction),
+            Effect = ResolveInteractionEffect(targetComponent, interaction, graph),
             Operator = interaction.Operator,
             Value = interaction.Value,
             TrueValue = interaction.TrueValue,
@@ -373,19 +383,27 @@ internal sealed partial class UIViewCompilationContext
     /// </summary>
     private void EnsureStandsInARow(IVisualComponent targetComponent, string sourceComponentId, string rowKey)
     {
-        for (var id = sourceComponentId; id is not null; id = _parentByComponentId.GetValueOrDefault(id))
-        {
-            if (_slotByRootComponentId.TryGetValue(id, out UIComponentSlot? slot) && IsItemsTemplateSlot(slot.Kind))
-                return;
-        }
+        if (StandsInAnyItemTemplateSlot(sourceComponentId))
+            return;
 
         throw new InvalidOperationException($"Component '{targetComponent.Id}' runs an effect for the row '{rowKey}' of '{sourceComponentId}', which stands in no row, so no press of it names one; give it to an item template, as OnItemClick(key, effect) does.");
+    }
+
+    private bool StandsInAnyItemTemplateSlot(string componentId)
+    {
+        for (var id = componentId; id is not null; id = _parentByComponentId.GetValueOrDefault(id))
+        {
+            if (_slotByRootComponentId.TryGetValue(id, out UIComponentSlot? slot) && IsItemsTemplateSlot(slot.Kind))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
     /// Resolves an interaction's effect, turning its authored component id into a compiled address.
     /// </summary>
-    private ClientEffect? ResolveInteractionEffect(UIInteraction interaction)
+    private ClientEffect? ResolveInteractionEffect(IVisualComponent targetComponent, UIInteraction interaction, UIComponentGraph graph)
     {
         if (interaction.Effect is not ClientEffect effect)
             return null;
@@ -394,11 +412,52 @@ internal sealed partial class UIViewCompilationContext
         if (!effect.CanRunInInteraction)
             throw new InvalidOperationException($"Client effect kind '{effect.Kind}' cannot be run by an interaction{RefusedEffectHint(effect)}.");
 
+        if (effect.RequiresPressedRow && !StandsInAnyItemTemplateSlot(interaction.ComponentId))
+            throw new InvalidOperationException($"Component '{targetComponent.Id}' runs '{effect.Kind}' reading the pressed row from '{interaction.ComponentId}', which stands in no row; attach the interaction to a component inside an item template.");
+
+        if (effect is ShowImageEffect { IncludesRows: true, Target: { } picture } && !StandsInAnyItemTemplateSlot(picture.Id))
+            throw new InvalidOperationException($"ShowImageEffect.AmongRows names '{picture.Id}', which stands in no item template; use ShowImageEffect.Of for a standalone picture.");
+
         ClientEffect resolved = effect.Resolve(this);
 
         EnsureEffectTarget(effect);
+        EnsureEffectTargetScopeFits(graph, targetComponent, interaction.ComponentId, effect);
 
         return resolved;
+    }
+
+    private void EnsureEffectTargetScopeFits(UIComponentGraph graph, IVisualComponent ownerComponent, string sourceAuthoringId, ClientEffect effect)
+    {
+        UIComponentId sourceId = GetComponentId(sourceAuthoringId);
+
+        if (effect is TargetedClientEffect targeted)
+            EnsureReferencedScopeFits(graph, ownerComponent.Id, sourceAuthoringId, sourceId, effect.Kind, targeted.Target);
+        else if (effect is CopyToClipboardEffect { Target: { } clipboardTarget })
+            EnsureReferencedScopeFits(graph, ownerComponent.Id, sourceAuthoringId, sourceId, effect.Kind, clipboardTarget);
+        else if (effect is ShowImageEffect { Target: { } imageTarget })
+            EnsureReferencedScopeFits(graph, ownerComponent.Id, sourceAuthoringId, sourceId, effect.Kind, imageTarget);
+        else if (effect is OpenDialogEffect { Source: { } dialogSource })
+            EnsureReferencedScopeFits(graph, ownerComponent.Id, sourceAuthoringId, sourceId, effect.Kind, dialogSource);
+    }
+
+    private void EnsureReferencedScopeFits(UIComponentGraph graph, string ownerAuthoringId, string sourceAuthoringId, UIComponentId sourceId, string effectKind, UIComponentReference reference)
+    {
+        if (string.IsNullOrWhiteSpace(reference.Id))
+            return;
+
+        UIComponentId referencedId = GetComponentId(reference.Id);
+        var referencedDepth = graph.GetItemScopes(referencedId).Count;
+
+        if (reference.HasDynamicParameters)
+        {
+            if (reference.DynamicParameters.Length != referencedDepth)
+                throw new InvalidOperationException($"Component '{ownerAuthoringId}' runs '{effectKind}' targeting '{reference.Id}' with {reference.DynamicParameters.Length} row key(s), but '{reference.Id}' stands in {referencedDepth} row scope(s).");
+
+            return;
+        }
+
+        if (!graph.SharesOuterItemScopes(referencedId, sourceId))
+            throw new InvalidOperationException($"Component '{ownerAuthoringId}' runs '{effectKind}' from '{sourceAuthoringId}' targeting '{reference.Id}', which stands in another row; an unscoped effect target must stand in the same row as its source, an enclosing row, or outside all rows.");
     }
 
     /// <summary>What to write instead of an effect an interaction may not run.</summary>
@@ -424,7 +483,7 @@ internal sealed partial class UIViewCompilationContext
     /// The fields whose validation message targets another component's property, resolved to addresses.
     /// </summary>
     /// <remarks>Refused here, not at render: a dangling name is an authoring mistake better caught at compile time than shown as an empty error box.</remarks>
-    private KeyValuePair<UIComponentId, UIPropertyAddress>[] BuildValidationMessageTargets()
+    private KeyValuePair<UIComponentId, UIPropertyAddress>[] BuildValidationMessageTargets(UIComponentGraph graph)
     {
         List<KeyValuePair<UIComponentId, UIPropertyAddress>> targets = [];
 
@@ -442,13 +501,19 @@ internal sealed partial class UIViewCompilationContext
 
             _ = GetRequiredPropertyDefinition(targetComponent.TypeKey, reference.Property);
 
-            targets.Add(new KeyValuePair<UIComponentId, UIPropertyAddress>(GetComponentId(component.Id), new UIPropertyAddress(GetComponentId(reference.Component.Id), reference.Property)));
+            UIComponentId sourceId = GetComponentId(component.Id);
+            UIComponentId targetId = GetComponentId(reference.Component.Id);
+
+            if (!graph.SharesOuterItemScopes(targetId, sourceId))
+                throw new InvalidOperationException($"Component '{component.Id}' sends validation messages to '{targetComponent.Id}', which stands in another row; a validation message target must stand in the same row as the field, an enclosing row, or outside all rows.");
+
+            targets.Add(new KeyValuePair<UIComponentId, UIPropertyAddress>(sourceId, new UIPropertyAddress(targetId, reference.Property)));
         }
 
         return [.. targets];
     }
 
-    private CompiledUIValidationRule[] BuildValidations(Dictionary<string, ResolvedComponentContext> componentContexts)
+    private CompiledUIValidationRule[] BuildValidations(UIComponentGraph graph)
     {
         List<CompiledUIValidationRule> validations = [];
 
@@ -469,7 +534,7 @@ internal sealed partial class UIViewCompilationContext
                     Trigger = validation.Trigger,
                     Operator = validation.Operator,
                     Value = validation.Value,
-                    ValueSource = ResolveValidationSource(component, validation, componentContexts),
+                    ValueSource = ResolveValidationSource(component, validation, graph),
                     Severity = validation.Severity,
                     Message = validation.Message
                 });
@@ -483,7 +548,7 @@ internal sealed partial class UIViewCompilationContext
     /// The field a rule compares with, refused where the page could not find one for each instance of the field: no input, the field
     /// itself, a property other than its value, or a field in another row than the field's own (one in no row is every row's).
     /// </summary>
-    private UIPropertyAddress? ResolveValidationSource(IVisualComponent component, UIValidationRule validation, Dictionary<string, ResolvedComponentContext> componentContexts)
+    private UIPropertyAddress? ResolveValidationSource(IVisualComponent component, UIValidationRule validation, UIComponentGraph graph)
     {
         if (validation.ValueSource is not UIPropertyReference reference)
             return null;
@@ -496,7 +561,7 @@ internal sealed partial class UIViewCompilationContext
         if (source is not IInputComponent || ReferenceEquals(source, component) || !reference.Property.Equals(IInputComponent.ValueProperty))
             throw new InvalidOperationException($"Component '{component.Id}' validates against '{reference.Component.Id}.{reference.Property.Name}'; a rule compares with another input's Value.");
 
-        if (!EndsWith(ItemScopesOf(component.Id, componentContexts), ItemScopesOf(source.Id, componentContexts)))
+        if (!graph.SharesOuterItemScopes(GetComponentId(source.Id), GetComponentId(component.Id)))
             throw new InvalidOperationException($"Component '{component.Id}' validates against '{source.Id}', which stands in another row; the field compared with stands in the same row, or in none.");
 
         return new UIPropertyAddress(GetComponentId(source.Id), reference.Property);
@@ -514,22 +579,5 @@ internal sealed partial class UIViewCompilationContext
         }
 
         return scopes;
-    }
-
-    /// <summary>Whether <paramref name="outer"/> is the outermost part of <paramref name="scopes"/>, both innermost first.</summary>
-    private static bool EndsWith(List<string> scopes, List<string> outer)
-    {
-        var offset = scopes.Count - outer.Count;
-
-        if (offset < 0)
-            return false;
-
-        for (var i = 0; i < outer.Count; i++)
-        {
-            if (!string.Equals(scopes[offset + i], outer[i], StringComparison.Ordinal))
-                return false;
-        }
-
-        return true;
     }
 }

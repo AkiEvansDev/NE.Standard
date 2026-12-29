@@ -335,7 +335,14 @@ public partial class UIClientPage
 
         UIComponentNode node = EnsureActionable(componentId, rowKeys, $"raise '{eventName}' on");
 
-        if (ClosesOnReadOnly(eventName) && Read(componentId, rowKeys, IInputComponent.IsReadOnlyProperty) is true)
+        if (View.Events.TryGet(new CompiledUIEventAddress(componentId, eventName), out CompiledUIEvent? gatedEvent)
+            && gatedEvent.GateProperty is { } gateProperty
+            && Read(componentId, rowKeys, gateProperty) is not true)
+        {
+            throw new InvalidOperationException($"'{node.AuthoringId}' does not offer '{eventName}' while '{gateProperty.Name}' is off.");
+        }
+
+        if (ClosesOnReadOnly(componentId, eventName, eventKeys) && Read(componentId, rowKeys, IInputComponent.IsReadOnlyProperty) is true)
             throw new InvalidOperationException($"'{node.AuthoringId}' is read-only: a reader cannot raise '{eventName}' on it.");
 
         // A surface or a tile that is not clickable lets its click go by, as the page's suppress mark does.
@@ -345,8 +352,28 @@ public partial class UIClientPage
         return await DispatchCoreAsync(componentId, rowKeys, eventName, eventKeys, cancellationToken).ConfigureAwait(false);
     }
 
-    private static bool ClosesOnReadOnly(string eventName)
-        => eventName is not (EventNames.Focus or EventNames.Blur or EventNames.HoverStart or EventNames.HoverEnd or EventNames.Rename or "graph-node-click" or "graph-run-stop");
+    private bool ClosesOnReadOnly(UIComponentId componentId, string eventName, object?[] eventKeys)
+    {
+        if (eventName is EventNames.Focus or EventNames.Blur or EventNames.HoverStart or EventNames.HoverEnd or EventNames.Rename)
+            return false;
+
+        if (!View.Events.TryGet(new CompiledUIEventAddress(componentId, eventName), out CompiledUIEvent? compiled) || !compiled.AllowsWhenReadOnly)
+            return true;
+
+        if (compiled.ReadOnlyAllowedValues.Length == 0)
+            return false;
+
+        if (eventKeys.Length == 0 || eventKeys[0] is not string firstValue)
+            return true;
+
+        for (var i = 0; i < compiled.ReadOnlyAllowedValues.Length; i++)
+        {
+            if (string.Equals(compiled.ReadOnlyAllowedValues[i], firstValue, StringComparison.Ordinal))
+                return false;
+        }
+
+        return true;
+    }
 
     /// <summary>Raises the component's form-submitting save event (<c>code-save</c>, <c>graph-save</c>), passing <paramref name="reason"/> as the event's reason key.</summary>
     internal Task<UIClientCommandResult> SaveComponentAsync(UIComponentId componentId, object?[] rowKeys, string? reason, CancellationToken cancellationToken)

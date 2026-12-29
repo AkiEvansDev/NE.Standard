@@ -338,7 +338,7 @@ public sealed class WebFileEndpointsUploadLimitTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await _app.DisposeAsync().ConfigureAwait(false);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
 
         if (Directory.Exists(StorageRoot))
             Directory.Delete(StorageRoot, recursive: true);

@@ -8,6 +8,7 @@ using NE.Standard.UI.Abstractions.Identity;
 using NE.Standard.UI.Abstractions.Recursive;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Items;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.BuiltIns.Models;
@@ -29,6 +30,11 @@ internal sealed partial class UITestTabGroup(string id) : RecursiveObservable, I
 {
     public string Id { get; init; } = id;
 
+    public string Kind { get; init; } = "plain";
+
+    [RecursiveMember]
+    public partial bool IsOpen { get; set; } = true;
+
     [RecursiveMember(false)]
     public RecursiveCollection<TabItem> Tabs { get; } =
     [
@@ -48,7 +54,7 @@ internal sealed partial class UITestRowKeyController : UIControllerBase
     ];
 
     [RecursiveMember(false)]
-    public RecursiveCollection<UITestTabGroup> Groups { get; } = [new UITestTabGroup("g-1")];
+    public RecursiveCollection<UITestTabGroup> Groups { get; } = [new UITestTabGroup("g-1"), new UITestTabGroup("g-2") { Kind = "flyout" }];
 
     public List<string> Ran { get; } = [];
 
@@ -91,10 +97,16 @@ internal sealed class UITestRowKeyView : UIViewBase, IUIViewDefinition
             )
             .AddChild(new ItemsViewComponent("row-key-groups")
                 .BindItems(nameof(UITestRowKeyController.Groups))
+                .SetTemplateKeyProperty(nameof(UITestTabGroup.Kind))
                 .SetTemplate(new TabsViewComponent("row-key-nested")
                     .BindItems(nameof(UITestTabGroup.Tabs), UIBindingScope.Relative)
                     .AddTabMenuEntries(new MenuItem { Id = "archive", Title = "Archive" })
                     .OnItemMenuEntry(nameof(UITestRowKeyController.NestedMenuEntry))
+                )
+                .AddTemplateVariant("flyout", new FlyoutComponent("row-key-flyout")
+                    .BindIsOpen(nameof(UITestTabGroup.IsOpen), UIBindingScope.Relative)
+                    .SetAnchor(new TextComponent().SetTitle("More"))
+                    .SetContent(new ContainerComponent())
                 )
             );
 }
@@ -114,11 +126,30 @@ public sealed class UIRowKeyGateTests
         ServerChangeSet refused = await WriteAsync(testHost, resolution, TabRoot(resolution), TabItemComponent.RenamedTitleProperty, [1], "Forged");
 
         Assert.Equal("Held", controller.Tabs[1].Title);
-        _ = Assert.Single(refused.Updates.OfType<ServerValueUIUpdate>());
+        Assert.Empty(refused.Updates);
 
         _ = await WriteAsync(testHost, resolution, TabRoot(resolution), TabItemComponent.RenamedTitleProperty, ["free"], "Renamed");
 
         Assert.Equal("Renamed", controller.Tabs[0].Title);
+    }
+
+    [Fact]
+    public async Task ClosingAFlyoutInARowNamedByItsPlaceOrUnwornVariantIsRefused()
+    {
+        using UITestHost testHost = CreateHost();
+        (RuntimeResolution resolution, UITestRowKeyController controller) = await AttachAsync(testHost);
+        UIComponentId flyoutId = resolution.CompiledView.Graph.GetRequiredComponentId("row-key-flyout");
+
+        ServerChangeSet indexedClose = await WriteAsync(testHost, resolution, flyoutId, IOpenableComponent.IsOpenProperty, [1], false);
+        Assert.Empty(indexedClose.Updates);
+        Assert.True(controller.Groups[1].IsOpen);
+
+        ServerChangeSet unwornClose = await WriteAsync(testHost, resolution, flyoutId, IOpenableComponent.IsOpenProperty, ["g-1"], false);
+        _ = Assert.Single(unwornClose.Updates.OfType<ServerValueUIUpdate>());
+        Assert.True(controller.Groups[0].IsOpen);
+
+        _ = await WriteAsync(testHost, resolution, flyoutId, IOpenableComponent.IsOpenProperty, ["g-2"], false);
+        Assert.False(controller.Groups[1].IsOpen);
     }
 
     [Fact]

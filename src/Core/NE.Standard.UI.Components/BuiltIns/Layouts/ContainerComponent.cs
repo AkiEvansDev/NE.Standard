@@ -25,6 +25,8 @@ public abstract partial class ContainerComponent<T> : ContainerComponentBase<T>,
 {
     private readonly UIResponsive<UIGridUnit>[] _columns = new UIResponsive<UIGridUnit>[UIGridPlacement.GridColumns];
     private readonly List<UIResponsive<UIGridUnit>> _rows = [with(1)];
+    private uint _authoredColumns;
+    private bool _firstRowAuthored;
 
     /// <summary>
     /// Initializes a new container with a full set of star-sized columns and a single star-sized row.
@@ -81,6 +83,7 @@ public abstract partial class ContainerComponent<T> : ContainerComponentBase<T>,
             throw new ArgumentOutOfRangeException(nameof(index));
 
         _columns[index - 1] = Track(unit, sm, md, xl, xxl);
+        _authoredColumns |= 1u << (index - 1);
         return Self;
     }
 
@@ -97,6 +100,9 @@ public abstract partial class ContainerComponent<T> : ContainerComponentBase<T>,
             throw new ArgumentOutOfRangeException(nameof(index), index, $"Container '{Id}' has {_rows.Count} row(s), its first one from the start; set row 1 to {_rows.Count}, or add one with AddRow first.");
 
         _rows[index - 1] = Track(unit, sm, md, xl, xxl);
+        if (index == 1)
+            _firstRowAuthored = true;
+
         return Self;
     }
 
@@ -132,6 +138,59 @@ public abstract partial class ContainerComponent<T> : ContainerComponentBase<T>,
         }
 
         return null;
+    }
+
+    /// <inheritdoc/>
+    protected override Action? SnapshotAuthoredState()
+    {
+        Action? restoreBase = base.SnapshotAuthoredState();
+
+        if (_authoredColumns == 0 && !_firstRowAuthored && _rows.Count <= 1)
+            return restoreBase;
+
+        var ownAuthoredColumns = _authoredColumns;
+        UIResponsive<UIGridUnit>[] ownColumns = [.. _columns];
+        var ownFirstRowAuthored = _firstRowAuthored;
+        UIResponsive<UIGridUnit>[] ownRows = [.. _rows];
+
+        for (var i = 0; i < UIGridPlacement.GridColumns; i++)
+            _columns[i] = UIGridUnit.Star();
+
+        _authoredColumns = 0;
+        _rows.Clear();
+        _rows.Add(UIGridUnit.Star());
+        _firstRowAuthored = false;
+
+        return () =>
+        {
+            restoreBase?.Invoke();
+
+            for (var i = 0; i < UIGridPlacement.GridColumns; i++)
+            {
+                if ((ownAuthoredColumns & (1u << i)) != 0)
+                {
+                    _columns[i] = ownColumns[i];
+                    _authoredColumns |= 1u << i;
+                }
+            }
+
+            if (ownRows.Length > 1)
+            {
+                UIResponsive<UIGridUnit> firstRow = !ownFirstRowAuthored && _firstRowAuthored ? _rows[0] : ownRows[0];
+                _rows.Clear();
+                _rows.Add(firstRow);
+
+                for (var i = 1; i < ownRows.Length; i++)
+                    _rows.Add(ownRows[i]);
+
+                _firstRowAuthored |= ownFirstRowAuthored;
+            }
+            else if (ownFirstRowAuthored)
+            {
+                _rows[0] = ownRows[0];
+                _firstRowAuthored = true;
+            }
+        };
     }
 }
 

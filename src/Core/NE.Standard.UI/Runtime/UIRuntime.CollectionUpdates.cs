@@ -356,6 +356,9 @@ internal sealed partial class UIRuntime
 
         RecursivePath collectionPath = change.Path;
 
+        AppendDescendantValueUpdatesNoLock(collectionPath);
+        MarkChangedItemWindowRulesNoLock(collectionPath);
+
         if (!View.Bindings.TryGetControllerCollections(collectionPath, out IReadOnlyList<CompiledUIBinding> collectionBindings, out var materializedParameters))
             return true;
 
@@ -459,22 +462,20 @@ internal sealed partial class UIRuntime
 
     private void ForgetOpenedRenamesInRowsNoLock(UIComponentId hostId, object?[] hostKeys, string? rowKey)
     {
-        if (_openedRenames is null || _openedRenames.IsEmpty)
+        if (!HasOpenedRenames)
             return;
 
-        if (rowKey is not null && TryCreateHostAddress(hostId, hostKeys, out UIComponentAddress hostAddress))
-            _ = _openedRenames.TryRemove((hostAddress, rowKey), out _);
-
-        foreach (KeyValuePair<(UIComponentAddress Host, string Key), byte> opened in _openedRenames)
+        UIComponentAddress? exactHost = rowKey is not null && TryCreateHostAddress(hostId, hostKeys, out UIComponentAddress hostAddress) ? hostAddress : null;
+        ForgetOpenedRenamesWhere(entry =>
         {
-            UIComponentAddress target = opened.Key.Host;
+            if (exactHost is UIComponentAddress exact && rowKey is not null && entry == (exact, rowKey))
+                return true;
 
-            if ((rowKey is null && target.Id.Equals(hostId) && target.DynamicParameters.AsSpan().SequenceEqual(hostKeys))
-                || (StandsInRowsOf(View.Graph, target.Id, hostId, hostKeys.Length) && IsUnder(target.DynamicParameters, hostKeys, rowKey)))
-            {
-                _ = _openedRenames.TryRemove(opened.Key, out _);
-            }
-        }
+            UIComponentAddress target = entry.Host;
+
+            return (rowKey is null && target.Id.Equals(hostId) && target.DynamicParameters.AsSpan().SequenceEqual(hostKeys))
+                || (StandsInRowsOf(View.Graph, target.Id, hostId, hostKeys.Length) && IsUnder(target.DynamicParameters, hostKeys, rowKey));
+        });
     }
 
     /// <summary>Whether the component stands in the rows of <paramref name="hostId"/>, whose key is the one at <paramref name="depth"/>.</summary>

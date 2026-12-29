@@ -111,6 +111,10 @@ public sealed class InsertTextEffect : TargetedClientEffect
     [JsonIgnore]
     public override bool CanRunInInteraction => true;
 
+    /// <inheritdoc />
+    [JsonIgnore]
+    internal override bool RequiresPressedRow => Text is null;
+
     /// <summary>
     /// Gets the literal text; null when the text comes from the row the press came from.
     /// </summary>
@@ -132,4 +136,7 @@ public sealed class InsertTextEffect : TargetedClientEffect
         ArgumentNullException.ThrowIfNull(resolver);
         return ResolvedTarget is not null ? this : new InsertTextEffect(resolver.ResolveComponent(Target), Target, Text, ItemKey, ItemValue);
     }
+
+    internal override ClientEffect WithResolvedComponentAddress(UIComponentAddress address)
+        => new InsertTextEffect(address, Target, Text, ItemKey, ItemValue);
 }

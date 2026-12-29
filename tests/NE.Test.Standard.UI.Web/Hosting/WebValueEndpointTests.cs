@@ -526,6 +526,77 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
         Assert.Equal(HttpStatusCode.BadRequest, corrupted.StatusCode);
     }
 
+    [Fact]
+    public void MoveAndRemoveSessionMigrateIncomingAndOutgoingTokensAndReleaseAllowances()
+    {
+        ManualTime clock = new();
+        const long Limit = Entry + 64;
+        WebValueStagingStore store = CreateStore(
+            new UIValueOptions
+            {
+                MaxValueSize = 64,
+                MaxStagedBytesPerSession = Limit,
+                MaxStagedBytesTotal = Limit,
+                MaxOutgoingStagedBytesPerSession = Limit,
+                MaxOutgoingStagedBytesTotal = Limit
+            },
+            clock
+        );
+
+        var incomingBytes = Encoding.UTF8.GetBytes("\"migrated-in\"");
+        string incomingToken;
+        using (WebSessionAllowance.Claim claim = store.Open("old-session"))
+        {
+            Assert.True(claim.TryReserve(incomingBytes.LongLength + Entry));
+            incomingToken = store.Stage(claim, incomingBytes);
+        }
+
+        var outgoingBytes = Encoding.UTF8.GetBytes("\"migrated-out\"");
+        Assert.True(store.TryStageOutgoing("old-session", outgoingBytes, ["tab-1"], attachOf: null, out var outgoingToken));
+
+        store.MoveSession("old-session", "new-session");
+
+        Assert.False(store.Holds("old-session", incomingToken));
+        Assert.True(store.Holds("new-session", incomingToken));
+        Assert.False(store.TryRead("old-session", outgoingToken, "tab-1", out _));
+
+        // Quota moved to new-session: staging another 50-byte payload under new-session exceeds Limit until new-session consumes or ends.
+        using (WebSessionAllowance.Claim overClaim = store.Open("new-session"))
+            Assert.False(overClaim.TryReserve(50 + Entry));
+
+        Assert.False(store.TryStageOutgoing("new-session", Encoding.UTF8.GetBytes(new string('q', 50)), ["tab-1"], attachOf: null, out _));
+
+        Assert.True(store.TryTake("new-session", incomingToken, out var takenIncoming));
+        Assert.Equal("migrated-in", takenIncoming);
+
+        Assert.True(store.TryRead("new-session", outgoingToken, "tab-1", out var readOutgoing));
+        Assert.Equal("\"migrated-out\"", Encoding.UTF8.GetString(readOutgoing));
+        Assert.Equal(0, store.Count);
+
+        // Removing an ended session purges remaining tokens and returns total process-wide reserved bytes to zero.
+        string endedIncomingToken;
+        using (WebSessionAllowance.Claim endedClaim = store.Open("ended-session"))
+        {
+            Assert.True(endedClaim.TryReserve(incomingBytes.LongLength + Entry));
+            endedIncomingToken = store.Stage(endedClaim, incomingBytes);
+        }
+
+        Assert.True(store.TryStageOutgoing("ended-session", outgoingBytes, ["tab-2"], attachOf: null, out var endedOutgoingToken));
+        Assert.Equal(2, store.Count);
+
+        store.RemoveSession("ended-session");
+        Assert.Equal(0, store.Count);
+        Assert.Equal(0, store.Size);
+        Assert.False(store.Holds("ended-session", endedIncomingToken));
+        Assert.False(store.TryRead("ended-session", endedOutgoingToken, "tab-2", out _));
+
+        // Another session can immediately reserve the full process-wide Limit without leaked _totalReserved bytes.
+        using (WebSessionAllowance.Claim freshClaim = store.Open("fresh-session"))
+            Assert.True(freshClaim.TryReserve(50 + Entry));
+
+        Assert.True(store.TryStageOutgoing("fresh-session", outgoingBytes, ["tab-3"], attachOf: null, out _));
+    }
+
     private async Task<HttpResponseMessage> PostEncodedAsync(byte[] payload, string contentEncoding, bool compress)
     {
         var wireBytes = compress ? CompressGzip(payload) : payload;
@@ -588,7 +659,7 @@ public sealed class WebValueEndpointTests : IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync()
-        => await _app.DisposeAsync().ConfigureAwait(false);
+        => await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
 
     private sealed record StageAnswer(string Token);
 

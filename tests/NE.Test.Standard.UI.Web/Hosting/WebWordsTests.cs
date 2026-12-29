@@ -199,21 +199,35 @@ public sealed partial class WebWordsTests : IAsyncDisposable
 
         SharedTranslatorWebStartup.SharedTranslator = shared.Translator;
         SharedTranslatorWebStartup.IncludeExtraPackage = false;
-        await using WebApplication firstApp = WebTestHostStart.Build<SharedTranslatorWebStartup, DefaultWordsStubStartup>();
-        await WebTestHostStart.StartAsync(firstApp, "shared-words-1");
+        WebApplication firstApp = WebTestHostStart.Build<SharedTranslatorWebStartup, DefaultWordsStubStartup>();
+        try
+        {
+            await WebTestHostStart.StartAsync(firstApp, "shared-words-1");
 
-        SharedTranslatorWebStartup.IncludeExtraPackage = true;
-        await using WebApplication secondApp = WebTestHostStart.Build<SharedTranslatorWebStartup, DefaultWordsStubStartup>();
-        await WebTestHostStart.StartAsync(secondApp, "shared-words-2");
+            SharedTranslatorWebStartup.IncludeExtraPackage = true;
+            WebApplication secondApp = WebTestHostStart.Build<SharedTranslatorWebStartup, DefaultWordsStubStartup>();
+            try
+            {
+                await WebTestHostStart.StartAsync(secondApp, "shared-words-2");
 
-        using HttpClient firstClient = firstApp.GetTestClient();
-        using HttpClient secondClient = secondApp.GetTestClient();
+                using HttpClient firstClient = firstApp.GetTestClient();
+                using HttpClient secondClient = secondApp.GetTestClient();
 
-        var firstJson = await firstClient.GetStringAsync(new Uri("/_ne/words/en.json", UriKind.Relative), ct);
-        var secondJson = await secondClient.GetStringAsync(new Uri("/_ne/words/en.json", UriKind.Relative), ct);
+                var firstJson = await firstClient.GetStringAsync(new Uri("/_ne/words/en.json", UriKind.Relative), ct);
+                var secondJson = await secondClient.GetStringAsync(new Uri("/_ne/words/en.json", UriKind.Relative), ct);
 
-        Assert.DoesNotContain("pkg.extra.word", firstJson, StringComparison.Ordinal);
-        Assert.Contains("pkg.extra.word", secondJson, StringComparison.Ordinal);
+                Assert.DoesNotContain("pkg.extra.word", firstJson, StringComparison.Ordinal);
+                Assert.Contains("pkg.extra.word", secondJson, StringComparison.Ordinal);
+            }
+            finally
+            {
+                await WebTestHostStart.StopAndDisposeAsync(secondApp);
+            }
+        }
+        finally
+        {
+            await WebTestHostStart.StopAndDisposeAsync(firstApp);
+        }
     }
 
     [Fact]
@@ -469,8 +483,7 @@ public sealed partial class WebWordsTests : IAsyncDisposable
         foreach (HubConnection connection in _connections)
             await connection.DisposeAsync().ConfigureAwait(false);
 
-        if (_app is not null)
-            await _app.DisposeAsync().ConfigureAwait(false);
+        await WebTestHostStart.StopAndDisposeAsync(_app).ConfigureAwait(false);
 
         _folder.Dispose();
     }

@@ -352,3 +352,16 @@ test("reopening the shared lightbox under a new DialogEngine after soft navigati
     assert.equal(lightbox().hasAttribute("hidden"), true);
     assert.equal(fakeDocument.activeElement, openerB);
 });
+
+test("closing the lightbox clears its active showing state so hidden key events turn nothing", () => {
+    const engine = new DialogEngine({ root: real<ParentNode>(body) });
+
+    assert.equal(showLightbox(engine, [{ source: "/one.jpg" }, { source: "/two.jpg" }], 0), true);
+    assert.equal(shown(), "/one.jpg");
+
+    engine.closeAll();
+    assert.equal(lightbox().hasAttribute("hidden"), true);
+
+    lightbox().dispatchEvent(new FakeKeyboardEvent("ArrowRight", lightbox()));
+    assert.equal(shown(), "/one.jpg");
+});

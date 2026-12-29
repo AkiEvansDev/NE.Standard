@@ -129,7 +129,7 @@ public sealed class UIComponentConstructorAnalyzerTests
 
                 public string PlainName { get; set; }
 
-                [UIComponentProperty(IsBindable = false, DefaultValue = false)]
+                [UIComponentProperty(IsBindable = false, GenerateSetter = false, DefaultValue = false)]
                 public bool? Nested { get; private set; }
 
                 public ChildComponent Child { get; }

@@ -107,4 +107,7 @@ public sealed class RenameItemEffect : TargetedClientEffect
 
         return ResolvedTarget is not null ? this : new RenameItemEffect(resolver.ResolveComponent(Target), Target, Key);
     }
+
+    internal override ClientEffect WithResolvedComponentAddress(UIComponentAddress address)
+        => new RenameItemEffect(address, Target, Key);
 }

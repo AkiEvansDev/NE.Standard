@@ -4,7 +4,9 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using NE.Standard.UI.Abstractions.Navigation;
 using NE.Standard.UI.Application;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
@@ -14,10 +16,12 @@ using NE.Standard.UI.Controllers;
 using NE.Standard.UI.Primitives.Annotations;
 using NE.Standard.UI.Primitives.Security;
 using NE.Standard.UI.Security;
+using NE.Standard.UI.Shell.Commands;
 using NE.Standard.UI.Shell.Controllers;
 using NE.Standard.UI.Shell.Filters;
 using NE.Standard.UI.Shell.Navigation;
 using NE.Standard.UI.Shell.Security;
+using NE.Standard.UI.Shell.Sessions;
 using NE.Standard.UI.Views;
 
 namespace NE.Standard.UI.Navigation;
@@ -31,9 +35,16 @@ public sealed class UIRouteDefinitionBuilder
     {
         public required bool AllowAnonymous { get; init; }
         public required UIAccessRule[] AccessRules { get; init; }
-        public required IUIViewFilter[] ViewFilters { get; init; }
+        public required List<IUIViewFilter> ViewFilters { get; init; }
+        public required List<IUICommandFilter> CommandFilters { get; init; }
         public required UIViewCompilationMode ViewCompilationMode { get; init; }
         public required int FlushIntervalMilliseconds { get; init; }
+    }
+
+    private sealed class DelegateResourceAuthorizeFilter(Func<UINavigationRequest, IUserSessionContext, IServiceProvider, CancellationToken, ValueTask<bool>> authorize) : UIResourceAuthorizeAttribute
+    {
+        protected override ValueTask<bool> IsAuthorizedAsync(UINavigationRequest navigation, IUserSessionContext session, IServiceProvider services, CancellationToken cancellationToken)
+            => authorize(navigation, session, services, cancellationToken);
     }
 
     private readonly string _route;
@@ -43,7 +54,10 @@ public sealed class UIRouteDefinitionBuilder
     private readonly Func<IServiceProvider, IUIView> _factory;
 
     private bool? _allowAnonymous;
+    private bool _requiresAuthenticatedAccess;
     private List<UIAccessRule>? _accessRules;
+    private List<IUIViewFilter>? _viewFilters;
+    private List<IUICommandFilter>? _commandFilters;
     private string[]? _identityParameters;
 
     private UIViewCompilationMode? _viewCompilationMode;
@@ -127,6 +141,97 @@ public sealed class UIRouteDefinitionBuilder
     }
 
     /// <summary>
+    /// Adds a per-request access check that guards both the route's view resolution and every command on its controller.
+    /// </summary>
+    public UIRouteDefinitionBuilder RequireAccess(Func<UINavigationRequest, IUserSessionContext, IServiceProvider, CancellationToken, ValueTask<bool>> authorize, bool allowAnonymous = false, int order = UIResourceAuthorizeAttribute.DefaultOrder)
+    {
+        ArgumentNullException.ThrowIfNull(authorize);
+
+        DelegateResourceAuthorizeFilter filter = new(authorize)
+        {
+            AllowAnonymous = allowAnonymous,
+            Order = order
+        };
+
+        if (!allowAnonymous)
+            _requiresAuthenticatedAccess = true;
+
+        _viewFilters ??= [];
+        _viewFilters.Add(filter);
+
+        _commandFilters ??= [];
+        _commandFilters.Add(filter);
+
+        return this;
+    }
+
+    /// <summary>
+    /// Adds a synchronous per-request access check that guards both the route's view resolution and every command on its controller.
+    /// </summary>
+    public UIRouteDefinitionBuilder RequireAccess(Func<UINavigationRequest, IUserSessionContext, bool> authorize, bool allowAnonymous = false, int order = UIResourceAuthorizeAttribute.DefaultOrder)
+    {
+        ArgumentNullException.ThrowIfNull(authorize);
+
+        return RequireAccess((navigation, session, _, _) => ValueTask.FromResult(authorize(navigation, session)), allowAnonymous, order);
+    }
+
+    /// <summary>
+    /// Attaches a view filter to this route.
+    /// </summary>
+    public UIRouteDefinitionBuilder AddViewFilter(IUIViewFilter filter)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+
+        if (filter is UIResourceAuthorizeAttribute { AllowAnonymous: false })
+            _requiresAuthenticatedAccess = true;
+
+        _viewFilters ??= [];
+        _viewFilters.Add(filter);
+
+        return this;
+    }
+
+    /// <summary>
+    /// Attaches a view filter resolved per request from the request's service scope.
+    /// </summary>
+    public UIRouteDefinitionBuilder AddViewFilter<TFilter>(int order = 0)
+        where TFilter : class, IUIViewFilter
+    {
+        _viewFilters ??= [];
+        _viewFilters.Add(new UIViewFilterServiceAdapter<TFilter>(order));
+
+        return this;
+    }
+
+    /// <summary>
+    /// Attaches a command filter to every command on this route's controller.
+    /// </summary>
+    public UIRouteDefinitionBuilder AddCommandFilter(IUICommandFilter filter)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+
+        if (filter is UIResourceAuthorizeAttribute { AllowAnonymous: false })
+            _requiresAuthenticatedAccess = true;
+
+        _commandFilters ??= [];
+        _commandFilters.Add(filter);
+
+        return this;
+    }
+
+    /// <summary>
+    /// Attaches a command filter resolved per invocation from the page's service scope.
+    /// </summary>
+    public UIRouteDefinitionBuilder AddCommandFilter<TFilter>(int order = 0)
+        where TFilter : class, IUICommandFilter
+    {
+        _commandFilters ??= [];
+        _commandFilters.Add(new UICommandFilterServiceAdapter<TFilter>(order));
+
+        return this;
+    }
+
+    /// <summary>
     /// Declares which navigation parameters are part of the route's address, and therefore separate one
     /// page of it from another.
     /// </summary>
@@ -187,6 +292,9 @@ public sealed class UIRouteDefinitionBuilder
 
         Func<CompiledView> getView = CreateViewGetter(viewMode, viewFactory);
 
+        // A rule or authenticated resource check the route requires closes it, whatever the attributes or the default policy say.
+        var allowAnonymous = _allowAnonymous ?? (_accessRules is null && !_requiresAuthenticatedAccess && defaults.AllowAnonymous);
+
         UIRouteDefinition definition = new()
         {
             Route = _route,
@@ -195,10 +303,10 @@ public sealed class UIRouteDefinitionBuilder
 
             IdentityParameters = identityParameters,
 
-            // A rule the route requires closes it, whatever the attributes or the default policy say: an open route never reads its rules.
-            AllowAnonymous = _allowAnonymous ?? (_accessRules is null && defaults.AllowAnonymous),
+            AllowAnonymous = allowAnonymous,
             AccessRules = _accessRules is null ? defaults.AccessRules : [.. _accessRules],
-            ViewFilters = defaults.ViewFilters,
+            ViewFilters = BuildRouteFilters<IUIViewFilter, UIViewFilterContext>(defaults.ViewFilters, _viewFilters, allowAnonymous),
+            CommandFilters = BuildRouteFilters<IUICommandFilter, UICommandFilterContext>(defaults.CommandFilters, _commandFilters, allowAnonymous),
 
             ViewCompilationMode = viewMode,
             FlushIntervalMilliseconds = _flushIntervalMilliseconds ?? defaults.FlushIntervalMilliseconds
@@ -240,10 +348,46 @@ public sealed class UIRouteDefinitionBuilder
                 ),
 
             ViewFilters = ReadViewFilters(viewType, controllerType),
+            CommandFilters = ReadCommandFilters(viewType, controllerType),
 
             ViewCompilationMode = viewRuntime?.CompilationMode ?? defaultCompilationMode,
             FlushIntervalMilliseconds = controllerRuntime?.FlushIntervalMilliseconds ?? -1
         };
+    }
+
+    private static TFilter[] BuildRouteFilters<TFilter, TContext>(List<TFilter> attributeFilters, List<TFilter>? builderFilters, bool allowAnonymous)
+        where TFilter : class, IUIFilter<TContext>
+        where TContext : IUIFilterContext
+    {
+        var total = attributeFilters.Count + (builderFilters?.Count ?? 0);
+
+        if (total == 0)
+            return [];
+
+        List<TFilter> combined = [with(total)];
+
+        for (var i = 0; i < attributeFilters.Count; i++)
+        {
+            TFilter filter = attributeFilters[i];
+
+            if (!allowAnonymous || filter is not UIResourceAuthorizeAttribute { AllowAnonymous: false })
+                combined.Add(filter);
+        }
+
+        if (builderFilters is not null)
+        {
+            for (var i = 0; i < builderFilters.Count; i++)
+            {
+                TFilter filter = builderFilters[i];
+
+                if (!allowAnonymous || filter is not UIResourceAuthorizeAttribute { AllowAnonymous: false })
+                    combined.Add(filter);
+            }
+        }
+
+        return combined.Count == 0
+            ? []
+            : [.. combined.OrderBy(static filter => filter.Order)];
     }
 
     private static void ValidateControllerRuntimeAttribute(UIControllerRuntimeAttribute? attribute)
@@ -275,25 +419,26 @@ public sealed class UIRouteDefinitionBuilder
         if (viewType.IsDefined(typeof(UIAllowAnonymousAttribute), inherit: true) || controllerType?.IsDefined(typeof(UIAllowAnonymousAttribute), inherit: true) == true)
             return true;
 
-        if (viewType.IsDefined(typeof(UIAuthorizeAttribute), inherit: true) || controllerType?.IsDefined(typeof(UIAuthorizeAttribute), inherit: true) == true)
+        if (UIAuthorizeOpening.ClosesAnonymous(viewType, inherit: true) || (controllerType is not null && UIAuthorizeOpening.ClosesAnonymous(controllerType, inherit: true)))
             return false;
 
         return security.DefaultPolicy == UIAuthorizationDefault.Anonymous;
     }
 
     /// <summary>
-    /// Refuses a type whose <c>[UIAuthorize]</c> a <c>[UIAllowAnonymous]</c> of its own or of a base type would quietly open: the
-    /// anonymous one wins, so the route would take anyone. One a derived type declares above a base's <c>[UIAuthorize]</c> opens
-    /// it on purpose and stands.
+    /// Refuses a type whose <c>[UIAuthorize]</c> or closed <see cref="UIResourceAuthorizeAttribute"/> a <c>[UIAllowAnonymous]</c> of its
+    /// own or of a base type would quietly open: the anonymous one wins, so the route would take anyone. One a derived type declares above
+    /// a base's closing attribute opens it on purpose and stands.
     /// </summary>
     private static void EnsureAuthorizeNotOpened(Type type)
     {
         if (!UIAuthorizeOpening.TryFind(type, static level => level.BaseType, out Type? authorizing, out Type? level))
             return;
 
+        var attributeName = UIAuthorizeOpening.ClosingAttributeName(authorizing, inherit: false);
         var message = ReferenceEquals(authorizing, level)
-            ? $"'{level.FullName}' carries both [UIAuthorize] and [UIAllowAnonymous]; the anonymous one wins and its route would take anyone. Keep one."
-            : $"'{authorizing.FullName}' carries [UIAuthorize], but [UIAllowAnonymous] on its base '{level.FullName}' wins and its route would take anyone. Remove one, or declare [UIAllowAnonymous] on the type that means it.";
+            ? $"'{level.FullName}' carries both {attributeName} and [UIAllowAnonymous]; the anonymous one wins and its route would take anyone. Keep one."
+            : $"'{authorizing.FullName}' carries {attributeName}, but [UIAllowAnonymous] on its base '{level.FullName}' wins and its route would take anyone. Remove one, or declare [UIAllowAnonymous] on the type that means it.";
 
         throw new InvalidOperationException(message);
     }
@@ -307,17 +452,18 @@ public sealed class UIRouteDefinitionBuilder
         if (!opening.IsDefined(typeof(UIAllowAnonymousAttribute), inherit: true))
             return;
 
-        // A type opening itself over its base's [UIAuthorize] is open, not asking.
-        if (!authorizing.IsDefined(typeof(UIAuthorizeAttribute), inherit: true) || authorizing.IsDefined(typeof(UIAllowAnonymousAttribute), inherit: true))
+        // A type opening itself over its base's closing attribute is open, not asking.
+        if (!UIAuthorizeOpening.ClosesAnonymous(authorizing, inherit: true) || authorizing.IsDefined(typeof(UIAllowAnonymousAttribute), inherit: true))
             return;
 
-        throw new InvalidOperationException($"'{opening.FullName}' carries [UIAllowAnonymous] and '{authorizing.FullName}' carries [UIAuthorize]; the anonymous one wins and the route would take anyone, its commands included. If the page is meant to be public, put [UIAllowAnonymous] on '{authorizing.Name}' too; otherwise take it off '{opening.Name}'.");
+        var attributeName = UIAuthorizeOpening.ClosingAttributeName(authorizing, inherit: true);
+        throw new InvalidOperationException($"'{opening.FullName}' carries [UIAllowAnonymous] and '{authorizing.FullName}' carries {attributeName}; the anonymous one wins and the route would take anyone, its commands included. If the page is meant to be public, put [UIAllowAnonymous] on '{authorizing.Name}' too; otherwise take it off '{opening.Name}'.");
     }
 
     /// <summary>
-    /// Collects the view filters attached to the route, view first then controller, ordered by <see cref="IUIFilter{TContext}.Order"/>.
+    /// Collects the view filters attached to the route's types, view first then controller.
     /// </summary>
-    private static IUIViewFilter[] ReadViewFilters(Type viewType, Type? controllerType)
+    private static List<IUIViewFilter> ReadViewFilters(Type viewType, Type? controllerType)
     {
         List<IUIViewFilter> filters = [];
 
@@ -326,9 +472,7 @@ public sealed class UIRouteDefinitionBuilder
         if (controllerType is not null)
             AddViewFilters(filters, controllerType);
 
-        return filters.Count == 0
-            ? []
-            : [.. filters.OrderBy(static filter => filter.Order)];
+        return filters;
     }
 
     private static void AddViewFilters(List<IUIViewFilter> filters, Type type)
@@ -339,6 +483,32 @@ public sealed class UIRouteDefinitionBuilder
                 filters.Add(filter);
             else if (attribute is IUIViewFilterFactory factory)
                 filters.Add(new UIViewFilterFactoryAdapter(factory));
+        }
+    }
+
+    /// <summary>
+    /// Collects the command filters attached to the route's types, view first then controller.
+    /// </summary>
+    private static List<IUICommandFilter> ReadCommandFilters(Type viewType, Type? controllerType)
+    {
+        List<IUICommandFilter> filters = [];
+
+        AddCommandFilters(filters, viewType);
+
+        if (controllerType is not null)
+            AddCommandFilters(filters, controllerType);
+
+        return filters;
+    }
+
+    private static void AddCommandFilters(List<IUICommandFilter> filters, Type type)
+    {
+        foreach (Attribute attribute in type.GetCustomAttributes(inherit: true).OfType<Attribute>())
+        {
+            if (attribute is IUICommandFilter filter)
+                filters.Add(filter);
+            else if (attribute is IUICommandFilterFactory factory)
+                filters.Add(new UICommandFilterFactoryAdapter(factory));
         }
     }
 
