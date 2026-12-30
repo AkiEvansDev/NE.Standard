@@ -175,18 +175,23 @@ public partial class UIClientPage
         scopeItem = null;
 
         List<UIDynamicParameterScope> scopes = ScopesNoLock(componentId, rowKeys);
+
+        if (scopes.Count == 0 || !TryResolveDynamicScopeItem(scopes, binding.Parameters, out var hasDynamic, out var dynamicScopeItem))
+            return false;
+
         CompiledUIBindingTemplate template = View.Templates.GetRequired(binding.TemplateId);
 
         for (var i = scopes.Count - 1; i >= 0; i--)
         {
             if (new ItemContext(scopes[i].Item).TryResolveBindingTemplate(template, binding.Parameters, scopes, out value))
             {
-                scopeItem = scopes[i].Item;
+                scopeItem = hasDynamic ? dynamicScopeItem : scopes[i].Item;
                 return true;
             }
         }
 
-        return false;
+        scopeItem = hasDynamic ? dynamicScopeItem : scopes[^1].Item;
+        return true;
     }
 
     /// <summary>The rows a component stands in, outermost first: each row template's root, the row's key, and the item the row holds.</summary>
@@ -210,6 +215,43 @@ public partial class UIClientPage
     /// <summary>The list a row template belongs to.</summary>
     private UIComponentId HostOf(UIComponentId root)
         => View.Graph.GetRequired(root).ParentId ?? throw new InvalidOperationException($"Row template '{View.Graph.GetRequired(root).AuthoringId}' has no list.");
+
+    private static bool TryResolveDynamicScopeItem(List<UIDynamicParameterScope> scopes, CompiledUIBindingParameter[] parameters, out bool hasDynamic, out object? scopeItem)
+    {
+        hasDynamic = false;
+        scopeItem = null;
+
+        for (var i = 0; i < parameters.Length; i++)
+        {
+            CompiledUIBindingParameter parameter = parameters[i];
+
+            if (parameter.Kind != CompiledUIBindingParameterKind.Dynamic)
+                continue;
+
+            if (parameter.ComponentId is not { IsEmpty: false } scopeId || !TryFindParameterScope(scopes, scopeId, out UIDynamicParameterScope matched))
+                return false;
+
+            hasDynamic = true;
+            scopeItem = matched.Item;
+        }
+
+        return true;
+    }
+
+    private static bool TryFindParameterScope(List<UIDynamicParameterScope> scopes, UIComponentId scopeId, out UIDynamicParameterScope matched)
+    {
+        for (var i = scopes.Count - 1; i >= 0; i--)
+        {
+            if (scopes[i].ComponentId.Equals(scopeId))
+            {
+                matched = scopes[i];
+                return true;
+            }
+        }
+
+        matched = default;
+        return false;
+    }
 
     /// <summary>Whether a reader sees the component: it, and every ancestor, is not collapsed or hidden, its rows exist, and a dialog it stands in is open.</summary>
     internal bool IsShown(UIComponentId componentId, object?[] rowKeys)

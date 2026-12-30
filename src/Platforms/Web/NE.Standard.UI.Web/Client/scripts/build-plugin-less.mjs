@@ -16,6 +16,7 @@ const Sources = [
     "mixins/elevation.less",
     "mixins/color.less",
     "mixins/responsive.less",
+    "mixins/surface-image.less",
     "mixins/focus.less",
     "mixins/drag-bar.less",
     "mixins/scroll-room.less",

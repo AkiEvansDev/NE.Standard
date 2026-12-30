@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using NE.Standard.UI.Abstractions.Binding;
 using NE.Standard.UI.Abstractions.Data;
 using NE.Standard.UI.Abstractions.Effects;
@@ -432,6 +433,7 @@ public sealed partial class PhaseFourReviewRegressionTests
         where TUIStartup : UIStartupBase, new()
     {
         WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
+        _ = builder.Logging.ClearProviders();
         _ = builder.WebHost.UseTestServer();
         _ = builder.Services.Configure<ConnectionOptions>(static connections => connections.DisconnectTimeout = TimeSpan.FromMinutes(2));
         WebTestHostStart.TrackHubConnections(builder.Services);

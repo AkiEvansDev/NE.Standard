@@ -1,7 +1,18 @@
 using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using NE.Standard.UI.Abstractions.Binding;
+using NE.Standard.UI.Abstractions.Recursive;
+using NE.Standard.UI.Application;
 using NE.Standard.UI.Authoring.Components;
 using NE.Standard.UI.Authoring.Views;
+using NE.Standard.UI.Client;
 using NE.Standard.UI.Components.BuiltIns.Actions;
 using NE.Standard.UI.Components.BuiltIns.Contents;
 using NE.Standard.UI.Components.BuiltIns.Inputs;
@@ -9,9 +20,17 @@ using NE.Standard.UI.Components.BuiltIns.Items;
 using NE.Standard.UI.Components.BuiltIns.Layouts;
 using NE.Standard.UI.Components.BuiltIns.Models;
 using NE.Standard.UI.Components.BuiltIns.Navigation;
+using NE.Standard.UI.Controllers;
+using NE.Standard.UI.Primitives.Annotations;
+using NE.Standard.UI.Primitives.Binding;
+using NE.Standard.UI.Primitives.Constants;
 using NE.Standard.UI.Primitives.Styling;
+using NE.Standard.UI.Startup;
 using NE.Standard.UI.Web.Abstractions.Rendering;
 using NE.Standard.UI.Web.Abstractions.Theming;
+using NE.Standard.UI.Web.Hosting;
+using NE.Standard.UI.Web.Renderers.DI;
+using NE.Standard.UI.Web.Startup;
 using Xunit;
 
 namespace NE.Test.Standard.UI.Web.Rendering;
@@ -20,7 +39,7 @@ namespace NE.Test.Standard.UI.Web.Rendering;
 /// Verifies <see cref="ITooltipComponent.TooltipTitleProperty"/>, <see cref="ITooltipComponent.TooltipImageProperty"/>, composite row stamping
 /// (<c>Tooltip</c>, <c>ContextMenu</c>, <c>ActionBar</c>, <c>ShowContextMenuButton</c>), and <c>ConfigureDefaultTemplate</c> across collection hosts.
 /// </summary>
-public sealed class CardTooltipAndRowRenderTests
+public sealed partial class CardTooltipAndRowRenderTests
 {
     [Fact]
     public async Task CardTooltipAttributesRenderAndRejectUnsafeImageUrls()
@@ -92,6 +111,76 @@ public sealed class CardTooltipAndRowRenderTests
         Assert.Equal(false, tabs.Template?.Enabled);
     }
 
+    [Fact]
+    public async Task ConfigureDefaultRowAppliesTooltipImagePlacementToCustomRowModelsWithoutProperty()
+    {
+        var staticHtml = await RenderedView.RenderAsync<CustomRowTooltipStaticView>();
+
+        var customStaticTable = RenderedView.From(staticHtml, "ui-table");
+        var customRowTag = RowTag(customStaticTable, "alloy");
+        Assert.Contains($"{WebAttributes.TooltipTitle}=\"Ferrium Alloy\"", customRowTag, StringComparison.Ordinal);
+        Assert.Contains($"{WebAttributes.TooltipImage}=\"/images/alloy.png\"", customRowTag, StringComparison.Ordinal);
+        Assert.Contains($"{WebAttributes.Tooltip}=\"Smelted plate.\"", customRowTag, StringComparison.Ordinal);
+        Assert.Contains($"{WebAttributes.TooltipImagePlacement}=\"top\"", customRowTag, StringComparison.Ordinal);
+        Assert.Contains($"{WebAttributes.TooltipPlacement}=\"right\"", customRowTag, StringComparison.Ordinal);
+
+        var secondTableStart = staticHtml.IndexOf($"{WebAttributes.Name}=\"override-recipes\"", StringComparison.Ordinal);
+        Assert.True(secondTableStart >= 0);
+        var overrideTable = staticHtml[secondTableStart..];
+        Assert.Contains($"{WebAttributes.TooltipImagePlacement}=\"top\"", RowTag(overrideTable, "default-top"), StringComparison.Ordinal);
+        Assert.DoesNotContain(WebAttributes.TooltipImagePlacement, RowTag(overrideTable, "explicit-start"), StringComparison.Ordinal);
+
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        WebApplication app = WebTestHostStart.Build<CustomRowTooltipWebStartup, CustomRowTooltipUIStartup>();
+
+        try
+        {
+            await WebTestHostStart.StartAsync(app);
+            TestServer server = app.GetTestServer();
+
+            using (HttpClient http = server.CreateClient())
+            using (HttpRequestMessage request = new(HttpMethod.Get, new Uri("/custom-row-tooltips", UriKind.Relative)))
+            {
+                request.Headers.Add("Sec-Fetch-Dest", "document");
+                using HttpResponseMessage response = await http.SendAsync(request, ct);
+                _ = response.EnsureSuccessStatusCode();
+                var boundSsrHtml = await response.Content.ReadAsStringAsync(ct);
+
+                var boundRowTag = RowTag(RenderedView.From(boundSsrHtml, "ui-table"), "bound-alloy");
+                Assert.Contains($"{WebAttributes.TooltipTitle}=\"Bound Ferrium\"", boundRowTag, StringComparison.Ordinal);
+                Assert.Contains($"{WebAttributes.TooltipImage}=\"/images/bound-alloy.png\"", boundRowTag, StringComparison.Ordinal);
+                Assert.Contains($"{WebAttributes.TooltipImagePlacement}=\"top\"", boundRowTag, StringComparison.Ordinal);
+                Assert.Contains($"{WebAttributes.TooltipPlacement}=\"right\"", boundRowTag, StringComparison.Ordinal);
+            }
+
+            RemoteUIClientSession session = new(new Uri("http://localhost"), server.CreateHandler, HttpTransportType.LongPolling);
+
+            try
+            {
+                UIClientPage page = await session.OpenPageAsync("/custom-row-tooltips", cancellationToken: ct);
+                UIClientComponent? rowSlot = page.Component("bound-table").Row("bound-alloy").Slot(TemplateNames.Row);
+                Assert.NotNull(rowSlot);
+                Assert.Equal(UITooltipImagePlacement.Top, rowSlot.Get<UITooltipImagePlacement>(ITooltipComponent.TooltipImagePlacementProperty));
+                Assert.Equal(UIPopupPlacement.Right, rowSlot.Get<UIPopupPlacement>(ITooltipComponent.TooltipPlacementProperty));
+            }
+            finally
+            {
+                await session.DisposeAsync();
+            }
+        }
+        finally
+        {
+            await WebTestHostStart.StopAndDisposeAsync(app);
+        }
+    }
+
+    private static string RowTag(string html, string key)
+    {
+        var rowAt = html.IndexOf($"data-ui-key=\"{key}\"", StringComparison.Ordinal);
+        Assert.True(rowAt >= 0, $"Row '{key}' was not found.");
+        return RenderedView.FirstTag(html[html.LastIndexOf('<', rowAt, StringComparison.Ordinal)..]);
+    }
+
     private static string TagOf(string html, string name)
     {
         var at = html.IndexOf($"{WebAttributes.Name}=\"{name}\"", StringComparison.Ordinal);
@@ -154,5 +243,106 @@ public sealed class CardTooltipAndRowRenderTests
                     )
                     .SetItems([new TextItem { Id = "n1", Title = "First note" }])
                 );
+    }
+
+    internal sealed partial class CustomAlloyRow : RecursiveObservable, IBindableItem
+    {
+        [RecursiveMember(false)]
+        public required string Id { get; init; }
+
+        [RecursiveMember]
+        public partial string? Name { get; set; }
+
+        [RecursiveMember]
+        public partial string? Thumb { get; set; }
+
+        [RecursiveMember]
+        public partial string? Summary { get; set; }
+    }
+
+    internal sealed class CustomRowTooltipStaticView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.render-custom-row-card-tooltip-static";
+
+        protected override IVisualComponent CreateContent()
+            => new StackPanelComponent()
+                .AddChild(new TableComponent("custom-recipes")
+                    .ConfigureDefaultRow(row => row
+                        .BindTooltipTitle<CustomAlloyRow>(static r => r.Name, UIBindingScope.Relative)
+                        .BindTooltipImage<CustomAlloyRow>(static r => r.Thumb, UIBindingScope.Relative)
+                        .BindTooltip<CustomAlloyRow>(static r => r.Summary, UIBindingScope.Relative)
+                        .SetTooltipImagePlacement(UITooltipImagePlacement.Top)
+                        .SetTooltipPlacement(UIPopupPlacement.Right)
+                    )
+                    .AddTextColumn("Material", nameof(CustomAlloyRow.Name))
+                    .SetItems([
+                        new CustomAlloyRow
+                        {
+                            Id = "alloy",
+                            Name = "Ferrium Alloy",
+                            Thumb = "/images/alloy.png",
+                            Summary = "Smelted plate."
+                        }
+                    ])
+                )
+                .AddChild(new TableComponent("override-recipes")
+                    .ConfigureDefaultRow(row => row.SetTooltipImagePlacement(UITooltipImagePlacement.Top))
+                    .AddTextColumn("Material", nameof(TextItem.Title))
+                    .SetItems([
+                        new TextItem { Id = "default-top", Title = "Top by default", TooltipImage = "/images/top.png" },
+                        new TextItem { Id = "explicit-start", Title = "Start override", TooltipImage = "/images/start.png", TooltipImagePlacement = UITooltipImagePlacement.Start }
+                    ])
+                );
+    }
+
+    internal sealed partial class CustomRowTooltipController : UIControllerBase
+    {
+        [RecursiveMember]
+        public partial IReadOnlyList<CustomAlloyRow>? Rows { get; set; }
+
+        public CustomRowTooltipController()
+        {
+            Rows =
+            [
+                new CustomAlloyRow
+                {
+                    Id = "bound-alloy",
+                    Name = "Bound Ferrium",
+                    Thumb = "/images/bound-alloy.png",
+                    Summary = "Controller row."
+                }
+            ];
+        }
+    }
+
+    internal sealed class CustomRowTooltipBoundView : UIViewBase, IUIViewDefinition
+    {
+        public static string ViewKey => "test.render-custom-row-card-tooltip-bound";
+
+        protected override IVisualComponent CreateContent()
+            => new TableComponent("bound-table")
+                .ConfigureDefaultRow(row => row
+                    .BindTooltipTitle<CustomAlloyRow>(static r => r.Name, UIBindingScope.Relative)
+                    .BindTooltipImage<CustomAlloyRow>(static r => r.Thumb, UIBindingScope.Relative)
+                    .BindTooltip<CustomAlloyRow>(static r => r.Summary, UIBindingScope.Relative)
+                    .SetTooltipImagePlacement(UITooltipImagePlacement.Top)
+                    .SetTooltipPlacement(UIPopupPlacement.Right)
+                )
+                .AddTextColumn("Material", nameof(CustomAlloyRow.Name))
+                .BindItems<CustomRowTooltipController>(static c => c.Rows);
+    }
+
+    private sealed class CustomRowTooltipUIStartup : UIStartupBase
+    {
+        protected override void ConfigureApplication(UIApplicationBuilder application)
+            => application.Route<CustomRowTooltipBoundView, CustomRowTooltipController>("/custom-row-tooltips");
+    }
+
+    private sealed class CustomRowTooltipWebStartup : WebStartupBase<CustomRowTooltipUIStartup>
+    {
+        protected override void ConfigureServices(IServiceCollection services)
+            => _ = services
+                .AddStandardRenderers()
+                .Configure<WebEndpointOptions>(static options => options.EnableClientViewEndpoint = true);
     }
 }

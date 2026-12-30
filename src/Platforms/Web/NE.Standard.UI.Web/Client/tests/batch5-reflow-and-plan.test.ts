@@ -1495,3 +1495,112 @@ test("CompiledTemplatePlan tracks ancestor and card-header-shown class mutations
     assert.equal(row2.querySelector(".inner-slot")?.textContent, "LandedCompact");
     assert.equal(row2.querySelector(".empty-note")?.textContent, "HeaderIsEmpty");
 });
+
+test("ItemsTemplateRenderer applies fallbackValue when an optional or nested item binding path is absent on a custom row model", () => {
+    fakeDocument.body.replaceChildren();
+
+    const HostId = 710;
+    const RowSlotId = 711;
+    const CellRootId = 712;
+
+    const cellTemplateRoot = withAttributesList(FakeElement.of("ui-text", {
+        "data-ui-id": String(CellRootId),
+        "data-ui-bind-tooltip-image-placement": "3"
+    }));
+    const fragment = withAttributesList(fakeDocument.createDocumentFragment()).append(cellTemplateRoot);
+    const cloneFragment = FakeElement.prototype.cloneNode;
+    fragment.cloneNode = function (this: FakeElement, deep?: boolean): FakeElement {
+        return withAttributesList(cloneFragment.call(this, deep));
+    };
+
+    const cellTemplateEl = withAttributesList(FakeElement.of("", { "data-ui-template": "default" }, "template"));
+    Object.defineProperty(cellTemplateEl, "content", { value: fragment });
+    const hostRoot = withAttributesList(FakeElement.of("ui-items-view", { "data-ui-id": String(HostId) })).append(cellTemplateEl);
+    fakeDocument.body.replaceChildren(hostRoot);
+
+    const metadata = new MetadataIndex(real<WebUIMetadata>({
+        propertyDefinitions: [
+            {
+                propertyId: "Row.TooltipImagePlacement",
+                componentTypeKey: "standard.default.row.template",
+                propertyName: "TooltipImagePlacement",
+                operations: [{ kind: "Attribute", name: "data-ui-tooltip-image-placement", converter: "tooltipImagePlacementAttribute" }]
+            },
+            {
+                propertyId: "Row.TooltipPlacement",
+                componentTypeKey: "standard.default.row.template",
+                propertyName: "TooltipPlacement",
+                operations: [{ kind: "Attribute", name: "data-ui-tooltip-placement", converter: "popupPlacementAttribute" }]
+            }
+        ],
+        bindings: [
+            {
+                bindingId: 1,
+                componentId: RowSlotId,
+                propertyId: "Row.TooltipImagePlacement",
+                optional: true,
+                itemTemplate: "Rows[].TooltipImagePlacement",
+                itemTemplateParameters: [{ kind: "Dynamic", componentId: RowSlotId }],
+                fallbackValue: "Top"
+            },
+            {
+                bindingId: 2,
+                componentId: RowSlotId,
+                propertyId: "Row.TooltipPlacement",
+                optional: true,
+                itemTemplate: "Rows[].Meta.Placement",
+                itemTemplateParameters: [{ kind: "Dynamic", componentId: RowSlotId }],
+                fallbackValue: "Right"
+            },
+            {
+                bindingId: 3,
+                componentId: CellRootId,
+                propertyId: "Row.TooltipImagePlacement",
+                optional: true,
+                itemTemplate: "Rows[].Meta.ImagePlacement",
+                itemTemplateParameters: [{ kind: "Dynamic", componentId: CellRootId }],
+                fallbackValue: "Top"
+            }
+        ],
+        events: [],
+        items: [{ componentId: HostId, fallbackTemplateKey: "default" }],
+        itemsFilterSort: [],
+        validations: []
+    }));
+
+    const dom = new DomRegistry(real<ParentNode>(fakeDocument.body));
+    const templates = new ItemsTemplateRegistry(dom);
+    const renderer = new ItemsTemplateRenderer(
+        metadata,
+        templates,
+        real({ converters: new ConverterRegistry(), rowDecorators: new Map() }),
+        new DomOperationRegistry(),
+        new PropertyStateStore()
+    );
+
+    const customStampedRow = withAttributesList(FakeElement.of("ui-table__row", {
+        "data-ui-id": String(RowSlotId),
+        "data-ui-bind-tooltip-image-placement": "1",
+        "data-ui-bind-tooltip-placement": "2"
+    }));
+    renderer.populateElement(real(customStampedRow), { id: "r1", name: "Alloy" }, RowSlotId, []);
+    assert.equal(customStampedRow.getAttribute("data-ui-tooltip-image-placement"), "top");
+    assert.equal(customStampedRow.getAttribute("data-ui-tooltip-placement"), "right");
+
+    const customClonedCell = renderer.renderItem(HostId, { id: "r1", name: "Alloy" }, "r1") as unknown as FakeElement;
+    assert.ok(customClonedCell !== null);
+    assert.equal(customClonedCell.getAttribute("data-ui-tooltip-image-placement"), "top");
+
+    const explicitStartRow = withAttributesList(FakeElement.of("ui-table__row", {
+        "data-ui-id": String(RowSlotId),
+        "data-ui-bind-tooltip-image-placement": "1",
+        "data-ui-bind-tooltip-placement": "2"
+    }));
+    renderer.populateElement(real(explicitStartRow), { id: "r2", tooltipImagePlacement: "Start", meta: { placement: "Bottom" } }, RowSlotId, []);
+    assert.equal(explicitStartRow.hasAttribute("data-ui-tooltip-image-placement"), false);
+    assert.equal(explicitStartRow.getAttribute("data-ui-tooltip-placement"), "bottom");
+
+    const explicitStartCell = renderer.renderItem(HostId, { id: "r2", meta: { imagePlacement: "Start" } }, "r2") as unknown as FakeElement;
+    assert.ok(explicitStartCell !== null);
+    assert.equal(explicitStartCell.hasAttribute("data-ui-tooltip-image-placement"), false);
+});

@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NE.Standard.UI.Shell.Sessions;
 using NE.Standard.UI.Startup;
@@ -36,6 +37,7 @@ internal static partial class WebTestHostStart
     {
         WebApplicationBuilder builder = options is null ? WebApplication.CreateSlimBuilder() : WebApplication.CreateSlimBuilder(options);
 
+        _ = builder.Logging.ClearProviders();
         _ = builder.WebHost.UseTestServer();
 
         // A long-polling connection not polled again within the 15-s default is dropped, and a loaded runner's whole test run can

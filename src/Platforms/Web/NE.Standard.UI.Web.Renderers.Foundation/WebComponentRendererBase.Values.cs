@@ -412,7 +412,7 @@ public abstract partial class WebComponentRendererBase
         value = null;
         scopeItem = null;
 
-        if (context.Parameters.Count == 0)
+        if (context.Parameters.Count == 0 || !TryResolveDynamicScopeItem(context.Parameters, binding.Parameters, out var hasDynamic, out var dynamicScopeItem))
             return false;
 
         CompiledUIBindingTemplate template = context.ViewResolution.View.Templates.GetRequired(binding.TemplateId);
@@ -421,7 +421,7 @@ public abstract partial class WebComponentRendererBase
         {
             if (new ItemContext(context.Parameters[i].Item).TryResolveBindingTemplate(template, binding.Parameters, context.Parameters, out value))
             {
-                scopeItem = context.Parameters[i].Item;
+                scopeItem = hasDynamic ? dynamicScopeItem : context.Parameters[i].Item;
 
                 // An item saying nothing about a property is not an item saying "nothing": fall back to the template's literal.
                 value ??= binding.TargetFallbackValue;
@@ -429,6 +429,50 @@ public abstract partial class WebComponentRendererBase
             }
         }
 
+        if (!hasDynamic && context.IsTemplate)
+            return false;
+
+        // Every dynamic row scope the binding reads is active, and the item's CLR type lacks the path (an optional built-in template
+        // binding on a custom row model, or a null intermediate hop): fall back to the template's literal, matching the client wire.
+        scopeItem = hasDynamic ? dynamicScopeItem : context.Parameters[^1].Item;
+        value = binding.TargetFallbackValue;
+        return true;
+    }
+
+    private static bool TryResolveDynamicScopeItem(IReadOnlyList<UIDynamicParameterScope> scopes, CompiledUIBindingParameter[] parameters, out bool hasDynamic, out object? scopeItem)
+    {
+        hasDynamic = false;
+        scopeItem = null;
+
+        for (var i = 0; i < parameters.Length; i++)
+        {
+            CompiledUIBindingParameter parameter = parameters[i];
+
+            if (parameter.Kind != CompiledUIBindingParameterKind.Dynamic)
+                continue;
+
+            if (parameter.ComponentId is not { IsEmpty: false } scopeId || !TryFindParameterScope(scopes, scopeId, out UIDynamicParameterScope matched))
+                return false;
+
+            hasDynamic = true;
+            scopeItem = matched.Item;
+        }
+
+        return true;
+    }
+
+    private static bool TryFindParameterScope(IReadOnlyList<UIDynamicParameterScope> scopes, UIComponentId scopeId, out UIDynamicParameterScope matched)
+    {
+        for (var i = scopes.Count - 1; i >= 0; i--)
+        {
+            if (scopes[i].ComponentId.Equals(scopeId))
+            {
+                matched = scopes[i];
+                return true;
+            }
+        }
+
+        matched = default;
         return false;
     }
 
@@ -624,29 +668,14 @@ public abstract partial class WebComponentRendererBase
             if (parameter.Kind != CompiledUIBindingParameterKind.Dynamic)
                 continue;
 
-            if (parameter.ComponentId is not { IsEmpty: false } scopeId || !TryFindParameterKey(context.Parameters, scopeId, out var key))
+            if (parameter.ComponentId is not { IsEmpty: false } scopeId || !TryFindParameterScope(context.Parameters, scopeId, out UIDynamicParameterScope matched))
                 return false;
 
-            resolved[targetIndex++] = key;
+            resolved[targetIndex++] = matched.Key;
         }
 
         parameters = resolved;
         return true;
-    }
-
-    private static bool TryFindParameterKey(IReadOnlyList<UIDynamicParameterScope> scopes, UIComponentId scopeId, out string key)
-    {
-        for (var i = scopes.Count - 1; i >= 0; i--)
-        {
-            if (scopes[i].ComponentId.Equals(scopeId))
-            {
-                key = scopes[i].Key;
-                return true;
-            }
-        }
-
-        key = string.Empty;
-        return false;
     }
 
     private static T? CastRenderedValue<T>(object? source, UIProperty property)
